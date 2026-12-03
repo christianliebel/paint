@@ -4,16 +4,21 @@ on:
   release:
     types: [created]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out
-        uses: actions/checkout@v2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20.x'
           registry-url: 'https://registry.npmjs.org'
@@ -25,22 +30,23 @@ jobs:
         run: npm run build -- --config vite-publish.config.js
 
       - name: Copy index.js
-        run: npx ncp dist/dist/elements/out/index.mjs dist/dist/elements/index.js
+        run: cp dist/dist/elements/out/index.mjs dist/dist/elements/index.js
 
       - name: Delete irrelevant files
-        run: npx rimraf dist/dist/elements/out
+        run: rm -rf dist/dist/elements/out
 
       - name: Copy custom-elements.json
-        run: npx ncp custom-elements.json dist/custom-elements.json
+        run: cp custom-elements.json dist/custom-elements.json
 
       - name: Copy package.json
-        run: npx ncp package-publish.json dist/package.json
+        run: cp package-publish.json dist/package.json
 
       - name: Copy README.md
-        run: npx ncp README.md dist/README.md
+        run: cp README.md dist/README.md
 
       - name: Replace version in package.json
-        run: npx replace '#.#.#' ${GITHUB_REF#refs/tags/v} dist/package.json
+        run: npm pkg set "version=${GITHUB_REF#refs/tags/v}"
+        working-directory: dist
 
       - name: Publish
         run: npm publish ./dist --access=public
