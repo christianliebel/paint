@@ -1,3 +1,7 @@
+import {
+  isSupportedCanvasSize,
+  showCanvasSizeError,
+} from '../../helpers/canvas-size';
 import { clearCanvas } from '../../helpers/clear-canvas';
 import { showDialog } from '../../helpers/dialog';
 import { showMessageBox } from '../../helpers/message-box';
@@ -31,6 +35,11 @@ export class AttributesAction implements MenuAction {
         'warning',
         'Paint',
       );
+      return;
+    }
+
+    if (!isSupportedCanvasSize(newWidth, newHeight)) {
+      await showCanvasSizeError();
       return;
     }
 
