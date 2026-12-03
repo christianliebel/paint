@@ -11,6 +11,7 @@ import { customElement, property, query } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { clearContext } from '../helpers/clear-context';
 import { inlineStyle } from '../helpers/inline-style';
+import { quoteFontFamily } from '../helpers/quote-font-family';
 import type { InlineStyle } from '../helpers/replace-inline-style';
 
 // TODO: Draw select box around text area
@@ -86,7 +87,7 @@ export class TextArea extends LitElement {
       width: `${width}px`,
       height: `${height}px`,
       transform: `translate(${x}px, ${y}px)`,
-      'font-family': `"${font}"`,
+      'font-family': quoteFontFamily(font),
       'font-size': `${size}px`,
       'font-weight': bold ? 'bold' : 'normal',
       'font-style': italic ? 'italic' : 'normal',
@@ -129,7 +130,7 @@ export class TextArea extends LitElement {
     context.fillStyle = this.drawingContext.colors.primary;
     const italicStyle = italic ? 'italic ' : '';
     const boldStyle = bold ? 'bold ' : '';
-    context.font = `${italicStyle}${boldStyle}${size}px ${font}`;
+    context.font = `${italicStyle}${boldStyle}${size}px ${quoteFontFamily(font)}`;
 
     const padding = 1;
     const maxWidth = (width ?? 0) - padding * 2;
