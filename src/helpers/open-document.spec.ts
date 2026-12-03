@@ -1,0 +1,101 @@
+import type { DrawingContext } from '../models/drawing-context';
+import type { History } from './history';
+import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
+import { openDocument } from './open-document';
+
+jest.mock('./load-file-and-adjust-canvas');
+
+const loadFileAndAdjustCanvasMock = jest.mocked(loadFileAndAdjustCanvas);
+
+function createFile(name: string): File {
+  return { name } as File;
+}
+
+function createHandle(name: string): FileSystemFileHandle {
+  return { kind: 'file', name } as FileSystemFileHandle;
+}
+
+describe('openDocument', () => {
+  let calls: string[];
+  let history: { clear: jest.Mock; commit: jest.Mock };
+  let previousHandle: FileSystemFileHandle;
+  let drawingContext: DrawingContext;
+
+  beforeEach(() => {
+    calls = [];
+    history = {
+      clear: jest.fn(() => calls.push('clear')),
+      commit: jest.fn(() => {
+        calls.push('commit');
+        drawingContext.document.dirty = true;
+      }),
+    };
+    previousHandle = createHandle('previous.png');
+    drawingContext = {
+      document: { title: 'previous.png', dirty: true, handle: previousHandle },
+      history: history as unknown as History,
+      element: null,
+    } as DrawingContext;
+
+    loadFileAndAdjustCanvasMock.mockReset();
+    loadFileAndAdjustCanvasMock.mockImplementation(async () => {
+      calls.push('load');
+    });
+  });
+
+  test('makes a PNG file the current document', async () => {
+    const handle = createHandle('image.png');
+
+    await openDocument(createFile('image.png'), handle, drawingContext);
+
+    expect(drawingContext.document.title).toBe('image.png');
+    expect(drawingContext.document.handle).toBe(handle);
+  });
+
+  test('keeps the handle of a PNG file with an upper-case extension', async () => {
+    const handle = createHandle('IMAGE.PNG');
+
+    await openDocument(createFile('IMAGE.PNG'), handle, drawingContext);
+
+    expect(drawingContext.document.handle).toBe(handle);
+  });
+
+  test('does not keep the handle of a file in another format', async () => {
+    const handle = createHandle('photo.jpg');
+
+    await openDocument(createFile('photo.jpg'), handle, drawingContext);
+
+    expect(drawingContext.document.title).toBe('photo.jpg');
+    expect(drawingContext.document.handle).toBeUndefined();
+  });
+
+  test('starts a new history after the image was loaded', async () => {
+    await openDocument(createFile('image.png'), undefined, drawingContext);
+
+    expect(calls).toEqual(['load', 'clear', 'commit']);
+  });
+
+  test('marks the opened document as unchanged', async () => {
+    await openDocument(createFile('image.png'), undefined, drawingContext);
+
+    expect(drawingContext.document.dirty).toBe(false);
+  });
+
+  test('keeps the previous document when the file cannot be loaded', async () => {
+    loadFileAndAdjustCanvasMock.mockRejectedValue(new Error('decode failed'));
+
+    await expect(
+      openDocument(
+        createFile('broken.png'),
+        createHandle('broken.png'),
+        drawingContext,
+      ),
+    ).rejects.toThrow('decode failed');
+
+    expect(drawingContext.document.title).toBe('previous.png');
+    expect(drawingContext.document.handle).toBe(previousHandle);
+    expect(drawingContext.document.dirty).toBe(true);
+    expect(history.clear).not.toHaveBeenCalled();
+    expect(history.commit).not.toHaveBeenCalled();
+  });
+});

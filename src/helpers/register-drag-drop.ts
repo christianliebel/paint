@@ -1,6 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
-import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
-import { updateDocumentContext } from './update-document-context';
+import { openDocument } from './open-document';
 
 // Drag & drop support for File System Access API
 export function registerDragDrop(
@@ -26,9 +25,7 @@ export function registerDragDrop(
       }
 
       const blob = await handle.getFile();
-      await loadFileAndAdjustCanvas(blob, drawingContext);
-
-      updateDocumentContext(handle, handle.name, drawingContext);
+      await openDocument(blob, handle, drawingContext);
 
       return;
     }
