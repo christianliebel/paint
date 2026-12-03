@@ -10,6 +10,8 @@ import {
 import { customElement, property, query } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { clearContext } from '../helpers/clear-context';
+import { inlineStyle } from '../helpers/inline-style';
+import type { InlineStyle } from '../helpers/replace-inline-style';
 
 // TODO: Draw select box around text area
 
@@ -72,23 +74,25 @@ export class TextArea extends LitElement {
       this.drawPreview();
     }
 
-    return html`<textarea style="${this.getTextAreaStyle()}"></textarea>`;
+    return html`<textarea
+      style="${inlineStyle(this.getTextAreaStyle())}"
+    ></textarea>`;
   }
 
-  getTextAreaStyle(): string {
+  getTextAreaStyle(): InlineStyle {
     const { colors, text } = this.drawingContext;
     const { width, height, x, y, font, size, bold, italic, underline } = text;
-    return `
-      width: ${width}px;
-      height: ${height}px;
-      transform: translate(${x}px, ${y}px);
-      font-family: "${font}"; 
-      font-size: ${size}px;
-      font-weight: ${bold ? 'bold' : 'normal'};
-      font-style: ${italic ? 'italic' : 'normal'};
-      text-decoration: ${underline ? 'underline' : 'none'};
-      caret-color: ${colors.primary};
-    `;
+    return {
+      width: `${width}px`,
+      height: `${height}px`,
+      transform: `translate(${x}px, ${y}px)`,
+      'font-family': `"${font}"`,
+      'font-size': `${size}px`,
+      'font-weight': bold ? 'bold' : 'normal',
+      'font-style': italic ? 'italic' : 'normal',
+      'text-decoration': underline ? 'underline' : 'none',
+      'caret-color': colors.primary,
+    };
   }
 
   drawPreview(): void {

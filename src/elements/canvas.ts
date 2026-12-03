@@ -3,6 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { clearCanvas } from '../helpers/clear-canvas';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
+import { inlineStyle } from '../helpers/inline-style';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -102,6 +103,13 @@ export class Canvas extends LitElement {
 
   render(): TemplateResult {
     this.tool = this.drawingContext.tool.instance;
+    const { magnifierSize } = this.drawingContext;
+    const canvasStyle = inlineStyle({ transform: `scale(${magnifierSize})` });
+    const gridStyle = inlineStyle({
+      width: `${this.canvasWidth * magnifierSize}px`,
+      height: `${this.canvasHeight * magnifierSize}px`,
+      '--grid-size': `${magnifierSize}px`,
+    });
     return html`
       <div class="frame">
         <div class="scroll-container">
@@ -115,7 +123,7 @@ export class Canvas extends LitElement {
               class="main"
               width="${this.canvasWidth}"
               height="${this.canvasHeight}"
-              style="transform: scale(${this.drawingContext.magnifierSize})"
+              style="${canvasStyle}"
               @pointerdown="${this.onPointerDown}"
               @contextmenu="${(event: Event) => event.preventDefault()}"
               @pointerenter="${this.onPointerEnter}"
@@ -124,19 +132,13 @@ export class Canvas extends LitElement {
             <!-- for operations with previews (line, rectangle, brush, …) -->
             <canvas
               class="preview"
-              style="transform: scale(${this.drawingContext.magnifierSize})"
+              style="${canvasStyle}"
               width="${this.canvasWidth}"
               height="${this.canvasHeight}"
             ></canvas>
             ${this.drawingContext.showGrid &&
             this.drawingContext.magnifierSize >= MIN_GRID_MAGNIFICATION
-              ? html`<paint-grid
-                  style="width: ${this.canvasWidth *
-                  this.drawingContext.magnifierSize}px; height: ${this
-                    .canvasHeight *
-                  this.drawingContext.magnifierSize}px; --grid-size: ${this
-                    .drawingContext.magnifierSize}px"
-                ></paint-grid>`
+              ? html`<paint-grid style="${gridStyle}"></paint-grid>`
               : ''}
             <paint-text-area
               .drawingContext="${this.drawingContext}"
