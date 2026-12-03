@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { inlineStyle } from '../helpers/inline-style';
 import { updateContext } from '../helpers/update-context';
 
 @customElement('paint-tool-airbrush')
@@ -69,10 +70,15 @@ export class ToolAirbrush extends LitElement {
           ({ size, selectionWidth, width, height, path }) => html`
             <li
               class="${airbrushSize === size ? 'selected' : ''}"
-              style="width: ${selectionWidth}px"
+              style="${inlineStyle({ width: `${selectionWidth}px` })}"
               @click="${() => this.setSize(size)}"
             >
-              <svg style="width: ${width}px; height: ${height}px;">
+              <svg
+                style="${inlineStyle({
+                  width: `${width}px`,
+                  height: `${height}px`,
+                })}"
+              >
                 <path d="${path}"></path>
               </svg>
             </li>

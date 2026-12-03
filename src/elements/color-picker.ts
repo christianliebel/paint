@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { inlineStyle } from '../helpers/inline-style';
 import { updateContext } from '../helpers/update-context';
 
 @customElement('paint-color-picker')
@@ -104,7 +105,7 @@ export class ColorPicker extends LitElement {
   render(): TemplateResult {
     return html`<div
         class="frame"
-        style="background-color: ${this.color};"
+        style="${inlineStyle({ 'background-color': this.color })}"
       ></div>
       <input type="color" .value="${this.color}" @change="${this.onChange}" />`;
   }

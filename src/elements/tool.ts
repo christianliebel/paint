@@ -1,5 +1,6 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { inlineStyle } from '../helpers/inline-style';
 import type { ToolDefinition } from '../models/tool-definition';
 
 @customElement('paint-tool')
@@ -95,7 +96,9 @@ export class Tool extends LitElement {
       <div class="wrapper">
         <div
           class="tool"
-          style="background-position: ${this.tool?.imagePosition}"
+          style="${inlineStyle({
+            'background-position': this.tool?.imagePosition,
+          })}"
         ></div>
       </div>
     `;

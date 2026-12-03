@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { inlineStyle } from '../helpers/inline-style';
 import { updateContext } from '../helpers/update-context';
 
 @customElement('paint-tool-line-width')
@@ -56,7 +57,7 @@ export class ToolLineWidth extends LitElement {
                 ? 'selected'
                 : ''}"
             >
-              <div style="height: ${lineWidth}px"></div>
+              <div style="${inlineStyle({ height: `${lineWidth}px` })}"></div>
             </li>`,
         )}
       </ul>

@@ -1,6 +1,8 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { inlineStyle } from '../helpers/inline-style';
+import type { InlineStyle } from '../helpers/replace-inline-style';
 import { updateContext } from '../helpers/update-context';
 
 @customElement('paint-tool-eraser-size')
@@ -57,7 +59,10 @@ export class ToolEraserSize extends LitElement {
               @click="${() => this.selectSize(size)}"
             >
               <div class="selection-wrapper">
-                <div class="size" style="${this.getStyle(size)}"></div>
+                <div
+                  class="size"
+                  style="${inlineStyle(this.getStyle(size))}"
+                ></div>
               </div>
             </li>
           `,
@@ -66,8 +71,8 @@ export class ToolEraserSize extends LitElement {
     `;
   }
 
-  getStyle(size: number): string {
-    return `width: ${size}px; height: ${size}px`;
+  getStyle(size: number): InlineStyle {
+    return { width: `${size}px`, height: `${size}px` };
   }
 
   selectSize(size: number): void {

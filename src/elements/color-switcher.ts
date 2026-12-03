@@ -1,5 +1,6 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { inlineStyle } from '../helpers/inline-style';
 
 @customElement('paint-color-switcher')
 export class ColorSwitcher extends LitElement {
@@ -55,10 +56,16 @@ export class ColorSwitcher extends LitElement {
     return html`
       <div class="frame">
         <div class="color primary">
-          <div style="background-color: ${this.primaryColor}"></div>
+          <div
+            style="${inlineStyle({ 'background-color': this.primaryColor })}"
+          ></div>
         </div>
         <div class="color secondary">
-          <div style="background-color: ${this.secondaryColor}"></div>
+          <div
+            style="${inlineStyle({
+              'background-color': this.secondaryColor,
+            })}"
+          ></div>
         </div>
       </div>
     `;
