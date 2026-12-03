@@ -1,3 +1,4 @@
+import { isSupportedCanvasSize, showCanvasSizeError } from './canvas-size';
 import { clearCanvas } from './clear-canvas';
 import { showMessageBox } from './message-box';
 import type { DrawingContext } from '../models/drawing-context';
@@ -27,6 +28,10 @@ export async function pasteImage(
     if (result === 'yes') {
       const newWidth = Math.max(image.width, canvas.width);
       const newHeight = Math.max(image.height, canvas.height);
+      if (!isSupportedCanvasSize(newWidth, newHeight)) {
+        await showCanvasSizeError();
+        return;
+      }
 
       const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
 
