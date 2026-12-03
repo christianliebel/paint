@@ -7,10 +7,18 @@ import type { DrawingContext } from '../../models/drawing-context';
 export class OpenAction implements MenuAction {
   async execute(drawingContext: DrawingContext): Promise<void> {
     const file = await fileOpen({
-      extensions: ['.png'],
-      description: 'PNG Files',
+      extensions: ['.png', '.jpg', '.jpeg', '.webp'],
+      description: 'Image Files',
     });
-    updateDocumentContext(file.handle, file.name, drawingContext);
+    const isPng = /\.png$/i.test(file.name);
+    const documentName = isPng
+      ? file.name
+      : file.name.replace(/\.[^.]+$/, '.png');
+    updateDocumentContext(
+      isPng ? file.handle : undefined,
+      documentName,
+      drawingContext,
+    );
 
     await loadFileAndAdjustCanvas(file, drawingContext);
   }

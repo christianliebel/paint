@@ -1,5 +1,6 @@
 import type { History } from '../helpers/history';
 import type { Brush } from './brush';
+import type { DrawingLayer } from './layer';
 import type { FillStyle } from './fill-style';
 import type { Selection } from './selection';
 import type { TextContext } from './text-context';
@@ -68,6 +69,11 @@ export interface DrawingContext {
    * areas.
    */
   drawOpaque: boolean;
+
+  /**
+   * Determines if supported pen pressure affects brush size and pencil opacity.
+   */
+  penPressureEnabled: boolean;
 
   /**
    * Contains the currently selected brush used by the Brush tool.
@@ -152,6 +158,16 @@ export interface DrawingContext {
   history: History | null;
 
   /**
+   * Bottom-to-top raster layers for an editable coloring-page document.
+   */
+  layers: DrawingLayer[] | null;
+
+  /**
+   * ID of the layer receiving drawing operations.
+   */
+  activeLayerId: string | null;
+
+  /**
    * Contains an element used for dispatching updates when the drawing context
    * changes and there's no direct reference to another element
    * {@see updateContext}.
@@ -177,4 +193,10 @@ export interface DrawingContext {
    * Contains a reference to the main 2D context.
    */
   context: CanvasRenderingContext2D | null;
+
+  /**
+   * The visible flattened canvas context, distinct from the active layer when
+   * layer editing is enabled.
+   */
+  compositeContext: CanvasRenderingContext2D | null;
 }

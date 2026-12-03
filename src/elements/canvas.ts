@@ -4,6 +4,8 @@ import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { clearCanvas } from '../helpers/clear-canvas';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { updateContext } from '../helpers/update-context';
+import { normalizePenPressure } from '../helpers/pressure';
+import { compositeLayers } from '../helpers/composite-layers';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { PointerPosition } from '../models/pointer-position';
@@ -178,6 +180,7 @@ export class Canvas extends LitElement {
     context.imageSmoothingEnabled = false;
     this.drawingContext.canvas = canvas;
     this.drawingContext.context = context;
+    this.drawingContext.compositeContext = context;
     this.drawingContext.previewCanvas = previewCanvas;
     this.drawingContext.previewContext = previewContext;
     this.drawingContext.element = this;
@@ -208,7 +211,8 @@ export class Canvas extends LitElement {
   getToolEventArgs(
     x: number,
     y: number,
-  ): [number, number, DrawingContext, ToolColor] {
+    pressure = 1,
+  ): [number, number, DrawingContext, ToolColor, number] {
     const strokeKey = this.pointerDown ? this.previewColor : 'primary';
     const fillKey = strokeKey === 'primary' ? 'secondary' : 'primary';
     const color: ToolColor = {
@@ -221,7 +225,18 @@ export class Canvas extends LitElement {
         value: this.drawingContext.colors[fillKey],
       },
     };
-    return [x, y, this.drawingContext, color];
+    return [x, y, this.drawingContext, color, pressure];
+  }
+
+  getPenPressure(event: PointerEvent): number {
+    if (
+      this.drawingContext.penPressureEnabled &&
+      event.pointerType === 'pen'
+    ) {
+      return normalizePenPressure(event.pressure);
+    }
+
+    return 1;
   }
 
   onPointerDown(event: PointerEvent): void {
@@ -234,7 +249,10 @@ export class Canvas extends LitElement {
 
     if (this.tool?.onPointerDown) {
       const { x, y } = this.getCoordinates(event);
-      this.tool.onPointerDown(...this.getToolEventArgs(x, y));
+      this.tool.onPointerDown(
+        ...this.getToolEventArgs(x, y, this.getPenPressure(event)),
+      );
+      compositeLayers(this.drawingContext);
     }
 
     event.preventDefault();
@@ -260,7 +278,10 @@ export class Canvas extends LitElement {
     }
 
     if (this.pointerDown && this.tool?.onPointerMove) {
-      this.tool.onPointerMove(...this.getToolEventArgs(x, y));
+      this.tool.onPointerMove(
+        ...this.getToolEventArgs(x, y, this.getPenPressure(event)),
+      );
+      compositeLayers(this.drawingContext);
     }
   }
 
@@ -271,9 +292,12 @@ export class Canvas extends LitElement {
 
     const { x, y } = this.getCoordinates(event);
     if (this.tool?.onPointerUp) {
-      this.tool.onPointerUp(...this.getToolEventArgs(x, y));
+      this.tool.onPointerUp(
+        ...this.getToolEventArgs(x, y, this.getPenPressure(event)),
+      );
     }
 
+    compositeLayers(this.drawingContext);
     this.drawingContext.history?.commit();
 
     // This position is important for correct preview behavior

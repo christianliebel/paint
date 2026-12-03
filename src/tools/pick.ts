@@ -8,11 +8,14 @@ export class PickTool implements Tool {
   }
 
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
-    if (drawingContext.context) {
+    const context = drawingContext.layers
+      ? drawingContext.compositeContext
+      : drawingContext.context;
+    if (context) {
       drawingContext.previewColor = this.pickColor(
         x,
         y,
-        drawingContext.context,
+        context,
       );
       updateContext(drawingContext.element);
     }
@@ -24,12 +27,15 @@ export class PickTool implements Tool {
     drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
-    if (drawingContext.context) {
+    const context = drawingContext.layers
+      ? drawingContext.compositeContext
+      : drawingContext.context;
+    if (context) {
       drawingContext.previewColor = null;
       drawingContext.colors[color.stroke.key] = this.pickColor(
         x,
         y,
-        drawingContext.context,
+        context,
       );
       if (drawingContext.previousEditingTool) {
         drawingContext.tool = drawingContext.previousEditingTool;

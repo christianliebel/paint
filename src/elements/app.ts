@@ -7,6 +7,7 @@ import { getLaunchImage } from '../helpers/file-handling-api';
 import { History } from '../helpers/history';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
 import { registerDragDrop } from '../helpers/register-drag-drop';
+import { compositeLayers } from '../helpers/composite-layers';
 import { menus } from '../menus/all';
 import type { DrawingContext } from '../models/drawing-context';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
@@ -107,6 +108,10 @@ export class App extends LitElement {
         min-width: 57px;
       }
 
+      div > paint-layer-panel {
+        flex: 0 0 220px;
+      }
+
       paint-tool-bar {
         display: flex;
         flex-direction: column;
@@ -162,6 +167,7 @@ export class App extends LitElement {
     }) as EventListener);
     this.addEventListener('invoke-action', ((event: CustomEvent) => {
       event.detail(this.drawingContext);
+      compositeLayers(this.drawingContext);
     }) as EventListener);
     this.addEventListener('canvas-ready', () =>
       getLaunchImage(this.drawingContext),
@@ -234,6 +240,11 @@ export class App extends LitElement {
             </paint-tool-bar>`
           : ''}
         <paint-canvas .drawingContext="${this.drawingContext}"></paint-canvas>
+        ${this.drawingContext.layers
+          ? html`<paint-layer-panel
+              .drawingContext="${this.drawingContext}"
+            ></paint-layer-panel>`
+          : ''}
       </div>
       ${this.drawingContext.view.colorBox
         ? html` <paint-tool-bar class="color-box">

@@ -1,12 +1,23 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { createLayer } from './create-layer';
 import { updateContext } from './update-context';
 
 const MAX_STACK_SIZE = 3;
 
 interface CanvasHistoryEntry {
-  imageData: ImageData;
   height: number;
   width: number;
+  imageData?: ImageData;
+  layers?: LayerHistoryEntry[];
+  activeLayerId?: string | null;
+}
+
+interface LayerHistoryEntry {
+  id: string;
+  name: string;
+  visible: boolean;
+  opacity: number;
+  imageData: ImageData;
 }
 
 // TODO: Support all actions (skew, selection moves, …)
@@ -21,25 +32,37 @@ export class History {
     this.stackPointer = -1;
   }
 
+  resetToCurrent(drawingContext = this.getCurrentDrawingContext()): void {
+    this.clear();
+
+    const entry = this.captureCurrent(drawingContext);
+    if (!entry) {
+      return;
+    }
+
+    this.stack.push(entry);
+    this.stackPointer = 0;
+    drawingContext.document.dirty = false;
+    updateContext(drawingContext.element, drawingContext);
+  }
+
   commit(): void {
-    this.drawingContext.document.dirty = true;
+    const drawingContext = this.getCurrentDrawingContext();
+    drawingContext.document.dirty = true;
     this.stack.splice(this.stackPointer + 1);
 
     if (this.stack.length === MAX_STACK_SIZE + 1) {
       this.stack.shift();
     }
 
-    const { canvas, context } = this.drawingContext;
-    const width = canvas?.width ?? 0;
-    const height = canvas?.height ?? 0;
-    const imageData = context?.getImageData(0, 0, width, height);
-    if (height && width && imageData) {
-      const newLength = this.stack.push({ height, width, imageData });
+    const entry = this.captureCurrent(drawingContext);
+    if (entry) {
+      const newLength = this.stack.push(entry);
       this.stackPointer = newLength - 1;
     }
 
     // TODO: An external component should do this.
-    updateContext(this.drawingContext.element);
+    updateContext(drawingContext.element, drawingContext);
   }
 
   undo(): void {
@@ -61,16 +84,82 @@ export class History {
   }
 
   private restoreEntry(): void {
-    const { height, width, imageData } = this.stack[this.stackPointer];
-    const { canvas, previewCanvas, context } = this.drawingContext;
-    if (canvas && previewCanvas && context) {
-      canvas.height = previewCanvas.height = height;
-      canvas.width = previewCanvas.width = width;
-      context.putImageData(imageData, 0, 0);
+    const entry = this.stack[this.stackPointer];
+    const drawingContext = this.getCurrentDrawingContext();
+    const { canvas, previewCanvas } = drawingContext;
+    if (canvas && previewCanvas) {
+      canvas.height = previewCanvas.height = entry.height;
+      canvas.width = previewCanvas.width = entry.width;
+    }
+
+    if (entry.layers && canvas && previewCanvas) {
+      const existingLayers = new Map(
+        (drawingContext.layers ?? []).map((layer) => [layer.id, layer]),
+      );
+      const restoredLayers = entry.layers.map((snapshot) => {
+        const layer =
+          existingLayers.get(snapshot.id) ??
+          createLayer(snapshot.name, entry.width, entry.height, snapshot.id);
+        layer.canvas.width = entry.width;
+        layer.canvas.height = entry.height;
+        layer.context.putImageData(snapshot.imageData, 0, 0);
+        layer.name = snapshot.name;
+        layer.visible = snapshot.visible;
+        layer.opacity = snapshot.opacity;
+        return layer;
+      });
+      drawingContext.layers = restoredLayers;
+      drawingContext.activeLayerId =
+        entry.activeLayerId ?? restoredLayers[0]?.id ?? null;
+      drawingContext.context =
+        restoredLayers.find(
+          (layer) => layer.id === drawingContext.activeLayerId,
+        )?.context ?? null;
+    } else if (entry.imageData && canvas) {
+      drawingContext.layers = null;
+      drawingContext.activeLayerId = null;
+      drawingContext.context =
+        drawingContext.compositeContext ?? drawingContext.context;
+      drawingContext.context?.putImageData(entry.imageData, 0, 0);
     }
 
     // TODO: An external component should do this.
-    updateContext(this.drawingContext.element);
+    updateContext(drawingContext.element, drawingContext);
+  }
+
+  private captureCurrent(
+    drawingContext: DrawingContext,
+  ): CanvasHistoryEntry | undefined {
+    const { canvas, context, layers, activeLayerId } = drawingContext;
+    const width = canvas?.width ?? 0;
+    const height = canvas?.height ?? 0;
+    if (!width || !height) {
+      return;
+    }
+
+    if (layers) {
+      return {
+        width,
+        height,
+        layers: layers.map((layer) => ({
+          id: layer.id,
+          name: layer.name,
+          visible: layer.visible,
+          opacity: layer.opacity,
+          imageData: layer.context.getImageData(0, 0, width, height),
+        })),
+        activeLayerId,
+      };
+    }
+
+    const imageData = context?.getImageData(0, 0, width, height);
+    return imageData ? { width, height, imageData } : undefined;
+  }
+
+  private getCurrentDrawingContext(): DrawingContext {
+    return (
+      this.drawingContext.element?.drawingContext ?? this.drawingContext
+    );
   }
 
   canUndo(): boolean {

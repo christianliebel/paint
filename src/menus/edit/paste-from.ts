@@ -5,6 +5,10 @@ import { pasteImage } from '../../helpers/paste-image';
 import type { MenuAction } from '../../models/menu-action';
 
 export class PasteFromAction implements MenuAction {
+  canExecute({ layers }: DrawingContext): boolean {
+    return !layers;
+  }
+
   async execute(context: DrawingContext): Promise<void> {
     // TODO: Paste to selection
     const blob = await fileOpen();

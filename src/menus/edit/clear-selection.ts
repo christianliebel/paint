@@ -10,8 +10,13 @@ export class ClearSelectionAction implements MenuAction {
     if (drawingContext.selection && drawingContext.context) {
       drawingContext.context.fillStyle = drawingContext.colors.secondary;
       const { x, y, width, height } = drawingContext.selection;
-      drawingContext.context.fillRect(x, y, width, height);
+      if (drawingContext.layers) {
+        drawingContext.context.clearRect(x, y, width, height);
+      } else {
+        drawingContext.context.fillRect(x, y, width, height);
+      }
       drawingContext.selection = null;
+      drawingContext.history?.commit();
     }
   }
 }

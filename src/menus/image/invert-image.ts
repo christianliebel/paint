@@ -2,6 +2,10 @@ import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class InvertColorsAction implements MenuAction {
+  canExecute({ layers }: DrawingContext): boolean {
+    return !layers;
+  }
+
   execute({ canvas, context, selection, history }: DrawingContext): void {
     if (context && canvas) {
       const previousCompositeOperation = context.globalCompositeOperation;

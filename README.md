@@ -25,11 +25,19 @@ This project demonstrates the use of:
 - [File System Access API](https://web.dev/file-system-access/) for file system access (via [browser-fs-access](https://github.com/GoogleChromeLabs/browser-fs-access)), including drag and drop
 - [File Handling API](https://web.dev/file-handling/) for registering as a handler for \*.png files
 - [Async Clipboard API](https://web.dev/image-support-for-async-clipboard/) for clipboard access
+- Pointer Events for optional pressure-sensitive stylus input
+- Editable raster layers for imported coloring pages
 - [Web Share API](https://web.dev/web-share/#sharing-files) for sharing images to other applications via _File > Send…_
 - [StorageManager API](https://web.dev/storage-for-the-web/#check) for estimating storage usage in _Help > About Paint_
 - [prefers-color-scheme](https://web.dev/prefers-color-scheme/) for dark mode
 - [Local Font Access API](https://web.dev/local-fonts/) for accessing local fonts
 - [Vite](https://vitejs.dev/), a lightning-fast frontend build tool
+
+## Coloring an imported page
+
+Choose **File > Import Coloring Page…** to load a PNG, JPEG, or WebP as a layered coloring document. The app creates a white background, a transparent color layer, and a line-art layer with the white paper removed. The Fill tool detects regions against the flattened image and applies color to the selected layer; brush strokes default to the Color layer, below the outlines. Use the Layers panel to add/select layers, toggle visibility, change opacity, and reorder them.
+
+Saving exports a flattened PNG so the visible line art and color are retained. The editable layer stack is currently session-only; reopening the PNG does not restore layers. Whole-canvas resizing, rotation, inversion, and paste operations are disabled while a layered coloring document is active. For best fill results, use high-contrast line art; compression and open boundaries can cause fill to leak into neighboring regions. **File > Open** remains available for regular flat images, and saving JPEG or WebP imports creates a PNG instead of overwriting the source.
 
 ## Goals
 

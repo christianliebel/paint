@@ -51,7 +51,7 @@ export class EraserTool implements Tool {
   private handleEraser(
     x: number,
     y: number,
-    { context, eraserSize, colors }: DrawingContext,
+    { context, eraserSize, colors, layers }: DrawingContext,
     color: ToolColor,
   ) {
     if (!context) {
@@ -60,8 +60,12 @@ export class EraserTool implements Tool {
 
     if (color.stroke.key === 'primary') {
       // Normal eraser
-      context.fillStyle = colors.secondary;
-      context.fillRect(...this.getFillRectArgs(x, y, eraserSize));
+      if (layers) {
+        context.clearRect(...this.getFillRectArgs(x, y, eraserSize));
+      } else {
+        context.fillStyle = colors.secondary;
+        context.fillRect(...this.getFillRectArgs(x, y, eraserSize));
+      }
     } else {
       // Color eraser
       const { r: matchR, g: matchG, b: matchB } = hexToRgb(colors.primary);

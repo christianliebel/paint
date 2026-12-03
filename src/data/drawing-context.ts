@@ -13,6 +13,7 @@ export const DRAWING_CONTEXT: DrawingContext = {
   magnifierSize: 1,
   previousMagnifierSize: 4,
   showGrid: false,
+  penPressureEnabled: false,
   brush: {
     type: 'circle',
     size: 4,
@@ -49,5 +50,8 @@ export const DRAWING_CONTEXT: DrawingContext = {
   previewContext: null,
   canvas: null,
   context: null,
+  compositeContext: null,
   history: null,
+  layers: null,
+  activeLayerId: null,
 };

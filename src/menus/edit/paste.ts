@@ -4,9 +4,9 @@ import { pasteImage } from '../../helpers/paste-image.js';
 import type { MenuAction } from '../../models/menu-action';
 
 export class PasteAction implements MenuAction {
-  canExecute(): boolean {
+  canExecute({ layers }: DrawingContext): boolean {
     // TODO: Is there something we can paste?
-    return !!navigator.clipboard?.read;
+    return !layers && !!navigator.clipboard?.read;
   }
 
   async execute(context: DrawingContext): Promise<void> {

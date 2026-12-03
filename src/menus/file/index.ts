@@ -1,6 +1,7 @@
 import { ExitAction } from './exit';
 import { NewAction } from './new';
 import { OpenAction } from './open';
+import { ImportColoringPageAction } from './import-coloring-page';
 import { SaveAction } from './save';
 import { SaveAsAction } from './save-as';
 import { PrintAction } from './print';
@@ -25,6 +26,12 @@ export const fileMenu: MenuEntry = {
       shortcut: 'Ctrl+O',
       helpText: 'Opens an existing document.',
       instance: new OpenAction(),
+    },
+    {
+      caption: 'Import Coloring Page…',
+      mnemonic: 'I',
+      helpText: 'Imports line art with separate color and line-art layers.',
+      instance: new ImportColoringPageAction(),
     },
     {
       caption: 'Save',

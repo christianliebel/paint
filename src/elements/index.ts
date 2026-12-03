@@ -6,6 +6,7 @@ import './dialogs/text-toolbar';
 import './dialogs/message-box';
 import './window/window';
 import './window/title-bar-button';
+import './layer-panel';
 import './app';
 import './button';
 import './canvas';

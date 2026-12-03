@@ -5,6 +5,10 @@ import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class FlipRotateAction implements MenuAction {
+  canExecute({ layers }: DrawingContext): boolean {
+    return !layers;
+  }
+
   async execute({
     context,
     canvas,

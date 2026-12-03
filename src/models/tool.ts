@@ -20,23 +20,27 @@ export interface Tool {
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
+    pressure?: number,
   ): void;
   onPointerDown?(
     x?: number,
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
+    pressure?: number,
   ): void;
   onPointerMove?(
     x?: number,
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
+    pressure?: number,
   ): void;
   onPointerUp?(
     x?: number,
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
+    pressure?: number,
   ): void;
 }

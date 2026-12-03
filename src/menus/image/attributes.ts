@@ -5,6 +5,10 @@ import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class AttributesAction implements MenuAction {
+  canExecute({ layers }: DrawingContext): boolean {
+    return !layers;
+  }
+
   async execute(drawingContext: DrawingContext): Promise<void> {
     const { previewCanvas, context } = drawingContext;
     if (!previewCanvas || !context) {

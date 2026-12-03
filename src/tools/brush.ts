@@ -1,5 +1,10 @@
 import { clearContext } from '../helpers/clear-context';
 import { drawCircle } from '../helpers/draw-circle';
+import {
+  getBrushSizeForPressure,
+  interpolatePenPressure,
+  normalizePenPressure,
+} from '../helpers/pressure';
 import { line } from 'bresenham-zingl';
 import type { Brush } from '../models/brush';
 import type { DrawingContext } from '../models/drawing-context';
@@ -8,6 +13,7 @@ import type { ToolColor, Tool } from '../models/tool';
 
 export class BrushTool implements Tool {
   private previous: Point = { x: 0, y: 0 };
+  private previousPressure = 1;
 
   onPointerHover(
     x: number,
@@ -27,11 +33,18 @@ export class BrushTool implements Tool {
     y: number,
     { brush, context }: DrawingContext,
     color: ToolColor,
+    pressure = 1,
   ): void {
     if (context) {
       context.fillStyle = color.stroke.value;
-      this.drawBrush(x, y, brush, context);
+      this.drawBrush(
+        x,
+        y,
+        { ...brush, size: getBrushSizeForPressure(brush.size, pressure) },
+        context,
+      );
       this.previous = { x, y };
+      this.previousPressure = normalizePenPressure(pressure);
     }
   }
 
@@ -39,17 +52,51 @@ export class BrushTool implements Tool {
     x: number,
     y: number,
     { brush, context }: DrawingContext,
+    _color?: ToolColor,
+    pressure = 1,
   ): void {
     if (context) {
       let previousBresenham = { ...this.previous };
-      line(this.previous.x, this.previous.y, x, y, (x, y) => {
+      const start = { ...this.previous };
+      const startPressure = this.previousPressure;
+      const endPressure = normalizePenPressure(pressure);
+      const steps = Math.max(
+        Math.abs(x - start.x),
+        Math.abs(y - start.y),
+      );
+      line(start.x, start.y, x, y, (pointX, pointY) => {
         // Position difference is required for forward lines to ensure
         // continuous drawing.
-        const diff = { x: x - previousBresenham.x, y: y - previousBresenham.y };
-        this.drawBrush(x, y, brush, context, diff);
-        previousBresenham = { x, y };
+        const diff = {
+          x: pointX - previousBresenham.x,
+          y: pointY - previousBresenham.y,
+        };
+        const progress =
+          steps === 0
+            ? 1
+            : Math.max(
+                Math.abs(pointX - start.x),
+                Math.abs(pointY - start.y),
+              ) / steps;
+        const interpolatedPressure = interpolatePenPressure(
+          startPressure,
+          endPressure,
+          progress,
+        );
+        this.drawBrush(
+          pointX,
+          pointY,
+          {
+            ...brush,
+            size: getBrushSizeForPressure(brush.size, interpolatedPressure),
+          },
+          context,
+          diff,
+        );
+        previousBresenham = { x: pointX, y: pointY };
       });
       this.previous = { x, y };
+      this.previousPressure = endPressure;
     }
   }
 
