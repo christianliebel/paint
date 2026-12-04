@@ -16,7 +16,9 @@ export async function handleUnsavedChanges(
     'yes-no-cancel',
   );
 
-  if (result === 'cancel') {
+  // Closing the prompt via its title bar yields no result. Like Cancel, this
+  // must not discard the unsaved changes.
+  if (result !== 'yes' && result !== 'no') {
     throw Error('User cancelled operation.');
   }
 
