@@ -1,33 +1,21 @@
 import { quoteFontFamily } from './quote-font-family';
 
 describe('quoteFontFamily', () => {
-  test('quotes a single-word family', () => {
-    expect(quoteFontFamily('Arial')).toBe('"Arial"');
-  });
-
-  test('keeps spaces inside the quotes', () => {
-    expect(quoteFontFamily('Times New Roman')).toBe('"Times New Roman"');
-  });
-
-  test('keeps non-ASCII characters as they are', () => {
-    expect(quoteFontFamily('ＭＳ ゴシック')).toBe('"ＭＳ ゴシック"');
-  });
-
-  test('escapes double quotes', () => {
-    expect(quoteFontFamily('My "Fancy" Font')).toBe('"My \\"Fancy\\" Font"');
-  });
-
-  test('escapes backslashes', () => {
-    expect(quoteFontFamily('Back\\slash')).toBe('"Back\\\\slash"');
-  });
-
-  test('escapes line breaks and other control characters', () => {
-    expect(quoteFontFamily('a\nb')).toBe('"a\\a b"');
-    expect(quoteFontFamily('a\x7fb')).toBe('"a\\7f b"');
-  });
-
-  test('replaces NUL with the replacement character', () => {
-    expect(quoteFontFamily('a\0b')).toBe('"a�b"');
+  test.each([
+    // Names without special characters are only put between quotes.
+    ['Arial', '"Arial"'],
+    ['Times New Roman', '"Times New Roman"'],
+    ['ＭＳ ゴシック', '"ＭＳ ゴシック"'],
+    // Quotes and backslashes must not end the string or escape its end.
+    ['My "Fancy" Font', '"My \\"Fancy\\" Font"'],
+    ['Back\\slash', '"Back\\\\slash"'],
+    ['x\\', '"x\\\\"'],
+    // Control characters are written as code points, NUL is replaced.
+    ['a\nb', '"a\\a b"'],
+    ['a\x7fb', '"a\\7f b"'],
+    ['a\0b', '"a�b"'],
+  ])('serializes %j', (family, expected) => {
+    expect(quoteFontFamily(family)).toBe(expected);
   });
 
   test('does not let a family name end the string', () => {
@@ -36,9 +24,5 @@ describe('quoteFontFamily', () => {
     expect(quoted).toBe('"x\\"; background: url(//example.com/)"');
     // Every double quote between the delimiters is escaped.
     expect(quoted.slice(1, -1)).not.toMatch(/(?<!\\)"/);
-  });
-
-  test('does not let a trailing backslash escape the closing quote', () => {
-    expect(quoteFontFamily('x\\')).toBe('"x\\\\"');
   });
 });
