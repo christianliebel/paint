@@ -9,6 +9,11 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    groups:
+      # The config only works with a CLI that implements all of its rules.
+      commitlint:
+        patterns:
+          - "@commitlint/*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
