@@ -1,0 +1,330 @@
+/**
+ * A horizontal run of pixels within one row. Both ends are inclusive.
+ */
+export interface Span {
+  left: number;
+  right: number;
+}
+
+/**
+ * The width of the outline that Windows 95 Paint uses internally to draw an
+ * ellipse without an outline.
+ */
+const SOLID_LINE_WIDTH = 2;
+
+/**
+ * Returns the outline of an ellipse as Windows 95 Paint draws it into a box of
+ * the given size: for each row from top to bottom, the runs of pixels to
+ * paint. Coordinates are relative to the top-left corner of the box.
+ *
+ * The result reproduces the original pixel by pixel; it is checked against
+ * shapes measured in Windows 95. Nothing is drawn into a box that is less than
+ * two pixels wide or high.
+ */
+export function getEllipseOutline(
+  width: number,
+  height: number,
+  lineWidth: number,
+): Span[][] {
+  if (lineWidth > 1) {
+    return getWideEllipse(width, height, lineWidth).map(
+      ({ outline }) => outline,
+    );
+  }
+
+  // A thin outline consists of all pixels of the ellipse that have a neighbor
+  // above, below, left or right that is not part of it.
+  const rows = getThinEllipseRows(width, height);
+  return rows.map((row, y) => {
+    const interior = getThinInterior(rows, y);
+    return interior
+      ? [
+          { left: row.left, right: interior.left - 1 },
+          { left: interior.right + 1, right: row.right },
+        ]
+      : [row];
+  });
+}
+
+/**
+ * Returns the area enclosed by the outline of an ellipse, which Windows 95
+ * Paint fills if the shape is drawn with both an outline and a filling.
+ */
+export function getEllipseInterior(
+  width: number,
+  height: number,
+  lineWidth: number,
+): Span[][] {
+  if (lineWidth > 1) {
+    return getWideEllipse(width, height, lineWidth).map(
+      ({ interior }) => interior,
+    );
+  }
+
+  const rows = getThinEllipseRows(width, height);
+  return rows.map((_, y) => {
+    const interior = getThinInterior(rows, y);
+    return interior ? [interior] : [];
+  });
+}
+
+/**
+ * Returns the ellipse that Windows 95 Paint draws without an outline. It
+ * consists of an outline that is two pixels wide and its interior.
+ */
+export function getSolidEllipse(width: number, height: number): Span[][] {
+  return getWideEllipse(width, height, SOLID_LINE_WIDTH).map(
+    ({ outline, interior }) => {
+      const spans = [...outline, ...interior];
+      return spans.length
+        ? [
+            {
+              left: Math.min(...spans.map(({ left }) => left)),
+              right: Math.max(...spans.map(({ right }) => right)),
+            },
+          ]
+        : [];
+    },
+  );
+}
+
+/**
+ * Returns the outline and the interior of an ellipse whose outline is wider
+ * than one pixel, row by row.
+ *
+ * A wide outline grows inwards. It lies between two ellipses, the inner one
+ * (the hole) being smaller by the line width on each side. Windows 95 paints
+ * each row from the left end of the outer ellipse to the left end of the hole
+ * and between the right ends of the two. The latter also applies to the few
+ * rows in which the hole reaches further right than the outer ellipse.
+ */
+function getWideEllipse(
+  width: number,
+  height: number,
+  lineWidth: number,
+): { outline: Span[]; interior: Span[] }[] {
+  const hole = getEdgeRows(width - 2 * lineWidth, height - 2 * lineWidth);
+  return getEdgeRows(width, height).map((outer, y) => {
+    const inner = hole[y - lineWidth];
+    if (!outer) {
+      return { outline: [], interior: [] };
+    }
+    if (!inner) {
+      return { outline: [outer], interior: [] };
+    }
+
+    const innerLeft = inner.left + lineWidth;
+    const innerRight = inner.right + lineWidth;
+    const outline = [
+      { left: outer.left, right: innerLeft - 1 },
+      {
+        left: Math.min(outer.right, innerRight) + 1,
+        right: Math.max(outer.right, innerRight),
+      },
+    ].filter(isNotEmpty);
+    const interior = [
+      { left: innerLeft, right: Math.min(outer.right, innerRight) },
+    ].filter(isNotEmpty);
+    return { outline, interior };
+  });
+}
+
+function isNotEmpty({ left, right }: Span): boolean {
+  return left <= right;
+}
+
+/**
+ * Returns the ellipse that forms the outer and the inner edge of a wide
+ * outline: at most one run of pixels per row.
+ *
+ * It is the ellipse of the thin outline with a few deviations: Windows 95
+ * omits single pixels at the top and bottom, and the right ends of some rows
+ * in the lower half.
+ */
+function getEdgeRows(width: number, height: number): (Span | undefined)[] {
+  if (width < 2 || height < 2) {
+    return [];
+  }
+
+  const a = Math.floor((width - 1) / 2);
+  const b = Math.floor((height - 1) / 2);
+  const halfWidths = getHalfWidths(a, b);
+  const isWidthOdd = width % 2 === 1;
+  const isHeightOdd = height % 2 === 1;
+  // The tips are the rows that are farthest from the middle row. They consist
+  // of a single pixel, or of two if the middle column is doubled.
+  const hasTips = a > 0 && halfWidths[b] === 0;
+
+  // In the lower half, the right ends of the rows do not mirror the left ones.
+  const rightHalfWidths = [...halfWidths];
+  if (hasTips && isWidthOdd) {
+    // Shapes with a tip of one pixel: The right end lags one pixel behind,
+    // from the tip up to the rows of full width (or up to the middle of them
+    // if the height is even).
+    const fullRows = halfWidths.filter((halfWidth) => halfWidth === a).length;
+    const first = isHeightOdd ? fullRows : Math.ceil(fullRows / 2);
+    for (let distance = first; distance <= b; distance++) {
+      rightHalfWidths[distance]--;
+    }
+  } else if (isHeightOdd) {
+    // Other shapes of odd height: In the first row below the middle whose
+    // right part of the outline is longer than one pixel, only the leftmost
+    // pixel of that part remains.
+    for (let distance = 1; distance <= b; distance++) {
+      const innermost = distance < b ? halfWidths[distance + 1] + 1 : 0;
+      if (halfWidths[distance] > innermost) {
+        rightHalfWidths[distance] = innermost;
+        break;
+      }
+    }
+  }
+
+  const rows: (Span | undefined)[] = [];
+  for (let y = 0; y < height; y++) {
+    const isLowerHalf = y > b;
+    const distance = Math.max(isLowerHalf ? y - (height - 1 - b) : b - y, 0);
+    const left = a - halfWidths[distance];
+    const right =
+      width - 1 - a + (isLowerHalf ? rightHalfWidths : halfWidths)[distance];
+    rows.push(left <= right ? { left, right } : undefined);
+  }
+
+  if (hasTips && isWidthOdd) {
+    // A tip of one pixel is omitted at the top. (At the bottom, it is already
+    // gone as the right end lags behind.)
+    rows[0] = undefined;
+  } else if (hasTips && isHeightOdd) {
+    // A tip of two pixels is omitted at the bottom if the height is odd.
+    rows[height - 1] = undefined;
+  }
+  return rows;
+}
+
+/**
+ * Returns the ellipse that is enclosed by, and includes, the thin outline: one
+ * run of pixels per row.
+ */
+function getThinEllipseRows(width: number, height: number): Span[] {
+  if (width < 2 || height < 2) {
+    return [];
+  }
+
+  // An ellipse of even size is the next smaller odd one whose middle column or
+  // row is doubled, so only odd sizes with whole semi-axes need to be computed.
+  const a = Math.floor((width - 1) / 2);
+  const b = Math.floor((height - 1) / 2);
+  const halfWidths = getHalfWidths(a, b);
+
+  const rows: Span[] = [];
+  for (let y = 0; y < height; y++) {
+    const distance = Math.max(y <= b ? b - y : y - (height - 1 - b), 0);
+    const left = a - halfWidths[distance];
+    rows.push({ left, right: width - 1 - left });
+  }
+  return rows;
+}
+
+/**
+ * Returns the pixels of the given row that are surrounded by other pixels of
+ * the ellipse on all four sides.
+ */
+function getThinInterior(rows: Span[], y: number): Span | undefined {
+  const above = rows[y - 1];
+  const below = rows[y + 1];
+  if (!above || !below) {
+    return undefined;
+  }
+
+  const left = Math.max(rows[y].left + 1, above.left, below.left);
+  const right = Math.min(rows[y].right - 1, above.right, below.right);
+  return left <= right ? { left, right } : undefined;
+}
+
+/**
+ * Returns, for each distance from the middle row, how far the ellipse with the
+ * semi-axes a and b extends to the left and right of the middle column.
+ */
+function getHalfWidths(a: number, b: number): number[] {
+  // The walk starts at the tip of the longer axis.
+  const transposed = a > b;
+  const points = transposed ? walkQuadrant(b, a) : walkQuadrant(a, b);
+
+  const halfWidths = new Array<number>(b + 1).fill(0);
+  for (const point of points) {
+    const [x, y] = transposed ? [point[1], point[0]] : point;
+    halfWidths[y] = Math.max(halfWidths[y], x);
+  }
+
+  // Rows closer to the middle are at least as wide as rows further away.
+  for (let y = b - 1; y >= 0; y--) {
+    halfWidths[y] = Math.max(halfWidths[y], halfWidths[y + 1]);
+  }
+  return halfWidths;
+}
+
+/**
+ * Walks a quarter of the ellipse with the semi-axes a <= b from the tip
+ * (0, b) of the longer axis to (a, 0) and returns the visited points.
+ *
+ * This is the midpoint algorithm with the decision variables multiplied by
+ * four to stay in whole numbers. The first phase advances x by one per step
+ * and decides whether y drops. It ends when the curve gets steeper than 45
+ * degrees. A step that only advances x and ends on or beyond that threshold
+ * is taken only if the second phase would go on diagonally from there. The
+ * second phase advances y by one per step and decides whether x grows.
+ */
+function walkQuadrant(a: number, b: number): [number, number][] {
+  const a2 = a * a;
+  const b2 = b * b;
+  let x = 0;
+  let y = b;
+  const points: [number, number][] = [[x, y]];
+
+  let decision = 4 * b2 - 4 * a2 * b + a2;
+  while (y > 0 && x < a && b2 * x < a2 * y) {
+    if (decision < 0) {
+      if (
+        b2 * (x + 1) >= a2 * y &&
+        getSecondPhaseDecision(a2, b2, x + 1, y) >= 0
+      ) {
+        break;
+      }
+      decision += 4 * b2 * (2 * x + 3);
+    } else {
+      decision += 4 * (b2 * (2 * x + 3) + a2 * (2 - 2 * y));
+      y--;
+    }
+    x++;
+    points.push([x, y]);
+  }
+
+  decision = getSecondPhaseDecision(a2, b2, x, y);
+  while (y > 0) {
+    if (decision < 0) {
+      decision += 4 * (b2 * (2 * x + 2) + a2 * (3 - 2 * y));
+      x++;
+    } else {
+      decision += 4 * a2 * (3 - 2 * y);
+    }
+    y--;
+    points.push([x, y]);
+  }
+
+  // The walk ends at the tip of the shorter axis.
+  points.push([a, 0]);
+  return points;
+}
+
+/**
+ * Returns the decision variable of the second phase at the given point: four
+ * times the value of the ellipse equation halfway between the two pixels the
+ * next row could continue with. If it is negative, x grows.
+ */
+function getSecondPhaseDecision(
+  a2: number,
+  b2: number,
+  x: number,
+  y: number,
+): number {
+  return 4 * b2 * (x * x + x) + b2 + 4 * a2 * (y - 1) * (y - 1) - 4 * a2 * b2;
+}
