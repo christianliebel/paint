@@ -28,7 +28,7 @@ export function isSupportedCanvasSize(width: number, height: number): boolean {
 export async function showCanvasSizeError(): Promise<void> {
   await showMessageBox(
     'There is not enough memory or resources to complete operation.\nClose some programs, and then try again.',
-    'warning',
+    'error',
     'Paint',
   );
 }
