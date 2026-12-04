@@ -16,8 +16,11 @@ function createFile(name: string): File {
   return { name } as File;
 }
 
-function createHandle(name: string): FileSystemFileHandle {
-  return { kind: 'file', name } as FileSystemFileHandle;
+function createHandle(
+  name: string,
+  getFile: () => Promise<File> = async () => createFile(name),
+): FileSystemFileHandle {
+  return { kind: 'file', name, getFile } as FileSystemFileHandle;
 }
 
 describe('openDocument', () => {
@@ -109,6 +112,55 @@ describe('openDocument', () => {
     expect(drawingContext.document.title).toBe('previous.png');
     expect(drawingContext.document.handle).toBe(previousHandle);
     expect(drawingContext.document.dirty).toBe(true);
+    expect(history.clear).not.toHaveBeenCalled();
+    expect(history.commit).not.toHaveBeenCalled();
+  });
+
+  test('reads the file again after unsaved changes were handled', async () => {
+    const savedFile = createFile('image.png');
+    const handle = createHandle('image.png', async () => {
+      calls.push('read');
+      return savedFile;
+    });
+
+    await openDocument(createFile('image.png'), handle, drawingContext);
+
+    expect(calls).toEqual([
+      'unsaved changes',
+      'read',
+      'load',
+      'clear',
+      'commit',
+    ]);
+    expect(loadFileAndAdjustCanvasMock).toHaveBeenCalledWith(
+      savedFile,
+      drawingContext,
+    );
+  });
+
+  test('loads the given file when there is no handle', async () => {
+    const file = createFile('image.png');
+
+    await openDocument(file, undefined, drawingContext);
+
+    expect(loadFileAndAdjustCanvasMock).toHaveBeenCalledWith(
+      file,
+      drawingContext,
+    );
+  });
+
+  test('keeps the previous document when the file cannot be read again', async () => {
+    const handle = createHandle('image.png', async () => {
+      throw new Error('file not found');
+    });
+
+    await expect(
+      openDocument(createFile('image.png'), handle, drawingContext),
+    ).rejects.toThrow('file not found');
+
+    expect(loadFileAndAdjustCanvasMock).not.toHaveBeenCalled();
+    expect(drawingContext.document.title).toBe('previous.png');
+    expect(drawingContext.document.handle).toBe(previousHandle);
     expect(history.clear).not.toHaveBeenCalled();
     expect(history.commit).not.toHaveBeenCalled();
   });
