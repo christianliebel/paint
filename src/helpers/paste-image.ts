@@ -21,7 +21,9 @@ export async function pasteImage(
       'yes-no-cancel',
     );
 
-    if (result === 'cancel') {
+    // Closing the prompt via its title bar yields no result. As in Windows 95,
+    // this cancels the paste, like the Cancel button.
+    if (result !== 'yes' && result !== 'no') {
       return;
     }
 
