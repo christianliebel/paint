@@ -1,10 +1,14 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { handleUnsavedChanges } from './handle-unsaved-changes';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { isPngFileName } from './png-file-name';
 import { updateDocumentContext } from './update-document-context';
 
 /**
  * Loads the file into the canvas and makes it the current document.
+ *
+ * If the current document has unsaved changes, the user is asked whether to
+ * save them first. The file is not opened if they cancel or saving fails.
  *
  * The document context is only updated after the image has been loaded, so a
  * file that cannot be loaded never becomes the target of the Save action. The
@@ -16,6 +20,13 @@ export async function openDocument(
   handle: FileSystemFileHandle | undefined,
   drawingContext: DrawingContext,
 ): Promise<void> {
+  try {
+    await handleUnsavedChanges(drawingContext);
+  } catch {
+    // The current document stays as it is.
+    return;
+  }
+
   await loadFileAndAdjustCanvas(file, drawingContext);
 
   // The history of the previous document must not be restored into this one.
