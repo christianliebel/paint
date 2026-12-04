@@ -56,6 +56,17 @@
     "vite": "^8.4.0",
     "workbox-cli": "^7.4.1"
   },
+  "overrides": {
+    "glob": "^14.0.7",
+    "tar": "^8.1.2",
+    "tmp": "^0.2.7",
+    "@npmcli/arborist": {
+      "minimatch": "^11.0.10"
+    },
+    "test-exclude": {
+      "minimatch": "^11.0.10"
+    }
+  },
   "lint-staged": {
     "{src,cypress}/**/*.{ts,js}": [
       "eslint --cache --fix",
