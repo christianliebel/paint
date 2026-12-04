@@ -27,7 +27,11 @@ export async function openDocument(
     return;
   }
 
-  await loadFileAndAdjustCanvas(file, drawingContext);
+  // Saving the previous document may have rewritten this very file. The given
+  // file is a snapshot taken before that and can no longer be read then.
+  const currentFile = handle ? await handle.getFile() : file;
+
+  await loadFileAndAdjustCanvas(currentFile, drawingContext);
 
   // The history of the previous document must not be restored into this one.
   drawingContext.history?.clear();
@@ -35,8 +39,8 @@ export async function openDocument(
   drawingContext.document.dirty = false;
 
   updateDocumentContext(
-    isPngFileName(file.name) ? handle : undefined,
-    file.name,
+    isPngFileName(currentFile.name) ? handle : undefined,
+    currentFile.name,
     drawingContext,
   );
 }
