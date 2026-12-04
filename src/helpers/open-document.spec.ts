@@ -1,10 +1,15 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { handleUnsavedChanges } from './handle-unsaved-changes';
 import type { History } from './history';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { openDocument } from './open-document';
 
+jest.mock('./handle-unsaved-changes', () => ({
+  handleUnsavedChanges: jest.fn(),
+}));
 jest.mock('./load-file-and-adjust-canvas');
 
+const handleUnsavedChangesMock = jest.mocked(handleUnsavedChanges);
 const loadFileAndAdjustCanvasMock = jest.mocked(loadFileAndAdjustCanvas);
 
 function createFile(name: string): File {
@@ -36,6 +41,11 @@ describe('openDocument', () => {
       history: history as unknown as History,
       element: null,
     } as DrawingContext;
+
+    handleUnsavedChangesMock.mockReset();
+    handleUnsavedChangesMock.mockImplementation(async () => {
+      calls.push('unsaved changes');
+    });
 
     loadFileAndAdjustCanvasMock.mockReset();
     loadFileAndAdjustCanvasMock.mockImplementation(async () => {
@@ -72,7 +82,35 @@ describe('openDocument', () => {
   test('starts a new history after the image was loaded', async () => {
     await openDocument(createFile('image.png'), undefined, drawingContext);
 
-    expect(calls).toEqual(['load', 'clear', 'commit']);
+    expect(calls).toEqual(['unsaved changes', 'load', 'clear', 'commit']);
+  });
+
+  test('handles unsaved changes of the previous document first', async () => {
+    await openDocument(createFile('image.png'), undefined, drawingContext);
+
+    expect(handleUnsavedChangesMock).toHaveBeenCalledWith(drawingContext);
+    expect(calls.indexOf('unsaved changes')).toBeLessThan(
+      calls.indexOf('load'),
+    );
+  });
+
+  test('keeps the previous document when the user cancels', async () => {
+    handleUnsavedChangesMock.mockRejectedValue(
+      new Error('User cancelled operation.'),
+    );
+
+    await openDocument(
+      createFile('image.png'),
+      createHandle('image.png'),
+      drawingContext,
+    );
+
+    expect(loadFileAndAdjustCanvasMock).not.toHaveBeenCalled();
+    expect(drawingContext.document.title).toBe('previous.png');
+    expect(drawingContext.document.handle).toBe(previousHandle);
+    expect(drawingContext.document.dirty).toBe(true);
+    expect(history.clear).not.toHaveBeenCalled();
+    expect(history.commit).not.toHaveBeenCalled();
   });
 
   test('marks the opened document as unchanged', async () => {
