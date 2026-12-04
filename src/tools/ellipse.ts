@@ -1,9 +1,13 @@
-import { ellipseRect } from 'bresenham-zingl';
 import { clearContext } from '../helpers/clear-context';
+import {
+  getEllipseInterior,
+  getEllipseOutline,
+  getSolidEllipse,
+} from '../helpers/ellipse-spans';
+import type { Span } from '../helpers/ellipse-spans';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { ToolColor, Tool } from '../models/tool';
-import type { FillStyle } from '../models/fill-style';
 
 export class EllipseTool implements Tool {
   private startPosition: Point = { x: 0, y: 0 };
@@ -15,75 +19,72 @@ export class EllipseTool implements Tool {
   onPointerMove(
     x: number,
     y: number,
-    { fillStyle, canvas, previewContext }: DrawingContext,
+    drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
+    const { canvas, previewContext } = drawingContext;
     if (canvas && previewContext) {
-      this.drawEllipse(x, y, fillStyle, color, previewContext, previewContext);
+      this.drawEllipse(x, y, drawingContext, color, previewContext);
     }
   }
 
   onPointerUp(
     x: number,
     y: number,
-    { fillStyle, canvas, context, previewContext }: DrawingContext,
+    drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
-    if (canvas && context && previewContext) {
-      this.drawEllipse(x, y, fillStyle, color, context, previewContext);
+    const { canvas, context } = drawingContext;
+    if (canvas && context) {
+      this.drawEllipse(x, y, drawingContext, color, context);
     }
   }
 
   private drawEllipse(
     x: number,
     y: number,
-    fillStyle: FillStyle,
+    { fillStyle, lineWidth, previewContext }: DrawingContext,
     color: ToolColor,
     targetContext: CanvasRenderingContext2D,
-    previewContext: CanvasRenderingContext2D,
   ): void {
     clearContext(previewContext);
 
-    const ellipsePixels: Point[] = [];
-    ellipseRect(this.startPosition.x, this.startPosition.y, x, y, (x, y) => {
-      ellipsePixels.push({ x, y });
-    });
+    // The ellipse fills the box between the start and the current position.
+    // As in Windows 95, the column and the row of the larger coordinate are
+    // not part of that box, whichever way the pointer was dragged.
+    const origin = {
+      x: Math.min(this.startPosition.x, x),
+      y: Math.min(this.startPosition.y, y),
+    };
+    const width = Math.abs(x - this.startPosition.x);
+    const height = Math.abs(y - this.startPosition.y);
+
+    if (!fillStyle.stroke) {
+      const ellipse = getSolidEllipse(width, height);
+      this.drawRows(targetContext, origin, ellipse, color.fill.value);
+      return;
+    }
 
     if (fillStyle.fill) {
-      targetContext.fillStyle = color.fill.value;
-      ellipsePixels.sort((a, b) => a.y - b.y || a.x - b.x);
-      const fillPixels = this.getFillPixels(ellipsePixels);
-      Array.from(fillPixels).forEach((pixel) => {
-        this.drawPixel(targetContext, pixel);
-      });
+      const interior = getEllipseInterior(width, height, lineWidth);
+      this.drawRows(targetContext, origin, interior, color.fill.value);
     }
 
-    if (fillStyle.stroke) {
-      targetContext.fillStyle = color.stroke.value;
-    }
-
-    ellipsePixels.forEach((pixel) => {
-      this.drawPixel(targetContext, pixel);
-    });
+    const outline = getEllipseOutline(width, height, lineWidth);
+    this.drawRows(targetContext, origin, outline, color.stroke.value);
   }
 
-  private drawPixel(context: CanvasRenderingContext2D, { x, y }: Point) {
-    context.fillRect(Math.floor(x), Math.floor(y), 1, 1);
-  }
-
-  private *getFillPixels(pixels: Point[]): Generator<Point> {
-    let previousPixel: Point | undefined;
-
-    for (const pixel of pixels) {
-      if (previousPixel?.y === pixel.y && pixel.x - previousPixel.x > 1) {
-        const minX = Math.min(previousPixel.x, pixel.x);
-        const maxX = Math.max(previousPixel.x, pixel.x);
-        for (let i = minX; i <= maxX; i++) {
-          yield { x: i, y: pixel.y };
-        }
+  private drawRows(
+    context: CanvasRenderingContext2D,
+    origin: Point,
+    rows: Span[][],
+    color: string,
+  ): void {
+    context.fillStyle = color;
+    rows.forEach((spans, row) => {
+      for (const { left, right } of spans) {
+        context.fillRect(origin.x + left, origin.y + row, right - left + 1, 1);
       }
-
-      previousPixel = pixel;
-    }
+    });
   }
 }
