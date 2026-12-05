@@ -1,0 +1,174 @@
+import { clearContext } from '../helpers/clear-context';
+import { getCurve } from '../helpers/curve';
+import {
+  dispatchAreaEndEvent,
+  dispatchAreaEvent,
+} from '../helpers/dispatch-area-event';
+import type { DrawingContext } from '../models/drawing-context';
+import type { Point } from '../models/point';
+import type { Tool, ToolColor } from '../models/tool';
+
+/**
+ * How many points the releases of the pointer set: the end of the line and
+ * the two bends.
+ */
+const POINTS_TO_SET = 3;
+
+/**
+ * Draws a curve like the Curve tool of Windows 95 Paint.
+ *
+ * A drag draws a straight line. The next click, or the end of the next drag,
+ * bends the line towards the pointer. One more click or drag bends it a second
+ * time; only then the curve becomes part of the picture. Each of the three
+ * steps may be made with either mouse button, and the curve takes the color of
+ * the button that was pressed last. A click without a drag starts a curve as
+ * well, one that begins and ends in the same place.
+ *
+ * During every drag, the status bar shows where the line began and the size of
+ * the box between that point and the pointer. It keeps the size until the
+ * curve is finished.
+ *
+ * A curve that lacks a bend never becomes part of the picture: it is discarded
+ * when another tool is chosen and before the picture is saved, changed or
+ * replaced. Undo and Repeat discard it too and then take their step as usual.
+ * So the tool does not report an unfinished curve as a shape that is being
+ * drawn, which would count as a change of the picture.
+ */
+export class CurveTool implements Tool {
+  /**
+   * Where the line begins, while a curve is being drawn.
+   */
+  private start?: Point;
+  /**
+   * The points set so far: the end of the line, then the first bend.
+   */
+  private points: Point[] = [];
+  private color?: ToolColor;
+  /**
+   * Whether the pointer is down to set the next point.
+   */
+  private isSettingPoint = false;
+
+  onPointerDown(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+  ): void {
+    this.color = color;
+    this.isSettingPoint = true;
+    this.start ??= { x, y };
+    this.drawPreview(drawingContext, { x, y });
+  }
+
+  onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
+    if (this.isSettingPoint) {
+      this.drawPreview(drawingContext, { x, y });
+    }
+  }
+
+  /**
+   * Sets the end of the line or a bend. Returns whether the picture has
+   * changed, which is only the case for the second bend.
+   */
+  onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
+    if (!this.isSettingPoint) {
+      return false;
+    }
+
+    this.isSettingPoint = false;
+    this.points.push({ x, y });
+    if (this.points.length < POINTS_TO_SET) {
+      this.drawPreview(drawingContext);
+      return false;
+    }
+
+    const { start, points, color } = this;
+    this.end(drawingContext);
+    const { context, lineWidth } = drawingContext;
+    if (!context || !start || !color) {
+      return false;
+    }
+
+    context.fillStyle = color.stroke.value;
+    fillCurve(context, start, points, lineWidth);
+    return true;
+  }
+
+  /**
+   * Discards an unfinished curve: Windows 95 Paint does not draw a curve that
+   * lacks a bend.
+   */
+  onFinish(drawingContext: DrawingContext): boolean {
+    this.end(drawingContext);
+    return false;
+  }
+
+  /**
+   * Discards an unfinished curve. Returns false, because Undo goes on to take
+   * back the last step.
+   */
+  onCancel(drawingContext: DrawingContext): boolean {
+    this.end(drawingContext);
+    return false;
+  }
+
+  /**
+   * Shows the curve as far as it is set. While the next point is being set,
+   * the pointer stands in for it, and the status bar shows the box between
+   * the start of the line and the pointer.
+   */
+  private drawPreview(
+    { previewContext, element, lineWidth }: DrawingContext,
+    pointer?: Point,
+  ): void {
+    const { start, color } = this;
+    if (!previewContext || !start || !color) {
+      return;
+    }
+
+    if (pointer) {
+      dispatchAreaEvent(start, pointer, element, true);
+    }
+
+    clearContext(previewContext);
+    previewContext.fillStyle = color.stroke.value;
+    fillCurve(
+      previewContext,
+      start,
+      pointer ? [...this.points, pointer] : this.points,
+      lineWidth,
+    );
+  }
+
+  /**
+   * Ends the curve without drawing it: forgets its points and removes its
+   * preview and its size from the status bar.
+   */
+  private end({ previewContext, element }: DrawingContext): void {
+    const hadCurve = this.start !== undefined;
+    this.start = undefined;
+    this.points = [];
+    this.color = undefined;
+    this.isSettingPoint = false;
+    clearContext(previewContext);
+    if (hadCurve) {
+      dispatchAreaEndEvent(element);
+    }
+  }
+}
+
+/**
+ * Paints the curve from the given start through the points set after it: the
+ * end of the line and the bends.
+ */
+function fillCurve(
+  context: CanvasRenderingContext2D,
+  start: Point,
+  [end, ...bends]: Point[],
+  lineWidth: number,
+): void {
+  for (const block of getCurve(start, end, bends, lineWidth)) {
+    context.fillRect(block.x, block.y, block.width, block.height);
+  }
+}

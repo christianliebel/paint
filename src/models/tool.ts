@@ -51,19 +51,21 @@ export interface Tool {
     color?: ToolColor,
   ): boolean | void;
   /**
-   * Returns whether the tool is in the middle of a shape that it can still
-   * finish or discard.
+   * Returns whether the tool is in the middle of a shape that becomes part of
+   * the picture when it is finished, like an open polygon. Such a shape counts
+   * as a change that has not been saved, and Undo is offered to discard it.
    */
   isDrawing?(): boolean;
   /**
-   * Finishes what the tool is still drawing. Called when another tool is
-   * chosen or before the picture is replaced. Returns whether the tool has
-   * changed the picture.
+   * Finishes what the tool is still drawing, or discards it if it cannot
+   * become part of the picture yet, like a curve that lacks a bend. Called
+   * when another tool is chosen or before the picture is saved, changed or
+   * replaced. Returns whether the tool has changed the picture.
    */
   onFinish?(drawingContext: DrawingContext): boolean;
   /**
-   * Discards what the tool is still drawing. Returns whether there was
-   * anything to discard.
+   * Discards what the tool is still drawing. Returns true if that is all Undo
+   * has to do; if it returns false, Undo takes back the last step as well.
    */
   onCancel?(drawingContext: DrawingContext): boolean;
 }

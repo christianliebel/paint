@@ -39,11 +39,15 @@ describe('UndoAction', () => {
     expect(undo).not.toHaveBeenCalled();
   });
 
-  test('undoes the last step if the tool had nothing to discard', () => {
-    const { undo, drawingContext } = createContext({ onCancel: () => false });
+  // Measured in Windows 95: Undo removes an unfinished curve and takes back
+  // the last step as well. The same goes for a tool with nothing to discard.
+  test('undoes the last step as well if the tool says so', () => {
+    const onCancel = jest.fn(() => false);
+    const { undo, drawingContext } = createContext({ onCancel });
 
     new UndoAction().execute(drawingContext);
 
+    expect(onCancel).toHaveBeenCalledWith(drawingContext);
     expect(undo).toHaveBeenCalledTimes(1);
   });
 

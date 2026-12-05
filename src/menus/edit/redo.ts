@@ -1,4 +1,4 @@
-import { finishDrawing, isDrawing } from '../../helpers/finish-drawing';
+import { finishDrawing } from '../../helpers/finish-drawing';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -8,14 +8,17 @@ export class RedoAction implements MenuAction {
   }
 
   execute(drawingContext?: DrawingContext): void {
-    // As in Windows 95 Paint, a shape that is still being drawn, like an open
-    // polygon, is finished instead. Finishing it is a new step, so the step
-    // that was undone cannot be repeated any more.
-    if (drawingContext && isDrawing(drawingContext)) {
-      finishDrawing(drawingContext);
+    if (!drawingContext) {
       return;
     }
 
-    drawingContext?.history?.redo();
+    // As in Windows 95 Paint, the tool first finishes the shape it is still
+    // drawing. An open polygon is closed: that is a new step, so the step
+    // that was undone cannot be repeated any more. An unfinished curve is
+    // discarded, and the step is repeated.
+    finishDrawing(drawingContext);
+    if (drawingContext.history?.canRedo()) {
+      drawingContext.history.redo();
+    }
   }
 }

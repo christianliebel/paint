@@ -5,6 +5,7 @@ import { PolygonTool } from './polygon';
 import { PencilTool } from './pencil';
 import { FillTool } from './fill';
 import { BrushTool } from './brush';
+import { CurveTool } from './curve';
 import { RectangleTool } from './rectangle';
 import { RoundedRectangleTool } from './rounded-rectangle';
 import { LineTool } from './line';
@@ -96,6 +97,7 @@ export const CURVE: ToolDefinition = {
   tooltip: 'Curve',
   helpText: 'Draws a curved line with the selected line width.',
   imagePosition: '-176px 0',
+  instance: new CurveTool(),
 };
 
 export const RECTANGLE: ToolDefinition = {
