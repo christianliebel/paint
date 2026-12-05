@@ -1,25 +1,31 @@
 import { join } from 'node:path';
 import {
-  itBehavesLikeAShapeTool,
-  itDrawsLikeWindows95,
+  expectToDrawLikeWindows95,
+  readShapes,
+  shapeToolBehaviors,
 } from '../testing/win95-shapes';
 import { EllipseTool } from './ellipse';
 
+const shapes = readShapes(join(__dirname, '__fixtures__'), [
+  'win95-ellipse-outline.txt',
+  'win95-ellipse-wide-outline.txt',
+  'win95-ellipse-filled.txt',
+  'win95-ellipse-solid.txt',
+]);
+
 describe('EllipseTool', () => {
-  itDrawsLikeWindows95(
-    () => new EllipseTool(),
-    join(__dirname, '__fixtures__'),
-    [
-      'win95-ellipse-outline.txt',
-      'win95-ellipse-wide-outline.txt',
-      'win95-ellipse-filled.txt',
-      'win95-ellipse-solid.txt',
-    ],
+  test.each(shapes)(
+    'draws like Windows 95: %s, line width %i, %s',
+    (...shape) => {
+      expectToDrawLikeWindows95(new EllipseTool(), shape);
+    },
   );
 
-  itBehavesLikeAShapeTool(
-    () => new EllipseTool(),
-    ['.####.', '#....#', '#....#', '.####.'],
-    ['.oooo.', 'oooooo', 'oooooo', '.oooo.'],
-  );
+  test.each(shapeToolBehaviors)('%s', (_behavior, check) => {
+    check(
+      new EllipseTool(),
+      ['.####.', '#....#', '#....#', '.####.'],
+      ['.oooo.', 'oooooo', 'oooooo', '.oooo.'],
+    );
+  });
 });

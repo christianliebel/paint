@@ -1,24 +1,30 @@
 import { join } from 'node:path';
 import {
-  itBehavesLikeAShapeTool,
-  itDrawsLikeWindows95,
+  expectToDrawLikeWindows95,
+  readShapes,
+  shapeToolBehaviors,
 } from '../testing/win95-shapes';
 import { RectangleTool } from './rectangle';
 
+const shapes = readShapes(join(__dirname, '__fixtures__'), [
+  'win95-rectangle-outline.txt',
+  'win95-rectangle-filled.txt',
+  'win95-rectangle-solid.txt',
+]);
+
 describe('RectangleTool', () => {
-  itDrawsLikeWindows95(
-    () => new RectangleTool(),
-    join(__dirname, '__fixtures__'),
-    [
-      'win95-rectangle-outline.txt',
-      'win95-rectangle-filled.txt',
-      'win95-rectangle-solid.txt',
-    ],
+  test.each(shapes)(
+    'draws like Windows 95: %s, line width %i, %s',
+    (...shape) => {
+      expectToDrawLikeWindows95(new RectangleTool(), shape);
+    },
   );
 
-  itBehavesLikeAShapeTool(
-    () => new RectangleTool(),
-    ['######', '#....#', '#....#', '######'],
-    ['oooooo', 'oooooo', 'oooooo', 'oooooo'],
-  );
+  test.each(shapeToolBehaviors)('%s', (_behavior, check) => {
+    check(
+      new RectangleTool(),
+      ['######', '#....#', '#....#', '######'],
+      ['oooooo', 'oooooo', 'oooooo', 'oooooo'],
+    );
+  });
 });
