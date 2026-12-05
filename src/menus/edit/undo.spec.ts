@@ -3,14 +3,17 @@ import type { DrawingContext } from '../../models/drawing-context';
 import type { Tool } from '../../models/tool';
 import { UndoAction } from './undo';
 
-function createContext(instance?: Tool): {
+function createContext(
+  instance?: Tool,
+  canUndo = true,
+): {
   undo: jest.Mock;
   drawingContext: DrawingContext;
 } {
   const undo = jest.fn();
   const drawingContext = {
     tool: { instance },
-    history: { undo, canUndo: () => true } as unknown as History,
+    history: { undo, canUndo: () => canUndo } as unknown as History,
   } as DrawingContext;
   return { undo, drawingContext };
 }
@@ -44,10 +47,28 @@ describe('UndoAction', () => {
     expect(undo).toHaveBeenCalledTimes(1);
   });
 
-  test('can be executed if there is a step to undo', () => {
-    const { drawingContext } = createContext();
+  test.each<[string, Tool | undefined, boolean, boolean]>([
+    ['there is a step to undo', undefined, true, true],
+    ['there is nothing to undo', {}, false, false],
+    [
+      'a shape is being drawn in a picture without a step to undo',
+      { isDrawing: () => true },
+      false,
+      true,
+    ],
+    [
+      'the tool is not drawing and there is nothing to undo',
+      { isDrawing: () => false },
+      false,
+      false,
+    ],
+  ])('can be executed if %s: %s', (_state, instance, canUndo, expected) => {
+    const { drawingContext } = createContext(instance, canUndo);
 
-    expect(new UndoAction().canExecute(drawingContext)).toBe(true);
+    expect(new UndoAction().canExecute(drawingContext)).toBe(expected);
+  });
+
+  test('cannot be executed without a drawing context', () => {
     expect(new UndoAction().canExecute()).toBe(false);
   });
 });

@@ -9,6 +9,7 @@ import {
   getPolygonSide,
   getSolidPolygon,
 } from '../helpers/polygon';
+import { updateContext } from '../helpers/update-context';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -90,6 +91,8 @@ export class PolygonTool implements Tool {
       // The polygon keeps the colors of the button it was started with.
       this.corners = [{ x, y }];
       this.color = color;
+      // The menu offers Undo for an open polygon.
+      updateContext(drawingContext.element);
     }
     this.isSettingCorner = true;
     this.drawPreview(drawingContext, { x, y });
@@ -120,6 +123,10 @@ export class PolygonTool implements Tool {
 
     this.drawPreview(drawingContext);
     return false;
+  }
+
+  isDrawing(): boolean {
+    return this.corners.length > 0;
   }
 
   /**
@@ -181,6 +188,7 @@ export class PolygonTool implements Tool {
     clearContext(previewContext);
     if (corners.length > 0) {
       dispatchAreaEndEvent(element);
+      updateContext(element);
     }
     return corners;
   }

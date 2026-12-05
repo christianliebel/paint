@@ -44,6 +44,11 @@ export interface Tool {
     color?: ToolColor,
   ): boolean | void;
   /**
+   * Returns whether the tool is in the middle of a shape that it can still
+   * finish or discard.
+   */
+  isDrawing?(): boolean;
+  /**
    * Finishes what the tool is still drawing. Called when another tool is
    * chosen or before the picture is replaced. Returns whether the tool has
    * changed the picture.

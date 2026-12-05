@@ -182,6 +182,34 @@ describe('PolygonTool', () => {
     expect(stage.previewContext.pixels.size).toBe(0);
   });
 
+  test('is drawing from the first press until the polygon is closed', () => {
+    expect(stage.tool.isDrawing?.()).toBe(false);
+
+    stage.press(triangle[0]);
+    expect(stage.tool.isDrawing?.()).toBe(true);
+
+    stage.moveTo(triangle[1]);
+    stage.release(triangle[1]);
+    click(triangle[2]);
+    expect(stage.tool.isDrawing?.()).toBe(true);
+
+    stage.tool.onFinish?.(stage.drawingContext);
+    expect(stage.tool.isDrawing?.()).toBe(false);
+  });
+
+  // The menu offers Undo for an open polygon, so it has to learn about one.
+  test('tells the application when a polygon is started or discarded', () => {
+    const changed = 'drawing-context-changed';
+
+    stage.press(triangle[0]);
+    expect(changed in stage.statusBar).toBe(true);
+
+    stage.release(triangle[1]);
+    delete stage.statusBar[changed];
+    stage.tool.onCancel?.(stage.drawingContext);
+    expect(changed in stage.statusBar).toBe(true);
+  });
+
   test('discards an open polygon when it is cancelled', () => {
     stage.drag(triangle[0], triangle[1]);
     click(triangle[2]);

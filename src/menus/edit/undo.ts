@@ -3,7 +3,12 @@ import type { MenuAction } from '../../models/menu-action';
 
 export class UndoAction implements MenuAction {
   canExecute(drawingContext?: DrawingContext): boolean {
-    return drawingContext?.history?.canUndo() ?? false;
+    // A shape that is still being drawn can be discarded even if the picture
+    // itself has no step to undo.
+    return (
+      (drawingContext?.tool.instance?.isDrawing?.() ?? false) ||
+      (drawingContext?.history?.canUndo() ?? false)
+    );
   }
 
   execute(drawingContext?: DrawingContext): void {

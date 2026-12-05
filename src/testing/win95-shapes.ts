@@ -69,6 +69,7 @@ export class ToolStage {
   /**
    * What the tool last reported to the status bar: the details of its latest
    * "coordinate" and "area" events. An event without details clears the entry.
+   * Other events the tool dispatches on the canvas are recorded the same way.
    */
   readonly statusBar: Record<string, unknown> = {};
   readonly drawingContext = {
