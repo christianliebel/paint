@@ -1,7 +1,7 @@
 import type { Point } from '../models/point';
 import { getLinePoints } from './line-points';
 import type { PixelBlock } from './wide-line';
-import { getWideLine } from './wide-line';
+import { getWideOutline } from './wide-line';
 
 /**
  * The width of the outline that Windows 95 Paint uses internally to draw a
@@ -15,33 +15,45 @@ const SOLID_LINE_WIDTH = 2;
  * corner back to the first.
  *
  * An outline of one pixel consists of the same lines the Line tool draws.
- * Wider outlines are drawn with a square pen instead of the round pen of the
- * Line tool. The result is checked against polygons measured in Windows 95.
+ * Wider outlines are drawn with another pen than the round one of the Line
+ * tool: a square up to five pixels, a pen with sixteen corners from six
+ * pixels on. The result is checked against polygons measured in Windows 95.
  */
 export function getPolygonOutline(
   corners: Point[],
   lineWidth: number,
 ): PixelBlock[] {
-  return corners.flatMap((corner, index) =>
-    getPolygonSide(corner, corners[(index + 1) % corners.length], lineWidth),
-  );
+  return getSides(corners, lineWidth, true);
 }
 
 /**
- * Returns one side of a polygon: the line between two neighboring corners.
+ * Returns the sides of a polygon that is not closed yet: the lines from each
+ * of the given corners to the next one.
  */
-export function getPolygonSide(
-  from: Point,
-  to: Point,
+export function getPolygonSides(
+  corners: Point[],
   lineWidth: number,
 ): PixelBlock[] {
-  return lineWidth > 1
-    ? getWideLine(from, to, lineWidth, 'square')
-    : getLinePoints(from, to).map((point) => ({
-        ...point,
-        width: 1,
-        height: 1,
-      }));
+  return getSides(corners, lineWidth, false);
+}
+
+function getSides(
+  corners: Point[],
+  lineWidth: number,
+  isClosed: boolean,
+): PixelBlock[] {
+  if (lineWidth > 1) {
+    return getWideOutline(corners, lineWidth, isClosed);
+  }
+
+  const ends = isClosed ? [...corners.slice(1), corners[0]] : corners.slice(1);
+  return ends.flatMap((to, index) =>
+    getLinePoints(corners[index], to).map((point) => ({
+      ...point,
+      width: 1,
+      height: 1,
+    })),
+  );
 }
 
 /**
