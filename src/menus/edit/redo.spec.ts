@@ -3,20 +3,43 @@ import type { DrawingContext } from '../../models/drawing-context';
 import type { Tool } from '../../models/tool';
 import { RedoAction } from './redo';
 
-function createContext(instance?: Tool): {
+/**
+ * A drawing context with an undone step to repeat. As in the real history,
+ * recording a new step leaves nothing to repeat.
+ */
+function createContext(
+  instance?: Tool,
+  canRepeat = true,
+): {
   calls: string[];
   drawingContext: DrawingContext;
 } {
   const calls: string[] = [];
+  let canRedo = canRepeat;
   const drawingContext = {
     tool: { instance },
     history: {
       redo: () => calls.push('redo'),
-      commit: () => calls.push('commit'),
-      canRedo: () => true,
+      commit: () => {
+        calls.push('commit');
+        canRedo = false;
+      },
+      canRedo: () => canRedo,
     } as unknown as History,
   } as DrawingContext;
   return { calls, drawingContext };
+}
+
+/**
+ * A tool whose unfinished shape is finished as the given result says.
+ */
+function createTool(calls: string[], hasDrawn: boolean): Tool {
+  return {
+    onFinish: () => {
+      calls.push('finish');
+      return hasDrawn;
+    },
+  };
 }
 
 describe('RedoAction', () => {
@@ -29,27 +52,27 @@ describe('RedoAction', () => {
   });
 
   // Measured in Windows 95: with an open polygon, Repeat closes the polygon
-  // and does not bring back the step that was undone.
-  test('finishes a shape that is still being drawn instead', () => {
-    const { calls, drawingContext } = createContext({
-      isDrawing: () => true,
-      onFinish: () => {
-        calls.push('finish');
-        return true;
-      },
-    });
+  // and does not bring back the step that was undone. An unfinished curve is
+  // discarded, and the step comes back.
+  test.each<[string, boolean, string[]]>([
+    ['finishes a shape instead', true, ['finish', 'commit']],
+    ['discards a shape and repeats the step', false, ['finish', 'redo']],
+  ])('%s if finishing it draws: %s', (_name, hasDrawn, expected) => {
+    const { calls, drawingContext } = createContext();
+    drawingContext.tool.instance = createTool(calls, hasDrawn);
 
     new RedoAction().execute(drawingContext);
 
-    expect(calls).toEqual(['finish', 'commit']);
+    expect(calls).toEqual(expected);
   });
 
-  test('repeats the step if the tool is not drawing', () => {
-    const { calls, drawingContext } = createContext({ isDrawing: () => false });
+  test('only lets the tool finish if there is no step to repeat', () => {
+    const { calls, drawingContext } = createContext(undefined, false);
+    drawingContext.tool.instance = createTool(calls, false);
 
     new RedoAction().execute(drawingContext);
 
-    expect(calls).toEqual(['redo']);
+    expect(calls).toEqual(['finish']);
   });
 
   test('can be executed if there is a step to repeat', () => {
@@ -57,5 +80,9 @@ describe('RedoAction', () => {
 
     expect(new RedoAction().canExecute(drawingContext)).toBe(true);
     expect(new RedoAction().canExecute()).toBe(false);
+  });
+
+  test('does nothing without a drawing context', () => {
+    expect(() => new RedoAction().execute()).not.toThrow();
   });
 });

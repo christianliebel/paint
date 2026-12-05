@@ -228,15 +228,20 @@ export function readPolygons(
 ): Win95Polygon[] {
   return readLines(fixtureDirectory, fileNames).map((line): Win95Polygon => {
     const [fillStyle, lineWidth, corners, origin, rows] = line.split(' ');
-    const [left, top] = origin.split(',').map(Number);
-    return [
-      fillStyle,
-      Number(lineWidth),
-      corners,
-      [left, top],
-      rows === '-' ? [] : rows.split('/').map(expandRuns),
-    ];
+    return [fillStyle, Number(lineWidth), corners, ...parseRows(origin, rows)];
   });
+}
+
+/**
+ * Parses the position of the first row ("<left>,<top>") and the rows, which
+ * are separated by "/" and written as runs. "-" stands for no rows at all.
+ */
+function parseRows(
+  origin: string,
+  rows: string,
+): [origin: [left: number, top: number], rows: string[]] {
+  const [left, top] = origin.split(',').map(Number);
+  return [[left, top], rows === '-' ? [] : rows.split('/').map(expandRuns)];
 }
 
 /**
@@ -317,6 +322,70 @@ export function expectToDrawPolygonLikeWindows95(
   // Nothing is painted outside the rows of the fixture.
   expect(stage.context.pixels.size).toBe(countPixels(expected));
   expect(stage.previewContext.pixels.size).toBe(0);
+}
+
+/**
+ * A curve drawn by Windows 95 Paint: the line width, the points in the order
+ * they were set ("<x>,<y>;<x>,<y>;..."), the position of the first row and the
+ * rows. The points are the start and the end of the line and the two bends.
+ * With fewer points, the rows show the curve before it was finished.
+ */
+export type Win95Curve = [
+  lineWidth: number,
+  points: string,
+  origin: [left: number, top: number],
+  rows: string[],
+];
+
+/**
+ * Reads the curves measured in Windows 95 Paint from the given fixture files.
+ * Every line holds the line width, the points, the position of the first row
+ * ("<left>,<top>") and the rows, written like the rows of a polygon.
+ */
+export function readCurves(
+  fixtureDirectory: string,
+  fileNames: string[],
+): Win95Curve[] {
+  return readLines(fixtureDirectory, fileNames).map((line): Win95Curve => {
+    const [lineWidth, points, origin, rows] = line.split(' ');
+    return [Number(lineWidth), points, ...parseRows(origin, rows)];
+  });
+}
+
+/**
+ * Draws a curve with the given tool: drags its line from the first point to
+ * the second one and clicks the points after them, one for each bend.
+ */
+export function drawCurve(stage: ToolStage, points: [number, number][]): void {
+  const [start, end, ...bends] = points;
+  stage.drag(start, end);
+  for (const bend of bends) {
+    stage.drag(bend, bend);
+  }
+}
+
+/**
+ * Expects the tool to show exactly what Windows 95 Paint showed for the same
+ * curve: in the picture once both bends are set, as a preview until then.
+ */
+export function expectToDrawCurveLikeWindows95(
+  tool: Tool,
+  [lineWidth, points, [left, top], expected]: Win95Curve,
+): void {
+  const stage = new ToolStage(tool);
+  stage.drawingContext.lineWidth = lineWidth;
+  const positions = parseCorners(points);
+
+  drawCurve(stage, positions);
+
+  const isFinished = positions.length === 4;
+  const shown = isFinished ? stage.context : stage.previewContext;
+  const unused = isFinished ? stage.previewContext : stage.context;
+  const width = expected[0]?.length ?? 0;
+  expect(shown.draw(left, top, width, expected.length)).toEqual(expected);
+  // Nothing is painted outside the rows of the fixture.
+  expect(shown.pixels.size).toBe(countPixels(expected));
+  expect(unused.pixels.size).toBe(0);
 }
 
 /**
