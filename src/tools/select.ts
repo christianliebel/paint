@@ -1,5 +1,8 @@
 import { clearContext } from '../helpers/clear-context';
-import { dispatchAreaEvent } from '../helpers/dispatch-area-event';
+import {
+  dispatchAreaEndEvent,
+  dispatchAreaEvent,
+} from '../helpers/dispatch-area-event';
 import { drawAreaRectangle } from '../helpers/draw-area-rectangle';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
@@ -21,7 +24,6 @@ export class SelectTool implements Tool {
     y: number,
     { element, previewContext }: DrawingContext,
   ): void {
-    // todo: +1
     // todo: zoom resets selection
     // todo: tool chg resets selection
     drawAreaRectangle(this.startPosition, { x, y }, previewContext);
@@ -32,9 +34,7 @@ export class SelectTool implements Tool {
     const { element, previewContext } = drawingContext;
     clearContext(previewContext);
 
-    element?.dispatchEvent(
-      new CustomEvent('area', { bubbles: true, composed: true }),
-    );
+    dispatchAreaEndEvent(element);
 
     const width = Math.abs(x - this.startPosition.x);
     const height = Math.abs(y - this.startPosition.y);

@@ -1,56 +1,15 @@
-import { clearContext } from '../helpers/clear-context';
 import type { DrawingContext } from '../models/drawing-context';
-import type { Point } from '../models/point';
-import type { Tool, ToolColor } from '../models/tool';
+import type { ToolColor } from '../models/tool';
+import { ShapeTool } from './shape';
+import type { Box } from './shape';
 
-export class RectangleTool implements Tool {
-  private startPosition: Point = { x: 0, y: 0 };
-
-  onPointerDown(x: number, y: number): void {
-    this.startPosition = { x, y };
-  }
-
-  onPointerMove(
-    x: number,
-    y: number,
-    drawingContext: DrawingContext,
-    color: ToolColor,
-  ): void {
-    const { canvas, previewContext } = drawingContext;
-    if (canvas && previewContext) {
-      this.drawRectangle(x, y, drawingContext, color, previewContext);
-    }
-  }
-
-  onPointerUp(
-    x: number,
-    y: number,
-    drawingContext: DrawingContext,
-    color: ToolColor,
-  ): void {
-    const { canvas, context } = drawingContext;
-    if (canvas && context) {
-      this.drawRectangle(x, y, drawingContext, color, context);
-    }
-  }
-
-  private drawRectangle(
-    x: number,
-    y: number,
-    { fillStyle, lineWidth, previewContext }: DrawingContext,
+export class RectangleTool extends ShapeTool {
+  protected drawShape(
+    { left, top, width, height }: Box,
+    { fillStyle, lineWidth }: DrawingContext,
     color: ToolColor,
     targetContext: CanvasRenderingContext2D,
   ): void {
-    clearContext(previewContext);
-
-    // The rectangle fills the box between the start and the current position.
-    // As in Windows 95, the column and the row of the larger coordinate are
-    // not part of that box, whichever way the pointer was dragged.
-    const left = Math.min(this.startPosition.x, x);
-    const top = Math.min(this.startPosition.y, y);
-    const width = Math.abs(x - this.startPosition.x);
-    const height = Math.abs(y - this.startPosition.y);
-
     if (!fillStyle.stroke) {
       targetContext.fillStyle = color.fill.value;
       targetContext.fillRect(left, top, width, height);

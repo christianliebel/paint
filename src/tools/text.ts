@@ -1,5 +1,8 @@
 import { clearContext } from '../helpers/clear-context';
-import { dispatchAreaEvent } from '../helpers/dispatch-area-event';
+import {
+  dispatchAreaEndEvent,
+  dispatchAreaEvent,
+} from '../helpers/dispatch-area-event';
 import { drawAreaRectangle } from '../helpers/draw-area-rectangle';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { updateContext } from '../helpers/update-context';
@@ -40,9 +43,7 @@ export class TextTool implements Tool {
     }
 
     // TODO: In MS Paint, the area doesn't disappear. A single click shows a 1x1 area in the status bar
-    drawingContext.element?.dispatchEvent(
-      new CustomEvent('area', { bubbles: true, composed: true }),
-    );
+    dispatchAreaEndEvent(drawingContext.element);
 
     drawingContext.text.active = true;
     evaluateTextToolbarVisibility(drawingContext);

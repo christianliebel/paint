@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import {
+  expectToReportDrag,
   expectToStrokeLikeWindows95,
   readStrokes,
   ToolStage,
@@ -48,6 +49,10 @@ describe('LineTool', () => {
 
     expect(stage.previewContext.pixels.size).toBe(0);
     expect(stage.context.pixels.size).toBe(4);
+  });
+
+  test('reports the start and the size of the drag', () => {
+    expectToReportDrag(new LineTool());
   });
 
   test('draws nothing without a canvas', () => {
