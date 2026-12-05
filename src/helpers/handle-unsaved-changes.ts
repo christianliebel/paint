@@ -6,9 +6,12 @@ import { showMessageBox } from './message-box';
 /**
  * Returns whether closing the document would lose something: changes to the
  * picture that have not been saved, or a shape that a tool is still drawing.
+ * While the application closes on the user's request, nothing is left to ask
+ * about.
  */
 export function hasUnsavedChanges(drawingContext: DrawingContext): boolean {
-  return drawingContext.document.dirty || isDrawing(drawingContext);
+  const { document } = drawingContext;
+  return !document.closing && (document.dirty || isDrawing(drawingContext));
 }
 
 export async function handleUnsavedChanges(
