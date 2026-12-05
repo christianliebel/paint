@@ -23,12 +23,25 @@ export function dispatchAreaEvent(
       composed: true,
     }),
   );
+  dispatchAreaSizeEvent(
+    getSize(endPosition.x - startPosition.x, signed),
+    getSize(endPosition.y - startPosition.y, signed),
+    element,
+  );
+}
+
+/**
+ * Reports the size of an area to the status bar and leaves the position it
+ * shows as it is.
+ */
+export function dispatchAreaSizeEvent(
+  width: number,
+  height: number,
+  element: HTMLElement | null,
+): void {
   element?.dispatchEvent(
     new CustomEvent('area', {
-      detail: {
-        width: getSize(endPosition.x - startPosition.x, signed),
-        height: getSize(endPosition.y - startPosition.y, signed),
-      },
+      detail: { width, height },
       bubbles: true,
       composed: true,
     }),

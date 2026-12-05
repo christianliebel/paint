@@ -1,0 +1,208 @@
+import { clearContext } from '../helpers/clear-context';
+import {
+  dispatchAreaEndEvent,
+  dispatchAreaSizeEvent,
+} from '../helpers/dispatch-area-event';
+import {
+  getPolygonInterior,
+  getPolygonOutline,
+  getPolygonSide,
+  getSolidPolygon,
+} from '../helpers/polygon';
+import type { PixelBlock } from '../helpers/wide-line';
+import type { DrawingContext } from '../models/drawing-context';
+import type { Point } from '../models/point';
+import type { Tool, ToolColor } from '../models/tool';
+
+/**
+ * The time in milliseconds within which two clicks are a double click, as in
+ * Windows 95.
+ */
+const DOUBLE_CLICK_TIME = 500;
+
+/**
+ * How many pixels the two clicks of a double click may be apart, horizontally
+ * and vertically, as in Windows 95.
+ */
+const DOUBLE_CLICK_DISTANCE = 2;
+
+/**
+ * How far a corner may be away from the starting point to close the polygon,
+ * horizontally and vertically: this many times the line width.
+ */
+const CLOSING_DISTANCE = 2;
+
+/**
+ * Draws a polygon like the Polygon tool of Windows 95 Paint.
+ *
+ * A drag draws the first side. Every further click, or the end of every
+ * further drag, adds a corner. The polygon is closed by a double click, by a
+ * corner next to the starting point, or when another tool is chosen. Only then
+ * it is filled and becomes part of the picture; a polygon with fewer than
+ * three corners is discarded. The wider the line, the further away from the
+ * starting point a corner still closes the polygon, so a first side that is
+ * too short for the line width draws nothing.
+ *
+ * While the polygon is open, the status bar shows the size of the box around
+ * its corners, extended by the line width on every side.
+ */
+export class PolygonTool implements Tool {
+  private corners: Point[] = [];
+  private color?: ToolColor;
+  private lastPress?: { position: Point; time: number };
+  /**
+   * Whether the pointer is down to set the next corner.
+   */
+  private isSettingCorner = false;
+
+  /**
+   * @param now Returns the current time in milliseconds.
+   */
+  constructor(private readonly now: () => number = () => Date.now()) {}
+
+  onPointerDown(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+  ): void {
+    const press = { position: { x, y }, time: this.now() };
+    const isDoubleClick =
+      this.lastPress !== undefined &&
+      press.time - this.lastPress.time <= DOUBLE_CLICK_TIME &&
+      isNextTo(press.position, this.lastPress.position, DOUBLE_CLICK_DISTANCE);
+    this.lastPress = press;
+
+    if (this.corners.length > 0 && isDoubleClick) {
+      // The first click of the double click has already set the last corner.
+      this.close(drawingContext);
+      return;
+    }
+
+    if (this.corners.length === 0) {
+      // The polygon keeps the colors of the button it was started with.
+      this.corners = [{ x, y }];
+      this.color = color;
+    }
+    this.isSettingCorner = true;
+    this.drawPreview(drawingContext, { x, y });
+  }
+
+  onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
+    if (this.isSettingCorner) {
+      this.drawPreview(drawingContext, { x, y });
+    }
+  }
+
+  onPointerUp(x: number, y: number, drawingContext: DrawingContext): void {
+    if (!this.isSettingCorner) {
+      return;
+    }
+
+    this.isSettingCorner = false;
+    this.corners.push({ x, y });
+    const closingDistance = CLOSING_DISTANCE * drawingContext.lineWidth;
+    if (isNextTo({ x, y }, this.corners[0], closingDistance)) {
+      this.close(drawingContext);
+    } else {
+      this.drawPreview(drawingContext);
+    }
+  }
+
+  /**
+   * Closes a polygon that is still open when another tool is chosen.
+   */
+  onDeselect(drawingContext: DrawingContext): boolean {
+    return this.close(drawingContext);
+  }
+
+  /**
+   * Shows the sides drawn so far and, while the next corner is being set, the
+   * side that leads to the pointer. Reports the size of the polygon to the
+   * status bar.
+   */
+  private drawPreview(
+    { previewContext, canvas, element, lineWidth }: DrawingContext,
+    pointer?: Point,
+  ): void {
+    if (!previewContext || !canvas || !this.color) {
+      return;
+    }
+
+    const corners = pointer ? [...this.corners, pointer] : this.corners;
+    const columns = corners.map(({ x }) => x);
+    const rows = corners.map(({ y }) => y);
+    dispatchAreaSizeEvent(
+      Math.max(...columns) - Math.min(...columns) + 2 * lineWidth,
+      Math.max(...rows) - Math.min(...rows) + 2 * lineWidth,
+      element,
+    );
+
+    clearContext(previewContext);
+    previewContext.fillStyle = this.color.stroke.value;
+    for (let index = 1; index < corners.length; index++) {
+      fillBlocks(
+        previewContext,
+        getPolygonSide(corners[index - 1], corners[index], lineWidth),
+      );
+    }
+  }
+
+  /**
+   * Ends the polygon and draws it into the picture. Returns whether the
+   * picture has changed.
+   */
+  private close({
+    context,
+    previewContext,
+    canvas,
+    element,
+    fillStyle,
+    lineWidth,
+  }: DrawingContext): boolean {
+    const { corners, color } = this;
+    this.corners = [];
+    this.color = undefined;
+    this.lastPress = undefined;
+    this.isSettingCorner = false;
+    clearContext(previewContext);
+    if (corners.length > 0) {
+      dispatchAreaEndEvent(element);
+    }
+
+    if (!context || !canvas || !color || corners.length < 3) {
+      return false;
+    }
+
+    if (!fillStyle.stroke) {
+      context.fillStyle = color.fill.value;
+      fillBlocks(context, getSolidPolygon(corners));
+      return true;
+    }
+
+    if (fillStyle.fill) {
+      context.fillStyle = color.fill.value;
+      fillBlocks(context, getPolygonInterior(corners));
+    }
+    context.fillStyle = color.stroke.value;
+    fillBlocks(context, getPolygonOutline(corners, lineWidth));
+    return true;
+  }
+}
+
+/**
+ * Returns whether the two positions are at most the given number of pixels
+ * apart, both horizontally and vertically.
+ */
+function isNextTo(a: Point, b: Point, distance: number): boolean {
+  return Math.abs(a.x - b.x) <= distance && Math.abs(a.y - b.y) <= distance;
+}
+
+function fillBlocks(
+  context: CanvasRenderingContext2D,
+  blocks: PixelBlock[],
+): void {
+  for (const { x, y, width, height } of blocks) {
+    context.fillRect(x, y, width, height);
+  }
+}

@@ -25,33 +25,43 @@ interface Pen {
 }
 
 /**
+ * The shape of the pen. The Line tool of Windows 95 Paint draws with a round
+ * pen, which has eight corners; the Polygon tool draws with a square pen.
+ */
+export type PenShape = 'round' | 'square';
+
+/**
  * Returns the pixels of a line that is several pixels wide as Windows 95 Paint
  * draws it between the two given points.
  *
  * Windows 95 draws such a line from its upper end to its lower end, so the
- * line consists of the same pixels whichever way it is dragged. Both ends get
- * the dot that a click with the pen leaves. In between, a pen with eight
- * corners moves along a staircase: wherever the line advances in both
- * directions at once, the pen first moves down and then sideways.
+ * line consists of the same pixels whichever way it is dragged. The pen moves
+ * along a staircase: wherever the line advances in both directions at once,
+ * the pen first moves down and then sideways. With the round pen, both ends
+ * also get the dot that a click with the pen leaves.
  *
  * The result is checked against lines measured in Windows 95 for the line
- * widths 2 to 10 and 12. It reproduces them pixel by pixel, with one known
- * exception: long lines that are almost vertical or almost diagonal can
- * differ from the original by single pixels. Wider pens have more corners in
- * Windows 95, which this function does not reproduce.
+ * widths 2 to 10 and 12, and against polygons with the line widths 2 to 5. It
+ * reproduces them pixel by pixel, with one known exception: long lines that
+ * are almost vertical or almost diagonal can differ from the original by
+ * single pixels. Wider round pens have more corners in Windows 95, which this
+ * function does not reproduce.
  */
 export function getWideLine(
   from: Point,
   to: Point,
   lineWidth: number,
+  penShape: PenShape = 'round',
 ): PixelBlock[] {
   const isDownwards = from.y < to.y || (from.y === to.y && from.x <= to.x);
   const [top, bottom] = isDownwards ? [from, to] : [to, from];
-  const dot = getDot(lineWidth);
+  const pen = getPen(lineWidth, penShape);
+  // The square pen covers its dot on its way.
+  const dot = penShape === 'round' ? getDot(lineWidth) : [];
 
   return [
     ...moveBlocks(dot, top),
-    ...moveBlocks(getBody(bottom.x - top.x, bottom.y - top.y, lineWidth), top),
+    ...moveBlocks(getBody(bottom.x - top.x, bottom.y - top.y, pen), top),
     ...moveBlocks(dot, bottom),
   ];
 }
@@ -89,13 +99,14 @@ function getDot(lineWidth: number): PixelBlock[] {
  * the lower end, which is the given distance away. The pixels are relative to
  * the upper end.
  */
-function getBody(dx: number, dy: number, lineWidth: number): PixelBlock[] {
+function getBody(dx: number, dy: number, pen: Pen): PixelBlock[] {
   if (dx === 0 && dy === 0) {
-    return [];
+    // The pen does not move, but it paints where it is.
+    return getFlatBody(0, 0, pen);
   }
   return Math.abs(dx) > dy
-    ? getFlatBody(dx, dy, lineWidth)
-    : getSteepBody(dx, dy, lineWidth);
+    ? getFlatBody(dx, dy, pen)
+    : getSteepBody(dx, dy, pen);
 }
 
 /**
@@ -103,10 +114,9 @@ function getBody(dx: number, dy: number, lineWidth: number): PixelBlock[] {
  * The pen moves down before it moves on to the next column, and it moves down
  * for the first time as soon as it leaves the first column.
  */
-function getFlatBody(dx: number, dy: number, lineWidth: number): PixelBlock[] {
-  const direction = Math.sign(dx);
+function getFlatBody(dx: number, dy: number, pen: Pen): PixelBlock[] {
+  const direction = dx < 0 ? -1 : 1;
   const length = Math.abs(dx);
-  const pen = getPen(lineWidth);
   // The columns are counted in the direction of the line, the pen is not.
   const [firstOfEdge, lastOfEdge] =
     direction < 0
@@ -114,7 +124,9 @@ function getFlatBody(dx: number, dy: number, lineWidth: number): PixelBlock[] {
       : [pen.firstOfEdge, pen.lastOfEdge];
   const getRow = (column: number): number => {
     const step = Math.max(0, Math.min(length, column));
-    const row = Math.floor((2 * dy * step + length) / (2 * length));
+    const row = length
+      ? Math.floor((2 * dy * step + length) / (2 * length))
+      : 0;
     return dy > 0 && step > 0 ? Math.max(row, 1) : row;
   };
 
@@ -137,8 +149,7 @@ function getFlatBody(dx: number, dy: number, lineWidth: number): PixelBlock[] {
  * per row. The pen moves down to the next row before it moves sideways. Where
  * the line passes exactly between two columns, the pen is in the right one.
  */
-function getSteepBody(dx: number, dy: number, lineWidth: number): PixelBlock[] {
-  const pen = getPen(lineWidth);
+function getSteepBody(dx: number, dy: number, pen: Pen): PixelBlock[] {
   const getColumn = (row: number): number => {
     const step = Math.max(0, Math.min(dy, row));
     return Math.floor((2 * dx * step + dy) / (2 * dy));
@@ -158,15 +169,16 @@ function getSteepBody(dx: number, dy: number, lineWidth: number): PixelBlock[] {
 }
 
 /**
- * Returns the measures of the pen of the given width. The pen is an octagon:
- * a square whose corners are cut off by a third of its width. A pen with an
- * even width has no center pixel: it extends one pixel further to the top and
- * to the left.
+ * Returns the measures of the pen of the given width. The round pen is an
+ * octagon: a square whose corners are cut off by a third of its width. A pen
+ * with an even width has no center pixel: it extends one pixel further to the
+ * top and to the left.
  */
-function getPen(lineWidth: number): Pen {
+function getPen(lineWidth: number, penShape: PenShape): Pen {
   const before = lineWidth >> 1;
   const after = lineWidth - 1 - before;
-  const edge = lineWidth - 2 * Math.floor((lineWidth + 1) / 3);
+  const cut = penShape === 'round' ? Math.floor((lineWidth + 1) / 3) : 0;
+  const edge = lineWidth - 2 * cut;
   const firstOfEdge = -Math.floor(edge / 2);
 
   return { before, after, firstOfEdge, lastOfEdge: firstOfEdge + edge - 1 };

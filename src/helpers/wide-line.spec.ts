@@ -137,6 +137,24 @@ describe('getWideLine', () => {
     },
   );
 
+  test('moves a square pen along the same staircase', () => {
+    const blocks = getWideLine({ x: 0, y: 0 }, { x: 6, y: 2 }, 3, 'square');
+
+    expect(draw(blocks, [-1, -1, 9, 5])).toEqual([
+      '###......',
+      '#######..',
+      '#########',
+      '#########',
+      '....#####',
+    ]);
+  });
+
+  test('returns the square pen itself for a line without length', () => {
+    const blocks = getWideLine({ x: 4, y: 4 }, { x: 4, y: 4 }, 2, 'square');
+
+    expect(draw(blocks, [3, 3, 2, 2])).toEqual(['##', '##']);
+  });
+
   test('moves the line with its start', () => {
     expect(drawLine([10, 5], [14, 5], 3, [9, 4, 7, 3])).toEqual(
       drawLine([0, 0], [4, 0], 3, [-1, -1, 7, 3]),

@@ -1,6 +1,7 @@
 import type { ToolDefinition } from '../models/tool-definition';
 import { Airbrush } from './airbrush';
 import { PickTool } from './pick';
+import { PolygonTool } from './polygon';
 import { PencilTool } from './pencil';
 import { FillTool } from './fill';
 import { BrushTool } from './brush';
@@ -108,6 +109,7 @@ export const POLYGON: ToolDefinition = {
   tooltip: 'Polygon',
   helpText: 'Draws a polygon with the selected fill style.',
   imagePosition: '-208px 0',
+  instance: new PolygonTool(),
 };
 
 export const ELLIPSE: ToolDefinition = {

@@ -101,8 +101,22 @@ export class Canvas extends LitElement {
     `;
   }
 
+  willUpdate(): void {
+    const tool = this.drawingContext.tool.instance;
+    if (tool === this.tool) {
+      return;
+    }
+
+    // A tool that is still drawing, like the Polygon tool, finishes its work
+    // when another tool is chosen.
+    const hasDrawn = this.tool?.onDeselect?.(this.drawingContext);
+    this.tool = tool;
+    if (hasDrawn) {
+      this.drawingContext.history?.commit();
+    }
+  }
+
   render(): TemplateResult {
-    this.tool = this.drawingContext.tool.instance;
     const { magnifierSize } = this.drawingContext;
     const canvasStyle = inlineStyle({ transform: `scale(${magnifierSize})` });
     const gridStyle = inlineStyle({

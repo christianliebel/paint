@@ -39,4 +39,9 @@ export interface Tool {
     drawingContext?: DrawingContext,
     color?: ToolColor,
   ): void;
+  /**
+   * Called when another tool is chosen. A tool that is still drawing finishes
+   * its work here. Returns whether it has changed the picture.
+   */
+  onDeselect?(drawingContext: DrawingContext): boolean;
 }
