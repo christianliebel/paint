@@ -33,12 +33,16 @@ export interface Tool {
     drawingContext?: DrawingContext,
     color?: ToolColor,
   ): void;
+  /**
+   * Returns false if the release has left the picture as it was, so that it
+   * is not recorded as a step that can be undone.
+   */
   onPointerUp?(
     x?: number,
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
-  ): void;
+  ): boolean | void;
   /**
    * Finishes what the tool is still drawing. Called when another tool is
    * chosen or before the picture is replaced. Returns whether the tool has

@@ -199,6 +199,31 @@ describe('PolygonTool', () => {
     expect(stage.tool.onCancel?.(stage.drawingContext)).toBe(false);
   });
 
+  // The canvas records a step that can be undone unless the tool says that a
+  // release has not changed the picture.
+  test('reports that only the click that closes the polygon changes the picture', () => {
+    expect(stage.drag(triangle[0], triangle[1])).toBe(false);
+    clock.time += 1000;
+    expect(stage.drag(triangle[2], triangle[2])).toBe(false);
+    clock.time += 100;
+    expect(stage.drag(triangle[2], triangle[2])).toBe(true);
+  });
+
+  test('reports a change when a corner next to the start closes the polygon', () => {
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+    clock.time += 1000;
+
+    expect(stage.drag(triangle[0], triangle[0])).toBe(true);
+  });
+
+  test('reports no change for a polygon that is discarded', () => {
+    clock.time += 1000;
+
+    expect(stage.drag([10, 5], [11, 6])).toBe(false);
+    expect(stage.context.pixels.size).toBe(0);
+  });
+
   test('has nothing to close when no polygon is being drawn', () => {
     expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(false);
 

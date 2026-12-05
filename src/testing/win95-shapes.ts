@@ -95,18 +95,22 @@ export class ToolStage {
     this.tool.onPointerMove?.(...position, this.drawingContext, color);
   }
 
-  release(position: [number, number]): void {
-    this.tool.onPointerUp?.(...position, this.drawingContext, color);
+  /**
+   * Returns what the tool says about the release: false if it has left the
+   * picture as it was.
+   */
+  release(position: [number, number]): boolean | void {
+    return this.tool.onPointerUp?.(...position, this.drawingContext, color);
   }
 
   /**
    * Presses the pointer at the first position, moves it to the second one and
-   * releases it there.
+   * releases it there. Returns what the tool says about the release.
    */
-  drag(from: [number, number], to: [number, number]): void {
+  drag(from: [number, number], to: [number, number]): boolean | void {
     this.press(from);
     this.moveTo(to);
-    this.release(to);
+    return this.release(to);
   }
 }
 
