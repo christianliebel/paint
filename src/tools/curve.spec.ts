@@ -142,6 +142,20 @@ describe('CurveTool', () => {
 
   // Measured in Windows 95: in a picture without a step to undo, Undo is not
   // available for an unfinished curve, which stays as it is.
+  // The canvas passes on only some of the moves of a drag, so the last one
+  // before the release may be missing.
+  test('reports the size of a drag whose last move did not arrive', () => {
+    stage.press([100, 100]);
+    stage.release([130, 120]);
+
+    expect(stage.statusBar.area).toEqual({ width: 31, height: 21 });
+
+    stage.press([150, 160]);
+    stage.release([110, 150]);
+
+    expect(stage.statusBar.area).toEqual({ width: 11, height: 51 });
+  });
+
   test('does not report an unfinished curve as a shape that is being drawn', () => {
     drawCurve(stage, [...line, bends[0]]);
 
