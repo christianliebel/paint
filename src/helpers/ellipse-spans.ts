@@ -20,21 +20,26 @@ const SOLID_LINE_WIDTH = 2;
  * The result reproduces the original pixel by pixel; it is checked against
  * shapes measured in Windows 95. Nothing is drawn into a box that is less than
  * two pixels wide or high.
+ *
+ * The corner size limits the width and the height of the ellipse itself. In a
+ * larger box, the ellipse is stretched in the middle, which is how Windows 95
+ * Paint draws a rounded rectangle.
  */
 export function getEllipseOutline(
   width: number,
   height: number,
   lineWidth: number,
+  cornerSize = Infinity,
 ): Span[][] {
   if (lineWidth > 1) {
-    return getWideEllipse(width, height, lineWidth).map(
+    return getWideEllipse(width, height, lineWidth, cornerSize).map(
       ({ outline }) => outline,
     );
   }
 
   // A thin outline consists of all pixels of the ellipse that have a neighbor
   // above, below, left or right that is not part of it.
-  const rows = getThinEllipseRows(width, height);
+  const rows = getThinEllipseRows(width, height, cornerSize);
   return rows.map((row, y) => {
     const interior = getThinInterior(rows, y);
     return interior
@@ -54,14 +59,15 @@ export function getEllipseInterior(
   width: number,
   height: number,
   lineWidth: number,
+  cornerSize = Infinity,
 ): Span[][] {
   if (lineWidth > 1) {
-    return getWideEllipse(width, height, lineWidth).map(
+    return getWideEllipse(width, height, lineWidth, cornerSize).map(
       ({ interior }) => interior,
     );
   }
 
-  const rows = getThinEllipseRows(width, height);
+  const rows = getThinEllipseRows(width, height, cornerSize);
   return rows.map((_, y) => {
     const interior = getThinInterior(rows, y);
     return interior ? [interior] : [];
@@ -72,8 +78,12 @@ export function getEllipseInterior(
  * Returns the ellipse that Windows 95 Paint draws without an outline. It
  * consists of an outline that is two pixels wide and its interior.
  */
-export function getSolidEllipse(width: number, height: number): Span[][] {
-  return getWideEllipse(width, height, SOLID_LINE_WIDTH).map(
+export function getSolidEllipse(
+  width: number,
+  height: number,
+  cornerSize = Infinity,
+): Span[][] {
+  return getWideEllipse(width, height, SOLID_LINE_WIDTH, cornerSize).map(
     ({ outline, interior }) => {
       const spans = [...outline, ...interior];
       return spans.length
@@ -93,18 +103,24 @@ export function getSolidEllipse(width: number, height: number): Span[][] {
  * than one pixel, row by row.
  *
  * A wide outline grows inwards. It lies between two ellipses, the inner one
- * (the hole) being smaller by the line width on each side. Windows 95 paints
- * each row from the left end of the outer ellipse to the left end of the hole
- * and between the right ends of the two. The latter also applies to the few
- * rows in which the hole reaches further right than the outer ellipse.
+ * (the hole) being smaller by the line width on each side, as is its corner
+ * size. Windows 95 paints each row from the left end of the outer ellipse to
+ * the left end of the hole and between the right ends of the two. The latter
+ * also applies to the few rows in which the hole reaches further right than
+ * the outer ellipse.
  */
 function getWideEllipse(
   width: number,
   height: number,
   lineWidth: number,
+  cornerSize: number,
 ): { outline: Span[]; interior: Span[] }[] {
-  const hole = getEdgeRows(width - 2 * lineWidth, height - 2 * lineWidth);
-  return getEdgeRows(width, height).map((outer, y) => {
+  const hole = getHoleRows(
+    width - 2 * lineWidth,
+    height - 2 * lineWidth,
+    cornerSize - 2 * lineWidth,
+  );
+  return getEdgeRows(width, height, cornerSize).map((outer, y) => {
     const inner = hole[y - lineWidth];
     if (!outer) {
       return { outline: [], interior: [] };
@@ -134,6 +150,25 @@ function isNotEmpty({ left, right }: Span): boolean {
 }
 
 /**
+ * Returns the hole of a wide outline. An outline that is at least as wide as
+ * half the corner size leaves no ellipse for the corners of its hole. The hole
+ * is a plain rectangle then.
+ */
+function getHoleRows(
+  width: number,
+  height: number,
+  cornerSize: number,
+): (Span | undefined)[] {
+  if (cornerSize > 0) {
+    return getEdgeRows(width, height, cornerSize);
+  }
+
+  return width > 0 && height > 0
+    ? new Array<Span>(height).fill({ left: 0, right: width - 1 })
+    : [];
+}
+
+/**
  * Returns the ellipse that forms the outer and the inner edge of a wide
  * outline: at most one run of pixels per row.
  *
@@ -141,19 +176,26 @@ function isNotEmpty({ left, right }: Span): boolean {
  * omits single pixels at the top and bottom, and the right ends of some rows
  * in the lower half.
  */
-function getEdgeRows(width: number, height: number): (Span | undefined)[] {
+function getEdgeRows(
+  width: number,
+  height: number,
+  cornerSize: number,
+): (Span | undefined)[] {
   if (width < 2 || height < 2) {
     return [];
   }
 
-  const a = Math.floor((width - 1) / 2);
-  const b = Math.floor((height - 1) / 2);
+  // Only the ellipse counts for the deviations, not the box it is stretched to.
+  const ellipseWidth = Math.min(width, cornerSize);
+  const ellipseHeight = Math.min(height, cornerSize);
+  const a = Math.floor((ellipseWidth - 1) / 2);
+  const b = Math.floor((ellipseHeight - 1) / 2);
   const halfWidths = getHalfWidths(a, b);
-  const isHeightOdd = height % 2 === 1;
+  const isHeightOdd = ellipseHeight % 2 === 1;
   // The tips are the rows that are farthest from the middle row. They consist
   // of a single pixel, or of two if the middle column is doubled.
   const hasTips = a > 0 && halfWidths[b] === 0;
-  const hasPointedTips = hasTips && width % 2 === 1;
+  const hasPointedTips = hasTips && ellipseWidth % 2 === 1;
 
   // In the lower half, the right ends of the rows do not mirror the left ones.
   let rightHalfWidths = halfWidths;
@@ -180,6 +222,11 @@ function getEdgeRows(width: number, height: number): (Span | undefined)[] {
  * by distance from the middle row. The rows of the upper half mirror those of
  * the lower half, except that the right ends in the lower half have half-widths
  * of their own.
+ *
+ * The half-widths describe an ellipse with the semi-axes a and b. If the box
+ * is larger than that ellipse, the ellipse is stretched in the middle: its
+ * left and right half move apart, and so do its upper and lower half, with
+ * the middle row repeated in between.
  */
 function mirrorRows(
   width: number,
@@ -187,8 +234,8 @@ function mirrorRows(
   halfWidths: number[],
   lowerRightHalfWidths: number[],
 ): (Span | undefined)[] {
-  const a = Math.floor((width - 1) / 2);
-  const b = Math.floor((height - 1) / 2);
+  const a = halfWidths[0];
+  const b = halfWidths.length - 1;
   const rows: (Span | undefined)[] = [];
   for (let y = 0; y < height; y++) {
     const isLowerHalf = y > b;
@@ -243,15 +290,21 @@ function getClippedHalfWidths(halfWidths: number[]): number[] {
  * Returns the ellipse that is enclosed by, and includes, the thin outline: one
  * run of pixels per row.
  */
-function getThinEllipseRows(width: number, height: number): Span[] {
+function getThinEllipseRows(
+  width: number,
+  height: number,
+  cornerSize: number,
+): Span[] {
   if (width < 2 || height < 2) {
     return [];
   }
 
   // An ellipse of even size is the next smaller odd one whose middle column or
   // row is doubled, so only odd sizes with whole semi-axes need to be computed.
-  const a = Math.floor((width - 1) / 2);
-  const b = Math.floor((height - 1) / 2);
+  // An ellipse that is stretched to a larger box works the same way: its
+  // middle column or row is repeated.
+  const a = Math.floor((Math.min(width, cornerSize) - 1) / 2);
+  const b = Math.floor((Math.min(height, cornerSize) - 1) / 2);
   const halfWidths = getHalfWidths(a, b);
 
   const rows: Span[] = [];

@@ -5,6 +5,7 @@ import { PencilTool } from './pencil';
 import { FillTool } from './fill';
 import { BrushTool } from './brush';
 import { RectangleTool } from './rectangle';
+import { RoundedRectangleTool } from './rounded-rectangle';
 import { LineTool } from './line';
 import { SelectTool } from './select';
 import { EraserTool } from './eraser';
@@ -120,6 +121,7 @@ export const ROUNDED_RECTANGLE: ToolDefinition = {
   tooltip: 'Rounded Rectangle',
   helpText: 'Draws a rounded rectangle with the selected fill style.',
   imagePosition: '-240px 0',
+  instance: new RoundedRectangleTool(),
 };
 
 export const tools: ToolDefinition[] = [
