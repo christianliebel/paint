@@ -1,0 +1,90 @@
+import { clearContext } from '../helpers/clear-context';
+import {
+  dispatchAreaEndEvent,
+  dispatchAreaEvent,
+} from '../helpers/dispatch-area-event';
+import type { DrawingContext } from '../models/drawing-context';
+import type { Point } from '../models/point';
+import type { Tool, ToolColor } from '../models/tool';
+
+/**
+ * The box of a drag: its top-left pixel and its size.
+ */
+export interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * A tool that draws a shape into the box of a drag. During the drag, it shows
+ * a preview of the shape and reports the start and the size of the drag to
+ * the status bar.
+ */
+export abstract class ShapeTool implements Tool {
+  private startPosition: Point = { x: 0, y: 0 };
+
+  onPointerDown(x: number, y: number, { element }: DrawingContext): void {
+    this.startPosition = { x, y };
+    dispatchAreaEvent(this.startPosition, { x, y }, element, true);
+  }
+
+  onPointerMove(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+  ): void {
+    const { canvas, element, previewContext } = drawingContext;
+    if (canvas && previewContext) {
+      this.draw(x, y, drawingContext, color, previewContext);
+    }
+    dispatchAreaEvent(this.startPosition, { x, y }, element, true);
+  }
+
+  onPointerUp(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+  ): void {
+    const { canvas, context, element } = drawingContext;
+    if (canvas && context) {
+      this.draw(x, y, drawingContext, color, context);
+    }
+    dispatchAreaEndEvent(element);
+  }
+
+  /**
+   * Draws the shape into the given box, in the colors and with the settings
+   * of the drawing context.
+   */
+  protected abstract drawShape(
+    box: Box,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+    targetContext: CanvasRenderingContext2D,
+  ): void;
+
+  private draw(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+    targetContext: CanvasRenderingContext2D,
+  ): void {
+    clearContext(drawingContext.previewContext);
+
+    // The shape fills the box between the start and the current position. As
+    // in Windows 95, the column and the row of the larger coordinate are not
+    // part of that box, whichever way the pointer was dragged.
+    const box = {
+      left: Math.min(this.startPosition.x, x),
+      top: Math.min(this.startPosition.y, y),
+      width: Math.abs(x - this.startPosition.x),
+      height: Math.abs(y - this.startPosition.y),
+    };
+    this.drawShape(box, drawingContext, color, targetContext);
+  }
+}

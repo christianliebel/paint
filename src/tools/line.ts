@@ -1,4 +1,8 @@
 import { clearContext } from '../helpers/clear-context';
+import {
+  dispatchAreaEndEvent,
+  dispatchAreaEvent,
+} from '../helpers/dispatch-area-event';
 import { drawCircle } from '../helpers/draw-circle';
 import { getLinePoints } from '../helpers/line-points';
 import type { DrawingContext } from '../models/drawing-context';
@@ -11,33 +15,36 @@ export class LineTool implements Tool {
   onPointerDown(
     x: number,
     y: number,
-    { previewContext, context }: DrawingContext,
+    { previewContext, context, element }: DrawingContext,
     color: ToolColor,
   ): void {
     if (previewContext && context) {
       this.startPosition = { x, y };
       previewContext.fillStyle = context.fillStyle = color.stroke.value;
+      dispatchAreaEvent(this.startPosition, { x, y }, element, true);
     }
   }
 
   onPointerMove(
     x: number,
     y: number,
-    { previewContext, canvas, lineWidth }: DrawingContext,
+    { previewContext, canvas, element, lineWidth }: DrawingContext,
   ): void {
     if (canvas && previewContext) {
       this.drawLine(x, y, previewContext, previewContext, lineWidth);
+      dispatchAreaEvent(this.startPosition, { x, y }, element, true);
     }
   }
 
   onPointerUp(
     x: number,
     y: number,
-    { previewContext, context, canvas, lineWidth }: DrawingContext,
+    { previewContext, context, canvas, element, lineWidth }: DrawingContext,
   ): void {
     if (previewContext && context && canvas) {
       this.drawLine(x, y, context, previewContext, lineWidth);
     }
+    dispatchAreaEndEvent(element);
   }
 
   drawLine(

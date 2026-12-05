@@ -66,12 +66,23 @@ export class FakeContext {
 export class ToolStage {
   readonly context = new FakeContext();
   readonly previewContext = new FakeContext();
+  /**
+   * What the tool last reported to the status bar: the details of its latest
+   * "coordinate" and "area" events. An event without details clears the entry.
+   */
+  readonly statusBar: Record<string, unknown> = {};
   readonly drawingContext = {
     canvas: this.context.canvas,
     context: this.context,
     previewContext: this.previewContext,
     fillStyle: fillStyles.outline,
     lineWidth: 1,
+    element: {
+      dispatchEvent: ({ type, detail }: CustomEvent) => {
+        this.statusBar[type] = detail;
+        return true;
+      },
+    },
   } as unknown as DrawingContext;
 
   constructor(readonly tool: Tool) {}
@@ -323,7 +334,38 @@ export const shapeToolBehaviors: [string, ShapeToolCheck][] = [
       expect(stage.previewContext.pixels.size).toBe(0);
     },
   ],
+  ['reports the start and the size of the drag', expectToReportDrag],
 ];
+
+/**
+ * Expects the tool to report a drag to the status bar like the shape tools of
+ * Windows 95 Paint: the start of the drag and a size that counts both ends and
+ * is negative to the left and upwards.
+ */
+export function expectToReportDrag(tool: Tool): void {
+  const stage = new ToolStage(tool);
+
+  stage.press([10, 5]);
+  expect(stage.statusBar).toEqual({
+    coordinate: { x: 10, y: 5 },
+    area: { width: 1, height: 1 },
+  });
+
+  stage.moveTo([16, 9]);
+  expect(stage.statusBar).toEqual({
+    coordinate: { x: 10, y: 5 },
+    area: { width: 7, height: 5 },
+  });
+
+  stage.moveTo([4, 2]);
+  expect(stage.statusBar).toEqual({
+    coordinate: { x: 10, y: 5 },
+    area: { width: -7, height: -4 },
+  });
+
+  stage.release([4, 2]);
+  expect(stage.statusBar.area).toBeFalsy();
+}
 
 function countPixels(rows: string[]): number {
   return rows.join('').replace(/\./g, '').length;
