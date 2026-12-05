@@ -1,5 +1,5 @@
 import type { PixelBlock } from './wide-line';
-import { getWideLine } from './wide-line';
+import { getWideLine, getWideOutline } from './wide-line';
 
 /**
  * Draws the part of the blocks that lies in the given area as rows of "#" and
@@ -157,7 +157,13 @@ describe('getWideLine', () => {
   );
 
   test('picks the corners of the square pen exactly', () => {
-    const blocks = getWideLine({ x: 0, y: 0 }, { x: 1, y: 31 }, 5, 'square');
+    const blocks = getWideOutline(
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 31 },
+      ],
+      5,
+    );
 
     expect(draw(blocks, [-2, 13, 6, 5])).toEqual([
       '#####.',
@@ -169,7 +175,13 @@ describe('getWideLine', () => {
   });
 
   test('moves a square pen along the same staircase', () => {
-    const blocks = getWideLine({ x: 0, y: 0 }, { x: 6, y: 2 }, 3, 'square');
+    const blocks = getWideOutline(
+      [
+        { x: 0, y: 0 },
+        { x: 6, y: 2 },
+      ],
+      3,
+    );
 
     expect(draw(blocks, [-1, -1, 9, 5])).toEqual([
       '###......',
@@ -181,9 +193,237 @@ describe('getWideLine', () => {
   });
 
   test('returns the square pen itself for a line without length', () => {
-    const blocks = getWideLine({ x: 4, y: 4 }, { x: 4, y: 4 }, 2, 'square');
+    const blocks = getWideOutline(
+      [
+        { x: 4, y: 4 },
+        { x: 4, y: 4 },
+      ],
+      2,
+    );
 
     expect(draw(blocks, [3, 3, 2, 2])).toEqual(['##', '##']);
+  });
+
+  // These dots are what Windows 95 Paint draws for three clicks of the Curve
+  // tool on one pixel.
+  test.each<[number, number[], string[]]>([
+    [
+      6,
+      [-3, -3, 6, 6],
+      ['..##..', '.####.', '######', '######', '######', '.####.'],
+    ],
+    [
+      7,
+      [-4, -4, 7, 7],
+      [
+        '...##..',
+        '..####.',
+        '.######',
+        '#######',
+        '#######',
+        '#######',
+        '.######',
+      ],
+    ],
+    [
+      8,
+      [-4, -4, 8, 8],
+      [
+        '...##...',
+        '..####..',
+        '.######.',
+        '########',
+        '########',
+        '########',
+        '.######.',
+        '..####..',
+      ],
+    ],
+    [
+      10,
+      [-5, -5, 10, 10],
+      [
+        '....##....',
+        '..######..',
+        '.########.',
+        '.#########',
+        '##########',
+        '##########',
+        '##########',
+        '.#########',
+        '.########.',
+        '..######..',
+      ],
+    ],
+  ])(
+    'returns the dot of the pen for outlines of %i pixels',
+    (lineWidth, area, dot) => {
+      const blocks = getWideOutline(
+        [
+          { x: 0, y: 0 },
+          { x: 0, y: 0 },
+        ],
+        lineWidth,
+      );
+
+      expect(draw(blocks, area)).toEqual(dot);
+      expect(draw(blocks, [-9, -9, 18, 18]).join('').split('#')).toHaveLength(
+        dot.join('').split('#').length,
+      );
+    },
+  );
+
+  // These drawings are what Windows 95 Paint draws for straight pieces of
+  // curves with the same ends.
+  test.each<[number, number[], number[], string[]]>([
+    [
+      6,
+      [9, 3],
+      [-3, -3, 15, 9],
+      [
+        '..##...........',
+        '.#######.......',
+        '###########....',
+        '#############..',
+        '##############.',
+        '.##############',
+        '..#############',
+        '......#########',
+        '.........#####.',
+      ],
+    ],
+    [
+      7,
+      [3, 6],
+      [-4, -4, 10, 13],
+      [
+        '...##.....',
+        '..####....',
+        '.######...',
+        '#######...',
+        '########..',
+        '########..',
+        '.########.',
+        '.########.',
+        '..########',
+        '..########',
+        '...#######',
+        '...#######',
+        '....######',
+      ],
+    ],
+    [
+      8,
+      [9, -3],
+      [-4, -7, 17, 11],
+      [
+        '............##...',
+        '........#######..',
+        '.....###########.',
+        '...##############',
+        '..###############',
+        '.################',
+        '################.',
+        '###############..',
+        '##############...',
+        '.#########.......',
+        '..#####..........',
+      ],
+    ],
+    [
+      10,
+      [6, 3],
+      [-5, -5, 16, 13],
+      [
+        '....##..........',
+        '..######........',
+        '.#########......',
+        '.###########....',
+        '##############..',
+        '###############.',
+        '################',
+        '.###############',
+        '.###############',
+        '..##############',
+        '....############',
+        '......#########.',
+        '........######..',
+      ],
+    ],
+  ])(
+    'draws an outline of %i pixels to %j like Windows 95',
+    (lineWidth, [x, y], area, rows) => {
+      const blocks = getWideOutline(
+        [
+          { x: 0, y: 0 },
+          { x, y },
+        ],
+        lineWidth,
+      );
+
+      expect(draw(blocks, area)).toEqual(rows);
+    },
+  );
+
+  // Measured in Windows 95: up to a line that is half as high as wide, the
+  // sides of the line begin at the corners next to the top and the bottom of
+  // the pen. A steeper line takes the next corners, which makes it thinner.
+  // The numbers are the pixels Windows 95 paints in the columns 28 to 32.
+  test.each([
+    [27, 44],
+    [30, 45],
+    [33, 41],
+  ])(
+    'changes the corners of the many-cornered pen at the slope 1/2: 60 by %i',
+    (dy, pixels) => {
+      const blocks = getWideOutline(
+        [
+          { x: 0, y: 0 },
+          { x: 60, y: dy },
+        ],
+        8,
+      );
+
+      const painted = draw(blocks, [28, -10, 5, 60]).join('');
+
+      expect(painted.split('#')).toHaveLength(pixels + 1);
+    },
+  );
+
+  // Measured in Windows 95 with a pen of 9 pixels: the lower end of a line
+  // from (0, 14) to (32, 38) has a pixel that the same corner of a triangle
+  // lacks, because the other side of the triangle would not paint it.
+  test('paints only what both pieces leave where two pieces of an outline meet', () => {
+    const [top, corner, left] = [
+      { x: 20, y: 0 },
+      { x: 32, y: 38 },
+      { x: 0, y: 14 },
+    ];
+    const pixel = [35, 35, 1, 1];
+
+    expect(draw(getWideOutline([left, corner], 9), pixel)).toEqual(['#']);
+    expect(draw(getWideOutline([top, corner], 9), pixel)).toEqual(['.']);
+    expect(draw(getWideOutline([top, corner, left], 9, true), pixel)).toEqual([
+      '.',
+    ]);
+  });
+
+  test('closes an outline with a piece from its last point to its first', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 20, y: 0 },
+      { x: 20, y: 20 },
+    ];
+    const area = [-4, -4, 30, 30];
+    const count = (blocks: PixelBlock[]): number =>
+      draw(blocks, area).join('').split('#').length - 1;
+
+    expect(count(getWideOutline(points, 3, true))).toBeGreaterThan(
+      count(getWideOutline(points, 3)),
+    );
+    expect(draw(getWideOutline(points, 3, true), area)).toEqual(
+      draw(getWideOutline([...points, points[0]], 3), area),
+    );
   });
 
   test('moves the line with its start', () => {

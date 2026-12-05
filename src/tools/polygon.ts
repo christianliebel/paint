@@ -6,7 +6,7 @@ import {
 import {
   getPolygonInterior,
   getPolygonOutline,
-  getPolygonSide,
+  getPolygonSides,
   getSolidPolygon,
 } from '../helpers/polygon';
 import { updateContext } from '../helpers/update-context';
@@ -192,12 +192,7 @@ export class PolygonTool implements Tool {
 
     clearContext(previewContext);
     previewContext.fillStyle = this.color.stroke.value;
-    for (let index = 1; index < corners.length; index++) {
-      fillBlocks(
-        previewContext,
-        getPolygonSide(corners[index - 1], corners[index], lineWidth),
-      );
-    }
+    fillBlocks(previewContext, getPolygonSides(corners, lineWidth));
   }
 
   /**

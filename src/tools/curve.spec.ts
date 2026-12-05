@@ -10,6 +10,12 @@ import type { ToolColor } from '../models/tool';
 import { CurveTool } from './curve';
 
 const curves = readCurves(join(__dirname, '__fixtures__'), ['win95-curve.txt']);
+// Curves that differ from Windows 95 by single pixels: where two short pieces
+// of a curve of 9, 11 or 14 pixels meet, the rule for the pen is not fully
+// known.
+const openCurves = readCurves(join(__dirname, '__fixtures__'), [
+  'win95-curve-open.txt',
+]);
 
 /**
  * The colors of the secondary mouse button.
@@ -38,6 +44,13 @@ describe('CurveTool', () => {
 
   test.each(curves)(
     'draws like Windows 95: line width %i, points %s',
+    (...curve) => {
+      expectToDrawCurveLikeWindows95(new CurveTool(), curve);
+    },
+  );
+
+  test.failing.each(openCurves)(
+    'does not draw like Windows 95 yet: line width %i, points %s',
     (...curve) => {
       expectToDrawCurveLikeWindows95(new CurveTool(), curve);
     },

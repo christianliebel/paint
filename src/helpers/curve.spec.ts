@@ -1,7 +1,7 @@
 import type { Point } from '../models/point';
 import { getCurve } from './curve';
 import { getLinePoints } from './line-points';
-import { getWideLine, type PixelBlock } from './wide-line';
+import { getWideOutline, type PixelBlock } from './wide-line';
 
 const start: Point = { x: 3, y: 4 };
 const end: Point = { x: 40, y: 27 };
@@ -67,10 +67,10 @@ describe('getCurve', () => {
   });
 
   test.each([2, 3, 5, 8])(
-    'draws a line that is %i pixels wide with the square pen',
+    'draws a line that is %i pixels wide with the pen for outlines',
     (lineWidth) => {
       expect(getPixels(getCurve(start, end, [], lineWidth))).toEqual(
-        getPixels(getWideLine(start, end, lineWidth, 'square')),
+        getPixels(getWideOutline([start, end], lineWidth)),
       );
     },
   );

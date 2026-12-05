@@ -1,6 +1,6 @@
 import type { Point } from '../models/point';
 import { getLinePoints } from './line-points';
-import { getWideLine, type PixelBlock } from './wide-line';
+import { getWideOutline, type PixelBlock } from './wide-line';
 
 /**
  * A cubic Bézier curve: its start, its two control points and its end.
@@ -26,11 +26,10 @@ const FLATNESS = 1 / 3;
  * Windows 95 halves the curve until every piece is nearly straight and draws
  * each piece as a line between its rounded ends. A piece that is one pixel
  * wide is the line of the Line tool without its last pixel, so the curve does
- * not reach the pixel of its end. Wider pieces are drawn with a square pen,
- * like the sides of a polygon, and do cover both of their ends. The result is
- * checked against curves measured in Windows 95 with the line widths 1 to 5,
- * the ones the tool box offers. For wider lines, Windows 95 uses a round pen,
- * which is not reproduced here yet.
+ * not reach the pixel of its end. Wider pieces are drawn with the pen for
+ * outlines, like the sides of a polygon, and do cover both of their ends. The
+ * result is checked against curves measured in Windows 95 with the line
+ * widths 1 to 5, which the tool box offers, and with wider ones.
  */
 export function getCurve(
   start: Point,
@@ -42,24 +41,15 @@ export function getCurve(
   const corners =
     bends.length > 0 ? getCorners([start, first, second, end]) : [start, end];
 
-  const blocks: PixelBlock[] = [];
-  for (let index = 1; index < corners.length; index++) {
-    blocks.push(...getPiece(corners[index - 1], corners[index], lineWidth));
-  }
-  return blocks;
-}
-
-/**
- * Returns the straight piece between two corners of the curve.
- */
-function getPiece(from: Point, to: Point, lineWidth: number): PixelBlock[] {
   if (lineWidth > 1) {
-    return getWideLine(from, to, lineWidth, 'square');
+    return getWideOutline(corners, lineWidth);
   }
 
-  return getLinePoints(from, to)
-    .filter(({ x, y }) => x !== to.x || y !== to.y)
-    .map((point) => ({ ...point, width: 1, height: 1 }));
+  return corners.slice(1).flatMap((to, index) =>
+    getLinePoints(corners[index], to)
+      .filter(({ x, y }) => x !== to.x || y !== to.y)
+      .map((point) => ({ ...point, width: 1, height: 1 })),
+  );
 }
 
 /**
