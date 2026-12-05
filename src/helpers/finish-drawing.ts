@@ -12,3 +12,10 @@ export function finishDrawing(drawingContext: DrawingContext): void {
     drawingContext.history?.commit();
   }
 }
+
+/**
+ * Discards what the selected tool is still drawing.
+ */
+export function cancelDrawing(drawingContext: DrawingContext): void {
+  drawingContext.tool.instance?.onCancel?.(drawingContext);
+}

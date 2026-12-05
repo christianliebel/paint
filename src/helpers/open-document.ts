@@ -1,5 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
-import { finishDrawing } from './finish-drawing';
+import { cancelDrawing, finishDrawing } from './finish-drawing';
 import { handleUnsavedChanges } from './handle-unsaved-changes';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { isPngFileName } from './png-file-name';
@@ -37,6 +37,10 @@ export async function openDocument(
   const currentFile = handle ? await handle.getFile() : file;
 
   await loadFileAndAdjustCanvas(currentFile, drawingContext);
+
+  // A shape that was started while the file was loading belonged to the
+  // previous document and is not drawn into this one.
+  cancelDrawing(drawingContext);
 
   // The history of the previous document must not be restored into this one.
   drawingContext.history?.clear();

@@ -1,5 +1,5 @@
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from '../../data/colors';
-import { finishDrawing } from '../../helpers/finish-drawing';
+import { cancelDrawing, finishDrawing } from '../../helpers/finish-drawing';
 import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
 import { updateDocumentContext } from '../../helpers/update-document-context';
 import type { DrawingContext } from '../../models/drawing-context';
@@ -12,6 +12,8 @@ export class NewAction implements MenuAction {
       // An open polygon belongs to the current picture, not to the new one.
       finishDrawing(drawingContext);
       await handleUnsavedChanges(drawingContext);
+      // A shape that was started while the question was open is not kept.
+      cancelDrawing(drawingContext);
 
       updateDocumentContext(undefined, 'untitled', drawingContext);
       drawingContext.palette = [...DEFAULT_PALETTE];
