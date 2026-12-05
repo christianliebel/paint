@@ -6,6 +6,7 @@ import {
   readPolygons,
   ToolStage,
 } from '../testing/win95-shapes';
+import type { ToolColor } from '../models/tool';
 import { PolygonTool } from './polygon';
 
 const polygons = readPolygons(join(__dirname, '__fixtures__'), [
@@ -157,6 +158,23 @@ describe('PolygonTool', () => {
     stage.drag(position, position);
 
     expect(stage.context.pixels.size > 0).toBe(isClosed);
+  });
+
+  // In Windows, a double click consists of two clicks with the same button.
+  test('does not take clicks with different buttons for a double click', () => {
+    const secondaryButton: ToolColor = {
+      stroke: { key: 'secondary', value: 'fill' },
+      fill: { key: 'primary', value: 'stroke' },
+    };
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+    clock.time += 100;
+    stage.press(triangle[2], secondaryButton);
+    stage.release(triangle[2]);
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+    expect(stage.tool.isDrawing?.()).toBe(true);
   });
 
   test('does not add a corner with the second click of a double click', () => {
