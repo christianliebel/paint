@@ -11,6 +11,7 @@ const shapes = readShapes(join(__dirname, '__fixtures__'), [
   'win95-ellipse-wide-outline.txt',
   'win95-ellipse-filled.txt',
   'win95-ellipse-solid.txt',
+  'win95-ellipse-directions.txt',
 ]);
 
 describe('EllipseTool', () => {
