@@ -100,121 +100,157 @@ export class ToolStage {
 }
 
 /**
- * Reads the shapes measured in Windows 95 Paint. Every line holds the fill
- * style, the line width, the size of the dragged box and the rows of that
- * box. "<row>*<n>" stands for n equal rows, "-" for a drag that draws nothing.
+ * A shape drawn by Windows 95 Paint: the fill style, the line width, the size
+ * of the dragged box ("<width>x<height>") and the rows of that box.
  */
-function readShapes(path: string): [string, number, string, string[]][] {
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .filter((line) => line && !line.startsWith('#'))
-    .map((line) => {
-      const [fillStyle, lineWidth, size, shape] = line.split(' ');
-      const [width, height] = size.split('x').map(Number);
-      const rows =
-        shape === '-'
-          ? new Array<string>(height).fill('.'.repeat(width))
-          : shape.split('/').flatMap((part) => {
-              const [row, count = '1'] = part.split('*');
-              return new Array<string>(Number(count)).fill(row);
-            });
-      return [fillStyle, Number(lineWidth), size, rows];
-    });
-}
+export type Win95Shape = [
+  fillStyle: string,
+  lineWidth: number,
+  size: string,
+  rows: string[],
+];
 
 /**
- * Declares one test per shape in the given fixture files: The tool has to draw
- * exactly what Windows 95 Paint drew for the same drag.
+ * Reads the shapes measured in Windows 95 Paint from the given fixture files.
+ * Every line holds the fill style, the line width, the size of the dragged box
+ * and the rows of that box. "<row>*<n>" stands for n equal rows, "-" for a
+ * drag that draws nothing.
  */
-export function itDrawsLikeWindows95(
-  createTool: () => Tool,
+export function readShapes(
   fixtureDirectory: string,
   fileNames: string[],
-): void {
-  describe.each(fileNames)(
-    'draws the shapes of %s like Windows 95',
-    (fileName) => {
-      test.each(readShapes(join(fixtureDirectory, fileName)))(
-        '%s, line width %i, %s',
-        (fillStyle, lineWidth, size, expected) => {
-          const [width, height] = size.split('x').map(Number);
-          const stage = new ToolStage(createTool());
-          stage.drawingContext.fillStyle = fillStyles[fillStyle];
-          stage.drawingContext.lineWidth = lineWidth;
-
-          stage.drag([10, 5], [10 + width, 5 + height]);
-
-          expect(stage.context.draw(10, 5, width, height)).toEqual(expected);
-          // Nothing is painted outside the dragged box.
-          expect(stage.context.pixels.size).toBe(countPixels(expected));
-        },
-      );
-    },
+): Win95Shape[] {
+  return fileNames.flatMap((fileName) =>
+    readFileSync(join(fixtureDirectory, fileName), 'utf8')
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#'))
+      .map((line): Win95Shape => {
+        const [fillStyle, lineWidth, size, shape] = line.split(' ');
+        const [width, height] = size.split('x').map(Number);
+        const rows =
+          shape === '-'
+            ? new Array<string>(height).fill('.'.repeat(width))
+            : shape.split('/').flatMap((part) => {
+                const [row, count = '1'] = part.split('*');
+                return new Array<string>(Number(count)).fill(row);
+              });
+        return [fillStyle, Number(lineWidth), size, rows];
+      }),
   );
 }
 
 /**
- * Declares the tests for the behavior all shape tools share. The given rows
- * are what the tool draws, with an outline of one pixel and without an
- * outline, for a drag across a box of 6 by 4 pixels.
+ * Expects the tool to draw exactly what Windows 95 Paint drew for the same
+ * drag.
  */
-export function itBehavesLikeAShapeTool(
-  createTool: () => Tool,
-  outline: string[],
-  solid: string[],
+export function expectToDrawLikeWindows95(
+  tool: Tool,
+  [fillStyle, lineWidth, size, expected]: Win95Shape,
 ): void {
-  let stage: ToolStage;
+  const [width, height] = size.split('x').map(Number);
+  const stage = new ToolStage(tool);
+  stage.drawingContext.fillStyle = fillStyles[fillStyle];
+  stage.drawingContext.lineWidth = lineWidth;
 
-  beforeEach(() => {
-    stage = new ToolStage(createTool());
-  });
+  stage.drag([10, 5], [10 + width, 5 + height]);
 
-  test.each<[string, [number, number], [number, number]]>([
-    ['down and to the right', [10, 5], [16, 9]],
-    ['up and to the left', [16, 9], [10, 5]],
-    ['up and to the right', [10, 9], [16, 5]],
-    ['down and to the left', [16, 5], [10, 9]],
-  ])('draws into the box of the drag %s', (_direction, from, to) => {
-    stage.drag(from, to);
-
-    expect(stage.context.draw(10, 5, 6, 4)).toEqual(outline);
-    expect(stage.context.pixels.size).toBe(countPixels(outline));
-  });
-
-  test('uses the fill color for a shape without an outline', () => {
-    stage.drawingContext.fillStyle = fillStyles.solid;
-
-    stage.drag([10, 5], [16, 9]);
-
-    expect(stage.context.draw(10, 5, 6, 4)).toEqual(solid);
-  });
-
-  test('shows a preview while the pointer is moved', () => {
-    stage.press([10, 5]);
-    stage.moveTo([30, 20]);
-    stage.moveTo([16, 9]);
-
-    expect(stage.previewContext.draw(10, 5, 6, 4)).toEqual(outline);
-    expect(stage.previewContext.pixels.size).toBe(countPixels(outline));
-    expect(stage.context.pixels.size).toBe(0);
-  });
-
-  test('removes the preview when the shape is drawn', () => {
-    stage.drag([10, 5], [16, 9]);
-
-    expect(stage.previewContext.pixels.size).toBe(0);
-    expect(stage.context.pixels.size).toBe(countPixels(outline));
-  });
-
-  test('draws nothing without a canvas', () => {
-    stage.drawingContext.canvas = null;
-
-    stage.drag([10, 5], [16, 9]);
-
-    expect(stage.context.pixels.size).toBe(0);
-    expect(stage.previewContext.pixels.size).toBe(0);
-  });
+  expect(stage.context.draw(10, 5, width, height)).toEqual(expected);
+  // Nothing is painted outside the dragged box.
+  expect(stage.context.pixels.size).toBe(countPixels(expected));
 }
+
+/**
+ * Checks one aspect of the behavior all shape tools share. The given rows are
+ * what the tool draws, with an outline of one pixel and without an outline,
+ * for a drag across a box of 6 by 4 pixels.
+ */
+type ShapeToolCheck = (tool: Tool, outline: string[], solid: string[]) => void;
+
+/**
+ * The behavior all shape tools share, as a table for test.each: a description
+ * and the function that checks it.
+ */
+export const shapeToolBehaviors: [string, ShapeToolCheck][] = [
+  [
+    'draws into the box of the drag, whatever its direction',
+    (tool, outline) => {
+      const drags: [[number, number], [number, number]][] = [
+        [
+          [10, 5],
+          [16, 9],
+        ],
+        [
+          [16, 9],
+          [10, 5],
+        ],
+        [
+          [10, 9],
+          [16, 5],
+        ],
+        [
+          [16, 5],
+          [10, 9],
+        ],
+      ];
+      for (const [from, to] of drags) {
+        const stage = new ToolStage(tool);
+
+        stage.drag(from, to);
+
+        expect(stage.context.draw(10, 5, 6, 4)).toEqual(outline);
+        expect(stage.context.pixels.size).toBe(countPixels(outline));
+      }
+    },
+  ],
+  [
+    'uses the fill color for a shape without an outline',
+    (tool, _outline, solid) => {
+      const stage = new ToolStage(tool);
+      stage.drawingContext.fillStyle = fillStyles.solid;
+
+      stage.drag([10, 5], [16, 9]);
+
+      expect(stage.context.draw(10, 5, 6, 4)).toEqual(solid);
+    },
+  ],
+  [
+    'shows a preview while the pointer is moved',
+    (tool, outline) => {
+      const stage = new ToolStage(tool);
+
+      stage.press([10, 5]);
+      stage.moveTo([30, 20]);
+      stage.moveTo([16, 9]);
+
+      expect(stage.previewContext.draw(10, 5, 6, 4)).toEqual(outline);
+      expect(stage.previewContext.pixels.size).toBe(countPixels(outline));
+      expect(stage.context.pixels.size).toBe(0);
+    },
+  ],
+  [
+    'removes the preview when the shape is drawn',
+    (tool, outline) => {
+      const stage = new ToolStage(tool);
+
+      stage.drag([10, 5], [16, 9]);
+
+      expect(stage.previewContext.pixels.size).toBe(0);
+      expect(stage.context.pixels.size).toBe(countPixels(outline));
+    },
+  ],
+  [
+    'draws nothing without a canvas',
+    (tool) => {
+      const stage = new ToolStage(tool);
+      stage.drawingContext.canvas = null;
+
+      stage.drag([10, 5], [16, 9]);
+
+      expect(stage.context.pixels.size).toBe(0);
+      expect(stage.previewContext.pixels.size).toBe(0);
+    },
+  ],
+];
 
 function countPixels(rows: string[]): number {
   return rows.join('').replace(/\./g, '').length;
