@@ -30,6 +30,7 @@ describe('pasteImage', () => {
       context,
       history,
       colors: { secondary: '#ffffff' },
+      tool: {},
     } as unknown as DrawingContext;
 
     showMessageBoxMock.mockReset();
@@ -51,6 +52,24 @@ describe('pasteImage', () => {
     expect(context.drawImage).toHaveBeenCalledWith(image, 0, 0);
     expect(history.commit).toHaveBeenCalledTimes(1);
     expectCanvasSize(100, 80);
+  });
+
+  test('lets the tool finish its shape before the image is pasted', async () => {
+    const calls: string[] = [];
+    drawingContext.tool.instance = {
+      onFinish: () => {
+        calls.push('finish');
+        return true;
+      },
+    };
+    history.commit.mockImplementation(() => calls.push('commit'));
+    (context.drawImage as jest.Mock).mockImplementation(() =>
+      calls.push('paste'),
+    );
+
+    await pasteImage(createImage(100, 80), drawingContext);
+
+    expect(calls).toEqual(['finish', 'commit', 'paste', 'commit']);
   });
 
   test('asks whether to enlarge the bitmap for a larger image', async () => {

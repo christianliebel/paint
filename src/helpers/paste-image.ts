@@ -1,5 +1,6 @@
 import { isSupportedCanvasSize, showCanvasSizeError } from './canvas-size';
 import { clearCanvas } from './clear-canvas';
+import { finishDrawing } from './finish-drawing';
 import { showMessageBox } from './message-box';
 import type { DrawingContext } from '../models/drawing-context';
 
@@ -11,6 +12,10 @@ export async function pasteImage(
   if (!canvas || !context || !previewCanvas) {
     return;
   }
+
+  // A shape that is still being drawn, like an open polygon, becomes part of
+  // the picture before the image is pasted over it.
+  finishDrawing(drawingContext);
 
   if (image.width > canvas.width || image.height > canvas.height) {
     // TODO: Windows flag in title bar
