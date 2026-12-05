@@ -40,10 +40,10 @@ const CLOSING_DISTANCE = 2;
  * A drag draws the first side. Every further click, or the end of every
  * further drag, adds a corner. The polygon is closed by a double click, by a
  * corner next to the starting point, or when another tool is chosen. Only then
- * it is filled and becomes part of the picture; a polygon with fewer than
- * three corners is discarded. The wider the line, the further away from the
- * starting point a corner still closes the polygon, so a first side that is
- * too short for the line width draws nothing.
+ * it is filled and becomes part of the picture. A polygon that is closed with
+ * only its first side becomes a line. The wider the line, the further away
+ * from the starting point a corner still closes the polygon, so a first side
+ * that is too short for the line width draws nothing.
  *
  * While the polygon is open, the status bar shows the size of the box around
  * its corners, extended by the line width on every side. An open polygon is
@@ -124,7 +124,14 @@ export class PolygonTool implements Tool {
     this.corners.push({ x, y });
     const closingDistance = CLOSING_DISTANCE * drawingContext.lineWidth;
     if (isNextTo({ x, y }, this.corners[0], closingDistance)) {
-      return this.close(drawingContext);
+      if (this.corners.length > 2) {
+        return this.close(drawingContext);
+      }
+
+      // A first side that ends next to its start closes a polygon that has
+      // nothing to draw.
+      this.end(drawingContext);
+      return false;
     }
 
     this.drawPreview(drawingContext);
@@ -207,7 +214,8 @@ export class PolygonTool implements Tool {
     const { color } = this;
     const corners = this.end(drawingContext);
     const { context, canvas, fillStyle, lineWidth } = drawingContext;
-    if (!context || !canvas || !color || corners.length < 3) {
+    // The polygon has at least its first side, which becomes a line.
+    if (!context || !canvas || !color || corners.length < 2) {
       return false;
     }
 
