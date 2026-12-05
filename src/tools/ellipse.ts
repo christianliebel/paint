@@ -10,6 +10,12 @@ import type { Point } from '../models/point';
 import type { ToolColor, Tool } from '../models/tool';
 
 export class EllipseTool implements Tool {
+  /**
+   * The largest width and height of the ellipse itself. In a larger box, the
+   * ellipse is stretched in the middle.
+   */
+  protected readonly cornerSize: number = Infinity;
+
   private startPosition: Point = { x: 0, y: 0 };
 
   onPointerDown(x: number, y: number): void {
@@ -60,17 +66,27 @@ export class EllipseTool implements Tool {
     const height = Math.abs(y - this.startPosition.y);
 
     if (!fillStyle.stroke) {
-      const ellipse = getSolidEllipse(width, height);
+      const ellipse = getSolidEllipse(width, height, this.cornerSize);
       this.drawRows(targetContext, origin, ellipse, color.fill.value);
       return;
     }
 
     if (fillStyle.fill) {
-      const interior = getEllipseInterior(width, height, lineWidth);
+      const interior = getEllipseInterior(
+        width,
+        height,
+        lineWidth,
+        this.cornerSize,
+      );
       this.drawRows(targetContext, origin, interior, color.fill.value);
     }
 
-    const outline = getEllipseOutline(width, height, lineWidth);
+    const outline = getEllipseOutline(
+      width,
+      height,
+      lineWidth,
+      this.cornerSize,
+    );
     this.drawRows(targetContext, origin, outline, color.stroke.value);
   }
 
