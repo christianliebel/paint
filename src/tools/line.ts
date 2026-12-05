@@ -3,8 +3,8 @@ import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
 } from '../helpers/dispatch-area-event';
-import { drawCircle } from '../helpers/draw-circle';
 import { getLinePoints } from '../helpers/line-points';
+import { getWideLine } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { ToolColor, Tool } from '../models/tool';
@@ -55,11 +55,17 @@ export class LineTool implements Tool {
     lineWidth: number,
   ): void {
     clearContext(previewContext);
-    // Windows 95 does not draw lines that are wider than one pixel by stamping
-    // the pen along the thin line. Apart from horizontal and vertical lines,
-    // wider lines still differ from the original.
-    for (const point of getLinePoints(this.startPosition, { x, y })) {
-      drawCircle(point.x, point.y, lineWidth, targetContext);
+    const to = { x, y };
+    const blocks =
+      lineWidth > 1
+        ? getWideLine(this.startPosition, to, lineWidth)
+        : getLinePoints(this.startPosition, to).map((point) => ({
+            ...point,
+            width: 1,
+            height: 1,
+          }));
+    for (const block of blocks) {
+      targetContext.fillRect(block.x, block.y, block.width, block.height);
     }
   }
 }
