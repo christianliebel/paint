@@ -102,7 +102,7 @@ describe('PolygonTool', () => {
     stage.drag(triangle[0], triangle[1]);
     clock.time += 1000;
     stage.drag([30, 20], triangle[2]);
-    stage.tool.onDeselect?.(stage.drawingContext);
+    stage.tool.onFinish?.(stage.drawingContext);
 
     expect(stage.context.draw(10, 5, 9, 5)).toEqual(outlinedTriangle);
   });
@@ -176,14 +176,31 @@ describe('PolygonTool', () => {
     stage.drag(triangle[0], triangle[1]);
     click(triangle[2]);
 
-    expect(stage.tool.onDeselect?.(stage.drawingContext)).toBe(true);
+    expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(true);
 
     expect(stage.context.draw(10, 5, 9, 5)).toEqual(outlinedTriangle);
     expect(stage.previewContext.pixels.size).toBe(0);
   });
 
+  test('discards an open polygon when it is cancelled', () => {
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+
+    expect(stage.tool.onCancel?.(stage.drawingContext)).toBe(true);
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(stage.previewContext.pixels.size).toBe(0);
+    expect(stage.statusBar.area).toBeFalsy();
+    // The next drag starts a new polygon.
+    expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(false);
+  });
+
+  test('has nothing to cancel when no polygon is being drawn', () => {
+    expect(stage.tool.onCancel?.(stage.drawingContext)).toBe(false);
+  });
+
   test('has nothing to close when no polygon is being drawn', () => {
-    expect(stage.tool.onDeselect?.(stage.drawingContext)).toBe(false);
+    expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(false);
 
     expect(stage.context.pixels.size).toBe(0);
   });
@@ -191,7 +208,7 @@ describe('PolygonTool', () => {
   test('discards a polygon with fewer than three corners', () => {
     stage.drag(triangle[0], triangle[1]);
 
-    expect(stage.tool.onDeselect?.(stage.drawingContext)).toBe(false);
+    expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(false);
 
     expect(stage.context.pixels.size).toBe(0);
     expect(stage.previewContext.pixels.size).toBe(0);

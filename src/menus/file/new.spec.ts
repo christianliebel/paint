@@ -1,0 +1,72 @@
+import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
+import type { History } from '../../helpers/history';
+import type { DrawingContext } from '../../models/drawing-context';
+import { NewAction } from './new';
+
+jest.mock('../../helpers/handle-unsaved-changes', () => ({
+  handleUnsavedChanges: jest.fn(),
+}));
+
+const handleUnsavedChangesMock = jest.mocked(handleUnsavedChanges);
+
+describe('NewAction', () => {
+  let calls: string[];
+  let drawingContext: DrawingContext;
+
+  beforeEach(() => {
+    calls = [];
+    drawingContext = {
+      document: { title: 'previous.png', dirty: true },
+      history: {
+        clear: () => calls.push('clear'),
+        commit: () => calls.push('commit'),
+      } as unknown as History,
+      element: null,
+      tool: {
+        instance: {
+          onFinish: () => {
+            calls.push('finish');
+            return true;
+          },
+        },
+      },
+    } as unknown as DrawingContext;
+
+    handleUnsavedChangesMock.mockReset();
+    handleUnsavedChangesMock.mockImplementation(async () => {
+      calls.push('unsaved changes');
+    });
+  });
+
+  // Measured in Windows 95: File > New closes an open polygon in the current
+  // picture and only then asks whether to save it.
+  test('lets the tool finish its shape before the picture is replaced', async () => {
+    await new NewAction().execute(drawingContext);
+
+    expect(calls.slice(0, 4)).toEqual([
+      'finish',
+      'commit',
+      'unsaved changes',
+      'clear',
+    ]);
+  });
+
+  test('starts an untitled document without unsaved changes', async () => {
+    await new NewAction().execute(drawingContext);
+
+    expect(drawingContext.document.title).toBe('untitled');
+    expect(drawingContext.document.dirty).toBe(false);
+  });
+
+  test('keeps the document when the user cancels', async () => {
+    handleUnsavedChangesMock.mockRejectedValue(
+      new Error('User cancelled operation.'),
+    );
+
+    await new NewAction().execute(drawingContext);
+
+    expect(drawingContext.document.title).toBe('previous.png');
+    // The shape was finished nevertheless, as in Windows 95.
+    expect(calls).toEqual(['finish', 'commit']);
+  });
+});

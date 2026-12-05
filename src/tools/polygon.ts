@@ -44,7 +44,8 @@ const CLOSING_DISTANCE = 2;
  * too short for the line width draws nothing.
  *
  * While the polygon is open, the status bar shows the size of the box around
- * its corners, extended by the line width on every side.
+ * its corners, extended by the line width on every side. An open polygon is
+ * also closed before the picture is replaced, and it is discarded by Undo.
  */
 export class PolygonTool implements Tool {
   private corners: Point[] = [];
@@ -110,10 +111,17 @@ export class PolygonTool implements Tool {
   }
 
   /**
-   * Closes a polygon that is still open when another tool is chosen.
+   * Closes a polygon that is still open.
    */
-  onDeselect(drawingContext: DrawingContext): boolean {
+  onFinish(drawingContext: DrawingContext): boolean {
     return this.close(drawingContext);
+  }
+
+  /**
+   * Discards a polygon that is still open.
+   */
+  onCancel(drawingContext: DrawingContext): boolean {
+    return this.end(drawingContext).length > 0;
   }
 
   /**
@@ -149,18 +157,11 @@ export class PolygonTool implements Tool {
   }
 
   /**
-   * Ends the polygon and draws it into the picture. Returns whether the
-   * picture has changed.
+   * Ends the polygon without drawing it: forgets its corners and removes its
+   * preview and its size from the status bar. Returns the corners it had.
    */
-  private close({
-    context,
-    previewContext,
-    canvas,
-    element,
-    fillStyle,
-    lineWidth,
-  }: DrawingContext): boolean {
-    const { corners, color } = this;
+  private end({ previewContext, element }: DrawingContext): Point[] {
+    const { corners } = this;
     this.corners = [];
     this.color = undefined;
     this.lastPress = undefined;
@@ -169,7 +170,17 @@ export class PolygonTool implements Tool {
     if (corners.length > 0) {
       dispatchAreaEndEvent(element);
     }
+    return corners;
+  }
 
+  /**
+   * Ends the polygon and draws it into the picture. Returns whether the
+   * picture has changed.
+   */
+  private close(drawingContext: DrawingContext): boolean {
+    const { color } = this;
+    const corners = this.end(drawingContext);
+    const { context, canvas, fillStyle, lineWidth } = drawingContext;
     if (!context || !canvas || !color || corners.length < 3) {
       return false;
     }

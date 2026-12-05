@@ -7,6 +7,12 @@ export class UndoAction implements MenuAction {
   }
 
   execute(drawingContext?: DrawingContext): void {
+    // As in Windows 95 Paint, a shape that is still being drawn, like an open
+    // polygon, is discarded instead of the last step.
+    if (drawingContext?.tool.instance?.onCancel?.(drawingContext)) {
+      return;
+    }
+
     drawingContext?.history?.undo();
   }
 }
