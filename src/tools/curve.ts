@@ -79,7 +79,9 @@ export class CurveTool implements Tool {
     this.isSettingPoint = false;
     this.points.push({ x, y });
     if (this.points.length < POINTS_TO_SET) {
-      this.drawPreview(drawingContext);
+      // The last move of a drag may not have arrived, so the release reports
+      // the size as well.
+      this.drawPreview(drawingContext, { x, y });
       return false;
     }
 
@@ -115,28 +117,26 @@ export class CurveTool implements Tool {
 
   /**
    * Shows the curve as far as it is set. While the next point is being set,
-   * the pointer stands in for it, and the status bar shows the box between
-   * the start of the line and the pointer.
+   * the pointer stands in for it. The status bar shows the box between the
+   * start of the line and the pointer.
    */
   private drawPreview(
     { previewContext, element, lineWidth }: DrawingContext,
-    pointer?: Point,
+    pointer: Point,
   ): void {
     const { start, color } = this;
     if (!previewContext || !start || !color) {
       return;
     }
 
-    if (pointer) {
-      dispatchAreaEvent(start, pointer, element, true);
-    }
+    dispatchAreaEvent(start, pointer, element, true);
 
     clearContext(previewContext);
     previewContext.fillStyle = color.stroke.value;
     fillCurve(
       previewContext,
       start,
-      pointer ? [...this.points, pointer] : this.points,
+      this.isSettingPoint ? [...this.points, pointer] : this.points,
       lineWidth,
     );
   }
