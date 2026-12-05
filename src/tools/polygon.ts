@@ -22,15 +22,17 @@ import type { Tool, ToolColor } from '../models/tool';
 const DOUBLE_CLICK_TIME = 500;
 
 /**
- * How many pixels the two clicks of a double click may be apart, horizontally
- * and vertically, as in Windows 95. Both clicks must be made with the same
- * button.
+ * How many pixels of the screen the two clicks of a double click may be apart,
+ * horizontally and vertically, as in Windows 95. In a magnified picture, this
+ * is less than one pixel of the picture. Both clicks must be made with the
+ * same button.
  */
 const DOUBLE_CLICK_DISTANCE = 2;
 
 /**
  * How far a corner may be away from the starting point to close the polygon,
- * horizontally and vertically: this many times the line width.
+ * horizontally and vertically: this many times the line width, in pixels of
+ * the picture, however much it is magnified.
  */
 const CLOSING_DISTANCE = 2;
 
@@ -83,7 +85,11 @@ export class PolygonTool implements Tool {
     const isDoubleClick =
       this.lastPress?.button === press.button &&
       press.time - this.lastPress.time <= DOUBLE_CLICK_TIME &&
-      isNextTo(press.position, this.lastPress.position, DOUBLE_CLICK_DISTANCE);
+      isNextTo(
+        press.position,
+        this.lastPress.position,
+        DOUBLE_CLICK_DISTANCE / drawingContext.magnifierSize,
+      );
     this.lastPress = press;
     this.hasDrawnOnPress = false;
 
