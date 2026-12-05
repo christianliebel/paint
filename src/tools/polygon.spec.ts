@@ -185,6 +185,34 @@ describe('PolygonTool', () => {
     },
   );
 
+  // The pixel of the picture does not tell how far two clicks are apart on
+  // the screen. Measured in Windows 95 at four times the size: two clicks on
+  // the same pixel of the picture, three pixels of the screen apart, are no
+  // double click.
+  test.each<[string, number, [number, number], [number, number], boolean]>([
+    ['on one pixel, 3 screen pixels apart', 4, [14, 9], [59, 36], false],
+    ['on one pixel, 7 screen pixels apart', 8, [14, 9], [119, 72], false],
+    ['on one pixel, 2 screen pixels apart', 8, [14, 9], [114, 72], true],
+    ['on two pixels, 2 screen pixels apart', 4, [13, 9], [54, 36], true],
+    ['on two pixels, 3 screen pixels apart', 4, [13, 9], [53, 36], false],
+  ])(
+    'two clicks at once %s, magnified %i times, close the polygon: %s',
+    (_clicks, magnifierSize, pixel, screenPosition, isClosed) => {
+      stage.drawingContext.magnifierSize = magnifierSize;
+      stage.drag(triangle[0], triangle[1]);
+      clock.time += 1000;
+      // The first click hits the pixel (14, 9) at its left edge.
+      const edge = 14 * magnifierSize;
+      stage.press(triangle[2], undefined, [edge, 9 * magnifierSize]);
+      stage.release(triangle[2]);
+      clock.time += 100;
+      stage.press(pixel, undefined, screenPosition);
+      stage.release(pixel);
+
+      expect(stage.context.pixels.size > 0).toBe(isClosed);
+    },
+  );
+
   test('closes a magnified polygon with a corner next to the starting point', () => {
     stage.drawingContext.magnifierSize = 4;
     stage.drag(triangle[0], triangle[1]);

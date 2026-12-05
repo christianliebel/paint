@@ -250,7 +250,10 @@ export class Canvas extends LitElement {
 
     if (this.tool?.onPointerDown) {
       const { x, y } = this.getCoordinates(event);
-      this.tool.onPointerDown(...this.getToolEventArgs(x, y));
+      this.tool.onPointerDown(...this.getToolEventArgs(x, y), {
+        x: event.clientX,
+        y: event.clientY,
+      });
     }
 
     event.preventDefault();

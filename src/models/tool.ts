@@ -1,4 +1,5 @@
 import type { DrawingContext } from './drawing-context';
+import type { Point } from './point';
 
 /**
  * Contains the colors to be used by this tool.
@@ -21,11 +22,17 @@ export interface Tool {
     drawingContext?: DrawingContext,
     color?: ToolColor,
   ): void;
+  /**
+   * The last argument is where the pointer is on the screen, in pixels of the
+   * screen. Unlike x and y, the pixel of the picture, it tells presses apart
+   * that hit the same pixel of a magnified picture.
+   */
   onPointerDown?(
     x?: number,
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
+    screenPosition?: Point,
   ): void;
   onPointerMove?(
     x?: number,
