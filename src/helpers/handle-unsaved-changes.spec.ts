@@ -1,6 +1,9 @@
 import { SaveAction } from '../menus/file/save';
 import type { DrawingContext } from '../models/drawing-context';
-import { handleUnsavedChanges } from './handle-unsaved-changes';
+import {
+  handleUnsavedChanges,
+  hasUnsavedChanges,
+} from './handle-unsaved-changes';
 import { showMessageBox } from './message-box';
 
 jest.mock('../menus/file/save', () => ({ SaveAction: jest.fn() }));
@@ -17,6 +20,7 @@ describe('handleUnsavedChanges', () => {
     save = jest.fn();
     drawingContext = {
       document: { title: 'image.png', dirty: true },
+      tool: {},
     } as DrawingContext;
 
     SaveActionMock.mockReset();
@@ -33,6 +37,29 @@ describe('handleUnsavedChanges', () => {
 
     expect(showMessageBoxMock).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  // An open polygon is not part of the picture yet, but it would be lost.
+  test('asks when a shape is still being drawn in a saved document', async () => {
+    drawingContext.document.dirty = false;
+    drawingContext.tool.instance = { isDrawing: () => true };
+    showMessageBoxMock.mockResolvedValue('yes');
+
+    await handleUnsavedChanges(drawingContext);
+
+    expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(drawingContext);
+  });
+
+  test.each([
+    ['changes that have not been saved', true, false, true],
+    ['a shape that is still being drawn', false, true, true],
+    ['neither of them', false, false, false],
+  ])('has unsaved changes with %s: %s', (_state, dirty, drawing, expected) => {
+    drawingContext.document.dirty = dirty;
+    drawingContext.tool.instance = { isDrawing: () => drawing };
+
+    expect(hasUnsavedChanges(drawingContext)).toBe(expected);
   });
 
   test('asks whether to save the changes to the document', async () => {

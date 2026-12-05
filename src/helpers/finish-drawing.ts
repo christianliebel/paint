@@ -19,3 +19,11 @@ export function finishDrawing(drawingContext: DrawingContext): void {
 export function cancelDrawing(drawingContext: DrawingContext): void {
   drawingContext.tool.instance?.onCancel?.(drawingContext);
 }
+
+/**
+ * Returns whether the selected tool is in the middle of a shape, which is not
+ * part of the picture yet.
+ */
+export function isDrawing(drawingContext: DrawingContext): boolean {
+  return drawingContext.tool.instance?.isDrawing?.() ?? false;
+}

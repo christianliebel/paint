@@ -4,6 +4,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { deselectTextToolWhenZoomedIn } from '../helpers/deselect-text-tool-when-zoomed-in';
 import { getLaunchImage } from '../helpers/file-handling-api';
+import { hasUnsavedChanges } from '../helpers/handle-unsaved-changes';
 import { History } from '../helpers/history';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
 import { registerDragDrop } from '../helpers/register-drag-drop';
@@ -271,7 +272,7 @@ export class App extends LitElement {
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.drawingContext.document.dirty) {
+    if (hasUnsavedChanges(this.drawingContext)) {
       event.preventDefault();
       event.returnValue = '';
     }
