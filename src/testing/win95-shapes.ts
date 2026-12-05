@@ -240,7 +240,7 @@ export function expectToStrokeLikeWindows95(
 
   stage.drag([0, 0], [dx, dy]);
 
-  expect([...stage.context.pixels.keys()].sort()).toEqual([...expected].sort());
+  expect(new Set(stage.context.pixels.keys())).toEqual(new Set(expected));
 }
 
 /**
