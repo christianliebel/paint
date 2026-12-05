@@ -11,9 +11,14 @@ const handleUnsavedChangesMock = jest.mocked(handleUnsavedChanges);
 describe('ExitAction', () => {
   let calls: string[];
   let drawingContext: DrawingContext;
+  /**
+   * Whether the browser lets the script close the window.
+   */
+  let canClose: boolean;
 
   beforeEach(() => {
     calls = [];
+    canClose = true;
     drawingContext = {
       document: { title: 'image.png', dirty: true },
       tool: {
@@ -29,9 +34,14 @@ describe('ExitAction', () => {
         },
       },
     } as unknown as DrawingContext;
-    globalThis.window = {
-      close: () => calls.push('close'),
-    } as unknown as Window & typeof globalThis;
+    const fakeWindow = {
+      closed: false,
+      close: () => {
+        calls.push(`close while closing: ${drawingContext.document.closing}`);
+        fakeWindow.closed = canClose;
+      },
+    };
+    globalThis.window = fakeWindow as unknown as Window & typeof globalThis;
 
     handleUnsavedChangesMock.mockReset();
     handleUnsavedChangesMock.mockImplementation(async () => {
@@ -40,13 +50,25 @@ describe('ExitAction', () => {
   });
 
   // Measured in Windows 95: File > Exit asks whether to save and leaves an
-  // open polygon as it is. Only when the application closes, the shape is
-  // given up, so that the browser does not ask a second time.
-  test('asks about unsaved changes before it discards an open shape', async () => {
+  // open polygon as it is. The browser is told not to ask a second time
+  // while the window closes.
+  test('asks about unsaved changes and then closes the window', async () => {
     await new ExitAction().execute(drawingContext);
 
-    expect(calls).toEqual(['unsaved changes', 'cancel', 'close']);
-    expect(drawingContext.document.dirty).toBe(false);
+    expect(calls).toEqual(['unsaved changes', 'close while closing: true']);
+    expect(drawingContext.document.closing).toBe(true);
+  });
+
+  // A browser only lets a script close some windows. Paint then stays open
+  // and must not have given up anything.
+  test('keeps the changes and an open shape if the window stays open', async () => {
+    canClose = false;
+
+    await new ExitAction().execute(drawingContext);
+
+    expect(calls).toEqual(['unsaved changes', 'close while closing: true']);
+    expect(drawingContext.document.closing).toBe(false);
+    expect(drawingContext.document.dirty).toBe(true);
   });
 
   test('keeps the document and an open shape when the user cancels', async () => {
@@ -58,5 +80,6 @@ describe('ExitAction', () => {
 
     expect(calls).toEqual([]);
     expect(drawingContext.document.dirty).toBe(true);
+    expect(drawingContext.document.closing).toBeFalsy();
   });
 });

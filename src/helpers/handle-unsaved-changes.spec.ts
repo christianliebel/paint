@@ -62,6 +62,14 @@ describe('handleUnsavedChanges', () => {
     expect(hasUnsavedChanges(drawingContext)).toBe(expected);
   });
 
+  // File > Exit has asked the user already when it closes the window.
+  test('has nothing left to ask about while the application closes', () => {
+    drawingContext.tool.instance = { isDrawing: () => true };
+    drawingContext.document.closing = true;
+
+    expect(hasUnsavedChanges(drawingContext)).toBe(false);
+  });
+
   test('asks whether to save the changes to the document', async () => {
     showMessageBoxMock.mockResolvedValue('no');
 

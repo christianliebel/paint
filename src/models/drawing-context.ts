@@ -134,6 +134,12 @@ export interface DrawingContext {
      */
     dirty: boolean;
     /**
+     * Determines if the application is closing on the user's request. The
+     * user has been asked about unsaved changes then, so the browser must not
+     * ask again.
+     */
+    closing?: boolean;
+    /**
      * Contains the document's {@see FileSystemFileHandle} to overwrite its file on
      * the local file system. Requires support for the Local File System Access
      * API on the user's target platform.
