@@ -179,6 +179,121 @@ export function expectToDrawLikeWindows95(
 }
 
 /**
+ * A polygon drawn by Windows 95 Paint: the fill style, the line width, the
+ * corners in the order they were clicked ("<x>,<y>;<x>,<y>;..."), the position
+ * of the first row and the rows.
+ */
+export type Win95Polygon = [
+  fillStyle: string,
+  lineWidth: number,
+  corners: string,
+  origin: [left: number, top: number],
+  rows: string[],
+];
+
+/**
+ * Reads the polygons measured in Windows 95 Paint from the given fixture
+ * files. Every line holds the fill style, the line width, the corners, the
+ * position of the first row ("<left>,<top>") and the rows, separated by "/". A
+ * row lists runs of pixels as "<count><symbol>", without the count for a
+ * single pixel. "-" stands for a polygon that draws nothing.
+ */
+export function readPolygons(
+  fixtureDirectory: string,
+  fileNames: string[],
+): Win95Polygon[] {
+  return fileNames.flatMap((fileName) =>
+    readFileSync(join(fixtureDirectory, fileName), 'utf8')
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#'))
+      .map((line): Win95Polygon => {
+        const [fillStyle, lineWidth, corners, origin, rows] = line.split(' ');
+        const [left, top] = origin.split(',').map(Number);
+        return [
+          fillStyle,
+          Number(lineWidth),
+          corners,
+          [left, top],
+          rows === '-' ? [] : rows.split('/').map(expandRuns),
+        ];
+      }),
+  );
+}
+
+/**
+ * Writes out the runs of a row: "2.3#o" stands for "..###o".
+ */
+function expandRuns(row: string): string {
+  let expanded = '';
+  let count = '';
+  for (const symbol of row) {
+    if (symbol >= '0' && symbol <= '9') {
+      count += symbol;
+    } else {
+      expanded += symbol.repeat(Number(count || 1));
+      count = '';
+    }
+  }
+  return expanded;
+}
+
+/**
+ * Parses corners written as "<x>,<y>;<x>,<y>;...".
+ */
+export function parseCorners(corners: string): [number, number][] {
+  return corners.split(';').map((corner): [number, number] => {
+    const [x, y] = corner.split(',').map(Number);
+    return [x, y];
+  });
+}
+
+/**
+ * Draws a polygon with the given tool: drags its first side, clicks the other
+ * corners one after the other and ends with a double click on the last one.
+ * The clock is the one the tool reads the time from; it is advanced between
+ * the clicks, so that only the last two form a double click.
+ */
+export function drawPolygon(
+  stage: ToolStage,
+  corners: [number, number][],
+  clock: { time: number },
+): void {
+  const [first, second, ...others] = corners;
+  stage.drag(first, second);
+  for (const corner of others) {
+    clock.time += 1000;
+    stage.drag(corner, corner);
+  }
+  const last = corners[corners.length - 1];
+  clock.time += 100;
+  stage.drag(last, last);
+}
+
+/**
+ * Expects the tool to draw exactly what Windows 95 Paint drew for the same
+ * polygon.
+ */
+export function expectToDrawPolygonLikeWindows95(
+  createTool: (now: () => number) => Tool,
+  [fillStyle, lineWidth, corners, [left, top], expected]: Win95Polygon,
+): void {
+  const clock = { time: 0 };
+  const stage = new ToolStage(createTool(() => clock.time));
+  stage.drawingContext.fillStyle = fillStyles[fillStyle];
+  stage.drawingContext.lineWidth = lineWidth;
+
+  drawPolygon(stage, parseCorners(corners), clock);
+
+  const width = expected[0]?.length ?? 0;
+  expect(stage.context.draw(left, top, width, expected.length)).toEqual(
+    expected,
+  );
+  // Nothing is painted outside the rows of the fixture.
+  expect(stage.context.pixels.size).toBe(countPixels(expected));
+  expect(stage.previewContext.pixels.size).toBe(0);
+}
+
+/**
  * A stroke drawn by Windows 95 Paint: the line width, the drag ("<dx>x<dy>")
  * and the painted pixels as "<x>,<y>", relative to the start of the drag.
  */

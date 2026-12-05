@@ -1,0 +1,264 @@
+import { join } from 'node:path';
+import {
+  drawPolygon,
+  expectToDrawPolygonLikeWindows95,
+  fillStyles,
+  readPolygons,
+  ToolStage,
+} from '../testing/win95-shapes';
+import { PolygonTool } from './polygon';
+
+const polygons = readPolygons(join(__dirname, '__fixtures__'), [
+  'win95-polygon.txt',
+]);
+
+// A triangle, drawn with an outline of one pixel and with a filling.
+const triangle: [number, number][] = [
+  [10, 5],
+  [18, 5],
+  [14, 9],
+];
+const outlinedTriangle = [
+  '#########',
+  '.#.....#.',
+  '..#...#..',
+  '...#.#...',
+  '....#....',
+];
+const filledTriangle = [
+  '#########',
+  '.#ooooo#.',
+  '..#ooo#..',
+  '...#o#...',
+  '....#....',
+];
+// The first two sides of the triangle.
+const openTriangle = [
+  '#########',
+  '.......#.',
+  '......#..',
+  '.....#...',
+  '....#....',
+];
+
+describe('PolygonTool', () => {
+  let clock: { time: number };
+  let stage: ToolStage;
+
+  beforeEach(() => {
+    clock = { time: 0 };
+    stage = new ToolStage(new PolygonTool(() => clock.time));
+  });
+
+  /**
+   * Clicks at the given position after a pause that is longer than a double
+   * click allows.
+   */
+  function click(position: [number, number]): void {
+    clock.time += 1000;
+    stage.drag(position, position);
+  }
+
+  test.each(polygons)(
+    'draws like Windows 95: %s, line width %i, corners %s',
+    (...polygon) => {
+      expectToDrawPolygonLikeWindows95((now) => new PolygonTool(now), polygon);
+    },
+  );
+
+  test('draws the polygon when it is closed by a double click', () => {
+    drawPolygon(stage, triangle, clock);
+
+    expect(stage.context.draw(10, 5, 9, 5)).toEqual(outlinedTriangle);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
+  test('fills the polygon with the fill color', () => {
+    stage.drawingContext.fillStyle = fillStyles.filled;
+
+    drawPolygon(stage, triangle, clock);
+
+    expect(stage.context.draw(10, 5, 9, 5)).toEqual(filledTriangle);
+  });
+
+  test('shows the sides as a preview until the polygon is closed', () => {
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+
+    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+    expect(stage.context.pixels.size).toBe(0);
+  });
+
+  test('shows the side to the pointer while a corner is being set', () => {
+    stage.drag(triangle[0], triangle[1]);
+    clock.time += 1000;
+    stage.press([30, 20]);
+    stage.moveTo(triangle[2]);
+
+    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+  });
+
+  test('sets a corner where a drag ends', () => {
+    stage.drag(triangle[0], triangle[1]);
+    clock.time += 1000;
+    stage.drag([30, 20], triangle[2]);
+    stage.tool.onDeselect?.(stage.drawingContext);
+
+    expect(stage.context.draw(10, 5, 9, 5)).toEqual(outlinedTriangle);
+  });
+
+  test.each<[string, number, [number, number], boolean]>([
+    ['on the starting point', 1, [10, 5], true],
+    ['two pixels beside the starting point', 1, [8, 7], true],
+    ['three pixels beside the starting point', 1, [7, 5], false],
+    ['three pixels below the starting point', 1, [10, 8], false],
+    ['six pixels beside the starting point', 3, [4, 11], true],
+    ['seven pixels beside the starting point', 3, [3, 5], false],
+  ])(
+    'a corner %s closes a polygon with the line width %i: %s',
+    (_position, lineWidth, corner, isClosed) => {
+      stage.drawingContext.lineWidth = lineWidth;
+      stage.drag(triangle[0], [30, 5]);
+      click([20, 25]);
+      click(corner);
+
+      expect(stage.context.pixels.size > 0).toBe(isClosed);
+      expect(stage.previewContext.pixels.size === 0).toBe(isClosed);
+    },
+  );
+
+  test('draws nothing if the first side is too short for the line width', () => {
+    stage.drawingContext.lineWidth = 4;
+
+    drawPolygon(
+      stage,
+      [
+        [10, 5],
+        [18, 5],
+        [18, 13],
+        [10, 13],
+      ],
+      clock,
+    );
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
+  test.each<[string, number, [number, number], boolean]>([
+    ['a second click at once on the same spot', 100, [14, 9], true],
+    ['a second click at once two pixels away', 100, [16, 11], true],
+    ['a second click at once three pixels away', 100, [17, 9], false],
+    ['a second click after a pause', 600, [14, 9], false],
+  ])('%s closes the polygon: %s', (_click, pause, position, isClosed) => {
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+    clock.time += pause;
+    stage.drag(position, position);
+
+    expect(stage.context.pixels.size > 0).toBe(isClosed);
+  });
+
+  test('does not add a corner with the second click of a double click', () => {
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+    clock.time += 100;
+    stage.drag([16, 11], [16, 11]);
+
+    expect(stage.context.draw(10, 5, 9, 7)).toEqual([
+      ...outlinedTriangle,
+      '.........',
+      '.........',
+    ]);
+  });
+
+  test('closes the polygon when another tool is chosen', () => {
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+
+    expect(stage.tool.onDeselect?.(stage.drawingContext)).toBe(true);
+
+    expect(stage.context.draw(10, 5, 9, 5)).toEqual(outlinedTriangle);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
+  test('has nothing to close when no polygon is being drawn', () => {
+    expect(stage.tool.onDeselect?.(stage.drawingContext)).toBe(false);
+
+    expect(stage.context.pixels.size).toBe(0);
+  });
+
+  test('discards a polygon with fewer than three corners', () => {
+    stage.drag(triangle[0], triangle[1]);
+
+    expect(stage.tool.onDeselect?.(stage.drawingContext)).toBe(false);
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
+  test('draws nothing for a click without a drag', () => {
+    click([10, 5]);
+    click([20, 5]);
+    click([15, 12]);
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
+  test('starts a new polygon after the previous one was closed', () => {
+    drawPolygon(stage, triangle, clock);
+    clock.time += 1000;
+    stage.drag([10, 15], [18, 15]);
+
+    expect(stage.previewContext.draw(10, 15, 9, 1)).toEqual(['#########']);
+    expect(stage.context.draw(10, 5, 9, 5)).toEqual(outlinedTriangle);
+  });
+
+  // Measured in Windows 95: a side of 31 by 21 pixels is shown as "32x22" with
+  // a line width of one pixel and as "36x26" with a line width of three.
+  test.each([
+    [1, 2, 32, 22],
+    [3, 6, 36, 26],
+  ])(
+    'reports the size of the polygon, extended by the line width %i',
+    (lineWidth, pressed, width, height) => {
+      stage.drawingContext.lineWidth = lineWidth;
+
+      stage.press([100, 100]);
+      expect(stage.statusBar.area).toEqual({ width: pressed, height: pressed });
+
+      stage.moveTo([130, 120]);
+      expect(stage.statusBar.area).toEqual({ width, height });
+
+      // Unlike the other shape tools, it leaves the position to the pointer.
+      expect(stage.statusBar.coordinate).toBeUndefined();
+    },
+  );
+
+  test('reports the size of the box around all corners', () => {
+    stage.drag([100, 100], [130, 120]);
+    clock.time += 1000;
+    stage.press([150, 160]);
+    expect(stage.statusBar.area).toEqual({ width: 52, height: 62 });
+
+    stage.moveTo([110, 150]);
+    stage.release([110, 150]);
+    expect(stage.statusBar.area).toEqual({ width: 32, height: 52 });
+  });
+
+  test('removes the size from the status bar when the polygon is closed', () => {
+    drawPolygon(stage, triangle, clock);
+
+    expect(stage.statusBar.area).toBeFalsy();
+  });
+
+  test('draws nothing without a canvas', () => {
+    stage.drawingContext.canvas = null;
+
+    drawPolygon(stage, triangle, clock);
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+});

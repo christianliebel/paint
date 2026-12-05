@@ -1,4 +1,8 @@
-import { dispatchAreaEndEvent, dispatchAreaEvent } from './dispatch-area-event';
+import {
+  dispatchAreaEndEvent,
+  dispatchAreaEvent,
+  dispatchAreaSizeEvent,
+} from './dispatch-area-event';
 
 describe('dispatchAreaEvent', () => {
   let events: Record<string, unknown>;
@@ -39,6 +43,18 @@ describe('dispatchAreaEvent', () => {
     expect(events.area).toMatchObject({ detail: { width: 11, height: 6 } });
   });
 
+  test('reports a size without a position', () => {
+    dispatchAreaSizeEvent(32, 22, element);
+
+    expect(events).toEqual({
+      area: {
+        detail: { width: 32, height: 22 },
+        bubbles: true,
+        composed: true,
+      },
+    });
+  });
+
   test('removes the size when the drag has ended', () => {
     dispatchAreaEvent({ x: 10, y: 5 }, { x: 40, y: 25 }, element);
 
@@ -54,6 +70,7 @@ describe('dispatchAreaEvent', () => {
   test('does nothing without an element', () => {
     expect(() => {
       dispatchAreaEvent({ x: 10, y: 5 }, { x: 40, y: 25 }, null);
+      dispatchAreaSizeEvent(32, 22, null);
       dispatchAreaEndEvent(null);
     }).not.toThrow();
   });
