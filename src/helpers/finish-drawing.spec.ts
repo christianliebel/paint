@@ -1,6 +1,6 @@
 import type { DrawingContext } from '../models/drawing-context';
 import type { Tool } from '../models/tool';
-import { cancelDrawing, finishDrawing } from './finish-drawing';
+import { cancelDrawing, finishDrawing, isDrawing } from './finish-drawing';
 import type { History } from './history';
 
 function createContext(instance?: Tool): {
@@ -63,5 +63,18 @@ describe('cancelDrawing', () => {
     const { drawingContext } = createContext({});
 
     expect(() => cancelDrawing(drawingContext)).not.toThrow();
+  });
+});
+
+describe('isDrawing', () => {
+  test.each<[string, Tool | undefined, boolean]>([
+    ['a tool in the middle of a shape', { isDrawing: () => true }, true],
+    ['a tool between two shapes', { isDrawing: () => false }, false],
+    ['a tool that draws at once', {}, false],
+    ['a tool that is not available', undefined, false],
+  ])('tells whether a shape is open for %s', (_tool, instance, expected) => {
+    const { drawingContext } = createContext(instance);
+
+    expect(isDrawing(drawingContext)).toBe(expected);
   });
 });
