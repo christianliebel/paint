@@ -11,6 +11,7 @@ const shapes = readShapes(join(__dirname, '__fixtures__'), [
   'win95-rounded-rectangle-wide-outline.txt',
   'win95-rounded-rectangle-filled.txt',
   'win95-rounded-rectangle-solid.txt',
+  'win95-rounded-rectangle-directions.txt',
 ]);
 
 describe('RoundedRectangleTool', () => {

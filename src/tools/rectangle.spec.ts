@@ -10,6 +10,7 @@ const shapes = readShapes(join(__dirname, '__fixtures__'), [
   'win95-rectangle-outline.txt',
   'win95-rectangle-filled.txt',
   'win95-rectangle-solid.txt',
+  'win95-rectangle-directions.txt',
 ]);
 
 describe('RectangleTool', () => {

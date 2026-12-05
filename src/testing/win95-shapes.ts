@@ -101,7 +101,8 @@ export class ToolStage {
 
 /**
  * A shape drawn by Windows 95 Paint: the fill style, the line width, the size
- * of the dragged box ("<width>x<height>") and the rows of that box.
+ * of the dragged box ("<width>x<height>") and the rows of that box. A negative
+ * width or height stands for a drag to the left or upwards.
  */
 export type Win95Shape = [
   fillStyle: string,
@@ -129,7 +130,9 @@ export function readShapes(
         const [width, height] = size.split('x').map(Number);
         const rows =
           shape === '-'
-            ? new Array<string>(height).fill('.'.repeat(width))
+            ? new Array<string>(Math.abs(height)).fill(
+                '.'.repeat(Math.abs(width)),
+              )
             : shape.split('/').flatMap((part) => {
                 const [row, count = '1'] = part.split('*');
                 return new Array<string>(Number(count)).fill(row);
@@ -154,7 +157,12 @@ export function expectToDrawLikeWindows95(
 
   stage.drag([10, 5], [10 + width, 5 + height]);
 
-  expect(stage.context.draw(10, 5, width, height)).toEqual(expected);
+  // The box lies between the two ends of the drag, whatever its direction.
+  const left = 10 + Math.min(width, 0);
+  const top = 5 + Math.min(height, 0);
+  expect(
+    stage.context.draw(left, top, Math.abs(width), Math.abs(height)),
+  ).toEqual(expected);
   // Nothing is painted outside the dragged box.
   expect(stage.context.pixels.size).toBe(countPixels(expected));
 }
