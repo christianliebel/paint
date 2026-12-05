@@ -160,6 +160,41 @@ describe('PolygonTool', () => {
     expect(stage.context.pixels.size > 0).toBe(isClosed);
   });
 
+  // Measured in Windows 95 with the picture at four times its size: the two
+  // clicks of a double click may be two pixels of the screen apart, which is
+  // less than one pixel of the picture. A corner still closes the polygon two
+  // pixels of the picture beside the starting point.
+  test.each<[number, number, boolean]>([
+    [2, 1, true],
+    [2, 2, false],
+    [4, 0, true],
+    [4, 1, false],
+    [4, 2, false],
+    [8, 1, false],
+  ])(
+    'magnified %i times, a second click at once %i pixel(s) away closes the polygon: %s',
+    (magnifierSize, distance, isClosed) => {
+      stage.drawingContext.magnifierSize = magnifierSize;
+      stage.drag(triangle[0], triangle[1]);
+      click(triangle[2]);
+      clock.time += 100;
+      const [x, y] = triangle[2];
+      stage.drag([x + distance, y], [x + distance, y]);
+
+      expect(stage.context.pixels.size > 0).toBe(isClosed);
+    },
+  );
+
+  test('closes a magnified polygon with a corner next to the starting point', () => {
+    stage.drawingContext.magnifierSize = 4;
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+    click([12, 5]);
+
+    expect(stage.context.pixels.size).toBeGreaterThan(0);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
   // In Windows, a double click consists of two clicks with the same button.
   test('does not take clicks with different buttons for a double click', () => {
     const secondaryButton: ToolColor = {

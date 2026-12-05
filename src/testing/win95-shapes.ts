@@ -78,6 +78,7 @@ export class ToolStage {
     previewContext: this.previewContext,
     fillStyle: fillStyles.outline,
     lineWidth: 1,
+    magnifierSize: 1,
     element: {
       dispatchEvent: ({ type, detail }: CustomEvent) => {
         this.statusBar[type] = detail;
