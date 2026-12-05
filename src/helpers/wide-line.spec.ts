@@ -2,21 +2,26 @@ import type { PixelBlock } from './wide-line';
 import { getWideLine } from './wide-line';
 
 /**
- * Draws the blocks as rows of "#" and "." for the given area.
+ * Draws the part of the blocks that lies in the given area as rows of "#" and
+ * ".".
  */
 function draw(
   blocks: PixelBlock[],
   [left, top, width, height]: number[],
 ): string[] {
-  const rows = Array.from({ length: height }, () => new Array(width).fill('.'));
-  for (const block of blocks) {
-    for (let y = block.y; y < block.y + block.height; y++) {
-      for (let x = block.x; x < block.x + block.width; x++) {
-        rows[y - top][x - left] = '#';
-      }
-    }
-  }
-  return rows.map((row) => row.join(''));
+  const isPainted = (x: number, y: number): boolean =>
+    blocks.some(
+      (block) =>
+        x >= block.x &&
+        x < block.x + block.width &&
+        y >= block.y &&
+        y < block.y + block.height,
+    );
+  return Array.from({ length: height }, (_row, y) =>
+    Array.from({ length: width }, (_pixel, x) =>
+      isPainted(left + x, top + y) ? '#' : '.',
+    ).join(''),
+  );
 }
 
 function drawLine(
@@ -136,6 +141,32 @@ describe('getWideLine', () => {
       );
     },
   );
+
+  // What Windows 95 draws around the step of two lines that are almost
+  // vertical and differ by one pixel in height. For the second one, it takes
+  // the corner of the pen above the one that lies furthest out: the row in
+  // which the line moves sideways stays as wide as the others.
+  test.each<[number, string[]]>([
+    [30, ['#####.', '#####.', '######', '.#####', '.#####']],
+    [31, ['#####.', '#####.', '#####.', '.#####', '.#####']],
+  ])(
+    'picks the corners of the round pen like Windows 95: height %i',
+    (height, rows) => {
+      expect(drawLine([0, 0], [1, height], 5, [-2, 13, 6, 5])).toEqual(rows);
+    },
+  );
+
+  test('picks the corners of the square pen exactly', () => {
+    const blocks = getWideLine({ x: 0, y: 0 }, { x: 1, y: 31 }, 5, 'square');
+
+    expect(draw(blocks, [-2, 13, 6, 5])).toEqual([
+      '#####.',
+      '######',
+      '######',
+      '######',
+      '######',
+    ]);
+  });
 
   test('moves a square pen along the same staircase', () => {
     const blocks = getWideLine({ x: 0, y: 0 }, { x: 6, y: 2 }, 3, 'square');
