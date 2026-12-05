@@ -1,4 +1,3 @@
-import { line } from 'bresenham-zingl';
 import { clearContext } from '../helpers/clear-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -14,92 +13,80 @@ export class RectangleTool implements Tool {
   onPointerMove(
     x: number,
     y: number,
-    { canvas, lineWidth, fillStyle, previewContext }: DrawingContext,
+    drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
+    const { canvas, previewContext } = drawingContext;
     if (canvas && previewContext) {
-      this.drawRectangle(
-        x,
-        y,
-        previewContext,
-        previewContext,
-        fillStyle,
-        lineWidth,
-        color,
-      );
+      this.drawRectangle(x, y, drawingContext, color, previewContext);
     }
   }
 
   onPointerUp(
     x: number,
     y: number,
-    { canvas, context, lineWidth, fillStyle, previewContext }: DrawingContext,
+    drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
-    if (canvas && context && previewContext) {
-      this.drawRectangle(
-        x,
-        y,
-        context,
-        previewContext,
-        fillStyle,
-        lineWidth,
-        color,
-      );
+    const { canvas, context } = drawingContext;
+    if (canvas && context) {
+      this.drawRectangle(x, y, drawingContext, color, context);
     }
   }
 
-  drawRectangle(
+  private drawRectangle(
     x: number,
     y: number,
-    targetContext: CanvasRenderingContext2D,
-    previewContext: CanvasRenderingContext2D,
-    fillStyle: { fill: boolean; stroke: boolean },
-    lineWidth: number,
+    { fillStyle, lineWidth, previewContext }: DrawingContext,
     color: ToolColor,
+    targetContext: CanvasRenderingContext2D,
   ): void {
     clearContext(previewContext);
 
-    const x1 = Math.min(this.startPosition.x, x);
-    const x2 = Math.max(this.startPosition.x, x);
-    const y1 = Math.min(this.startPosition.y, y);
-    const y2 = Math.max(this.startPosition.y, y);
-    const width = Math.abs(x2 - x1);
-    const height = Math.abs(y2 - y1);
+    // The rectangle fills the box between the start and the current position.
+    // As in Windows 95, the column and the row of the larger coordinate are
+    // not part of that box, whichever way the pointer was dragged.
+    const left = Math.min(this.startPosition.x, x);
+    const top = Math.min(this.startPosition.y, y);
+    const width = Math.abs(x - this.startPosition.x);
+    const height = Math.abs(y - this.startPosition.y);
 
-    if (fillStyle.stroke && (width < lineWidth * 2 || height < lineWidth * 2)) {
-      targetContext.fillStyle = color.stroke.value;
-      targetContext.fillRect(x1, y1, width, height);
+    if (!fillStyle.stroke) {
+      targetContext.fillStyle = color.fill.value;
+      targetContext.fillRect(left, top, width, height);
       return;
     }
 
+    // Windows 95 does not draw a thin outline that consists of a single pixel.
+    if (lineWidth === 1 && width === 1 && height === 1) {
+      return;
+    }
+
+    // The outline grows inwards. If it leaves no room for an interior, it
+    // covers the whole box.
+    const innerWidth = width - 2 * lineWidth;
+    const innerHeight = height - 2 * lineWidth;
+    targetContext.fillStyle = color.stroke.value;
+    if (innerWidth <= 0 || innerHeight <= 0) {
+      targetContext.fillRect(left, top, width, height);
+      return;
+    }
+
+    const innerLeft = left + lineWidth;
+    const innerTop = top + lineWidth;
+    targetContext.fillRect(left, top, width, lineWidth);
+    targetContext.fillRect(left, innerTop + innerHeight, width, lineWidth);
+    targetContext.fillRect(left, innerTop, lineWidth, innerHeight);
+    targetContext.fillRect(
+      innerLeft + innerWidth,
+      innerTop,
+      lineWidth,
+      innerHeight,
+    );
+
     if (fillStyle.fill) {
       targetContext.fillStyle = color.fill.value;
-      targetContext.fillRect(x1, y1, width, height);
+      targetContext.fillRect(innerLeft, innerTop, innerWidth, innerHeight);
     }
-
-    if (fillStyle.stroke) {
-      targetContext.fillStyle = color.stroke.value;
-      this.getPointsForLine(x1, y1, x2, y2, lineWidth).forEach(({ x, y }) => {
-        targetContext.fillRect(x, y, 1, 1);
-      });
-    }
-  }
-
-  getPointsForLine(
-    x1: number,
-    y1: number,
-    x2: number,
-    y2: number,
-    lineWidth: number,
-  ): Point[] {
-    const points: Point[] = [];
-    for (let i = 0; i < lineWidth; i++) {
-      line(x1 + i, y1 + i, x2, y1 + i, (x, y) => points.push({ x, y }));
-      line(x1 + i, y1 + i, x1 + i, y2, (x, y) => points.push({ x, y }));
-      line(x2 - i, y2 - i, x2 - i, y1, (x, y) => points.push({ x, y }));
-      line(x2 - i, y2 - i, x1, y2 - i, (x, y) => points.push({ x, y }));
-    }
-    return points;
   }
 }
