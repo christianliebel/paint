@@ -149,47 +149,22 @@ function getEdgeRows(width: number, height: number): (Span | undefined)[] {
   const a = Math.floor((width - 1) / 2);
   const b = Math.floor((height - 1) / 2);
   const halfWidths = getHalfWidths(a, b);
-  const isWidthOdd = width % 2 === 1;
   const isHeightOdd = height % 2 === 1;
   // The tips are the rows that are farthest from the middle row. They consist
   // of a single pixel, or of two if the middle column is doubled.
   const hasTips = a > 0 && halfWidths[b] === 0;
+  const hasPointedTips = hasTips && width % 2 === 1;
 
   // In the lower half, the right ends of the rows do not mirror the left ones.
-  const rightHalfWidths = [...halfWidths];
-  if (hasTips && isWidthOdd) {
-    // Shapes with a tip of one pixel: The right end lags one pixel behind,
-    // from the tip up to the rows of full width (or up to the middle of them
-    // if the height is even).
-    const fullRows = halfWidths.filter((halfWidth) => halfWidth === a).length;
-    const first = isHeightOdd ? fullRows : Math.ceil(fullRows / 2);
-    for (let distance = first; distance <= b; distance++) {
-      rightHalfWidths[distance]--;
-    }
+  let rightHalfWidths = halfWidths;
+  if (hasPointedTips) {
+    rightHalfWidths = getLaggingHalfWidths(halfWidths, isHeightOdd);
   } else if (isHeightOdd) {
-    // Other shapes of odd height: In the first row below the middle whose
-    // right part of the outline is longer than one pixel, only the leftmost
-    // pixel of that part remains.
-    for (let distance = 1; distance <= b; distance++) {
-      const innermost = distance < b ? halfWidths[distance + 1] + 1 : 0;
-      if (halfWidths[distance] > innermost) {
-        rightHalfWidths[distance] = innermost;
-        break;
-      }
-    }
+    rightHalfWidths = getClippedHalfWidths(halfWidths);
   }
 
-  const rows: (Span | undefined)[] = [];
-  for (let y = 0; y < height; y++) {
-    const isLowerHalf = y > b;
-    const distance = Math.max(isLowerHalf ? y - (height - 1 - b) : b - y, 0);
-    const left = a - halfWidths[distance];
-    const right =
-      width - 1 - a + (isLowerHalf ? rightHalfWidths : halfWidths)[distance];
-    rows.push(left <= right ? { left, right } : undefined);
-  }
-
-  if (hasTips && isWidthOdd) {
+  const rows = mirrorRows(width, height, halfWidths, rightHalfWidths);
+  if (hasPointedTips) {
     // A tip of one pixel is omitted at the top. (At the bottom, it is already
     // gone as the right end lags behind.)
     rows[0] = undefined;
@@ -198,6 +173,70 @@ function getEdgeRows(width: number, height: number): (Span | undefined)[] {
     rows[height - 1] = undefined;
   }
   return rows;
+}
+
+/**
+ * Returns the rows of a shape from the half-widths of its rows, which are given
+ * by distance from the middle row. The rows of the upper half mirror those of
+ * the lower half, except that the right ends in the lower half have half-widths
+ * of their own.
+ */
+function mirrorRows(
+  width: number,
+  height: number,
+  halfWidths: number[],
+  lowerRightHalfWidths: number[],
+): (Span | undefined)[] {
+  const a = Math.floor((width - 1) / 2);
+  const b = Math.floor((height - 1) / 2);
+  const rows: (Span | undefined)[] = [];
+  for (let y = 0; y < height; y++) {
+    const isLowerHalf = y > b;
+    const distance = Math.max(isLowerHalf ? y - (height - 1 - b) : b - y, 0);
+    const rightHalfWidths = isLowerHalf ? lowerRightHalfWidths : halfWidths;
+    const left = a - halfWidths[distance];
+    const right = width - 1 - a + rightHalfWidths[distance];
+    rows.push(left <= right ? { left, right } : undefined);
+  }
+  return rows;
+}
+
+/**
+ * Returns the right half-widths of the lower half for shapes with a tip of one
+ * pixel: The right end lags one pixel behind, from the tip up to the rows of
+ * full width (or up to the middle of them if the height is even).
+ */
+function getLaggingHalfWidths(
+  halfWidths: number[],
+  isHeightOdd: boolean,
+): number[] {
+  const fullRows = halfWidths.filter(
+    (halfWidth) => halfWidth === halfWidths[0],
+  ).length;
+  const first = isHeightOdd ? fullRows : Math.ceil(fullRows / 2);
+  return halfWidths.map((halfWidth, distance) =>
+    distance < first ? halfWidth : halfWidth - 1,
+  );
+}
+
+/**
+ * Returns the right half-widths of the lower half for shapes of odd height
+ * without a tip of one pixel: In the first row below the middle whose right
+ * part of the outline is longer than one pixel, only the leftmost pixel of
+ * that part remains.
+ */
+function getClippedHalfWidths(halfWidths: number[]): number[] {
+  const rightHalfWidths = [...halfWidths];
+  for (let distance = 1; distance < halfWidths.length; distance++) {
+    // The outline of a row begins one pixel beyond the next row's end. Below
+    // the last row, there is nothing, so its outline begins in the middle.
+    const innermost = (halfWidths[distance + 1] ?? -1) + 1;
+    if (halfWidths[distance] > innermost) {
+      rightHalfWidths[distance] = innermost;
+      break;
+    }
+  }
+  return rightHalfWidths;
 }
 
 /**
@@ -247,7 +286,7 @@ function getThinInterior(rows: Span[], y: number): Span | undefined {
 function getHalfWidths(a: number, b: number): number[] {
   // The walk starts at the tip of the longer axis.
   const transposed = a > b;
-  const points = transposed ? walkQuadrant(b, a) : walkQuadrant(a, b);
+  const points = walkQuadrant(Math.min(a, b), Math.max(a, b));
 
   const halfWidths = new Array<number>(b + 1).fill(0);
   for (const point of points) {
@@ -263,8 +302,9 @@ function getHalfWidths(a: number, b: number): number[] {
 }
 
 /**
- * Walks a quarter of the ellipse with the semi-axes a <= b from the tip
- * (0, b) of the longer axis to (a, 0) and returns the visited points.
+ * Walks a quarter of the ellipse with the given semi-axes from the tip of the
+ * longer one to the tip of the shorter one and returns the visited points. In
+ * these points, x runs along the shorter axis and y along the longer one.
  *
  * This is the midpoint algorithm with the decision variables multiplied by
  * four to stay in whole numbers. The first phase advances x by one per step
@@ -273,15 +313,15 @@ function getHalfWidths(a: number, b: number): number[] {
  * is taken only if the second phase would go on diagonally from there. The
  * second phase advances y by one per step and decides whether x grows.
  */
-function walkQuadrant(a: number, b: number): [number, number][] {
-  const a2 = a * a;
-  const b2 = b * b;
+function walkQuadrant(shortAxis: number, longAxis: number): [number, number][] {
+  const a2 = shortAxis * shortAxis;
+  const b2 = longAxis * longAxis;
   let x = 0;
-  let y = b;
+  let y = longAxis;
   const points: [number, number][] = [[x, y]];
 
-  let decision = 4 * b2 - 4 * a2 * b + a2;
-  while (y > 0 && x < a && b2 * x < a2 * y) {
+  let decision = 4 * b2 - 4 * a2 * longAxis + a2;
+  while (y > 0 && x < shortAxis && b2 * x < a2 * y) {
     if (decision < 0) {
       if (
         b2 * (x + 1) >= a2 * y &&
@@ -311,7 +351,7 @@ function walkQuadrant(a: number, b: number): [number, number][] {
   }
 
   // The walk ends at the tip of the shorter axis.
-  points.push([a, 0]);
+  points.push([shortAxis, 0]);
   return points;
 }
 
