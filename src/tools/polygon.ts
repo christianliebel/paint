@@ -23,7 +23,8 @@ const DOUBLE_CLICK_TIME = 500;
 
 /**
  * How many pixels the two clicks of a double click may be apart, horizontally
- * and vertically, as in Windows 95.
+ * and vertically, as in Windows 95. Both clicks must be made with the same
+ * button.
  */
 const DOUBLE_CLICK_DISTANCE = 2;
 
@@ -51,7 +52,7 @@ const CLOSING_DISTANCE = 2;
 export class PolygonTool implements Tool {
   private corners: Point[] = [];
   private color?: ToolColor;
-  private lastPress?: { position: Point; time: number };
+  private lastPress?: { position: Point; time: number; button: string };
   /**
    * Whether the pointer is down to set the next corner.
    */
@@ -73,9 +74,14 @@ export class PolygonTool implements Tool {
     drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
-    const press = { position: { x, y }, time: this.now() };
+    // The key of the stroke color tells the two mouse buttons apart.
+    const press = {
+      position: { x, y },
+      time: this.now(),
+      button: color.stroke.key,
+    };
     const isDoubleClick =
-      this.lastPress !== undefined &&
+      this.lastPress?.button === press.button &&
       press.time - this.lastPress.time <= DOUBLE_CLICK_TIME &&
       isNextTo(press.position, this.lastPress.position, DOUBLE_CLICK_DISTANCE);
     this.lastPress = press;

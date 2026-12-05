@@ -88,8 +88,12 @@ export class ToolStage {
 
   constructor(readonly tool: Tool) {}
 
-  press(position: [number, number]): void {
-    this.tool.onPointerDown?.(...position, this.drawingContext, color);
+  /**
+   * Presses the pointer. The colors tell the tool which button was pressed:
+   * by default the primary one.
+   */
+  press(position: [number, number], buttonColor: ToolColor = color): void {
+    this.tool.onPointerDown?.(...position, this.drawingContext, buttonColor);
   }
 
   moveTo(position: [number, number]): void {
