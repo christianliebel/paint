@@ -160,6 +160,71 @@ export function expectToDrawLikeWindows95(
 }
 
 /**
+ * A stroke drawn by Windows 95 Paint: the line width, the drag ("<dx>x<dy>")
+ * and the painted pixels as "<x>,<y>", relative to the start of the drag.
+ */
+export type Win95Stroke = [lineWidth: number, drag: string, pixels: string[]];
+
+/**
+ * Reads the strokes measured in Windows 95 Paint from the given fixture files.
+ * Every line holds the line width, the drag, the position of the first row
+ * relative to the start of the drag ("<left>,<top>") and the rows from top to
+ * bottom, separated by "/". A row lists its runs of painted pixels as
+ * "<first>-<last>" or as a single column, counted from that left position.
+ */
+export function readStrokes(
+  fixtureDirectory: string,
+  fileNames: string[],
+): Win95Stroke[] {
+  return fileNames.flatMap((fileName) =>
+    readFileSync(join(fixtureDirectory, fileName), 'utf8')
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#'))
+      .map(parseStroke),
+  );
+}
+
+function parseStroke(line: string): Win95Stroke {
+  const [lineWidth, drag, origin, rows] = line.split(' ');
+  const [left, top] = origin.split(',').map(Number);
+  const pixels = rows
+    .split('/')
+    .flatMap((row, y) => parseRuns(row).map((x) => `${left + x},${top + y}`));
+  return [Number(lineWidth), drag, pixels];
+}
+
+/**
+ * Returns the columns of the runs in a row: "0-2,5" stands for 0, 1, 2 and 5.
+ */
+function parseRuns(row: string): number[] {
+  const columns: number[] = [];
+  for (const run of row.split(',').filter(Boolean)) {
+    const [first, last = first] = run.split('-').map(Number);
+    for (let column = first; column <= last; column++) {
+      columns.push(column);
+    }
+  }
+  return columns;
+}
+
+/**
+ * Expects the tool to paint exactly the pixels that Windows 95 Paint painted
+ * for the same drag.
+ */
+export function expectToStrokeLikeWindows95(
+  tool: Tool,
+  [lineWidth, drag, expected]: Win95Stroke,
+): void {
+  const [dx, dy] = drag.split('x').map(Number);
+  const stage = new ToolStage(tool);
+  stage.drawingContext.lineWidth = lineWidth;
+
+  stage.drag([0, 0], [dx, dy]);
+
+  expect([...stage.context.pixels.keys()].sort()).toEqual([...expected].sort());
+}
+
+/**
  * Checks one aspect of the behavior all shape tools share. The given rows are
  * what the tool draws, with an outline of one pixel and without an outline,
  * for a drag across a box of 6 by 4 pixels.
