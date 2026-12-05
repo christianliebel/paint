@@ -68,8 +68,8 @@ export class CurveTool implements Tool {
   }
 
   /**
-   * Sets the end of the line or a bend. Returns whether the picture has
-   * changed, which is only the case for the second bend.
+   * Sets the end of the line or a bend. Returns whether a step is to be
+   * recorded, which is only the case for the second bend.
    */
   onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
     if (!this.isSettingPoint) {
@@ -94,6 +94,9 @@ export class CurveTool implements Tool {
 
     context.fillStyle = color.stroke.value;
     fillCurve(context, start, points, lineWidth);
+    // Measured in Windows 95: a finished curve is a step of its own even if
+    // it draws nothing, like three clicks on one pixel. Undo takes it back,
+    // and a step that was undone before cannot be repeated after it.
     return true;
   }
 

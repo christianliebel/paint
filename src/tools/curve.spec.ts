@@ -93,6 +93,17 @@ describe('CurveTool', () => {
     expect(stage.previewContext.pixels.size).toBe(0);
   });
 
+  // Measured in Windows 95: three clicks on one pixel draw nothing, but Undo
+  // takes that curve back before anything else, and a step that was undone
+  // before cannot be repeated after it.
+  test('counts a finished curve as a step even if it draws nothing', () => {
+    const releases = [1, 2, 3].map(() => stage.drag([20, 20], [20, 20]));
+
+    expect(releases).toEqual([false, false, true]);
+    expect(stage.context.pixels.size).toBe(0);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
   test.each<[string, ToolColor[], string]>([
     ['primary', [secondary, secondary, color], 'stroke'],
     ['secondary', [color, color, secondary], 'fill'],
