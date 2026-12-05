@@ -1,6 +1,6 @@
 import type { DrawingContext } from '../models/drawing-context';
 import type { Tool } from '../models/tool';
-import { finishDrawing } from './finish-drawing';
+import { cancelDrawing, finishDrawing } from './finish-drawing';
 import type { History } from './history';
 
 function createContext(instance?: Tool): {
@@ -45,5 +45,23 @@ describe('finishDrawing', () => {
     finishDrawing(drawingContext);
 
     expect(commit).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancelDrawing', () => {
+  test('lets the tool discard what it is drawing', () => {
+    const onCancel = jest.fn(() => true);
+    const { commit, drawingContext } = createContext({ onCancel });
+
+    cancelDrawing(drawingContext);
+
+    expect(onCancel).toHaveBeenCalledWith(drawingContext);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  test('does nothing for a tool that never has anything to discard', () => {
+    const { drawingContext } = createContext({});
+
+    expect(() => cancelDrawing(drawingContext)).not.toThrow();
   });
 });

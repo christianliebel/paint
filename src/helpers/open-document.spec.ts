@@ -104,16 +104,22 @@ describe('openDocument', () => {
         calls.push('finish');
         return true;
       },
+      onCancel: () => {
+        calls.push('cancel');
+        return false;
+      },
     };
 
     await openDocument(createFile('image.png'), undefined, drawingContext);
 
-    // The finished shape is recorded before the user is asked about it.
+    // The finished shape is recorded before the user is asked about it. A
+    // shape that was started while the file was loading is discarded.
     expect(calls).toEqual([
       'finish',
       'commit',
       'unsaved changes',
       'load',
+      'cancel',
       'clear',
       'commit',
     ]);

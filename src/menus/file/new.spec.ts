@@ -28,6 +28,10 @@ describe('NewAction', () => {
             calls.push('finish');
             return true;
           },
+          onCancel: () => {
+            calls.push('cancel');
+            return false;
+          },
         },
       },
     } as unknown as DrawingContext;
@@ -43,10 +47,12 @@ describe('NewAction', () => {
   test('lets the tool finish its shape before the picture is replaced', async () => {
     await new NewAction().execute(drawingContext);
 
-    expect(calls.slice(0, 4)).toEqual([
+    // A shape that was started while the question was open is discarded.
+    expect(calls.slice(0, 5)).toEqual([
       'finish',
       'commit',
       'unsaved changes',
+      'cancel',
       'clear',
     ]);
   });
