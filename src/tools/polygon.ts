@@ -24,8 +24,9 @@ const DOUBLE_CLICK_TIME = 500;
 /**
  * How many pixels of the screen the two clicks of a double click may be apart,
  * horizontally and vertically, as in Windows 95. In a magnified picture, this
- * is less than one pixel of the picture. Both clicks must be made with the
- * same button.
+ * is less than one pixel of the picture, and two clicks on the same pixel of
+ * the picture can be further apart. Both clicks must be made with the same
+ * button.
  */
 const DOUBLE_CLICK_DISTANCE = 2;
 
@@ -54,7 +55,7 @@ const CLOSING_DISTANCE = 2;
 export class PolygonTool implements Tool {
   private corners: Point[] = [];
   private color?: ToolColor;
-  private lastPress?: { position: Point; time: number; button: string };
+  private lastPress?: { screenPosition: Point; time: number; button: string };
   /**
    * Whether the pointer is down to set the next corner.
    */
@@ -75,10 +76,15 @@ export class PolygonTool implements Tool {
     y: number,
     drawingContext: DrawingContext,
     color: ToolColor,
+    // Without a position on the screen, the pixel of the picture stands in.
+    screenPosition: Point = {
+      x: x * drawingContext.magnifierSize,
+      y: y * drawingContext.magnifierSize,
+    },
   ): void {
     // The key of the stroke color tells the two mouse buttons apart.
     const press = {
-      position: { x, y },
+      screenPosition,
       time: this.now(),
       button: color.stroke.key,
     };
@@ -86,9 +92,9 @@ export class PolygonTool implements Tool {
       this.lastPress?.button === press.button &&
       press.time - this.lastPress.time <= DOUBLE_CLICK_TIME &&
       isNextTo(
-        press.position,
-        this.lastPress.position,
-        DOUBLE_CLICK_DISTANCE / drawingContext.magnifierSize,
+        press.screenPosition,
+        this.lastPress.screenPosition,
+        DOUBLE_CLICK_DISTANCE,
       );
     this.lastPress = press;
     this.hasDrawnOnPress = false;

@@ -91,10 +91,20 @@ export class ToolStage {
 
   /**
    * Presses the pointer. The colors tell the tool which button was pressed:
-   * by default the primary one.
+   * by default the primary one. The position on the screen is only passed on
+   * if it is given.
    */
-  press(position: [number, number], buttonColor: ToolColor = color): void {
-    this.tool.onPointerDown?.(...position, this.drawingContext, buttonColor);
+  press(
+    position: [number, number],
+    buttonColor: ToolColor = color,
+    screenPosition?: [number, number],
+  ): void {
+    this.tool.onPointerDown?.(
+      ...position,
+      this.drawingContext,
+      buttonColor,
+      screenPosition && { x: screenPosition[0], y: screenPosition[1] },
+    );
   }
 
   moveTo(position: [number, number]): void {
