@@ -277,15 +277,20 @@ export class Canvas extends LitElement {
     }
 
     const { x, y } = this.getCoordinates(event);
-    if (this.tool?.onPointerUp) {
-      this.tool.onPointerUp(...this.getToolEventArgs(x, y));
-    }
+    const hasChanged = this.tool?.onPointerUp?.(
+      ...this.getToolEventArgs(x, y),
+    );
 
     // During a drag, some tools show where it started. Afterwards, the status
     // bar shows the position of the pointer again.
     this.dispatchCoordinates(x, y);
 
-    this.drawingContext.history?.commit();
+    // A tool that needs several clicks for one shape, like the Polygon tool,
+    // says so if a release has not changed the picture. Such a release must
+    // not use up one of the few steps that can be undone.
+    if (hasChanged !== false) {
+      this.drawingContext.history?.commit();
+    }
 
     // This position is important for correct preview behavior
     // -> after the right-click pointer (secondary tool color) is up,

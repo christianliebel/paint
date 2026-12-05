@@ -55,6 +55,11 @@ export class PolygonTool implements Tool {
    * Whether the pointer is down to set the next corner.
    */
   private isSettingCorner = false;
+  /**
+   * Whether the press of the current click has drawn the polygon into the
+   * picture.
+   */
+  private hasDrawnOnPress = false;
 
   /**
    * @param now Returns the current time in milliseconds.
@@ -73,10 +78,11 @@ export class PolygonTool implements Tool {
       press.time - this.lastPress.time <= DOUBLE_CLICK_TIME &&
       isNextTo(press.position, this.lastPress.position, DOUBLE_CLICK_DISTANCE);
     this.lastPress = press;
+    this.hasDrawnOnPress = false;
 
     if (this.corners.length > 0 && isDoubleClick) {
       // The first click of the double click has already set the last corner.
-      this.close(drawingContext);
+      this.hasDrawnOnPress = this.close(drawingContext);
       return;
     }
 
@@ -95,19 +101,25 @@ export class PolygonTool implements Tool {
     }
   }
 
-  onPointerUp(x: number, y: number, drawingContext: DrawingContext): void {
+  /**
+   * Sets a corner. Returns whether the picture has changed, which is only the
+   * case for the click that closes the polygon.
+   */
+  onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
     if (!this.isSettingCorner) {
-      return;
+      // The press of this click was the second one of a double click.
+      return this.hasDrawnOnPress;
     }
 
     this.isSettingCorner = false;
     this.corners.push({ x, y });
     const closingDistance = CLOSING_DISTANCE * drawingContext.lineWidth;
     if (isNextTo({ x, y }, this.corners[0], closingDistance)) {
-      this.close(drawingContext);
-    } else {
-      this.drawPreview(drawingContext);
+      return this.close(drawingContext);
     }
+
+    this.drawPreview(drawingContext);
+    return false;
   }
 
   /**
