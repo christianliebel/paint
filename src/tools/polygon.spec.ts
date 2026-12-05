@@ -276,8 +276,21 @@ describe('PolygonTool', () => {
     expect(stage.context.pixels.size).toBe(0);
   });
 
-  test('discards a polygon with fewer than three corners', () => {
+  // Measured in Windows 95: a polygon that is closed with only its first
+  // side is drawn as a line, also by the fill style without an outline.
+  test('draws a polygon with only its first side as a line', () => {
     stage.drag(triangle[0], triangle[1]);
+
+    expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(true);
+
+    expect(stage.context.draw(10, 5, 9, 1)).toEqual(['#########']);
+    expect(stage.context.pixels.size).toBe(9);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
+  test('discards a polygon while its first side is still being dragged', () => {
+    stage.press(triangle[0]);
+    stage.moveTo(triangle[1]);
 
     expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(false);
 

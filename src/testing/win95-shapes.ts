@@ -260,7 +260,9 @@ export function parseCorners(corners: string): [number, number][] {
  * Draws a polygon with the given tool: drags its first side, clicks the other
  * corners one after the other and ends with a double click on the last one.
  * The clock is the one the tool reads the time from; it is advanced between
- * the clicks, so that only the last two form a double click.
+ * the clicks, so that only the last two form a double click. A polygon with
+ * two corners has only its first side and is closed the way it is when another
+ * tool is chosen.
  */
 export function drawPolygon(
   stage: ToolStage,
@@ -269,6 +271,11 @@ export function drawPolygon(
 ): void {
   const [first, second, ...others] = corners;
   stage.drag(first, second);
+  if (others.length === 0) {
+    stage.tool.onFinish?.(stage.drawingContext);
+    return;
+  }
+
   for (const corner of others) {
     clock.time += 1000;
     stage.drag(corner, corner);
