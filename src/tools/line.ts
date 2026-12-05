@@ -1,6 +1,6 @@
-import { line } from 'bresenham-zingl';
 import { clearContext } from '../helpers/clear-context';
 import { drawCircle } from '../helpers/draw-circle';
+import { getLinePoints } from '../helpers/line-points';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { ToolColor, Tool } from '../models/tool';
@@ -48,8 +48,11 @@ export class LineTool implements Tool {
     lineWidth: number,
   ): void {
     clearContext(previewContext);
-    line(x, y, this.startPosition.x, this.startPosition.y, (x, y) => {
-      drawCircle(x, y, lineWidth, targetContext);
-    });
+    // Windows 95 does not draw lines that are wider than one pixel by stamping
+    // the pen along the thin line. Apart from horizontal and vertical lines,
+    // wider lines still differ from the original.
+    for (const point of getLinePoints(this.startPosition, { x, y })) {
+      drawCircle(point.x, point.y, lineWidth, targetContext);
+    }
   }
 }
