@@ -1,0 +1,14 @@
+import type { DrawingContext } from '../models/drawing-context';
+
+/**
+ * Lets the selected tool finish what it is still drawing, for example an open
+ * polygon, and records the result as a step that can be undone.
+ *
+ * Windows 95 Paint does this before it replaces the picture, so that an
+ * unfinished shape becomes part of the old picture and never of the new one.
+ */
+export function finishDrawing(drawingContext: DrawingContext): void {
+  if (drawingContext.tool.instance?.onFinish?.(drawingContext)) {
+    drawingContext.history?.commit();
+  }
+}

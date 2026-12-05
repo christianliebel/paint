@@ -40,8 +40,14 @@ export interface Tool {
     color?: ToolColor,
   ): void;
   /**
-   * Called when another tool is chosen. A tool that is still drawing finishes
-   * its work here. Returns whether it has changed the picture.
+   * Finishes what the tool is still drawing. Called when another tool is
+   * chosen or before the picture is replaced. Returns whether the tool has
+   * changed the picture.
    */
-  onDeselect?(drawingContext: DrawingContext): boolean;
+  onFinish?(drawingContext: DrawingContext): boolean;
+  /**
+   * Discards what the tool is still drawing. Returns whether there was
+   * anything to discard.
+   */
+  onCancel?(drawingContext: DrawingContext): boolean;
 }

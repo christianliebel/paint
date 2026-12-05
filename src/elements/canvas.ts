@@ -109,7 +109,7 @@ export class Canvas extends LitElement {
 
     // A tool that is still drawing, like the Polygon tool, finishes its work
     // when another tool is chosen.
-    const hasDrawn = this.tool?.onDeselect?.(this.drawingContext);
+    const hasDrawn = this.tool?.onFinish?.(this.drawingContext);
     this.tool = tool;
     if (hasDrawn) {
       this.drawingContext.history?.commit();

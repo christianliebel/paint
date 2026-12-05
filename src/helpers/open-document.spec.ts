@@ -43,6 +43,7 @@ describe('openDocument', () => {
       document: { title: 'previous.png', dirty: true, handle: previousHandle },
       history: history as unknown as History,
       element: null,
+      tool: {},
     } as DrawingContext;
 
     handleUnsavedChangesMock.mockReset();
@@ -95,6 +96,27 @@ describe('openDocument', () => {
     expect(calls.indexOf('unsaved changes')).toBeLessThan(
       calls.indexOf('load'),
     );
+  });
+
+  test('lets the tool finish its shape in the previous document', async () => {
+    drawingContext.tool.instance = {
+      onFinish: () => {
+        calls.push('finish');
+        return true;
+      },
+    };
+
+    await openDocument(createFile('image.png'), undefined, drawingContext);
+
+    // The finished shape is recorded before the user is asked about it.
+    expect(calls).toEqual([
+      'finish',
+      'commit',
+      'unsaved changes',
+      'load',
+      'clear',
+      'commit',
+    ]);
   });
 
   test('keeps the previous document when the user cancels', async () => {
