@@ -152,24 +152,28 @@ export function readShapes(
   fixtureDirectory: string,
   fileNames: string[],
 ): Win95Shape[] {
+  return readLines(fixtureDirectory, fileNames).map((line): Win95Shape => {
+    const [fillStyle, lineWidth, size, shape] = line.split(' ');
+    const [width, height] = size.split('x').map(Number);
+    const rows =
+      shape === '-'
+        ? new Array<string>(Math.abs(height)).fill('.'.repeat(Math.abs(width)))
+        : shape.split('/').flatMap((part) => {
+            const [row, count = '1'] = part.split('*');
+            return new Array<string>(Number(count)).fill(row);
+          });
+    return [fillStyle, Number(lineWidth), size, rows];
+  });
+}
+
+/**
+ * Returns the lines of the given fixture files, without the comments.
+ */
+function readLines(fixtureDirectory: string, fileNames: string[]): string[] {
   return fileNames.flatMap((fileName) =>
     readFileSync(join(fixtureDirectory, fileName), 'utf8')
       .split('\n')
-      .filter((line) => line && !line.startsWith('#'))
-      .map((line): Win95Shape => {
-        const [fillStyle, lineWidth, size, shape] = line.split(' ');
-        const [width, height] = size.split('x').map(Number);
-        const rows =
-          shape === '-'
-            ? new Array<string>(Math.abs(height)).fill(
-                '.'.repeat(Math.abs(width)),
-              )
-            : shape.split('/').flatMap((part) => {
-                const [row, count = '1'] = part.split('*');
-                return new Array<string>(Number(count)).fill(row);
-              });
-        return [fillStyle, Number(lineWidth), size, rows];
-      }),
+      .filter((line) => line && !line.startsWith('#')),
   );
 }
 
@@ -222,22 +226,17 @@ export function readPolygons(
   fixtureDirectory: string,
   fileNames: string[],
 ): Win95Polygon[] {
-  return fileNames.flatMap((fileName) =>
-    readFileSync(join(fixtureDirectory, fileName), 'utf8')
-      .split('\n')
-      .filter((line) => line && !line.startsWith('#'))
-      .map((line): Win95Polygon => {
-        const [fillStyle, lineWidth, corners, origin, rows] = line.split(' ');
-        const [left, top] = origin.split(',').map(Number);
-        return [
-          fillStyle,
-          Number(lineWidth),
-          corners,
-          [left, top],
-          rows === '-' ? [] : rows.split('/').map(expandRuns),
-        ];
-      }),
-  );
+  return readLines(fixtureDirectory, fileNames).map((line): Win95Polygon => {
+    const [fillStyle, lineWidth, corners, origin, rows] = line.split(' ');
+    const [left, top] = origin.split(',').map(Number);
+    return [
+      fillStyle,
+      Number(lineWidth),
+      corners,
+      [left, top],
+      rows === '-' ? [] : rows.split('/').map(expandRuns),
+    ];
+  });
 }
 
 /**
@@ -337,12 +336,7 @@ export function readStrokes(
   fixtureDirectory: string,
   fileNames: string[],
 ): Win95Stroke[] {
-  return fileNames.flatMap((fileName) =>
-    readFileSync(join(fixtureDirectory, fileName), 'utf8')
-      .split('\n')
-      .filter((line) => line && !line.startsWith('#'))
-      .map(parseStroke),
-  );
+  return readLines(fixtureDirectory, fileNames).map(parseStroke);
 }
 
 function parseStroke(line: string): Win95Stroke {
