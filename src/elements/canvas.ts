@@ -244,17 +244,8 @@ export class Canvas extends LitElement {
 
   onPointerMove(event: PointerEvent): void {
     const { x, y } = this.getCoordinates(event);
-    if (this.inCanvas && this.drawingContext.canvas) {
-      this.dispatchEvent(
-        new CustomEvent('coordinate', {
-          detail: {
-            x: Math.max(0, Math.min(this.drawingContext.canvas.width, x)),
-            y: Math.max(0, Math.min(this.drawingContext.canvas.height, y)),
-          },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+    if (this.inCanvas) {
+      this.dispatchCoordinates(x, y);
     }
 
     if (this.tool?.onPointerHover) {
@@ -276,6 +267,10 @@ export class Canvas extends LitElement {
       this.tool.onPointerUp(...this.getToolEventArgs(x, y));
     }
 
+    // During a drag, some tools show where it started. Afterwards, the status
+    // bar shows the position of the pointer again.
+    this.dispatchCoordinates(x, y);
+
     this.drawingContext.history?.commit();
 
     // This position is important for correct preview behavior
@@ -286,6 +281,24 @@ export class Canvas extends LitElement {
     if (this.tool?.onPointerHover) {
       this.tool.onPointerHover(...this.getToolEventArgs(x, y));
     }
+  }
+
+  /**
+   * Shows the given position in the status bar. If the pointer is outside the
+   * canvas, the position is removed from the status bar instead.
+   */
+  private dispatchCoordinates(x: number, y: number): void {
+    const { canvas } = this.drawingContext;
+    const detail =
+      this.inCanvas && canvas
+        ? {
+            x: Math.max(0, Math.min(canvas.width, x)),
+            y: Math.max(0, Math.min(canvas.height, y)),
+          }
+        : undefined;
+    this.dispatchEvent(
+      new CustomEvent('coordinate', { detail, bubbles: true, composed: true }),
+    );
   }
 
   onPointerEnter(): void {
