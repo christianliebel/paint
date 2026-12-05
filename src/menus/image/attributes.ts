@@ -4,12 +4,15 @@ import {
 } from '../../helpers/canvas-size';
 import { clearCanvas } from '../../helpers/clear-canvas';
 import { showDialog } from '../../helpers/dialog';
+import { finishDrawing } from '../../helpers/finish-drawing';
 import { showMessageBox } from '../../helpers/message-box';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class AttributesAction implements MenuAction {
   async execute(drawingContext: DrawingContext): Promise<void> {
+    finishDrawing(drawingContext);
+
     const { previewCanvas, context } = drawingContext;
     if (!previewCanvas || !context) {
       return;

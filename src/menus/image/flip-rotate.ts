@@ -1,16 +1,15 @@
 import type { FlipRotateResult } from '../../elements/dialogs/flip-and-rotate';
 import { showDialog } from '../../helpers/dialog';
+import { finishDrawing } from '../../helpers/finish-drawing';
 import type { History } from '../../helpers/history';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class FlipRotateAction implements MenuAction {
-  async execute({
-    context,
-    canvas,
-    previewCanvas,
-    history,
-  }: DrawingContext): Promise<void> {
+  async execute(drawingContext: DrawingContext): Promise<void> {
+    finishDrawing(drawingContext);
+
+    const { context, canvas, previewCanvas, history } = drawingContext;
     const result = await showDialog('paint-dialog-flip-and-rotate');
 
     if (!result || !canvas || !context || !previewCanvas || !history) {

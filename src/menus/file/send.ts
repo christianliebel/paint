@@ -1,3 +1,4 @@
+import { finishDrawing } from '../../helpers/finish-drawing';
 import { toBlob } from '../../helpers/to-blob';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
@@ -11,8 +12,12 @@ export class SendAction implements MenuAction {
     );
   }
 
-  async execute({ canvas, document }: DrawingContext): Promise<void> {
+  async execute(drawingContext: DrawingContext): Promise<void> {
+    const { canvas, document } = drawingContext;
     if (canvas) {
+      // A shape that is still being drawn is sent with the picture.
+      finishDrawing(drawingContext);
+
       const blob = await toBlob(canvas);
       await navigator.share({
         files: [this.getFileFromPngBlob(blob, `${document.title}.png`)],

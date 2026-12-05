@@ -1,8 +1,12 @@
+import { finishDrawing } from '../../helpers/finish-drawing';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class InvertColorsAction implements MenuAction {
-  execute({ canvas, context, selection, history }: DrawingContext): void {
+  execute(drawingContext: DrawingContext): void {
+    finishDrawing(drawingContext);
+
+    const { canvas, context, selection, history } = drawingContext;
     if (context && canvas) {
       const previousCompositeOperation = context.globalCompositeOperation;
       context.globalCompositeOperation = 'difference';

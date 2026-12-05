@@ -1,4 +1,5 @@
 import { fileSave } from 'browser-fs-access';
+import { finishDrawing } from '../../helpers/finish-drawing';
 import { getPngFileName } from '../../helpers/png-file-name';
 import { toBlob } from '../../helpers/to-blob';
 import { updateDocumentContext } from '../../helpers/update-document-context';
@@ -10,6 +11,9 @@ export class SaveAsAction implements MenuAction {
     if (!drawingContext.canvas) {
       return;
     }
+
+    // A shape that is still being drawn is saved with the picture.
+    finishDrawing(drawingContext);
 
     const blob = await toBlob(drawingContext.canvas);
     const file = await fileSave(blob, {
