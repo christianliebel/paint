@@ -1,7 +1,7 @@
 import type { Point } from '../models/point';
 import { getLinePoints } from './line-points';
 import type { PixelBlock } from './wide-line';
-import { getWideOutline } from './wide-line';
+import { getWideOutline } from './wide-outline';
 
 /**
  * The width of the outline that Windows 95 Paint uses internally to draw a
@@ -46,9 +46,10 @@ function getSides(
     return getWideOutline(corners, lineWidth, isClosed);
   }
 
-  const ends = isClosed ? [...corners.slice(1), corners[0]] : corners.slice(1);
-  return ends.flatMap((to, index) =>
-    getLinePoints(corners[index], to).map((point) => ({
+  // A closed outline leads back to its first corner, if it has one.
+  const path = isClosed ? [...corners, ...corners.slice(0, 1)] : corners;
+  return path.slice(1).flatMap((to, index) =>
+    getLinePoints(path[index], to).map((point) => ({
       ...point,
       width: 1,
       height: 1,

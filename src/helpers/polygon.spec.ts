@@ -69,6 +69,13 @@ describe('getPolygonOutline', () => {
       '########',
     ]);
   });
+
+  test.each([1, 3, 7])(
+    'returns nothing for a polygon without corners: line width %i',
+    (lineWidth) => {
+      expect(getPolygonOutline([], lineWidth)).toEqual([]);
+    },
+  );
 });
 
 describe('getPolygonInterior', () => {

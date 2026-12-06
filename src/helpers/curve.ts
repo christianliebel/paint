@@ -1,6 +1,7 @@
 import type { Point } from '../models/point';
 import { getLinePoints } from './line-points';
-import { getWideOutline, type PixelBlock } from './wide-line';
+import type { PixelBlock } from './wide-line';
+import { getWideOutline } from './wide-outline';
 
 /**
  * A cubic Bézier curve: its start, its two control points and its end.
