@@ -34,6 +34,7 @@ describe('the size of a tool that the plus and the minus key change', () => {
   });
 
   test.each([
+    ['Pencil', PENCIL, 'pencil'],
     ['Brush', BRUSH, 'brush'],
     ['Eraser', ERASER, 'eraser'],
     ['Airbrush', AIRBRUSH, 'airbrush'],
@@ -46,7 +47,6 @@ describe('the size of a tool that the plus and the minus key change', () => {
     ['Fill With Color', FILL],
     ['Pick Color', PICK_COLOR],
     ['Magnifier', MAGNIFIER],
-    ['Pencil', PENCIL],
     ['Text', TEXT],
   ])('does not exist for the %s tool', (_name, tool) => {
     expect(tool.size).toBeUndefined();

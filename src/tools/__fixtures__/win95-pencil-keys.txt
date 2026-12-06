@@ -1,0 +1,16 @@
+# Strokes of the Pencil whose size changes on the way, as drawn by Windows 95 Paint.
+# Measured in a Windows 95 VM: the button is pressed, the pointer jumps to one position after the
+# other, each jump being a single movement of the mouse. In between, the plus or the minus key of the
+# numeric keypad is pressed while the button is held. Then the button is released.
+# Format: <size> <steps> <left>,<top> <rows>
+# <size> is the size at the press. The steps are joined by ">": a position the pointer jumps to, as
+# <dx>x<dy> relative to the press, or "+" or "-" for a press of that key.
+# <left>,<top> is the position of the first row relative to the press.
+# The rows follow from top to bottom, separated by "/". A row lists its runs of painted pixels
+# as "<first>-<last>" or as a single column, counted from <left>.
+1 6x0>+>->12x0 -1,-1 0-7/0-13
+1 +>+>->->6x0 -1,-1 0-1/0-7/1
+1 6x6>+>+>->- -1,-1 0-1/0-2/0-3/1-4/2-5/3-6/4-7/5-8/7
+1 6x0>+>+>12x0>->- -1,-1 0-13/0-14/1-13
+1 6x0>6x6>+>+>+>->->- 0,-2 5-6/4-7/0-7/4-7/4-7/4-7/4-7/4-7/4-7/5-6
+1 -6x1>+>+>+>+>->->->->-5x11 -8,-2 7-9/1-10/0-10/0-10/0-9/1-8/2/2/2/3/3/3/3/3

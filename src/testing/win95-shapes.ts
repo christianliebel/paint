@@ -78,6 +78,7 @@ export class ToolStage {
     previewContext: this.previewContext,
     fillStyle: fillStyles.outline,
     lineWidth: 1,
+    pencilSize: 1,
     magnifierSize: 1,
     element: {
       dispatchEvent: ({ type, detail }: CustomEvent) => {
@@ -390,9 +391,16 @@ export function expectToDrawCurveLikeWindows95(
 
 /**
  * A stroke drawn by Windows 95 Paint: the line width, the drag ("<dx>x<dy>")
- * and the painted pixels as "<x>,<y>", relative to the start of the drag.
+ * and the painted pixels as "<x>,<y>", relative to the start of the drag. A
+ * drag that leads to several positions, one after the other, joins them with
+ * ">", each relative to the start.
  */
 export type Win95Stroke = [lineWidth: number, drag: string, pixels: string[]];
+
+/**
+ * The sizes of the drawing context that a stroke can be drawn with.
+ */
+type StrokeSize = 'lineWidth' | 'pencilSize';
 
 /**
  * Reads the strokes measured in Windows 95 Paint from the given fixture files.
@@ -433,17 +441,25 @@ function parseRuns(row: string): number[] {
 
 /**
  * Expects the tool to paint exactly the pixels that Windows 95 Paint painted
- * for the same drag.
+ * for the same drag. The line width of the stroke is the size the tool draws
+ * with: the line width, unless another size is named.
  */
 export function expectToStrokeLikeWindows95(
   tool: Tool,
   [lineWidth, drag, expected]: Win95Stroke,
+  size: StrokeSize = 'lineWidth',
 ): void {
-  const [dx, dy] = drag.split('x').map(Number);
+  const positions = drag
+    .split('>')
+    .map((position) => position.split('x').map(Number) as [number, number]);
   const stage = new ToolStage(tool);
-  stage.drawingContext.lineWidth = lineWidth;
+  stage.drawingContext[size] = lineWidth;
 
-  stage.drag([0, 0], [dx, dy]);
+  stage.press([0, 0]);
+  for (const position of positions) {
+    stage.moveTo(position);
+  }
+  stage.release(positions[positions.length - 1]);
 
   expect(new Set(stage.context.pixels.keys())).toEqual(new Set(expected));
 }

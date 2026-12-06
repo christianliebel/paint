@@ -52,12 +52,13 @@ export function getToolSizeStep(event: KeyboardEvent): number {
  * returns whether the tool has a size that can be changed this way.
  *
  * Measured in Windows 95 Paint: the Line and Curve tools and the four shape
- * tools change the line width they share, the Brush, the Eraser and the
- * Airbrush each change a size of their own. The Brush keeps its shape. The
- * other tools have no such size. No size gets smaller than one pixel, that of
- * the Airbrush not smaller than two. The sizes are not limited to the ones
- * the tool box offers, and no upper limit showed up to 150 pixels for the
- * line width and up to 70 pixels for the other sizes.
+ * tools change the line width they share, the Pencil, the Brush, the Eraser
+ * and the Airbrush each change a size of their own. The Brush keeps its
+ * shape. The other tools have no such size. No size gets smaller than one
+ * pixel, that of the Airbrush not smaller than two. The sizes are not limited
+ * to the ones the tool box offers, and no upper limit showed up to 150 pixels
+ * for the line width and up to 70 pixels for the sizes of the Brush, of the
+ * Eraser and of the Airbrush.
  */
 export function changeToolSize(
   drawingContext: DrawingContext,
@@ -70,6 +71,9 @@ export function changeToolSize(
   switch (tool.size) {
     case 'line-width':
       drawingContext.lineWidth = resize(drawingContext.lineWidth);
+      return true;
+    case 'pencil':
+      drawingContext.pencilSize = resize(drawingContext.pencilSize);
       return true;
     case 'brush':
       drawingContext.brush = { ...brush, size: resize(brush.size) };
@@ -98,6 +102,8 @@ export function getToolSize(drawingContext: DrawingContext): string {
   switch (tool.size) {
     case 'line-width':
       return `${drawingContext.lineWidth}`;
+    case 'pencil':
+      return `${drawingContext.pencilSize}`;
     case 'brush':
       return `${brush.type} ${brush.size}`;
     case 'eraser':
