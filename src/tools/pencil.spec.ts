@@ -7,11 +7,10 @@ import {
 import type { ToolColor } from '../models/tool';
 import { PencilTool } from './pencil';
 
+// The second file holds strokes during which the plus or the minus key
+// changes the size.
 const strokes = readStrokes(join(__dirname, '__fixtures__'), [
   'win95-pencil.txt',
-]);
-// Strokes during which the plus or the minus key changes the size.
-const resizedStrokes = readStrokes(join(__dirname, '__fixtures__'), [
   'win95-pencil-keys.txt',
 ]);
 
@@ -25,29 +24,13 @@ describe('PencilTool', () => {
   test.each(strokes)(
     'draws like Windows 95: size %i, pointer moved to %s',
     (...stroke) => {
-      expectToStrokeLikeWindows95(new PencilTool(), stroke, 'pencilSize');
-    },
-  );
-
-  test.each(resizedStrokes)(
-    'draws like Windows 95 when its size changes on the way: size %i, %s',
-    (size, steps, expected) => {
-      let position: [number, number] = [0, 0];
-      stage.drawingContext.pencilSize = size;
-
-      stage.press(position);
-      for (const step of steps.split('>')) {
-        if (step === '+' || step === '-') {
-          stage.drawingContext.pencilSize += step === '+' ? 1 : -1;
-        } else {
-          position = step.split('x').map(Number) as [number, number];
-        }
-        // The canvas reports the pointer's position again when the size
-        // changes.
-        stage.moveTo(position);
-      }
-
-      expect(new Set(stage.context.pixels.keys())).toEqual(new Set(expected));
+      expectToStrokeLikeWindows95(
+        new PencilTool(),
+        stroke,
+        (drawingContext, size) => {
+          drawingContext.pencilSize = size;
+        },
+      );
     },
   );
 
