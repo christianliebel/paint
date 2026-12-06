@@ -1,8 +1,3 @@
-declare module 'bresenham-zingl' {
-  export function line(x0: number, y0: number, x1: number, y1: number, setPixel: (x: number, y: number) => unknown);
-  export function ellipseRect(x0: number, y0: number, x1: number, y1: number, setPixel: (x: number, y: number) => unknown);
-}
-
 // Type declarations for File Handling API
 
 interface LaunchParams {
