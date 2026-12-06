@@ -1,118 +1,120 @@
-import type { PixelBlock } from '../helpers/wide-line';
+import { join } from 'node:path';
 import type { BrushType } from '../models/brush';
-import type { DrawingContext } from '../models/drawing-context';
 import type { ToolColor } from '../models/tool';
-import { drawBlocks } from '../testing/draw-blocks';
+import type { Win95Stroke } from '../testing/win95-shapes';
+import {
+  color,
+  expectToStrokeLikeWindows95,
+  readStrokes,
+  ToolStage,
+} from '../testing/win95-shapes';
 import { BrushTool } from './brush';
 
-/**
- * Draws what one click of the brush leaves around the pixel (0, 0) in a square
- * of the brush's size, which begins half the size (rounded down) to the top
- * left.
- */
-function drawBrush(type: BrushType, size: number): string[] {
-  const blocks: PixelBlock[] = [];
-  const context = {
-    fillRect: (x: number, y: number, width: number, height: number) =>
-      blocks.push({ x, y, width, height }),
-  } as unknown as CanvasRenderingContext2D;
+const types: BrushType[] = [
+  'circle',
+  'square',
+  'forward-diagonal',
+  'backward-diagonal',
+];
+// One file per shape of the brush. Some of the strokes change the size of the
+// brush on the way, with the plus or the minus key.
+const strokes = types.flatMap((type) =>
+  readStrokes(join(__dirname, '__fixtures__'), [`win95-brush-${type}.txt`]).map(
+    (stroke): [BrushType, ...Win95Stroke] => [type, ...stroke],
+  ),
+);
 
-  new BrushTool().drawBrush(0, 0, { type, size }, context);
-
-  const offset = size >> 1;
-  return drawBlocks(blocks, [-offset, -offset, size, size]);
-}
-
-/**
- * Returns a square of the given size whose pixels are painted where the
- * callback says so.
- */
-function getRows(
-  size: number,
-  isPainted: (x: number, y: number) => boolean,
-): string[] {
-  return Array.from({ length: size }, (_row, y) =>
-    Array.from({ length: size }, (_pixel, x) =>
-      isPainted(x, y) ? '#' : '.',
-    ).join(''),
-  );
-}
-
-// Measured in Windows 95 Paint with one click of each brush in the sizes 1 to
-// 9, which are set with the plus and the minus key of the numeric keypad: the
-// square brush fills its square, the slanted brushes are a diagonal of it.
 describe('BrushTool', () => {
-  const sizes = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  let stage: ToolStage;
 
-  test.each(sizes)('leaves a square of %i pixels', (size) => {
-    expect(drawBrush('square', size)).toEqual(getRows(size, () => true));
+  beforeEach(() => {
+    stage = new ToolStage(new BrushTool());
+    stage.drawingContext.brush = { type: 'square', size: 2 };
   });
 
-  test.each(sizes)('leaves a line of %i pixels that rises', (size) => {
-    expect(drawBrush('forward-diagonal', size)).toEqual(
-      getRows(size, (x, y) => x + y === size - 1),
-    );
-  });
-
-  test.each(sizes)('leaves a line of %i pixels that falls', (size) => {
-    expect(drawBrush('backward-diagonal', size)).toEqual(
-      getRows(size, (x, y) => x === y),
-    );
-  });
-
-  // Measured in Windows 95 Paint with both slanted brushes of one pixel: a
-  // stroke is a line of one pixel, whichever way it leads.
-  test.each<[BrushType, string, number[], number]>([
-    ['forward-diagonal', 'down', [0, 12], 13],
-    ['forward-diagonal', 'to the right', [12, 0], 13],
-    ['forward-diagonal', 'down to the right', [8, 8], 9],
-    ['forward-diagonal', 'up to the right', [8, -8], 9],
-    ['backward-diagonal', 'down', [0, 12], 13],
-    ['backward-diagonal', 'down to the right', [8, 8], 9],
-    ['backward-diagonal', 'up to the right', [8, -8], 9],
-  ])(
-    'draws a stroke of one pixel with the %s brush of one pixel: %s',
-    (type, _direction, [dx, dy], pixels) => {
-      const painted = new Set<string>();
-      const context = {
-        fillRect: (x: number, y: number, width: number, height: number) => {
-          for (let column = x; column < x + width; column++) {
-            for (let row = y; row < y + height; row++) {
-              painted.add(`${column},${row}`);
-            }
-          }
+  test.each(strokes)(
+    'draws like Windows 95: %s brush of %i pixels, pointer moved to %s',
+    (type, ...stroke) => {
+      expectToStrokeLikeWindows95(
+        new BrushTool(),
+        stroke,
+        (drawingContext, size) => {
+          drawingContext.brush = { type, size };
         },
-      } as unknown as CanvasRenderingContext2D;
-      const drawingContext = {
-        brush: { type, size: 1 },
-        context,
-      } as DrawingContext;
-      const color = { stroke: { key: 'primary', value: '#000' } } as ToolColor;
-      const tool = new BrushTool();
-
-      tool.onPointerDown(0, 0, drawingContext, color);
-      tool.onPointerMove(dx, dy, drawingContext);
-
-      // One pixel per step of the stroke, from its start to its end.
-      const steps = Math.max(Math.abs(dx), Math.abs(dy));
-      const expected = Array.from(
-        { length: steps + 1 },
-        (_step, index) =>
-          `${Math.round((dx * index) / steps)},${Math.round((dy * index) / steps)}`,
       );
-      expect(expected).toHaveLength(pixels);
-      expect(painted).toEqual(new Set(expected));
     },
   );
 
-  test('leaves the dot of the Line tool for the round brush', () => {
-    expect(drawBrush('circle', 6)).toEqual([
-      '..##..',
-      '.####.',
-      '######',
-      '######',
-      '.####.',
-      '..##..',
+  test('leaves the brush where it is pressed', () => {
+    stage.press([10, 5]);
+
+    expect(stage.context.draw(8, 3, 4, 4)).toEqual([
+      '....',
+      '.##.',
+      '.##.',
+      '....',
     ]);
+  });
+
+  test('draws in the color of the pressed button', () => {
+    const secondaryButton: ToolColor = {
+      stroke: { key: 'secondary', value: 'fill' },
+      fill: { key: 'primary', value: 'stroke' },
+    };
+
+    stage.press([10, 5], secondaryButton);
+    stage.moveTo([12, 5]);
+
+    expect(stage.context.draw(9, 4, 4, 2)).toEqual(['oooo', 'oooo']);
+  });
+
+  test('draws into the picture at once, without a preview', () => {
+    stage.press([10, 5]);
+    stage.moveTo([12, 5]);
+
+    expect(stage.context.pixels.size).toBe(8);
+    expect(stage.previewContext.pixels.size).toBe(0);
+  });
+
+  test('does not connect two strokes', () => {
+    stage.drag([10, 5], [12, 5]);
+    stage.drag([10, 9], [12, 9]);
+
+    expect(stage.context.draw(9, 4, 4, 6)).toEqual([
+      '####',
+      '####',
+      '....',
+      '....',
+      '####',
+      '####',
+    ]);
+  });
+
+  test('shows the brush under the pointer while no button is held', () => {
+    const { tool, drawingContext, previewContext } = stage;
+
+    tool.onPointerHover?.(20, 9, drawingContext, color);
+    tool.onPointerHover?.(10, 5, drawingContext, color);
+
+    expect(previewContext.draw(8, 3, 4, 4)).toEqual([
+      '....',
+      '.##.',
+      '.##.',
+      '....',
+    ]);
+    expect(previewContext.pixels.size).toBe(4);
+    expect(stage.context.pixels.size).toBe(0);
+  });
+
+  test('draws nothing without a canvas', () => {
+    const { tool, drawingContext } = stage;
+    drawingContext.canvas = null;
+    drawingContext.context = null;
+
+    tool.onPointerHover?.(10, 5, drawingContext, color);
+    stage.drag([10, 5], [12, 5]);
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(stage.previewContext.pixels.size).toBe(0);
   });
 });

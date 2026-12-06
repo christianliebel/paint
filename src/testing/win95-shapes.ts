@@ -79,6 +79,7 @@ export class ToolStage {
     fillStyle: fillStyles.outline,
     lineWidth: 1,
     pencilSize: 1,
+    brush: { type: 'circle', size: 4 },
     magnifierSize: 1,
     element: {
       dispatchEvent: ({ type, detail }: CustomEvent) => {
@@ -393,14 +394,15 @@ export function expectToDrawCurveLikeWindows95(
  * A stroke drawn by Windows 95 Paint: the line width, the drag ("<dx>x<dy>")
  * and the painted pixels as "<x>,<y>", relative to the start of the drag. A
  * drag that leads to several positions, one after the other, joins them with
- * ">", each relative to the start.
+ * ">", each relative to the start. Between them, "+" and "-" stand for a
+ * press of the key that makes the tool one pixel larger or smaller.
  */
 export type Win95Stroke = [lineWidth: number, drag: string, pixels: string[]];
 
 /**
- * The sizes of the drawing context that a stroke can be drawn with.
+ * Sets the size that a tool draws its strokes with.
  */
-type StrokeSize = 'lineWidth' | 'pencilSize';
+type SetStrokeSize = (drawingContext: DrawingContext, size: number) => void;
 
 /**
  * Reads the strokes measured in Windows 95 Paint from the given fixture files.
@@ -442,24 +444,33 @@ function parseRuns(row: string): number[] {
 /**
  * Expects the tool to paint exactly the pixels that Windows 95 Paint painted
  * for the same drag. The line width of the stroke is the size the tool draws
- * with: the line width, unless another size is named.
+ * with: the line width of the drawing context, unless the given function sets
+ * another size.
  */
 export function expectToStrokeLikeWindows95(
   tool: Tool,
   [lineWidth, drag, expected]: Win95Stroke,
-  size: StrokeSize = 'lineWidth',
+  setSize: SetStrokeSize = (drawingContext, size) => {
+    drawingContext.lineWidth = size;
+  },
 ): void {
-  const positions = drag
-    .split('>')
-    .map((position) => position.split('x').map(Number) as [number, number]);
   const stage = new ToolStage(tool);
-  stage.drawingContext[size] = lineWidth;
+  let size = lineWidth;
+  let position: [number, number] = [0, 0];
+  setSize(stage.drawingContext, size);
 
-  stage.press([0, 0]);
-  for (const position of positions) {
+  stage.press(position);
+  for (const step of drag.split('>')) {
+    if (step === '+' || step === '-') {
+      size += step === '+' ? 1 : -1;
+      setSize(stage.drawingContext, size);
+    } else {
+      position = step.split('x').map(Number) as [number, number];
+    }
+    // The canvas reports the pointer's position again when the size changes.
     stage.moveTo(position);
   }
-  stage.release(positions[positions.length - 1]);
+  stage.release(position);
 
   expect(new Set(stage.context.pixels.keys())).toEqual(new Set(expected));
 }
