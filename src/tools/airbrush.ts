@@ -1,3 +1,4 @@
+import { getCurrentContext } from '../helpers/current-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Tool, ToolColor } from '../models/tool';
@@ -48,7 +49,13 @@ export class Airbrush implements Tool {
     this.intervalHandle = setInterval(() => this.spray(drawingContext), 30);
   }
 
-  spray({ airbrushSize, context }: DrawingContext): void {
+  /**
+   * Sprays once. Measured in Windows 95 Paint: a size that is changed while
+   * the airbrush sprays applies at once, so the size is not the one from the
+   * moment the button was pressed.
+   */
+  spray(drawingContext: DrawingContext): void {
+    const { airbrushSize, context } = getCurrentContext(drawingContext);
     if (this.currentPosition && context) {
       const { x, y } = this.currentPosition;
       const points = getSprayArea(airbrushSize);

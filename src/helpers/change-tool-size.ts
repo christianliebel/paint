@@ -89,6 +89,27 @@ export function changeToolSize(
 }
 
 /**
+ * Returns a text for the size the selected tool draws with, together with the
+ * shape for the Brush. It is empty for a tool without such a size. The text
+ * only serves to tell whether the size has changed.
+ */
+export function getToolSize(drawingContext: DrawingContext): string {
+  const { tool, brush } = drawingContext;
+  switch (tool.size) {
+    case 'line-width':
+      return `${drawingContext.lineWidth}`;
+    case 'brush':
+      return `${brush.type} ${brush.size}`;
+    case 'eraser':
+      return `${drawingContext.eraserSize}`;
+    case 'airbrush':
+      return `${drawingContext.airbrushSize}`;
+    default:
+      return '';
+  }
+}
+
+/**
  * Returns whether the key press goes to a field the user types into.
  */
 function isTyping(event: KeyboardEvent): boolean {
