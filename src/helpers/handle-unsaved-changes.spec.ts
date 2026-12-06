@@ -39,21 +39,22 @@ describe('handleUnsavedChanges', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  // An open polygon is not part of the picture yet, but it would be lost.
-  test('asks when a shape is still being drawn in a saved document', async () => {
+  // Measured in Windows 95: with a saved picture and an open polygon, Paint
+  // exits without a question. The polygon is not part of the picture yet.
+  test('does not ask when only a shape is still being drawn', async () => {
     drawingContext.document.dirty = false;
     drawingContext.tool.instance = { isDrawing: () => true };
-    showMessageBoxMock.mockResolvedValue('yes');
 
     await handleUnsavedChanges(drawingContext);
 
-    expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenCalledWith(drawingContext);
+    expect(showMessageBoxMock).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
   test.each([
     ['changes that have not been saved', true, false, true],
-    ['a shape that is still being drawn', false, true, true],
+    ['changes and a shape that is still being drawn', true, true, true],
+    ['only a shape that is still being drawn', false, true, false],
     ['neither of them', false, false, false],
   ])('has unsaved changes with %s: %s', (_state, dirty, drawing, expected) => {
     drawingContext.document.dirty = dirty;
@@ -64,7 +65,6 @@ describe('handleUnsavedChanges', () => {
 
   // File > Exit has asked the user already when it closes the window.
   test('has nothing left to ask about while the application closes', () => {
-    drawingContext.tool.instance = { isDrawing: () => true };
     drawingContext.document.closing = true;
 
     expect(hasUnsavedChanges(drawingContext)).toBe(false);

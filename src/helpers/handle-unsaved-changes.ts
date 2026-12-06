@@ -1,17 +1,20 @@
 import { SaveAction } from '../menus/file/save';
 import type { DrawingContext } from '../models/drawing-context';
-import { isDrawing } from './finish-drawing';
 import { showMessageBox } from './message-box';
 
 /**
- * Returns whether closing the document would lose something: changes to the
- * picture that have not been saved, or a shape that a tool is still drawing.
- * While the application closes on the user's request, nothing is left to ask
- * about.
+ * Returns whether closing the document would lose changes to the picture that
+ * have not been saved. While the application closes on the user's request,
+ * nothing is left to ask about.
+ *
+ * A shape that a tool is still drawing does not count. Measured in Windows 95:
+ * with a saved picture and an open polygon or an unfinished curve, Paint exits
+ * without a question, and File > Open only asks because it closes the polygon
+ * first.
  */
 export function hasUnsavedChanges(drawingContext: DrawingContext): boolean {
   const { document } = drawingContext;
-  return !document.closing && (document.dirty || isDrawing(drawingContext));
+  return !document.closing && document.dirty;
 }
 
 export async function handleUnsavedChanges(

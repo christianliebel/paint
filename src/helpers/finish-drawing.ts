@@ -30,16 +30,6 @@ export function cancelDrawing(drawingContext: DrawingContext): void {
 }
 
 /**
- * Returns whether the selected tool is in the middle of a shape, which is not
- * part of the picture yet.
- */
-export function isDrawing(drawingContext: DrawingContext): boolean {
-  return (
-    getCurrentContext(drawingContext).tool.instance?.isDrawing?.() ?? false
-  );
-}
-
-/**
  * Returns the drawing context the canvas works with now.
  *
  * The given context may be out of date: every change replaces the drawing
