@@ -52,8 +52,9 @@ export interface Tool {
   ): boolean | void;
   /**
    * Returns whether the tool is in the middle of a shape that becomes part of
-   * the picture when it is finished, like an open polygon. Such a shape counts
-   * as a change that has not been saved, and Undo is offered to discard it.
+   * the picture when it is finished, like an open polygon. Undo is offered to
+   * discard such a shape. It is not a change that has not been saved: as in
+   * Windows 95, Paint closes without asking about it.
    */
   isDrawing?(): boolean;
   /**
