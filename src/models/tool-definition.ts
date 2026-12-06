@@ -1,6 +1,13 @@
 import type { Tool } from './tool';
 
 /**
+ * The sizes that tools draw with: the line width, which the Line and Curve
+ * tools and the shape tools share, and the sizes of the Brush, of the Eraser
+ * and of the Airbrush.
+ */
+export type ToolSize = 'line-width' | 'brush' | 'eraser' | 'airbrush';
+
+/**
  * Contains all information about a tool in the tool box.
  */
 export interface ToolDefinition {
@@ -24,4 +31,9 @@ export interface ToolDefinition {
    * Defines the cursor to show.
    */
   cursor?: string;
+  /**
+   * Names the size that the plus and the minus key of the numeric keypad
+   * change while this tool is selected, if it has one.
+   */
+  size?: ToolSize;
 }

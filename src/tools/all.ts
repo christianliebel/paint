@@ -34,6 +34,7 @@ export const ERASER: ToolDefinition = {
   imagePosition: '-32px 0',
   instance: new EraserTool(),
   cursor: 'none',
+  size: 'eraser',
 };
 
 export const FILL: ToolDefinition = {
@@ -70,6 +71,7 @@ export const BRUSH: ToolDefinition = {
   helpText: 'Draws using a brush with the selected shape and size.',
   imagePosition: '-112px 0',
   instance: new BrushTool(),
+  size: 'brush',
 };
 
 export const AIRBRUSH: ToolDefinition = {
@@ -77,6 +79,7 @@ export const AIRBRUSH: ToolDefinition = {
   helpText: 'Draws using an airbrush of the selected size.',
   imagePosition: '-128px 0',
   instance: new Airbrush(),
+  size: 'airbrush',
 };
 
 export const TEXT: ToolDefinition = {
@@ -91,6 +94,7 @@ export const LINE: ToolDefinition = {
   helpText: 'Draws a straight line with the selected line width.',
   imagePosition: '-160px 0',
   instance: new LineTool(),
+  size: 'line-width',
 };
 
 export const CURVE: ToolDefinition = {
@@ -98,6 +102,7 @@ export const CURVE: ToolDefinition = {
   helpText: 'Draws a curved line with the selected line width.',
   imagePosition: '-176px 0',
   instance: new CurveTool(),
+  size: 'line-width',
 };
 
 export const RECTANGLE: ToolDefinition = {
@@ -105,6 +110,7 @@ export const RECTANGLE: ToolDefinition = {
   helpText: 'Draws a rectangle with the selected fill style.',
   imagePosition: '-192px 0',
   instance: new RectangleTool(),
+  size: 'line-width',
 };
 
 export const POLYGON: ToolDefinition = {
@@ -112,6 +118,7 @@ export const POLYGON: ToolDefinition = {
   helpText: 'Draws a polygon with the selected fill style.',
   imagePosition: '-208px 0',
   instance: new PolygonTool(),
+  size: 'line-width',
 };
 
 export const ELLIPSE: ToolDefinition = {
@@ -119,6 +126,7 @@ export const ELLIPSE: ToolDefinition = {
   helpText: 'Draws an ellipse with the selected fill style.',
   imagePosition: '-224px 0',
   instance: new EllipseTool(),
+  size: 'line-width',
 };
 
 export const ROUNDED_RECTANGLE: ToolDefinition = {
@@ -126,6 +134,7 @@ export const ROUNDED_RECTANGLE: ToolDefinition = {
   helpText: 'Draws a rounded rectangle with the selected fill style.',
   imagePosition: '-240px 0',
   instance: new RoundedRectangleTool(),
+  size: 'line-width',
 };
 
 export const tools: ToolDefinition[] = [

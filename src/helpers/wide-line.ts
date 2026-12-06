@@ -74,8 +74,10 @@ function moveBlocks(blocks: PixelBlock[], { x, y }: Point): PixelBlock[] {
  * Returns what the pen leaves where it rests, relative to the pixel it rests
  * on. A pen with an even width has no center pixel: it extends one pixel
  * further to the top and to the left.
+ *
+ * The round brush of the Brush tool leaves the same dot.
  */
-function getTip(lineWidth: number): PixelBlock[] {
+export function getTip(lineWidth: number): PixelBlock[] {
   const offset = lineWidth >> 1;
   return getDot(lineWidth).map(({ left, right }, y) => ({
     x: left - offset,
@@ -91,9 +93,14 @@ function getTip(lineWidth: number): PixelBlock[] {
  *
  * The dot has the shape of an ellipse with an outline of one pixel that is as
  * wide and as high as the line. The dot of six pixels is the measured
- * exception: Windows 95 cuts its corners straight.
+ * exception: Windows 95 cuts its corners straight. The dot of one pixel is
+ * that pixel.
  */
 function getDot(lineWidth: number): Row[] {
+  if (lineWidth === 1) {
+    return [{ left: 0, right: 0 }];
+  }
+
   return lineWidth === 6
     ? [2, 1, 0, 0, 1, 2].map((left) => ({ left, right: 5 - left }))
     : getEllipseOutline(lineWidth, lineWidth, 1).map((runs) => ({
