@@ -113,6 +113,8 @@ export class Canvas extends LitElement {
       // Measured in Windows 95 Paint: a size that is changed with the plus
       // or the minus key shows at once, where the pointer rests and in a
       // shape that is being dragged, not only when the pointer moves again.
+      // An open polygon or an unfinished curve stays as it is between two
+      // presses, also in Windows 95, and gets the new width at the next one.
       this.onPointerMove(this.lastPointerPosition);
     }
 
