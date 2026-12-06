@@ -1,4 +1,6 @@
-import { getSprayArea } from './airbrush';
+import type { DrawingContext } from '../models/drawing-context';
+import type { ToolColor } from '../models/tool';
+import { Airbrush, getSprayArea } from './airbrush';
 
 /**
  * Draws the pixels of the area as rows of "#" and ".".
@@ -99,5 +101,50 @@ describe('getSprayArea', () => {
 
     expect(Math.min(...area.map(({ x }) => x))).toBe(-12);
     expect(Math.max(...area.map(({ y }) => y))).toBe(12);
+  });
+});
+
+describe('Airbrush', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    // The furthest pixel of the area is the last one in its middle row or
+    // below; picking the last pixel shows how far the airbrush sprays.
+    jest.spyOn(Math, 'random').mockReturnValue(1);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  // Measured in Windows 95 Paint: the plus key makes the airbrush spray a
+  // larger area while the mouse button is still held.
+  test('sprays with the size that is selected now, not the one from the press', () => {
+    const rows: number[] = [];
+    const context = {
+      fillRect: (_x: number, y: number) => rows.push(y),
+    } as unknown as CanvasRenderingContext2D;
+    const current = { airbrushSize: 9, context } as DrawingContext;
+    const pressed = {
+      airbrushSize: 9,
+      context,
+      element: { drawingContext: current },
+    } as unknown as DrawingContext;
+    const color = { stroke: { key: 'primary', value: '#000' } } as ToolColor;
+    const tool = new Airbrush();
+
+    tool.onPointerDown(0, 0, pressed, color);
+    jest.advanceTimersByTime(30);
+    const before = Math.max(...rows);
+    // The size changes: the canvas now works with a copy of the context.
+    (
+      pressed.element as unknown as { drawingContext: DrawingContext }
+    ).drawingContext = { ...current, airbrushSize: 17 };
+    rows.length = 0;
+    jest.advanceTimersByTime(30);
+    tool.onPointerUp();
+
+    expect(before).toBe(4);
+    expect(Math.max(...rows)).toBe(8);
   });
 });

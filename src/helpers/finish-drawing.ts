@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { getCurrentContext } from './current-context';
 
 /**
  * Lets the selected tool finish what it is still drawing, for example an open
@@ -27,17 +28,4 @@ export function finishDrawing(drawingContext: DrawingContext): void {
 export function cancelDrawing(drawingContext: DrawingContext): void {
   const current = getCurrentContext(drawingContext);
   current.tool.instance?.onCancel?.(current);
-}
-
-/**
- * Returns the drawing context the canvas works with now.
- *
- * The given context may be out of date: every change replaces the drawing
- * context by a copy, and a command that waits for the user or for a file, or
- * that was set up when the application started, still holds the copy from
- * before. That copy names the tool that was selected back then, which is not
- * the one that is drawing now.
- */
-function getCurrentContext(drawingContext: DrawingContext): DrawingContext {
-  return drawingContext.element?.drawingContext ?? drawingContext;
 }

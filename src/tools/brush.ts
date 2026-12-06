@@ -6,6 +6,16 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { ToolColor, Tool } from '../models/tool';
 
+/**
+ * Returns the brush as it is drawn. Measured in Windows 95 Paint: every brush
+ * of one pixel leaves that pixel, and its strokes are one pixel wide. So a
+ * slanted brush of that size is drawn like a square one, which needs nothing
+ * to keep its strokes closed.
+ */
+function getShape(brush: Brush): Brush {
+  return brush.size === 1 ? { type: 'square', size: 1 } : brush;
+}
+
 export class BrushTool implements Tool {
   private previous: Point = { x: 0, y: 0 };
 
@@ -18,7 +28,7 @@ export class BrushTool implements Tool {
     if (canvas && previewContext) {
       clearContext(previewContext);
       previewContext.fillStyle = color.stroke.value;
-      this.drawBrush(x, y, brush, previewContext);
+      this.drawBrush(x, y, getShape(brush), previewContext);
     }
   }
 
@@ -30,7 +40,7 @@ export class BrushTool implements Tool {
   ): void {
     if (context) {
       context.fillStyle = color.stroke.value;
-      this.drawBrush(x, y, brush, context);
+      this.drawBrush(x, y, getShape(brush), context);
       this.previous = { x, y };
     }
   }
@@ -46,7 +56,7 @@ export class BrushTool implements Tool {
         // Position difference is required for forward lines to ensure
         // continuous drawing.
         const diff = { x: x - previousBresenham.x, y: y - previousBresenham.y };
-        this.drawBrush(x, y, brush, context, diff);
+        this.drawBrush(x, y, getShape(brush), context, diff);
         previousBresenham = { x, y };
       });
       this.previous = { x, y };

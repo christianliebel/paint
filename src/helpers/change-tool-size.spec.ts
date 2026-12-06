@@ -1,6 +1,10 @@
 import type { DrawingContext } from '../models/drawing-context';
 import type { ToolSize } from '../models/tool-definition';
-import { changeToolSize, getToolSizeStep } from './change-tool-size';
+import {
+  changeToolSize,
+  getToolSize,
+  getToolSizeStep,
+} from './change-tool-size';
 
 function createContext(size?: ToolSize): DrawingContext {
   return {
@@ -197,5 +201,32 @@ describe('changeToolSize', () => {
     expect(changeToolSize(drawingContext, 1)).toBe(false);
 
     expect(JSON.stringify(drawingContext)).toBe(before);
+  });
+});
+
+describe('getToolSize', () => {
+  test.each<[ToolSize, string]>([
+    ['line-width', '1'],
+    ['brush', 'circle 4'],
+    ['eraser', '8'],
+    ['airbrush', '9'],
+  ])('tells what the selected tool draws with: %s', (size, expected) => {
+    expect(getToolSize(createContext(size))).toBe(expected);
+  });
+
+  test('changes with the size and with the shape of the Brush', () => {
+    const drawingContext = createContext('brush');
+    const before = getToolSize(drawingContext);
+
+    changeToolSize(drawingContext, 1);
+    const larger = getToolSize(drawingContext);
+    drawingContext.brush = { type: 'square', size: 5 };
+
+    expect(larger).not.toBe(before);
+    expect(getToolSize(drawingContext)).not.toBe(larger);
+  });
+
+  test('has nothing to tell for a tool without such a size', () => {
+    expect(getToolSize(createContext())).toBe('');
   });
 });

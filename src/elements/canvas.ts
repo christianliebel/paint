@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
@@ -24,6 +25,8 @@ export class Canvas extends LitElement {
   private pointerDown = false;
   private previewColor: 'primary' | 'secondary' = 'primary';
   private lastPointerEventTime = 0;
+  private lastPointerPosition?: PointerPosition;
+  private toolSize = '';
 
   static get styles(): CSSResultGroup {
     return css`
@@ -103,6 +106,16 @@ export class Canvas extends LitElement {
 
   willUpdate(): void {
     const tool = this.drawingContext.tool.instance;
+    const toolSize = getToolSize(this.drawingContext);
+    const hasNewSize = tool === this.tool && toolSize !== this.toolSize;
+    this.toolSize = toolSize;
+    if (hasNewSize && this.lastPointerPosition) {
+      // Measured in Windows 95 Paint: a size that is changed with the plus
+      // or the minus key shows at once, where the pointer rests and in a
+      // shape that is being dragged, not only when the pointer moves again.
+      this.onPointerMove(this.lastPointerPosition);
+    }
+
     if (tool === this.tool) {
       return;
     }
@@ -242,6 +255,7 @@ export class Canvas extends LitElement {
 
   onPointerDown(event: PointerEvent): void {
     this.pointerDown = true;
+    this.lastPointerPosition = { clientX: event.clientX, clientY: event.clientY };
     this.previewColor = event.button !== 2 ? 'primary' : 'secondary';
 
     this.drawingContext.text.active = false;
@@ -259,8 +273,9 @@ export class Canvas extends LitElement {
     event.preventDefault();
   }
 
-  onPointerMove(event: PointerEvent): void {
-    const { x, y } = this.getCoordinates(event);
+  onPointerMove({ clientX, clientY }: PointerPosition): void {
+    this.lastPointerPosition = { clientX, clientY };
+    const { x, y } = this.getCoordinates({ clientX, clientY });
     if (this.inCanvas) {
       this.dispatchCoordinates(x, y);
     }
@@ -279,6 +294,7 @@ export class Canvas extends LitElement {
       return;
     }
 
+    this.lastPointerPosition = { clientX: event.clientX, clientY: event.clientY };
     const { x, y } = this.getCoordinates(event);
     const hasChanged = this.tool?.onPointerUp?.(
       ...this.getToolEventArgs(x, y),
