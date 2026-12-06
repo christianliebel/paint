@@ -6,26 +6,45 @@ import type { DrawingContext } from '../models/drawing-context';
 const SMALLEST_AIRBRUSH = 2;
 
 /**
+ * The steps by which the keys of the numeric keypad change the size of the
+ * selected tool.
+ */
+const KEYPAD_STEPS: Record<string, number> = {
+  NumpadAdd: 1,
+  NumpadSubtract: -1,
+};
+
+/**
+ * The steps by which the characters typed in the main block of the keyboard
+ * change the size of the selected tool.
+ */
+const CHARACTER_STEPS: Record<string, number> = { '+': 1, '-': -1 };
+
+/**
  * Returns by how many pixels a key press changes the size of the selected
  * tool, or 0 if it is not a key for that.
  *
  * Measured in Windows 95 Paint: the plus and the minus key of the numeric
- * keypad make the tool one pixel larger or smaller. The plus and the minus
- * key of the main block do nothing, and neither do the keys of the keypad
- * together with Ctrl, Shift or Alt. Keys that are typed into a text field
- * belong to that field.
+ * keypad make the tool one pixel larger or smaller, but not together with
+ * Ctrl, Shift or Alt.
+ *
+ * Unlike Windows 95, Paint also accepts a plus or a minus that is typed in
+ * the main block of the keyboard, because many keyboards have no numeric
+ * keypad. Which key that is depends on the keyboard layout, and some layouts
+ * need Shift for the plus. With Ctrl, plus and minus stay what they are in a
+ * browser: they zoom the page.
+ *
+ * Keys that are typed into a text field belong to that field.
  */
 export function getToolSizeStep(event: KeyboardEvent): number {
-  const hasModifier =
-    event.ctrlKey || event.altKey || event.shiftKey || event.metaKey;
-  if (hasModifier || isTyping(event)) {
+  if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event)) {
     return 0;
   }
 
-  if (event.code === 'NumpadAdd') {
-    return 1;
+  if (event.code.startsWith('Numpad')) {
+    return event.shiftKey ? 0 : (KEYPAD_STEPS[event.code] ?? 0);
   }
-  return event.code === 'NumpadSubtract' ? -1 : 0;
+  return CHARACTER_STEPS[event.key] ?? 0;
 }
 
 /**

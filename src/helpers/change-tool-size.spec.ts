@@ -12,6 +12,16 @@ function createContext(size?: ToolSize): DrawingContext {
   } as DrawingContext;
 }
 
+/**
+ * The characters the keys of the numeric keypad type.
+ */
+const KEYPAD_CHARACTERS: Record<string, string> = {
+  NumpadAdd: '+',
+  NumpadSubtract: '-',
+  NumpadMultiply: '*',
+  NumpadEnter: 'Enter',
+};
+
 function createEvent(
   code: string,
   options: Partial<KeyboardEvent> = {},
@@ -19,6 +29,7 @@ function createEvent(
 ): KeyboardEvent {
   return {
     code,
+    key: KEYPAD_CHARACTERS[code] ?? '',
     ctrlKey: false,
     altKey: false,
     shiftKey: false,
@@ -28,8 +39,8 @@ function createEvent(
   } as unknown as KeyboardEvent;
 }
 
-// All of this is measured in Windows 95 Paint.
 describe('getToolSizeStep', () => {
+  // Measured in Windows 95 Paint.
   test.each([
     ['NumpadAdd', 1],
     ['NumpadSubtract', -1],
@@ -37,20 +48,7 @@ describe('getToolSizeStep', () => {
     expect(getToolSizeStep(createEvent(code))).toBe(step);
   });
 
-  test.each([
-    'Equal',
-    'Minus',
-    'BracketRight',
-    'Slash',
-    'NumpadMultiply',
-    'NumpadEnter',
-  ])(
-    'ignores other keys, also plus and minus of the main block: %s',
-    (code) => {
-      expect(getToolSizeStep(createEvent(code))).toBe(0);
-    },
-  );
-
+  // Measured in Windows 95 Paint.
   test.each<[string, Partial<KeyboardEvent>]>([
     ['Ctrl', { ctrlKey: true }],
     ['Shift', { shiftKey: true }],
@@ -59,6 +57,52 @@ describe('getToolSizeStep', () => {
   ])('ignores the keys of the keypad together with %s', (_key, options) => {
     expect(getToolSizeStep(createEvent('NumpadAdd', options))).toBe(0);
     expect(getToolSizeStep(createEvent('NumpadSubtract', options))).toBe(0);
+  });
+
+  test.each(['NumpadMultiply', 'NumpadEnter'])(
+    'ignores the other keys of the keypad: %s',
+    (code) => {
+      expect(getToolSizeStep(createEvent(code))).toBe(0);
+    },
+  );
+
+  // Not as in Windows 95, where these keys do nothing: many keyboards have no
+  // numeric keypad. Where plus and minus are depends on the keyboard layout.
+  test.each<[string, string, string, boolean, number]>([
+    ['plus of a German keyboard', 'BracketRight', '+', false, 1],
+    ['plus of an American keyboard', 'Equal', '+', true, 1],
+    ['minus of a German keyboard', 'Slash', '-', false, -1],
+    ['minus of an American keyboard', 'Minus', '-', false, -1],
+  ])(
+    'accepts a character typed in the main block: %s',
+    (_name, code, key, shiftKey, step) => {
+      expect(getToolSizeStep(createEvent(code, { key, shiftKey }))).toBe(step);
+    },
+  );
+
+  test.each<[string, string, string, boolean]>([
+    ['the equals sign', 'Equal', '=', false],
+    ['the underscore', 'Minus', '_', true],
+    ['the asterisk', 'BracketRight', '*', true],
+    ['a letter', 'KeyP', 'p', false],
+  ])(
+    'ignores other characters typed in the main block: %s',
+    (_name, code, key, shiftKey) => {
+      expect(getToolSizeStep(createEvent(code, { key, shiftKey }))).toBe(0);
+    },
+  );
+
+  // Ctrl with plus or minus zooms the page in a browser.
+  test.each<[string, Partial<KeyboardEvent>]>([
+    ['Ctrl', { ctrlKey: true }],
+    ['Alt', { altKey: true }],
+    ['the command key', { metaKey: true }],
+  ])('ignores a typed plus or minus together with %s', (_key, options) => {
+    const plus = createEvent('BracketRight', { key: '+', ...options });
+    const minus = createEvent('Minus', { key: '-', ...options });
+
+    expect(getToolSizeStep(plus)).toBe(0);
+    expect(getToolSizeStep(minus)).toBe(0);
   });
 
   test.each<[string, Partial<HTMLElement>]>([
