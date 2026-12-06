@@ -1,7 +1,8 @@
 import type { Point } from '../models/point';
 import { getCurve } from './curve';
 import { getLinePoints } from './line-points';
-import { getWideOutline, type PixelBlock } from './wide-line';
+import type { PixelBlock } from './wide-line';
+import { getWideOutline } from './wide-outline';
 
 const start: Point = { x: 3, y: 4 };
 const end: Point = { x: 40, y: 27 };
