@@ -16,6 +16,12 @@ export interface DrawingContext {
   lineWidth: number;
 
   /**
+   * Contains the size of the Pencil tool. It is one pixel unless the plus key
+   * has changed it: the tool box offers no sizes for the Pencil.
+   */
+  pencilSize: number;
+
+  /**
    * Contains the size of the Eraser/Color Eraser tool.
    */
   eraserSize: number;

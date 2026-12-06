@@ -2,10 +2,11 @@ import type { Tool } from './tool';
 
 /**
  * The sizes that tools draw with: the line width, which the Line and Curve
- * tools and the shape tools share, and the sizes of the Brush, of the Eraser
- * and of the Airbrush.
+ * tools and the shape tools share, and the sizes of the Pencil, of the Brush,
+ * of the Eraser and of the Airbrush.
  */
-export type ToolSize = 'line-width' | 'brush' | 'eraser' | 'airbrush';
+export type ToolSize =
+  'line-width' | 'pencil' | 'brush' | 'eraser' | 'airbrush';
 
 /**
  * Contains all information about a tool in the tool box.

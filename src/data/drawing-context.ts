@@ -9,6 +9,7 @@ export const DRAWING_CONTEXT: DrawingContext = {
   selectedPaletteIndex: 0,
   previewColor: null,
   drawOpaque: true,
+  pencilSize: 1,
   eraserSize: 8,
   magnifierSize: 1,
   previousMagnifierSize: 4,

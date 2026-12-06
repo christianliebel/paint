@@ -3,8 +3,7 @@ import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
 } from '../helpers/dispatch-area-event';
-import { getLinePoints } from '../helpers/line-points';
-import { getWideLine } from '../helpers/wide-line';
+import { fillLine } from '../helpers/fill-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { ToolColor, Tool } from '../models/tool';
@@ -55,17 +54,6 @@ export class LineTool implements Tool {
     lineWidth: number,
   ): void {
     clearContext(previewContext);
-    const to = { x, y };
-    const blocks =
-      lineWidth > 1
-        ? getWideLine(this.startPosition, to, lineWidth)
-        : getLinePoints(this.startPosition, to).map((point) => ({
-            ...point,
-            width: 1,
-            height: 1,
-          }));
-    for (const block of blocks) {
-      targetContext.fillRect(block.x, block.y, block.width, block.height);
-    }
+    fillLine(this.startPosition, { x, y }, lineWidth, targetContext);
   }
 }

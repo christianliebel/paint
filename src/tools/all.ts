@@ -64,6 +64,7 @@ export const PENCIL: ToolDefinition = {
   helpText: 'Draws a free-form line one pixel wide.',
   imagePosition: '-96px 0',
   instance: new PencilTool(),
+  size: 'pencil',
 };
 
 export const BRUSH: ToolDefinition = {

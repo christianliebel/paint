@@ -9,6 +9,7 @@ import {
 function createContext(size?: ToolSize): DrawingContext {
   return {
     lineWidth: 1,
+    pencilSize: 1,
     eraserSize: 8,
     airbrushSize: 9,
     brush: { type: 'circle', size: 4 },
@@ -134,6 +135,16 @@ describe('changeToolSize', () => {
     expect(drawingContext.eraserSize).toBe(8);
   });
 
+  test('changes the size of the Pencil, which the tool box does not offer', () => {
+    const drawingContext = createContext('pencil');
+
+    expect(changeToolSize(drawingContext, 1)).toBe(true);
+    expect(changeToolSize(drawingContext, 1)).toBe(true);
+
+    expect(drawingContext.pencilSize).toBe(3);
+    expect(drawingContext.lineWidth).toBe(1);
+  });
+
   test('changes the size of the Brush and keeps its shape', () => {
     const drawingContext = createContext('brush');
     drawingContext.brush = { type: 'forward-diagonal', size: 8 };
@@ -163,6 +174,7 @@ describe('changeToolSize', () => {
 
   test.each<[string, ToolSize, (context: DrawingContext) => number, number]>([
     ['the line width', 'line-width', ({ lineWidth }) => lineWidth, 1],
+    ['the size of the Pencil', 'pencil', ({ pencilSize }) => pencilSize, 1],
     ['the size of the Brush', 'brush', ({ brush }) => brush.size, 1],
     ['the size of the Eraser', 'eraser', ({ eraserSize }) => eraserSize, 1],
     [
@@ -207,6 +219,7 @@ describe('changeToolSize', () => {
 describe('getToolSize', () => {
   test.each<[ToolSize, string]>([
     ['line-width', '1'],
+    ['pencil', '1'],
     ['brush', 'circle 4'],
     ['eraser', '8'],
     ['airbrush', '9'],
