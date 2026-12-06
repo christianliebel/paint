@@ -6,7 +6,7 @@ import type { Tool, ToolColor } from '../models/tool';
 
 /**
  * A tool that draws a stroke while the pointer is moved with a button held,
- * like the Pencil and the Brush.
+ * like the Pencil, the Brush and the Eraser.
  *
  * Measured in Windows 95 Paint: such a tool leaves its mark where it is
  * pressed. Every position the pointer reaches is connected with the one
@@ -20,18 +20,20 @@ export abstract class FreehandTool implements Tool {
   private from: Point = { x: 0, y: 0 };
   private to: Point = { x: 0, y: 0 };
 
+  /**
+   * The colors of the button that the stroke was started with.
+   */
+  private color?: ToolColor;
+
   onPointerDown(
     x: number,
     y: number,
     drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
-    const { context } = drawingContext;
-    if (context) {
-      context.fillStyle = color.stroke.value;
-      this.from = this.to = { x, y };
-      fillBlocks(this.getStroke(this.from, this.to, drawingContext), context);
-    }
+    this.color = color;
+    this.from = this.to = { x, y };
+    this.draw(drawingContext);
   }
 
   /**
@@ -42,14 +44,11 @@ export abstract class FreehandTool implements Tool {
    * piece again.
    */
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
-    const { context } = drawingContext;
-    if (context) {
-      if (x !== this.to.x || y !== this.to.y) {
-        this.from = this.to;
-        this.to = { x, y };
-      }
-      fillBlocks(this.getStroke(this.from, this.to, drawingContext), context);
+    if (x !== this.to.x || y !== this.to.y) {
+      this.from = this.to;
+      this.to = { x, y };
     }
+    this.draw(drawingContext);
   }
 
   /**
@@ -62,4 +61,28 @@ export abstract class FreehandTool implements Tool {
     to: Point,
     drawingContext: DrawingContext,
   ): PixelBlock[];
+
+  /**
+   * Paints a piece of the stroke into the picture: in the color of the
+   * pressed button, unless the tool does something else with these pixels.
+   */
+  protected paint(
+    blocks: PixelBlock[],
+    context: CanvasRenderingContext2D,
+    color: ToolColor,
+  ): void {
+    context.fillStyle = color.stroke.value;
+    fillBlocks(blocks, context);
+  }
+
+  private draw(drawingContext: DrawingContext): void {
+    const { context } = drawingContext;
+    if (context && this.color) {
+      this.paint(
+        this.getStroke(this.from, this.to, drawingContext),
+        context,
+        this.color,
+      );
+    }
+  }
 }

@@ -76,6 +76,7 @@ export class ToolStage {
     canvas: this.context.canvas,
     context: this.context,
     previewContext: this.previewContext,
+    colors: { primary: color.stroke.value, secondary: color.fill.value },
     fillStyle: fillStyles.outline,
     lineWidth: 1,
     pencilSize: 1,
