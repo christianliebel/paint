@@ -43,6 +43,24 @@ describe('CurveTool', () => {
     },
   );
 
+  // Measured in Windows 95 Paint with the plus key of the numeric keypad: an
+  // unfinished curve stays on the screen as it is when the line width
+  // changes. The next press draws it with the new width.
+  test('draws an unfinished curve with a new line width at the next press', () => {
+    const wide = new ToolStage(new CurveTool());
+    wide.drawingContext.lineWidth = 3;
+    wide.drag(...line);
+    wide.press(bends[0]);
+
+    stage.drag(...line);
+    const thin = stage.previewContext.pixels.size;
+    stage.drawingContext.lineWidth = 3;
+    stage.press(bends[0]);
+
+    expect(stage.previewContext.pixels).toEqual(wide.previewContext.pixels);
+    expect(stage.previewContext.pixels.size).toBeGreaterThan(2 * thin);
+  });
+
   test.each<[string, number]>([
     ['the end of the line', 1],
     ['the first bend', 2],

@@ -253,6 +253,25 @@ describe('PolygonTool', () => {
     ]);
   });
 
+  // Measured in Windows 95 Paint with the plus key of the numeric keypad: an
+  // open polygon stays on the screen as it is when the line width changes.
+  // The next press draws all of its sides with the new width.
+  test('draws an open polygon with a new line width at the next press', () => {
+    const wide = new ToolStage(new PolygonTool());
+    wide.drawingContext.lineWidth = 3;
+    wide.drag(triangle[0], triangle[1]);
+    wide.press(triangle[2]);
+
+    stage.drag(triangle[0], triangle[1]);
+    const thin = stage.previewContext.pixels.size;
+    stage.drawingContext.lineWidth = 3;
+    clock.time += 1000;
+    stage.press(triangle[2]);
+
+    expect(stage.previewContext.pixels).toEqual(wide.previewContext.pixels);
+    expect(stage.previewContext.pixels.size).toBeGreaterThan(3 * thin);
+  });
+
   test('closes the polygon when another tool is chosen', () => {
     stage.drag(triangle[0], triangle[1]);
     click(triangle[2]);
