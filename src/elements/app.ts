@@ -2,12 +2,17 @@ import hotkeys from 'hotkeys-js';
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import {
+  changeToolSize,
+  getToolSizeStep,
+} from '../helpers/change-tool-size';
 import { deselectTextToolWhenZoomedIn } from '../helpers/deselect-text-tool-when-zoomed-in';
 import { getLaunchImage } from '../helpers/file-handling-api';
 import { hasUnsavedChanges } from '../helpers/handle-unsaved-changes';
 import { History } from '../helpers/history';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
 import { registerDragDrop } from '../helpers/register-drag-drop';
+import { updateContext } from '../helpers/update-context';
 import { menus } from '../menus/all';
 import type { DrawingContext } from '../models/drawing-context';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
@@ -22,6 +27,7 @@ export class App extends LitElement {
   @state() drawingContext = DRAWING_CONTEXT;
 
   private readonly beforeUnloadListener?: (event: BeforeUnloadEvent) => void;
+  private readonly keyDownListener?: (event: KeyboardEvent) => void;
   private previousTitle = '';
 
   static get styles(): CSSResultGroup {
@@ -171,6 +177,9 @@ export class App extends LitElement {
     this.beforeUnloadListener = this.onBeforeUnload.bind(this);
     window.addEventListener('beforeunload', this.beforeUnloadListener);
 
+    this.keyDownListener = this.onKeyDown.bind(this);
+    window.addEventListener('keydown', this.keyDownListener);
+
     registerDragDrop(this);
 
     this.registerHotkeys(menus);
@@ -278,11 +287,26 @@ export class App extends LitElement {
     }
   }
 
+  /**
+   * Lets the plus and the minus key of the numeric keypad change the size of
+   * the selected tool, as in Windows 95 Paint.
+   */
+  onKeyDown(event: KeyboardEvent): void {
+    const step = getToolSizeStep(event);
+    if (step !== 0 && changeToolSize(this.drawingContext, step)) {
+      event.preventDefault();
+      updateContext(this);
+    }
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
     if (this.beforeUnloadListener) {
       window.removeEventListener('beforeunload', this.beforeUnloadListener);
+    }
+    if (this.keyDownListener) {
+      window.removeEventListener('keydown', this.keyDownListener);
     }
   }
 }

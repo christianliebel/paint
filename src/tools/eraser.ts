@@ -20,8 +20,13 @@ export class EraserTool implements Tool {
       if (x > 0 && x < canvas.width && y > 0 && y < canvas.height) {
         previewContext.fillStyle = 'black';
         previewContext.fillRect(...this.getFillRectArgs(x, y, eraserSize));
-        previewContext.fillStyle = colors.secondary;
-        previewContext.fillRect(...this.getFillRectArgs(x, y, eraserSize - 2));
+        // The smallest erasers are too small to show what is inside them.
+        if (eraserSize > 2) {
+          previewContext.fillStyle = colors.secondary;
+          previewContext.fillRect(
+            ...this.getFillRectArgs(x, y, eraserSize - 2),
+          );
+        }
       }
     }
   }
@@ -96,11 +101,17 @@ export class EraserTool implements Tool {
     }
   }
 
+  /**
+   * Returns the square the eraser covers at the given pixel. Measured in
+   * Windows 95 Paint: an eraser without a center pixel extends one pixel
+   * further to the top and to the left.
+   */
   getFillRectArgs(
     x: number,
     y: number,
     eraserSize: number,
   ): [number, number, number, number] {
-    return [x - eraserSize / 2, y - eraserSize / 2, eraserSize, eraserSize];
+    const offset = Math.floor(eraserSize / 2);
+    return [x - offset, y - offset, eraserSize, eraserSize];
   }
 }
