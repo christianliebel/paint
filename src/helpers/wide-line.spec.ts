@@ -133,6 +133,23 @@ describe('getWideLine', () => {
     },
   );
 
+  // A part of what Windows 95 draws for a line of 14 pixels. The pen of that
+  // width has a dent on its upper right. The right side of the line begins at
+  // the corner above the dent, although the corner below it lies further out,
+  // so most rows are 14 pixels wide. With the corner below, most would be 15.
+  test('ends the search for a side at a dent of the pen', () => {
+    expect(drawLine([0, 0], [13, 60], 14, [-5, 20, 20, 8])).toEqual([
+      '..##############....',
+      '..##############....',
+      '..###############...',
+      '...##############...',
+      '...##############...',
+      '...##############...',
+      '...###############..',
+      '...###############..',
+    ]);
+  });
+
   test('moves the line with its start', () => {
     expect(drawLine([10, 5], [14, 5], 3, [9, 4, 7, 3])).toEqual(
       drawLine([0, 0], [4, 0], 3, [-1, -1, 7, 3]),

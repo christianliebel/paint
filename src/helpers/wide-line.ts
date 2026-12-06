@@ -12,7 +12,7 @@ export interface PixelBlock {
 }
 
 /**
- * The two points of the pen's outline between which the body of a line lies.
+ * The two points of the pen between which the body of a line lies.
  */
 interface Sides {
   left: Point;
@@ -20,7 +20,15 @@ interface Sides {
 }
 
 /**
- * Windows 95 compares the corners of the round pen in tenths of a pixel.
+ * The first and the last pixel, or point, of a row.
+ */
+interface Row {
+  left: number;
+  right: number;
+}
+
+/**
+ * Windows 95 compares the points of the pen in tenths of a pixel.
  */
 const CORNER_PRECISION = 10;
 
@@ -30,21 +38,17 @@ const CORNER_PRECISION = 10;
  * polygons and curves are drawn in another way, see getWideOutline().
  *
  * Windows 95 draws such a line from its upper end to its lower end, so the
- * line consists of the same pixels whichever way it is dragged. The pen fills
- * a box that is as wide and as high as the line width. It is an octagon in
- * that box: a square whose corners are cut off by a third of its width. Where
- * the pen rests, at both ends of the line, it leaves its dot. In between, the
- * line is the area between two parallels to it: one through the point of the
- * pen that lies furthest to the left of the line, one through the point
- * furthest to the right.
+ * line consists of the same pixels whichever way it is dragged. Where the pen
+ * rests, at both ends of the line, it leaves its dot. In between, the line is
+ * the area between two parallels to it, each through a point of a round pen
+ * that fills a box as wide and as high as the line width, see getPen().
  *
- * Windows 95 does not pick these two points exactly, see getPosition(). That
- * is why some lines that are almost vertical or almost diagonal are a little
- * thinner than their neighbors.
+ * Windows 95 does not always pick the two points that lie furthest to the
+ * left and to the right of the line, see getSides(). That is why some lines
+ * are a little thinner than their neighbors.
  *
  * The result reproduces the original pixel by pixel. It is checked against
- * lines measured in Windows 95 for the line widths 2 to 10 and 12. Wider pens
- * have more corners in Windows 95, which this function does not reproduce.
+ * lines measured in Windows 95 for the line widths 2 to 20, 24 and 30.
  */
 export function getWideLine(
   from: Point,
@@ -70,27 +74,47 @@ function moveBlocks(blocks: PixelBlock[], { x, y }: Point): PixelBlock[] {
  * Returns what the pen leaves where it rests, relative to the pixel it rests
  * on. A pen with an even width has no center pixel: it extends one pixel
  * further to the top and to the left.
- *
- * The pen leaves the dot of a click. It has the shape of an ellipse with an
- * outline of one pixel that is as wide and as high as the pen. The dot of six
- * pixels is the measured exception: Windows 95 cuts its corners straight.
  */
 function getTip(lineWidth: number): PixelBlock[] {
   const offset = lineWidth >> 1;
-  const rows =
-    lineWidth === 6
-      ? [2, 1, 0, 0, 1, 2].map((left) => ({ left, right: 5 - left }))
-      : getEllipseOutline(lineWidth, lineWidth, 1).map((runs) => ({
-          left: runs[0].left,
-          right: runs[runs.length - 1].right,
-        }));
-
-  return rows.map(({ left, right }, y) => ({
+  return getDot(lineWidth).map(({ left, right }, y) => ({
     x: left - offset,
     y: y - offset,
     width: right - left + 1,
     height: 1,
   }));
+}
+
+/**
+ * Returns the rows of the dot of a click with the given line width: the first
+ * and the last pixel of every row.
+ *
+ * The dot has the shape of an ellipse with an outline of one pixel that is as
+ * wide and as high as the line. The dot of six pixels is the measured
+ * exception: Windows 95 cuts its corners straight.
+ */
+function getDot(lineWidth: number): Row[] {
+  return lineWidth === 6
+    ? [2, 1, 0, 0, 1, 2].map((left) => ({ left, right: 5 - left }))
+    : getEllipseOutline(lineWidth, lineWidth, 1).map((runs) => ({
+        left: runs[0].left,
+        right: runs[runs.length - 1].right,
+      }));
+}
+
+/**
+ * Returns the pen that the sides of a line begin at: for every height in the
+ * box of the pen, from its upper edge (0) to its lower edge (the line width),
+ * the leftmost and the rightmost point of the pen.
+ *
+ * Measured in Windows 95: the pen is a circle of points on the corners of the
+ * pixels, one point more across than the line is wide. These points lie like
+ * the pixels of the dot of the next larger line width. Up to 12 pixels they
+ * form an octagon: a square whose corners are cut off by a third of its
+ * width. Wider pens have more corners, and dents between them.
+ */
+function getPen(lineWidth: number): Row[] {
+  return getDot(lineWidth + 1);
 }
 
 /**
@@ -115,89 +139,57 @@ function getBody(dx: number, dy: number, lineWidth: number): PixelBlock[] {
 }
 
 /**
- * Returns the whole-numbered points on the outline of the pen, in the box of
- * the pen: (0, 0) is its top-left corner.
- */
-function getOutline(lineWidth: number): Point[] {
-  const cut = Math.floor((lineWidth + 1) / 3);
-  const far = lineWidth - cut;
-  const corners: Point[] = [
-    { x: cut, y: 0 },
-    { x: far, y: 0 },
-    { x: lineWidth, y: cut },
-    { x: lineWidth, y: far },
-    { x: far, y: lineWidth },
-    { x: cut, y: lineWidth },
-    { x: 0, y: far },
-    { x: 0, y: cut },
-  ];
-
-  // The sides are horizontal, vertical or diagonal, so every step along a
-  // side leads to a whole-numbered point.
-  return corners.flatMap((corner, index) => {
-    const next = corners[(index + 1) % corners.length];
-    const steps = Math.max(
-      Math.abs(next.x - corner.x),
-      Math.abs(next.y - corner.y),
-    );
-    return Array.from({ length: steps }, (_point, step) => ({
-      x: corner.x + ((next.x - corner.x) / steps) * step,
-      y: corner.y + ((next.y - corner.y) / steps) * step,
-    }));
-  });
-}
-
-/**
- * Returns the two points of the pen's outline at which the sides of the body
- * begin: the one that lies furthest to the left of the line and the one that
- * lies furthest to the right. Among points that lie equally far out, the
- * upper one is taken.
+ * Returns the two points of the pen at which the sides of the body begin, in
+ * the box of the pen: (0, 0) is its top-left corner.
+ *
+ * Windows 95 looks for each of them from the top of the pen downwards and
+ * stops as soon as the pen's point of the next row no longer lies further
+ * out, to the left for one side and to the right for the other. Rows whose
+ * points lie equally far out do not end the search; of them, the upper one is
+ * taken. How far out a point lies is compared in tenths of a pixel, see
+ * getPosition().
+ *
+ * For a pen without dents, this finds the point furthest out. At a dent of a
+ * wider pen the search ends early, so the line gets thinner than the pen.
  */
 function getSides(dx: number, dy: number, lineWidth: number): Sides {
-  const candidates = getOutline(lineWidth).map((point) => ({
-    point,
-    position: getPosition(point, dx, dy, lineWidth),
-  }));
-
-  const left = candidates.reduce(
-    (best, candidate) =>
-      candidate.position < best.position ||
-      (candidate.position === best.position && candidate.point.y < best.point.y)
-        ? candidate
-        : best,
-    candidates[0],
-  );
-  const right = candidates.reduce(
-    (best, candidate) =>
-      candidate.position > best.position ||
-      (candidate.position === best.position && candidate.point.y < best.point.y)
-        ? candidate
-        : best,
-    candidates[0],
-  );
-  return { left: left.point, right: right.point };
-}
-
-/**
- * Returns how far to the right a point of the pen lies as seen from the line:
- * its horizontal position, minus the distance the line moves sideways from the
- * top of the pen's box down to the height of the point.
- *
- * Windows 95 cuts the sideways distance off to tenths of a pixel. Several
- * neighboring points of the pen can then lie equally far out for a line that
- * runs almost along a side of the pen.
- */
-function getPosition(
-  point: Point,
-  dx: number,
-  dy: number,
-  lineWidth: number,
-): number {
+  const pen = getPen(lineWidth);
   if (dy === 0) {
     // A horizontal line moves sideways without end: the lowest point of the
     // pen lies furthest to the left, the highest furthest to the right.
-    return point.x - point.y * (2 * lineWidth + 1);
+    return {
+      left: { x: pen[lineWidth].left, y: lineWidth },
+      right: { x: pen[0].right, y: 0 },
+    };
   }
+
+  const find = (side: keyof Row, direction: number): Point => {
+    const positions = pen.map(
+      (row, y) => direction * getPosition({ x: row[side], y }, dx, dy),
+    );
+    // The first row whose successor lies less far out ends the search.
+    const end = positions.findIndex(
+      (position, y) => y + 1 < positions.length && positions[y + 1] < position,
+    );
+    const searched = end < 0 ? positions : positions.slice(0, end + 1);
+    const y = searched.indexOf(Math.max(...searched));
+    return { x: pen[y][side], y };
+  };
+
+  return { left: find('left', -1), right: find('right', 1) };
+}
+
+/**
+ * Returns how far to the right a point of the pen lies as seen from a line
+ * that leads downwards: its horizontal position, minus the distance the line
+ * moves sideways from the top of the pen's box down to the height of the
+ * point.
+ *
+ * Windows 95 cuts the sideways distance off to tenths of a pixel. Several
+ * points of the pen can then lie equally far out for a line that runs almost
+ * along a side of the pen.
+ */
+function getPosition(point: Point, dx: number, dy: number): number {
   const distance = Math.floor((CORNER_PRECISION * point.y * Math.abs(dx)) / dy);
   return CORNER_PRECISION * point.x - Math.sign(dx) * distance;
 }
