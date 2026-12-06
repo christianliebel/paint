@@ -4,10 +4,15 @@ import type { DrawingContext } from '../models/drawing-context';
  * Lets the selected tool finish what it is still drawing, for example an open
  * polygon, and records the result as a step that can be undone.
  *
- * Windows 95 Paint does this before the commands of its File and Image menus
- * read, change or replace the picture, so that an unfinished shape becomes
- * part of the picture they work on. The commands of the other menus leave the
- * shape as it is, and so does closing the application.
+ * Measured in Windows 95 Paint: New, Open, Save, Save As and Print do this as
+ * soon as they are chosen, even if their dialog is cancelled afterwards. So do
+ * the commands of the Image menu, and so does pasting, from the clipboard or
+ * from a file that has been picked. An unfinished shape then becomes part of
+ * the picture these commands work on, or is discarded if the tool does not
+ * keep unfinished shapes.
+ *
+ * Send, the commands of the View, Options and Help menus and closing the
+ * application leave the shape as it is.
  */
 export function finishDrawing(drawingContext: DrawingContext): void {
   const current = getCurrentContext(drawingContext);
