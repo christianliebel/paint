@@ -47,6 +47,62 @@ describe('History', () => {
     expect(history.canRedo()).toBe(false);
   });
 
+  // The Select tool and a click that ends a text that is already recorded
+  // leave the picture as it is. Undo must not do nothing then.
+  test('records no step for a picture that has not changed', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+    history.commit();
+
+    history.commit();
+    history.commit();
+
+    history.undo();
+    expect(picture.rows).toEqual(['rr']);
+    expect(history.canUndo()).toBe(false);
+  });
+
+  test('keeps the steps to repeat if the picture has not changed', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+    history.commit();
+    history.undo();
+
+    history.commit();
+
+    expect(history.canRedo()).toBe(true);
+    history.redo();
+    expect(picture.rows).toEqual(['br']);
+  });
+
+  test('marks the document as changed only if the picture has changed', () => {
+    const picture = new Picture(['rr']);
+    const document = { dirty: false };
+    const history = new History({
+      canvas: picture,
+      context: picture,
+      document,
+    } as unknown as DrawingContext);
+    history.commit();
+    document.dirty = false;
+
+    history.commit();
+    expect(document.dirty).toBe(false);
+
+    paint(picture, '#0000ff');
+    history.commit();
+    expect(document.dirty).toBe(true);
+  });
+
+  test('records a picture that has the same pixels in another size', () => {
+    const { picture, history } = createHistory();
+    Object.assign(picture, { width: 1, height: 2 });
+
+    history.commit();
+
+    expect(history.canUndo()).toBe(true);
+  });
+
   // What a tool has drawn before it was cancelled is no step: Undo then takes
   // back the step before, as measured in Windows 95 Paint.
   test('discards what has been drawn since the last step without recording a step', () => {

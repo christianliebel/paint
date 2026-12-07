@@ -9,6 +9,10 @@ interface CanvasHistoryEntry {
   width: number;
 }
 
+function toPixels({ data }: ImageData): Uint32Array {
+  return new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+}
+
 // TODO: Support all actions (skew, selection moves, …)
 export class History {
   private readonly stack: CanvasHistoryEntry[] = [];
@@ -21,21 +25,35 @@ export class History {
     this.stackPointer = -1;
   }
 
+  /**
+   * Records the picture as a step that Undo can take back.
+   *
+   * A picture that has not changed since the last step is no step: Undo
+   * would do nothing then, and it would use up one of the few steps that are
+   * kept. That happens when a tool that does not draw is released, such as
+   * the Select tool, or when a text has been recorded before the click that
+   * ended it is released.
+   */
   commit(): void {
-    this.drawingContext.document.dirty = true;
-    this.stack.splice(this.stackPointer + 1);
-
-    if (this.stack.length === MAX_STACK_SIZE + 1) {
-      this.stack.shift();
-    }
-
     const { canvas, context } = this.drawingContext;
     const width = canvas?.width ?? 0;
     const height = canvas?.height ?? 0;
     const imageData = context?.getImageData(0, 0, width, height);
-    if (height && width && imageData) {
-      const newLength = this.stack.push({ height, width, imageData });
-      this.stackPointer = newLength - 1;
+    const entry =
+      height && width && imageData ? { height, width, imageData } : undefined;
+
+    if (!entry || !this.isCurrentEntry(entry)) {
+      this.drawingContext.document.dirty = true;
+      this.stack.splice(this.stackPointer + 1);
+
+      if (this.stack.length === MAX_STACK_SIZE + 1) {
+        this.stack.shift();
+      }
+
+      if (entry) {
+        const newLength = this.stack.push(entry);
+        this.stackPointer = newLength - 1;
+      }
     }
 
     // TODO: An external component should do this.
@@ -68,6 +86,35 @@ export class History {
     if (this.stackPointer >= 0) {
       this.restoreEntry();
     }
+  }
+
+  /**
+   * Whether the picture of the given entry is the one of the step that the
+   * history is at.
+   */
+  private isCurrentEntry({
+    height,
+    width,
+    imageData,
+  }: CanvasHistoryEntry): boolean {
+    if (this.stackPointer < 0) {
+      return false;
+    }
+
+    const current = this.stack[this.stackPointer];
+    if (current.height !== height || current.width !== width) {
+      return false;
+    }
+
+    // Whole pixels are compared, four bytes at a time.
+    const pixels = toPixels(imageData);
+    const currentPixels = toPixels(current.imageData);
+    for (let index = 0; index < pixels.length; index++) {
+      if (pixels[index] !== currentPixels[index]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private restoreEntry(): void {
