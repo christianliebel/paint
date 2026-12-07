@@ -149,13 +149,16 @@ describe('SelectTool', () => {
 /**
  * A Select tool on a picture whose pixels can be read, the preview above
  * the picture, and what the tool has done besides: "commit" for a step it
- * has recorded, "revert" for going back to the last step.
+ * has recorded, "revert" for going back to the last step. The events are
+ * the details of the latest events the tool has sent to the canvas, by
+ * their type.
  */
 interface MoveStage {
   tool: SelectTool;
   picture: Picture;
   preview: Picture;
   calls: string[];
+  events: Record<string, unknown>;
   drawingContext: DrawingContext;
 }
 
@@ -165,12 +168,14 @@ function createMoveStage(rows: string[], secondary = palette['.']): MoveStage {
   // The outline of a box that is being selected is not looked at here.
   Object.assign(preview, { setLineDash: jest.fn(), strokeRect: jest.fn() });
   const calls: string[] = [];
+  const events: Record<string, unknown> = {};
   const drawingContext = {
     canvas: picture,
     context: picture,
     previewContext: preview,
     colors: { primary: palette['#'], secondary },
     drawOpaque: true,
+    magnifierSize: 1,
     selection: null,
     ctrlKey: false,
     shiftKey: false,
@@ -178,9 +183,21 @@ function createMoveStage(rows: string[], secondary = palette['.']): MoveStage {
       commit: () => calls.push('commit'),
       revert: () => calls.push('revert'),
     },
-    element: { dispatchEvent: () => true },
+    element: {
+      dispatchEvent: ({ type, detail }: CustomEvent) => {
+        events[type] = detail;
+        return true;
+      },
+    },
   } as unknown as DrawingContext;
-  return { tool: new SelectTool(), picture, preview, calls, drawingContext };
+  return {
+    tool: new SelectTool(),
+    picture,
+    preview,
+    calls,
+    events,
+    drawingContext,
+  };
 }
 
 /**
@@ -198,6 +215,15 @@ function dragAlong(
   }
   const [x, y] = others[others.length - 1] ?? first;
   return tool.onPointerUp(x, y, drawingContext);
+}
+
+/**
+ * Lets go of the selected box the way another tool does when it is chosen.
+ * The pictures of the specs are too small for a press next to the box: up
+ * to three pixels around it, a press moves the box or takes a handle.
+ */
+function letGo({ tool, drawingContext }: MoveStage): void {
+  tool.onFinish(drawingContext);
 }
 
 /**
@@ -233,45 +259,96 @@ type Win95Move = [
 ];
 
 /**
- * Reads the moves of the fixture. The rows of a picture are separated by
- * "/"; a row lists its runs of pixels as "<count><symbol>", without the
- * count for a single pixel.
+ * Returns the rows of a picture of a fixture. They are separated by "/"; a
+ * row lists its runs of pixels as "<count><symbol>", without the count for a
+ * single pixel.
  */
-function readMoves(): Win95Move[] {
-  const parseRows = (rows: string): string[] =>
-    rows.split('/').map((row) => {
-      let pixels = '';
-      let count = '';
-      for (const character of row) {
-        if (character >= '0' && character <= '9') {
-          count += character;
-        } else {
-          pixels += character.repeat(Number(count || 1));
-          count = '';
-        }
+function parseRows(rows: string): string[] {
+  return rows.split('/').map((row) => {
+    let pixels = '';
+    let count = '';
+    for (const character of row) {
+      if (character >= '0' && character <= '9') {
+        count += character;
+      } else {
+        pixels += character.repeat(Number(count || 1));
+        count = '';
       }
-      return pixels;
-    });
+    }
+    return pixels;
+  });
+}
 
-  return readFileSync(
-    join(__dirname, '__fixtures__', 'win95-select-moves.txt'),
-    'utf8',
-  )
+function readFixture(fileName: string): string[][] {
+  return readFileSync(join(__dirname, '__fixtures__', fileName), 'utf8')
     .split('\n')
     .filter((line) => line && !line.startsWith('#'))
-    .map((line) => {
-      const [option, secondary, key, box, positions, before, after] =
-        line.split(' ');
-      return [
-        option,
-        secondary,
-        key,
-        box,
-        positions,
-        parseRows(before),
-        parseRows(after),
-      ];
-    });
+    .map((line) => line.split(' '));
+}
+
+/**
+ * Reads the moves of the fixture.
+ */
+function readMoves(): Win95Move[] {
+  return readFixture('win95-select-moves.txt').map(
+    ([option, secondary, key, box, positions, before, after]) => [
+      option,
+      secondary,
+      key,
+      box,
+      positions,
+      parseRows(before),
+      parseRows(after),
+    ],
+  );
+}
+
+/**
+ * A picture measured in Windows 95 Paint after handles were dragged: the
+ * name of the case, its steps and the picture.
+ */
+type Win95Stretch = [name: string, steps: string, after: string[]];
+
+function readStretches(): Win95Stretch[] {
+  return readFixture('win95-select-stretches.txt').map(
+    ([name, steps, after]) => [name, steps, parseRows(after)],
+  );
+}
+
+/**
+ * Carries out a step of the fixture of stretched boxes:
+ * "select:<x>,<y>,<dx>,<dy>" and "drag:<x>,<y>,<dx>,<dy>[,<key>]" press the
+ * button at (x, y) and release it (dx, dy) further, the latter with the Shift
+ * or the Ctrl key held if it says so. "line:<x>,<y>,<dx>,<dy>" paints a
+ * black line, "option:<name>" chooses the opaque or the transparent option,
+ * and "drop" is a click far away from the box, which lets go of it.
+ */
+function runStep(stage: MoveStage, step: string): void {
+  const { drawingContext, picture } = stage;
+  const [kind, value = ''] = step.split(':');
+  const [x, y, dx, dy] = value.split(',').map(Number);
+  const key = value.split(',')[4];
+  switch (kind) {
+    case 'select':
+    case 'drag':
+      drawingContext.ctrlKey = key === 'ctrl';
+      drawingContext.shiftKey = key === 'shift';
+      dragAlong(stage, [
+        [x, y],
+        [x + dx, y + dy],
+      ]);
+      drawingContext.ctrlKey = drawingContext.shiftKey = false;
+      break;
+    case 'line':
+      picture.fillStyle = palette['#'];
+      picture.fillRect(x, y, dx + 1, dy + 1);
+      break;
+    case 'option':
+      drawingContext.drawOpaque = value === 'opaque';
+      break;
+    default:
+      dragAlong(stage, [[122, 94]]);
+  }
 }
 
 describe('SelectTool with a selected box', () => {
@@ -298,8 +375,7 @@ describe('SelectTool with a selected box', () => {
         }),
       ]);
       drawingContext.ctrlKey = drawingContext.shiftKey = false;
-      // A click next to the box lets go of it.
-      dragAlong(stage, [[0, 0]]);
+      letGo(stage);
 
       expect(picture.rows).toEqual(after);
     },
@@ -353,7 +429,7 @@ describe('SelectTool with a selected box', () => {
       [4, 2],
       [5, 4],
     ]);
-    dragAlong(stage, [[0, 0]]);
+    letGo(stage);
 
     expect(stage.picture.rows).toEqual([
       '........',
@@ -403,17 +479,19 @@ describe('SelectTool with a selected box', () => {
   test.each<[string, number, boolean]>([
     [
       'trembles inside of the pixel of the screen it was pressed in',
-      100.9,
+      9.9,
       false,
     ],
-    ['moves to the next pixel of the screen', 101, true],
+    ['moves to the next pixel of the screen', 10, true],
   ])('lifts the box only if the pointer %s', (_move, screenX, isLifted) => {
     const { tool, drawingContext } = createSelectedStage();
+    // The pixel (2, 1) of the picture is four by four pixels of the screen.
+    drawingContext.magnifierSize = 4;
 
-    tool.onPointerDown(2, 1, drawingContext, undefined, { x: 100.2, y: 50.5 });
+    tool.onPointerDown(2, 1, drawingContext, undefined, { x: 9.2, y: 5.5 });
     tool.onPointerMove(2, 1, drawingContext, undefined, {
       x: screenX,
-      y: 50.1,
+      y: 5.1,
     });
 
     expect(!!drawingContext.selection?.pixels).toBe(isLifted);
@@ -422,15 +500,16 @@ describe('SelectTool with a selected box', () => {
 
   // The canvas passes on only some of the moves of the pointer.
   test.each<[string, number, boolean]>([
-    ['in the pixel of the screen it was pressed in', 100.9, false],
-    ['in the next pixel of the screen', 101, true],
+    ['in the pixel of the screen it was pressed in', 9.9, false],
+    ['in the next pixel of the screen', 10, true],
   ])(
     'lifts the box at a release without a move before only %s',
     (_place, screenX, isLifted) => {
       const { tool, drawingContext } = createSelectedStage();
+      drawingContext.magnifierSize = 4;
 
-      tool.onPointerDown(2, 1, drawingContext, undefined, { x: 100.2, y: 50 });
-      tool.onPointerUp(2, 1, drawingContext, undefined, { x: screenX, y: 50 });
+      tool.onPointerDown(2, 1, drawingContext, undefined, { x: 9.2, y: 5 });
+      tool.onPointerUp(2, 1, drawingContext, undefined, { x: screenX, y: 5 });
 
       expect(!!drawingContext.selection?.pixels).toBe(isLifted);
       expect(drawingContext.selection).toMatchObject({ x: 1, y: 1 });
@@ -439,10 +518,10 @@ describe('SelectTool with a selected box', () => {
 
   test('follows the pointer back into the pixel it was pressed in', () => {
     const { tool, drawingContext } = createSelectedStage();
-    tool.onPointerDown(2, 1, drawingContext, undefined, { x: 100, y: 50 });
-    tool.onPointerMove(4, 1, drawingContext, undefined, { x: 102, y: 50 });
+    tool.onPointerDown(2, 1, drawingContext, undefined, { x: 2, y: 1 });
+    tool.onPointerMove(4, 1, drawingContext, undefined, { x: 4, y: 1 });
 
-    tool.onPointerMove(2, 1, drawingContext, undefined, { x: 100, y: 50 });
+    tool.onPointerMove(2, 1, drawingContext, undefined, { x: 2, y: 1 });
 
     expect(drawingContext.selection).toMatchObject({ x: 1, y: 1 });
     expect(drawingContext.selection?.pixels).toBeTruthy();
@@ -470,7 +549,7 @@ describe('SelectTool with a selected box', () => {
       [-9, -9],
       [5, 3],
     ]);
-    dragAlong(stage, [[0, 0]]);
+    letGo(stage);
 
     expect(stage.picture.rows.slice(3)).toEqual(['....rg..', '.....#..']);
   });
@@ -482,7 +561,7 @@ describe('SelectTool with a selected box', () => {
       [8, 4],
     ]);
 
-    dragAlong(stage, [[0, 0]]);
+    letGo(stage);
 
     expect(stage.picture.rows.slice(3)).toEqual(['........', '.......r']);
   });
@@ -499,12 +578,13 @@ describe('SelectTool with a selected box', () => {
     ];
     expect(stage.calls).toEqual([]);
 
-    stage.tool.onPointerDown(0, 0, stage.drawingContext);
+    // The box lies at (4, 3) now. Its frame ends three pixels above it.
+    stage.tool.onPointerDown(5, -1, stage.drawingContext);
     expect(stage.calls).toEqual(['commit']);
 
     // The canvas records nothing for the release of the move. For the other
     // one it records a step if the picture has changed, which it has not.
-    releases.push(stage.tool.onPointerUp(0, 0, stage.drawingContext));
+    releases.push(stage.tool.onPointerUp(5, -1, stage.drawingContext));
     expect(releases).toEqual([false, undefined]);
     expect(stage.drawingContext.selection).toBeNull();
   });
@@ -512,7 +592,8 @@ describe('SelectTool with a selected box', () => {
   test('records no step for a box that was not moved', () => {
     const stage = createSelectedStage();
 
-    dragAlong(stage, [[0, 0]]);
+    // Four pixels to the right of the box.
+    dragAlong(stage, [[7, 4]]);
 
     expect(stage.calls).toEqual([]);
     expect(stage.drawingContext.selection).toBeNull();
@@ -557,13 +638,216 @@ describe('SelectTool with a selected box', () => {
     expect(stage.drawingContext.selection).toBeNull();
   });
 
+  // The box lies from (1, 1) to (3, 2), the line of its frame two pixels
+  // around it.
   test.each<[string, [number, number], string | undefined]>([
     ['inside of the box', [3, 2], 'move'],
-    ['next to the box', [4, 2], undefined],
-    ['above the box', [2, 0], undefined],
+    ['between the box and its frame', [1, 3], 'move'],
+    ['on the handle in the middle of the right side', [5, 2], 'ew-resize'],
+    ['on the handle in the middle of the top', [3, 0], 'ns-resize'],
+    ['on the handle of the lower right corner', [5, 4], 'nwse-resize'],
+    ['on the handle of the lower left corner', [0, 4], 'nesw-resize'],
+    ['four pixels next to the box', [7, 2], undefined],
   ])('shows the pointer %s', (_place, position, cursor) => {
     const { tool, drawingContext } = createSelectedStage();
 
     expect(tool.getCursor(...position, drawingContext)).toBe(cursor);
+  });
+});
+
+describe('SelectTool with a handle of the frame', () => {
+  test.each(readStretches())(
+    'stretches the box like Windows 95: %s (%s)',
+    (_name, steps, after) => {
+      // A picture of 130 by 100 pixels with a line from (20, 15) to (49, 44).
+      const stage = createMoveStage(
+        Array.from({ length: 100 }, (_, y) =>
+          Array.from({ length: 130 }, (_, x) =>
+            y >= 15 && y < 45 && x - 20 === y - 15 ? '#' : '.',
+          ).join(''),
+        ),
+      );
+
+      steps.split(';').forEach((step) => runStep(stage, step));
+
+      expect(stage.picture.rows).toEqual(after);
+    },
+  );
+
+  // The box of the stage lies from (1, 1) to (3, 2). The handle in the
+  // middle of its right side takes hold at (5, 2).
+  test('shows the box as it will be while the handle is held', () => {
+    const { tool, picture, events, drawingContext } = createSelectedStage();
+
+    tool.onPointerDown(5, 2, drawingContext);
+    tool.onPointerMove(7, 4, drawingContext);
+
+    // The pointer's column is the first one after the box. Its row does not
+    // count for a handle in the middle of a side.
+    expect(drawingContext.selection).toMatchObject({
+      x: 1,
+      width: 3,
+      outline: { x: 1, y: 1, width: 6, height: 2 },
+    });
+    // Measured in Windows 95: the status bar shows the size and no position.
+    expect(events.area).toEqual({ width: 6, height: 2 });
+    expect(events.coordinate).toBeFalsy();
+    // The picture is as it was until the button is released.
+    expect(picture.rows[1]).toBe('.rg.....');
+    expect(drawingContext.selection?.pixels).toBeUndefined();
+  });
+
+  test('stretches the box when the handle is released', () => {
+    const stage = createSelectedStage();
+
+    const release = dragAlong(stage, [
+      [5, 2],
+      [7, 2],
+    ]);
+
+    // The box floats: the secondary color shows where it was, and the
+    // release is no step.
+    expect(release).toBe(false);
+    expect(stage.picture.rows.slice(1, 3)).toEqual(['.bbb....', '.bbb....']);
+    expect(stage.drawingContext.selection).toMatchObject({
+      x: 1,
+      y: 1,
+      width: 6,
+      height: 2,
+      outline: undefined,
+    });
+    expect(stage.events.area).toBeFalsy();
+
+    letGo(stage);
+    expect(stage.picture.rows.slice(1, 3)).toEqual(['.rrgg...', '...##...']);
+  });
+
+  test.each<[string, [number, number], [number, number], number[]]>([
+    ['the upper left corner', [0, 0], [-2, -1], [-2, -1, 6, 4]],
+    ['the lower right corner', [5, 4], [6, 6], [1, 1, 5, 5]],
+    ['the top', [3, 0], [9, 2], [1, 2, 3, 1]],
+    ['the left side', [0, 2], [2, 9], [2, 1, 2, 2]],
+    ['the left side, beyond the right one', [0, 2], [9, 2], [3, 1, 1, 2]],
+    ['the bottom, beyond the top', [3, 4], [3, -9], [1, 1, 3, 1]],
+  ])('stretches the box by the handle of %s', (_handle, from, to, box) => {
+    const stage = createSelectedStage();
+
+    dragAlong(stage, [from, to]);
+
+    const { x, y, width, height } = stage.drawingContext.selection ?? {};
+    expect([x, y, width, height]).toEqual(box);
+  });
+
+  test('stretches a box that floats already as it is', () => {
+    const stage = createSelectedStage();
+    dragAlong(stage, [
+      [2, 1],
+      [3, 2],
+    ]);
+
+    // The box lies from (2, 2) to (4, 3) now.
+    dragAlong(stage, [
+      [6, 3],
+      [8, 3],
+    ]);
+    letGo(stage);
+
+    expect(stage.calls).toEqual([]);
+    expect(stage.picture.rows).toEqual([
+      '........',
+      '.bbb....',
+      '.brrgg..',
+      '....##..',
+      '........',
+    ]);
+  });
+
+  // The handle takes hold two pixels after the box as well, where the
+  // pointer's column is not the first one after the box.
+  test('does not stretch at a release in the pixel of the press', () => {
+    const { tool, drawingContext } = createSelectedStage();
+
+    tool.onPointerDown(5, 2, drawingContext, undefined, { x: 5.2, y: 2.5 });
+    tool.onPointerMove(5, 2, drawingContext, undefined, { x: 5.8, y: 2.1 });
+    tool.onPointerUp(5, 2, drawingContext, undefined, { x: 5.9, y: 2.9 });
+
+    expect(drawingContext.selection).toMatchObject({ x: 1, width: 3 });
+    expect(drawingContext.selection?.outline).toBeUndefined();
+    expect(drawingContext.selection?.pixels).toBeUndefined();
+  });
+
+  // Measured in Windows 95 at 400 %: the handles take hold in pixels of the
+  // screen, and the pointer's pixel of the picture counts.
+  test('takes the handles in pixels of the screen', () => {
+    const { tool, drawingContext } = createSelectedStage();
+    drawingContext.magnifierSize = 4;
+
+    // The line of the frame is at x = 17 on the screen, two pixels after
+    // the box, which ends at 15. That is the pixel (4, 2) of the picture.
+    tool.onPointerDown(4, 2, drawingContext, undefined, { x: 17, y: 8 });
+    tool.onPointerMove(6, 2, drawingContext, undefined, { x: 25, y: 8 });
+    tool.onPointerUp(6, 2, drawingContext, undefined, { x: 25, y: 8 });
+
+    expect(drawingContext.selection).toMatchObject({ x: 1, width: 5 });
+  });
+
+  test('keeps the pointer of the handle while it is dragged', () => {
+    const { tool, drawingContext } = createSelectedStage();
+
+    tool.onPointerDown(5, 2, drawingContext);
+    tool.onPointerMove(7, 4, drawingContext);
+
+    expect(tool.getCursor(7, 4, drawingContext)).toBe('ew-resize');
+  });
+
+  // Measured in Windows 95: the other mouse button or Esc take back the
+  // drag of a handle alone.
+  test('takes back the drag of a handle when it is cancelled', () => {
+    const stage = createSelectedStage();
+    dragAlong(stage, [
+      [2, 1],
+      [3, 2],
+    ]);
+    stage.tool.onPointerDown(6, 3, stage.drawingContext);
+    stage.tool.onPointerMove(7, 3, stage.drawingContext);
+
+    // The canvas leaves the picture and the floating box alone.
+    expect(stage.tool.onDragCancel(stage.drawingContext)).toBe(true);
+
+    expect(stage.calls).toEqual([]);
+    expect(stage.drawingContext.selection).toMatchObject({
+      x: 2,
+      y: 2,
+      width: 3,
+      outline: undefined,
+    });
+    expect(stage.drawingContext.selection?.pixels).toBeTruthy();
+    expect(stage.events.area).toBeFalsy();
+    expect(stage.tool.getCursor(9, 3, stage.drawingContext)).toBeUndefined();
+  });
+
+  test.each<[string, [number, number]]>([
+    ['a move of the box', [2, 1]],
+    ['a new box', [7, 4]],
+  ])('leaves it to the canvas to cancel %s', (_drag, press) => {
+    const { tool, drawingContext } = createSelectedStage();
+    tool.onPointerDown(...press, drawingContext);
+    tool.onPointerMove(6, 3, drawingContext);
+
+    expect(tool.onDragCancel(drawingContext)).toBe(false);
+  });
+
+  // A press on a handle is not a press next to the box.
+  test('does not let go of a floating box when a handle is pressed', () => {
+    const stage = createSelectedStage();
+    dragAlong(stage, [
+      [2, 1],
+      [3, 2],
+    ]);
+
+    stage.tool.onPointerDown(6, 3, stage.drawingContext);
+
+    expect(stage.calls).toEqual([]);
+    expect(stage.drawingContext.selection?.pixels).toBeTruthy();
   });
 });

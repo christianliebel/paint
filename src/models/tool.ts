@@ -24,8 +24,9 @@ export interface Tool {
   ): void;
   /**
    * The last argument is where the pointer is on the screen, in pixels of the
-   * screen. Unlike x and y, the pixel of the picture, it tells presses apart
-   * that hit the same pixel of a magnified picture.
+   * screen, counted from the upper left corner of the picture. Unlike x and
+   * y, the pixel of the picture, it tells presses apart that hit the same
+   * pixel of a magnified picture.
    */
   onPointerDown?(
     x?: number,
@@ -77,12 +78,21 @@ export interface Tool {
    */
   onCancel?(drawingContext: DrawingContext): boolean;
   /**
+   * Called when the other mouse button or the Esc key cancels a drag.
+   * Returns true if the tool has taken the drag back itself and the picture
+   * is as it should be. Otherwise the canvas discards what the tool was
+   * doing {@see onCancel}, and the picture goes back to its last step.
+   */
+  onDragCancel?(drawingContext: DrawingContext): boolean;
+  /**
    * Returns the pointer to show at the given pixel of the picture, as a CSS
-   * cursor, if it is not the usual pointer of the tool there.
+   * cursor, if it is not the usual pointer of the tool there. The last
+   * argument is where the pointer is on the screen, as for a press.
    */
   getCursor?(
     x: number,
     y: number,
     drawingContext: DrawingContext,
+    screenPosition?: Point,
   ): string | undefined;
 }

@@ -2,6 +2,7 @@ import { clearContext } from '../helpers/clear-context';
 import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
+  dispatchAreaSizeEvent,
 } from '../helpers/dispatch-area-event';
 import { drawAreaRectangle } from '../helpers/draw-area-rectangle';
 import {
@@ -9,10 +10,19 @@ import {
   letGoOfSelection,
   liftSelection,
   stampSelection,
+  stretchSelection,
 } from '../helpers/selection';
+import {
+  FrameHandle,
+  getHandleCursor,
+  getSelectionFrame,
+  hitSelectionFrame,
+  movesBox,
+} from '../helpers/selection-frame';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
+import type { Box } from '../models/selection';
 import type { Tool, ToolColor } from '../models/tool';
 
 /**
@@ -24,14 +34,22 @@ import type { Tool, ToolColor } from '../models/tool';
  * column and row. A drag that has no width or no height after that selects
  * nothing.
  *
- * A drag that begins inside of the box moves it: the box is lifted off the
- * picture and follows the pointer, and the secondary color shows where it
- * was. With the Ctrl key held, the picture keeps the pixels and the box is a
+ * A drag that begins inside of the box, on its frame or between the two
+ * moves it: the box is lifted off the picture and follows the pointer, and
+ * the secondary color shows where it was. With the Ctrl key held, the picture keeps the pixels and the box is a
  * copy of them; a box that floats already leaves a copy where it lies. With
  * the Shift key held, the box leaves a copy wherever the pointer gets to. A
  * press and a release without a move in between change nothing. A move by
  * one pixel of the screen is enough to lift the box, even if the pointer is
  * still over the same pixel of an enlarged picture.
+ *
+ * A drag that begins on a handle of the frame stretches the box: the side
+ * or the corner of the handle follows the pointer, and the box is lifted off
+ * the picture and stretched when the button is released, see
+ * stretchSelection(). Until then, only an outline shows the box as it will
+ * be, and the status bar its size. The Shift and the Ctrl key change nothing
+ * about that. The other mouse button or Esc take back this drag alone: the
+ * box stays selected as it was.
  *
  * A press outside of the box lets go of it: it becomes part of the picture
  * where it lies. So does choosing another tool, showing the picture in
@@ -53,6 +71,10 @@ export class SelectTool implements Tool {
    */
   private grip?: Point;
   /**
+   * While a handle of the frame is dragged: that handle.
+   */
+  private handle?: FrameHandle;
+  /**
    * Where on the screen the button was pressed, if the canvas has told.
    */
   private pressPosition?: Point;
@@ -65,13 +87,20 @@ export class SelectTool implements Tool {
     screenPosition?: Point,
   ): void {
     this.pressPosition = screenPosition;
+    this.grip = undefined;
+    this.handle = undefined;
+
     const { selection } = drawingContext;
-    if (selection && this.isInside(x, y, drawingContext)) {
-      this.grip = { x: x - selection.x, y: y - selection.y };
+    const hit = this.hit(x, y, drawingContext, screenPosition);
+    if (selection && hit) {
+      if (movesBox(hit)) {
+        this.grip = { x: x - selection.x, y: y - selection.y };
+      } else {
+        this.handle = hit;
+      }
       return;
     }
 
-    this.grip = undefined;
     this.startPosition = { x, y };
 
     // Letting go of a floating box is a step that is recorded right away:
@@ -90,13 +119,20 @@ export class SelectTool implements Tool {
     _color?: ToolColor,
     screenPosition?: Point,
   ): void {
+    // A mouse reports a move when the pointer is on another pixel of the
+    // screen. A pointer that trembles inside of the pixel it was pressed in
+    // has not moved, so the box stays as it is and is not lifted.
+    const { selection } = drawingContext;
     if (this.grip) {
-      // A mouse reports a move when the pointer is on another pixel of the
-      // screen. A pointer that trembles inside of the pixel it was pressed
-      // in has not moved, so the box stays where it is and is not lifted.
-      const { selection } = drawingContext;
       if (selection?.moving || !this.isAtPress(screenPosition)) {
         this.moveSelection(x, y, drawingContext);
+      }
+      return;
+    }
+
+    if (this.handle) {
+      if (selection?.outline || !this.isAtPress(screenPosition)) {
+        this.showStretch(x, y, drawingContext);
       }
       return;
     }
@@ -108,8 +144,9 @@ export class SelectTool implements Tool {
   }
 
   /**
-   * Returns false after a move: the release is no step. The picture lacks
-   * the box while it floats, and that must not be recorded.
+   * Returns false after the box was moved or stretched: the release is no
+   * step. The picture lacks the box while it floats, and that must not be
+   * recorded.
    */
   onPointerUp(
     x: number,
@@ -120,6 +157,11 @@ export class SelectTool implements Tool {
   ): boolean | void {
     if (this.grip) {
       this.endMove(x, y, drawingContext, screenPosition);
+      return false;
+    }
+
+    if (this.handle) {
+      this.endStretch(x, y, drawingContext, screenPosition);
       return false;
     }
 
@@ -157,6 +199,7 @@ export class SelectTool implements Tool {
    */
   onFinish(drawingContext: DrawingContext): boolean {
     this.grip = undefined;
+    this.handle = undefined;
     const hadSelection = !!drawingContext.selection;
     const hasChanged = letGoOfSelection(drawingContext);
     if (hadSelection) {
@@ -173,6 +216,7 @@ export class SelectTool implements Tool {
    */
   onCancel(drawingContext: DrawingContext): boolean {
     this.grip = undefined;
+    this.handle = undefined;
     const hadSelection = !!drawingContext.selection;
     const hasTakenBack = discardSelection(drawingContext);
     if (hadSelection) {
@@ -182,14 +226,37 @@ export class SelectTool implements Tool {
   }
 
   /**
-   * The pointer shows that the box can be moved while it is inside of it.
+   * Takes back the drag of a handle. Measured in Windows 95 Paint: the box
+   * stays selected as it was before that drag, moved or stretched or not.
+   * Every other drag is left to the canvas, which takes back everything
+   * that was done with the box.
+   */
+  onDragCancel(drawingContext: DrawingContext): boolean {
+    const { element, selection } = drawingContext;
+    if (!this.handle || !selection) {
+      return false;
+    }
+
+    this.handle = undefined;
+    selection.outline = undefined;
+    dispatchAreaEndEvent(element);
+    updateContext(element);
+    return true;
+  }
+
+  /**
+   * The pointer shows what a press does where it is: a double arrow on a
+   * handle, in the direction the handle stretches the box in, and the arrow
+   * to all four sides where the box can be moved.
    */
   getCursor(
     x: number,
     y: number,
     drawingContext: DrawingContext,
+    screenPosition?: Point,
   ): string | undefined {
-    return this.isInside(x, y, drawingContext) ? 'move' : undefined;
+    const hit = this.handle ?? this.hit(x, y, drawingContext, screenPosition);
+    return hit && getHandleCursor(hit);
   }
 
   /**
@@ -258,6 +325,96 @@ export class SelectTool implements Tool {
   }
 
   /**
+   * Shows the box as it will be if the handle is released at the given
+   * pixel: its outline in the picture and its size in the status bar, which
+   * shows no position meanwhile.
+   */
+  private showStretch(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): void {
+    const { element, selection } = drawingContext;
+    if (!selection || !this.handle) {
+      return;
+    }
+
+    const box = this.getStretchedBox(selection, this.handle, x, y);
+    selection.outline = box;
+    element?.dispatchEvent(
+      new CustomEvent('coordinate', { bubbles: true, composed: true }),
+    );
+    dispatchAreaSizeEvent(box.width, box.height, element);
+    element?.dispatchEvent(
+      new CustomEvent('selection-move', { bubbles: true, composed: true }),
+    );
+  }
+
+  private endStretch(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    screenPosition?: Point,
+  ): void {
+    const { element, selection } = drawingContext;
+    const handle = this.handle;
+    this.handle = undefined;
+    if (!selection || !handle) {
+      return;
+    }
+
+    // As for a move: a release in the pixel of the screen that the button
+    // was pressed in has stretched nothing.
+    const hasMoved = !!selection.outline || !this.isAtPress(screenPosition);
+    const box = this.getStretchedBox(selection, handle, x, y);
+    const isSameBox =
+      box.x === selection.x &&
+      box.y === selection.y &&
+      box.width === selection.width &&
+      box.height === selection.height;
+    selection.outline = undefined;
+    if (hasMoved && !isSameBox) {
+      stretchSelection(drawingContext, box);
+    }
+    dispatchAreaEndEvent(element);
+    updateContext(element);
+  }
+
+  /**
+   * Returns the box after the given handle was dragged to the given pixel.
+   *
+   * Measured in Windows 95 Paint: the pointer's pixel is the first column or
+   * row of the box for a handle at the left or at the top, and the first
+   * one after the box for a handle at the right or at the bottom, wherever
+   * the handle was taken hold of. The other side stays. A handle in the
+   * middle of a side ignores the other direction. A handle that is dragged
+   * to the other side or beyond it leaves one column or row at that side:
+   * the box is never mirrored.
+   */
+  private getStretchedBox(
+    { x: left, y: top, width, height }: Box,
+    { horizontal, vertical }: FrameHandle,
+    x: number,
+    y: number,
+  ): Box {
+    let right = left + width;
+    let bottom = top + height;
+    if (horizontal === 'right') {
+      right = Math.max(x, left + 1);
+    } else if (horizontal === 'left') {
+      left = Math.min(x, right - 1);
+    }
+
+    if (vertical === 'bottom') {
+      bottom = Math.max(y, top + 1);
+    } else if (vertical === 'top') {
+      top = Math.min(y, bottom - 1);
+    }
+
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
+  /**
    * Returns whether the given position on the screen lies in the pixel of
    * the screen that the button was pressed in.
    */
@@ -271,17 +428,26 @@ export class SelectTool implements Tool {
     );
   }
 
-  private isInside(
+  /**
+   * Returns where the pointer takes hold of the selected box: at one of the
+   * handles of its frame, at the box itself, or not at all. The frame is
+   * measured in pixels of the screen. Without the position on the screen,
+   * the first pixel of the screen of the given pixel of the picture stands
+   * in for it.
+   */
+  private hit(
     x: number,
     y: number,
-    { selection }: DrawingContext,
-  ): boolean {
-    return (
-      !!selection &&
-      x >= selection.x &&
-      x < selection.x + selection.width &&
-      y >= selection.y &&
-      y < selection.y + selection.height
+    { magnifierSize, selection }: DrawingContext,
+    screenPosition?: Point,
+  ): FrameHandle | undefined {
+    if (!selection) {
+      return undefined;
+    }
+
+    return hitSelectionFrame(
+      getSelectionFrame(selection, magnifierSize),
+      screenPosition ?? { x: x * magnifierSize, y: y * magnifierSize },
     );
   }
 

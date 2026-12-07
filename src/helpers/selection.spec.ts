@@ -9,6 +9,7 @@ import {
   liftSelection,
   showSelection,
   stampSelection,
+  stretchSelection,
 } from './selection';
 
 /**
@@ -78,6 +79,47 @@ describe('liftSelection', () => {
 
     expect(drawingContext.selection?.pixels).toBe(pixels);
     expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+  });
+});
+
+describe('stretchSelection', () => {
+  // Measured in Windows 95: the secondary color shows where the box was.
+  test('lifts the box off the picture and stretches it', () => {
+    const { picture, preview, drawingContext } = createStage();
+
+    stretchSelection(drawingContext, { x: 0, y: 1, width: 6, height: 2 });
+
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+    expect(drawingContext.selection).toMatchObject({
+      x: 0,
+      y: 1,
+      width: 6,
+      height: 2,
+    });
+    showSelection(drawingContext);
+    expect(preview.rows).toEqual(['      ', 'rrggbb', 'bbggrr', '      ']);
+  });
+
+  // Measured in Windows 95: columns that were lost do not come back.
+  test('stretches a floating box as it is', () => {
+    const { picture, preview, drawingContext } = createFloatingStage(2, 1);
+
+    stretchSelection(drawingContext, { x: 0, y: 2, width: 1, height: 2 });
+    stretchSelection(drawingContext, { x: 0, y: 2, width: 3, height: 2 });
+
+    showSelection(drawingContext);
+    expect(preview.rows).toEqual(['      ', '      ', 'bbb   ', 'rrr   ']);
+    // The picture has lost the box once, where it was selected.
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+  });
+
+  test('does nothing if nothing is selected', () => {
+    const { picture, drawingContext } = createStage();
+    drawingContext.selection = null;
+
+    stretchSelection(drawingContext, { x: 0, y: 0, width: 6, height: 4 });
+
+    expect(picture.rows).toEqual(['......', '.rgb..', '.bgr..', '......']);
   });
 });
 

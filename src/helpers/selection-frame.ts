@@ -1,5 +1,5 @@
 import type { Point } from '../models/point';
-import type { Selection } from '../models/selection';
+import type { Box } from '../models/selection';
 
 /**
  * How far the frame lies outside of the selected box, in pixels of the
@@ -36,6 +36,11 @@ export interface SelectionFrame {
    */
   bottom: number;
   /**
+   * The column of the handles in the middle of the top and of the bottom,
+   * and the row of the handles in the middle of the sides.
+   */
+  middle: Point;
+  /**
    * How far into the pattern the upper left corner of the frame lies,
    * horizontally and vertically.
    */
@@ -64,7 +69,7 @@ export interface SelectionFrame {
  * the picture, the pattern begins in the second row.
  */
 export function getSelectionFrame(
-  { x, y, width, height }: Selection,
+  { x, y, width, height }: Box,
   magnifierSize: number,
 ): SelectionFrame {
   const left = x * magnifierSize - DISTANCE;
@@ -79,6 +84,7 @@ export function getSelectionFrame(
     top,
     right,
     bottom,
+    middle: { x: centerX, y: centerY },
     patternOffset: {
       x: modulo(left, FRAME_PATTERN_SIZE),
       y: modulo(top - 1, FRAME_PATTERN_SIZE),
@@ -94,6 +100,104 @@ export function getSelectionFrame(
       { x: right, y: bottom },
     ],
   };
+}
+
+/**
+ * A place where the pointer takes hold of the frame, by where it lies along
+ * the frame. A handle in the middle of a side lies in the middle of the
+ * other direction. The middle of both directions is no handle: it stands for
+ * the box, which a press there moves.
+ */
+export interface FrameHandle {
+  horizontal: 'left' | 'middle' | 'right';
+  vertical: 'top' | 'middle' | 'bottom';
+}
+
+/**
+ * Returns whether a press at this place moves the box instead of stretching
+ * it by a handle.
+ */
+export function movesBox({ horizontal, vertical }: FrameHandle): boolean {
+  return horizontal === 'middle' && vertical === 'middle';
+}
+
+/**
+ * Returns where the frame is taken hold of at the given pixel of the screen:
+ * at one of its handles or at the box {@see movesBox}. Returns nothing if
+ * the pixel lies outside.
+ *
+ * Measured in Windows 95 Paint, at normal size and at 400 %: a handle takes
+ * hold in three pixels of the screen around its middle, but only in two at
+ * the left and at the top, where its outermost pixel belongs to the box.
+ * Everything else up to one pixel outside of the line moves the box: the
+ * box itself, the line, and what lies between them.
+ */
+export function hitSelectionFrame(
+  { left, top, right, bottom, middle }: SelectionFrame,
+  point: Point,
+): FrameHandle | undefined {
+  const x = Math.floor(point.x);
+  const y = Math.floor(point.y);
+  if (x < left - 1 || x > right + 1 || y < top - 1 || y > bottom + 1) {
+    return undefined;
+  }
+
+  // A handle takes hold where the columns of one meet the rows of one.
+  const horizontal = getHandleZone(x, left, middle.x, right);
+  const vertical = getHandleZone(y, top, middle.y, bottom);
+  if (horizontal === undefined || vertical === undefined) {
+    return { horizontal: 'middle', vertical: 'middle' };
+  }
+
+  return {
+    horizontal: (['left', 'middle', 'right'] as const)[horizontal],
+    vertical: (['top', 'middle', 'bottom'] as const)[vertical],
+  };
+}
+
+/**
+ * Returns the pointer that shows where the frame is taken hold of, as a CSS
+ * cursor: a double arrow in the direction a handle stretches the box in, and
+ * the arrow to all four sides where the box is moved.
+ */
+export function getHandleCursor(handle: FrameHandle): string {
+  const { horizontal, vertical } = handle;
+  if (movesBox(handle)) {
+    return 'move';
+  }
+
+  if (vertical === 'middle') {
+    return 'ew-resize';
+  }
+
+  if (horizontal === 'middle') {
+    return 'ns-resize';
+  }
+
+  const isFallingDiagonal = (horizontal === 'left') === (vertical === 'top');
+  return isFallingDiagonal ? 'nwse-resize' : 'nesw-resize';
+}
+
+/**
+ * Returns which handles take hold at the given column or row: 0 for those
+ * at the start of the line, 1 for those in its middle, 2 for those at its
+ * end.
+ */
+function getHandleZone(
+  position: number,
+  start: number,
+  middle: number,
+  end: number,
+): 0 | 1 | 2 | undefined {
+  if (position === start || position === start + 1) {
+    return 0;
+  }
+
+  if (Math.abs(position - end) <= 1) {
+    return 2;
+  }
+
+  return Math.abs(position - middle) <= 1 ? 1 : undefined;
 }
 
 /**

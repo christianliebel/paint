@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import type { Selection } from '../models/selection';
 import {
   FRAME_PATTERN_SIZE,
+  getHandleCursor,
   getSelectionFrame,
+  hitSelectionFrame,
   SelectionFrame,
 } from './selection-frame';
 
@@ -148,5 +150,80 @@ describe('getSelectionFrame', () => {
 
     expect({ left, top }).toEqual({ left: -2, top: -2 });
     expect(patternOffset).toEqual({ x: 6, y: 5 });
+  });
+});
+
+/**
+ * Reads the regions of the fixture: the first pixel of a region and its rows
+ * of symbols, one per pixel, for the pointer that Windows 95 Paint shows
+ * there around a box of 30 by 30 pixels at (100, 60).
+ */
+function readPointers(): [origin: string, rows: string[]][] {
+  return readFileSync(
+    join(__dirname, '..', 'tools', '__fixtures__', 'win95-select-pointers.txt'),
+    'utf8',
+  )
+    .split('\n')
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => {
+      const [origin, rows] = line.split(' ');
+      return [origin, rows.split('/')];
+    });
+}
+
+describe('hitSelectionFrame', () => {
+  const frame = getSelectionFrame({ x: 100, y: 60, width: 30, height: 30 }, 1);
+  // The symbols of the fixture for the pointers that the canvas shows.
+  const symbols: Record<string, string> = {
+    move: 'm',
+    'ew-resize': 'h',
+    'ns-resize': 'v',
+    'nwse-resize': 'd',
+    'nesw-resize': 'u',
+  };
+
+  test.each(readPointers())(
+    'takes hold like Windows 95 in the region at %s',
+    (origin, rows) => {
+      const [left, top] = origin.split(',').map(Number);
+
+      const pointers = rows.map((row, j) =>
+        [...row]
+          .map((_symbol, i) => {
+            const hit = hitSelectionFrame(frame, { x: left + i, y: top + j });
+            return hit ? symbols[getHandleCursor(hit)] : '.';
+          })
+          .join(''),
+      );
+
+      expect(pointers).toEqual(rows);
+    },
+  );
+
+  // Measured in Windows 95 at 400 %: the handles take hold in the same
+  // pixels of the screen, whatever size the picture is shown in.
+  test('takes hold in pixels of the screen at every size of the picture', () => {
+    const enlarged = getSelectionFrame(
+      { x: 10, y: 8, width: 16, height: 13 },
+      4,
+    );
+    const hits = [103, 104, 105, 106, 107].map((x) =>
+      hitSelectionFrame(enlarged, { x, y: 58 }),
+    );
+
+    const box = { horizontal: 'middle', vertical: 'middle' };
+    const handle = { horizontal: 'right', vertical: 'middle' };
+    expect(hits).toEqual([box, handle, handle, handle, undefined]);
+  });
+
+  test('looks at the pixel of the screen that a position lies in', () => {
+    expect(hitSelectionFrame(frame, { x: 97.9, y: 75.2 })).toEqual({
+      horizontal: 'middle',
+      vertical: 'middle',
+    });
+    expect(hitSelectionFrame(frame, { x: 98.1, y: 75.9 })).toEqual({
+      horizontal: 'left',
+      vertical: 'middle',
+    });
   });
 });
