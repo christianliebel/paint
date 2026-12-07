@@ -115,9 +115,11 @@ export class SelectTool implements Tool {
     x: number,
     y: number,
     drawingContext: DrawingContext,
+    _color?: ToolColor,
+    screenPosition?: Point,
   ): boolean | void {
     if (this.grip) {
-      this.endMove(x, y, drawingContext);
+      this.endMove(x, y, drawingContext, screenPosition);
       return false;
     }
 
@@ -226,18 +228,26 @@ export class SelectTool implements Tool {
     );
   }
 
-  private endMove(x: number, y: number, drawingContext: DrawingContext): void {
+  private endMove(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    screenPosition?: Point,
+  ): void {
     const { element, selection } = drawingContext;
     const grip = this.grip;
     if (!selection || !grip) {
       return;
     }
 
-    // A release where the button was pressed has moved nothing.
+    // A release where the button was pressed has moved nothing. The moves
+    // on the way may not have arrived, so the release counts as a move if
+    // the pointer has left the pixel of the screen it was pressed in.
     const hasMoved =
       selection.moving ||
       x - grip.x !== selection.x ||
-      y - grip.y !== selection.y;
+      y - grip.y !== selection.y ||
+      (!!screenPosition && !this.isAtPress(screenPosition));
     if (hasMoved) {
       this.moveSelection(x, y, drawingContext);
       selection.moving = false;

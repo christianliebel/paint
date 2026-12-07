@@ -420,6 +420,23 @@ describe('SelectTool with a selected box', () => {
     expect(!!drawingContext.selection?.moving).toBe(isLifted);
   });
 
+  // The canvas passes on only some of the moves of the pointer.
+  test.each<[string, number, boolean]>([
+    ['in the pixel of the screen it was pressed in', 100.9, false],
+    ['in the next pixel of the screen', 101, true],
+  ])(
+    'lifts the box at a release without a move before only %s',
+    (_place, screenX, isLifted) => {
+      const { tool, drawingContext } = createSelectedStage();
+
+      tool.onPointerDown(2, 1, drawingContext, undefined, { x: 100.2, y: 50 });
+      tool.onPointerUp(2, 1, drawingContext, undefined, { x: screenX, y: 50 });
+
+      expect(!!drawingContext.selection?.pixels).toBe(isLifted);
+      expect(drawingContext.selection).toMatchObject({ x: 1, y: 1 });
+    },
+  );
+
   test('follows the pointer back into the pixel it was pressed in', () => {
     const { tool, drawingContext } = createSelectedStage();
     tool.onPointerDown(2, 1, drawingContext, undefined, { x: 100, y: 50 });
