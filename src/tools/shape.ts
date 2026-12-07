@@ -1,4 +1,5 @@
 import { clearContext } from '../helpers/clear-context';
+import { getSquareEnd } from '../helpers/constrain-drag';
 import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
@@ -37,10 +38,11 @@ export abstract class ShapeTool implements Tool {
     color: ToolColor,
   ): void {
     const { canvas, element, previewContext } = drawingContext;
+    const end = this.getEnd(x, y, drawingContext);
     if (canvas && previewContext) {
-      this.draw(x, y, drawingContext, color, previewContext);
+      this.draw(end, drawingContext, color, previewContext);
     }
-    dispatchAreaEvent(this.startPosition, { x, y }, element, true);
+    dispatchAreaEvent(this.startPosition, end, element, true);
   }
 
   onPointerUp(
@@ -51,7 +53,8 @@ export abstract class ShapeTool implements Tool {
   ): void {
     const { canvas, context, element } = drawingContext;
     if (canvas && context) {
-      this.draw(x, y, drawingContext, color, context);
+      const end = this.getEnd(x, y, drawingContext);
+      this.draw(end, drawingContext, color, context);
     }
     dispatchAreaEndEvent(element);
   }
@@ -67,9 +70,18 @@ export abstract class ShapeTool implements Tool {
     targetContext: CanvasRenderingContext2D,
   ): void;
 
+  /**
+   * Returns where the drag ends for a pointer at the given position. Measured
+   * in Windows 95 Paint: while the Shift key is held, the shape is as wide as
+   * high, see getSquareEnd(), and the status bar shows that size.
+   */
+  private getEnd(x: number, y: number, { shiftKey }: DrawingContext): Point {
+    const pointer = { x, y };
+    return shiftKey ? getSquareEnd(this.startPosition, pointer) : pointer;
+  }
+
   private draw(
-    x: number,
-    y: number,
+    { x, y }: Point,
     drawingContext: DrawingContext,
     color: ToolColor,
     targetContext: CanvasRenderingContext2D,

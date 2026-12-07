@@ -3,6 +3,7 @@ import {
   color,
   drawCurve,
   expectToDrawCurveLikeWindows95,
+  parseCorners,
   readCurves,
   ToolStage,
 } from '../testing/win95-shapes';
@@ -42,6 +43,43 @@ describe('CurveTool', () => {
       expectToDrawCurveLikeWindows95(new CurveTool(), curve);
     },
   );
+
+  // Measured in Windows 95 Paint: each of these curves, set with the Shift
+  // key held, came out like the curve after it without the key. The line runs
+  // in the nearest of eight directions, the bends are where they were clicked.
+  test.each([
+    ['0,10;30,22;20,40;20,40', '0,10;30,10;20,40;20,40'],
+    ['0,10;12,40;40,30;30,5', '0,10;0,40;40,30;30,5'],
+  ])(
+    'keeps the line straight while the Shift key is held, but not the bends: %s like %s',
+    (points, straightPoints) => {
+      const straight = new ToolStage(new CurveTool());
+      stage.drawingContext.shiftKey = true;
+
+      drawCurve(stage, parseCorners(points));
+      drawCurve(straight, parseCorners(straightPoints));
+
+      expect(stage.context.pixels).toEqual(straight.context.pixels);
+      expect(stage.context.pixels.size).toBeGreaterThan(0);
+    },
+  );
+
+  test('shows the straight line and reports its size while the Shift key is held', () => {
+    const straight = new ToolStage(new CurveTool());
+    stage.drawingContext.shiftKey = true;
+
+    stage.press([0, 10]);
+    stage.moveTo([30, 22]);
+    straight.press([0, 10]);
+    straight.moveTo([30, 10]);
+
+    expect(stage.previewContext.pixels).toEqual(straight.previewContext.pixels);
+    expect(stage.previewContext.pixels.size).toBeGreaterThan(0);
+    expect(stage.statusBar).toEqual({
+      coordinate: { x: 0, y: 10 },
+      area: { width: 31, height: 1 },
+    });
+  });
 
   // Measured in Windows 95 Paint with the plus key of the numeric keypad: an
   // unfinished curve stays on the screen as it is when the line width

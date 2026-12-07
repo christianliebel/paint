@@ -10,4 +10,8 @@ export interface PointerPosition {
    * Contains the Y position relative to the canvas.
    */
   clientY: number;
+  /**
+   * Whether the Shift key was held when the pointer got to this position.
+   */
+  shiftKey?: boolean;
 }
