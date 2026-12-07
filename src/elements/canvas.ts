@@ -756,7 +756,11 @@ export class Canvas extends LitElement {
           target instanceof HTMLElement &&
           target.tagName.toLowerCase().startsWith('paint-dialog'),
       );
-    if (!isInDialog) {
+    // After a drag was cancelled, nothing is left to cancel until every
+    // button is released. A key that is held down reports itself again and
+    // again: it must not go on to let go of the box whose handle it has
+    // just set free.
+    if (!isInDialog && !this.cancelled) {
       this.cancel();
     }
   }
