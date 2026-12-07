@@ -36,11 +36,14 @@ export async function openDocument(
   // file is a snapshot taken before that and can no longer be read then.
   const currentFile = handle ? await handle.getFile() : file;
 
-  await loadFileAndAdjustCanvas(currentFile, drawingContext);
-
   // A shape that was started while the file was loading belonged to the
-  // previous document and is not drawn into this one.
-  cancelDrawing(drawingContext);
+  // previous document and is not drawn into this one. It is discarded before
+  // the image takes the place of the picture: discarding a selected box
+  // that has been moved puts the picture back to its last step, and that
+  // must not happen to the picture of the new document.
+  await loadFileAndAdjustCanvas(currentFile, drawingContext, () =>
+    cancelDrawing(drawingContext),
+  );
 
   // The history of the previous document must not be restored into this one.
   drawingContext.history?.clear();

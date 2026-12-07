@@ -52,9 +52,13 @@ describe('openDocument', () => {
     });
 
     loadFileAndAdjustCanvasMock.mockReset();
-    loadFileAndAdjustCanvasMock.mockImplementation(async () => {
-      calls.push('load');
-    });
+    // The image has been read: the picture is about to be replaced.
+    loadFileAndAdjustCanvasMock.mockImplementation(
+      async (_file, _drawingContext, onBeforeAdjust) => {
+        onBeforeAdjust?.();
+        calls.push('load');
+      },
+    );
   });
 
   test('makes a PNG file the current document', async () => {
@@ -113,13 +117,15 @@ describe('openDocument', () => {
     await openDocument(createFile('image.png'), undefined, drawingContext);
 
     // The finished shape is recorded before the user is asked about it. A
-    // shape that was started while the file was loading is discarded.
+    // shape that was started while the file was loading is discarded before
+    // the picture is replaced: a moved box puts the picture back to its last
+    // step when it is discarded, and that must be the old picture.
     expect(calls).toEqual([
       'finish',
       'commit',
       'unsaved changes',
-      'load',
       'cancel',
+      'load',
       'clear',
       'commit',
     ]);
@@ -163,6 +169,7 @@ describe('openDocument', () => {
     expect(loadFileAndAdjustCanvasMock).toHaveBeenCalledWith(
       savedFile,
       drawingContext,
+      expect.any(Function),
     );
   });
 
@@ -174,6 +181,7 @@ describe('openDocument', () => {
     expect(loadFileAndAdjustCanvasMock).toHaveBeenCalledWith(
       file,
       drawingContext,
+      expect.any(Function),
     );
   });
 
