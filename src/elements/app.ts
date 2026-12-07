@@ -295,6 +295,9 @@ export class App extends LitElement {
     const step = getToolSizeStep(event);
     if (step !== 0 && changeToolSize(this.drawingContext, step)) {
       event.preventDefault();
+      // The canvas shows the new size at once. A tool that looks at the Shift
+      // key then finds it as it is now, not as it was when the pointer moved.
+      this.drawingContext.shiftKey = event.shiftKey;
       updateContext(this);
     }
   }

@@ -115,7 +115,11 @@ export class Canvas extends LitElement {
       // shape that is being dragged, not only when the pointer moves again.
       // An open polygon or an unfinished curve stays as it is between two
       // presses, also in Windows 95, and gets the new width at the next one.
-      this.onPointerMove(this.lastPointerPosition);
+      // The tools look at the Shift key as it was when the size changed.
+      this.onPointerMove({
+        ...this.lastPointerPosition,
+        shiftKey: this.drawingContext.shiftKey,
+      });
     }
 
     if (tool === this.tool) {

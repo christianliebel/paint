@@ -36,6 +36,12 @@ export abstract class FreehandTool implements Tool {
   private lock?: StrokeLock;
 
   /**
+   * Where the pointer was reported last. That is not where the stroke has
+   * got to while the stroke is locked to a direction.
+   */
+  private pointer: Point = { x: 0, y: 0 };
+
+  /**
    * The colors of the button that the stroke was started with.
    */
   private color?: ToolColor;
@@ -47,23 +53,28 @@ export abstract class FreehandTool implements Tool {
     color: ToolColor,
   ): void {
     this.color = color;
-    this.from = this.to = { x, y };
+    this.from = this.to = this.pointer = { x, y };
     this.lock = undefined;
     this.draw(drawingContext);
   }
 
   /**
    * Measured in Windows 95 Paint: when the size of the tool changes during a
-   * stroke, the piece between the last two positions of the pointer is drawn
-   * again at once, with the new size. The canvas reports the position of the
-   * pointer once more for that, so a pointer that has not moved gets the last
-   * piece again.
+   * stroke, the piece that was drawn last is drawn again at once, with the
+   * new size. The canvas reports the position of the pointer once more for
+   * that. A pointer that has not moved takes the stroke no further, also not
+   * along the direction that the stroke is locked to. But the change ends the
+   * lock, unless the Shift key is held at that moment.
    */
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
-    const target = this.getTarget({ x, y }, drawingContext);
-    if (target.x !== this.to.x || target.y !== this.to.y) {
+    if (x !== this.pointer.x || y !== this.pointer.y) {
+      this.pointer = { x, y };
+      // A move that leaves a locked stroke where it is counts as well: the
+      // piece that was drawn last is then a dot.
       this.from = this.to;
-      this.to = target;
+      this.to = this.getTarget(this.pointer, drawingContext);
+    } else if (!drawingContext.shiftKey) {
+      this.lock = undefined;
     }
     this.draw(drawingContext);
   }
@@ -93,8 +104,8 @@ export abstract class FreehandTool implements Tool {
   }
 
   /**
-   * Returns the point that the stroke goes to when the pointer is at the
-   * given position.
+   * Returns the point that the stroke goes to when the pointer has moved to
+   * the given position.
    *
    * Measured in Windows 95 Paint with the Pencil: the first move of the
    * pointer with the Shift key held locks the stroke to a direction, see
@@ -109,12 +120,6 @@ export abstract class FreehandTool implements Tool {
       return pointer;
     }
 
-    const hasMoved = pointer.x !== this.to.x || pointer.y !== this.to.y;
-    if (!this.lock && !hasMoved) {
-      // The canvas reports the position again when the size of the tool
-      // changes. That is not a move to lock the stroke with.
-      return pointer;
-    }
     this.lock ??= getStrokeLock(this.to, pointer);
     return followStrokeLock(this.lock, this.to, pointer);
   }
