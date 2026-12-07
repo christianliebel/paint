@@ -430,6 +430,13 @@ export class Canvas extends LitElement {
     }
 
     const { x, y, width, height } = selection.outline;
+    // Measured in Windows 95 Paint: the outline of a box of one column
+    // does not show. Its two sides lie on the same pixels and invert them
+    // twice.
+    if (width * magnifierSize === 1 || height * magnifierSize === 1) {
+      return html``;
+    }
+
     const left = x * magnifierSize;
     const top = y * magnifierSize;
     const style = inlineStyle({
