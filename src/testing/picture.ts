@@ -1,0 +1,115 @@
+import { colorToRgb } from '../helpers/color-to-rgb';
+
+/**
+ * The colors of the pictures in the specs, by their symbol.
+ */
+export const palette: Record<string, string> = {
+  '.': '#ffffff',
+  '#': '#000000',
+  r: '#ff0000',
+  g: '#00ff00',
+  b: '#0000ff',
+  s: '#c0c0c0',
+};
+
+/**
+ * The part of a picture that getImageData() returns.
+ */
+interface PictureData {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
+/**
+ * Stands in for a canvas and its 2D context whose pixels can be read and
+ * written, as the tools need it that look at the picture. Its rows hold a
+ * symbol of the palette for every pixel.
+ */
+export class Picture {
+  fillStyle = '';
+  /**
+   * How many pixels have been read from the picture so far.
+   */
+  pixelsRead = 0;
+  readonly width: number;
+  readonly height: number;
+  private readonly data: Uint8ClampedArray;
+
+  constructor(rows: string[]) {
+    this.width = rows[0].length;
+    this.height = rows.length;
+    this.data = new Uint8ClampedArray(4 * this.width * this.height);
+    rows.forEach((row, y) => {
+      [...row].forEach((symbol, x) => this.setPixel(x, y, palette[symbol]));
+    });
+  }
+
+  /**
+   * The canvas of the context: the picture itself.
+   */
+  get canvas(): this {
+    return this;
+  }
+
+  /**
+   * The picture row by row. A color that is not in the palette shows as "?".
+   */
+  get rows(): string[] {
+    const symbols = new Map(
+      Object.entries(palette).map(([symbol, color]) => [
+        Object.values(colorToRgb(color)).join(),
+        symbol,
+      ]),
+    );
+    const rows: string[] = [];
+    for (let y = 0; y < this.height; y++) {
+      let row = '';
+      for (let x = 0; x < this.width; x++) {
+        const index = 4 * (y * this.width + x);
+        row += symbols.get(this.data.slice(index, index + 3).join()) ?? '?';
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  fillRect(x: number, y: number, width: number, height: number): void {
+    for (let row = y; row < y + height; row++) {
+      for (let column = x; column < x + width; column++) {
+        this.setPixel(column, row, this.fillStyle);
+      }
+    }
+  }
+
+  getImageData(
+    left: number,
+    top: number,
+    width: number,
+    height: number,
+  ): PictureData {
+    const data = new Uint8ClampedArray(4 * width * height);
+    this.pixelsRead += width * height;
+    for (let y = 0; y < height; y++) {
+      const start = 4 * ((top + y) * this.width + left);
+      data.set(this.data.slice(start, start + 4 * width), 4 * y * width);
+    }
+    return { data, width, height };
+  }
+
+  putImageData(
+    { data, width, height }: PictureData,
+    left: number,
+    top: number,
+  ): void {
+    for (let y = 0; y < height; y++) {
+      const row = data.slice(4 * y * width, 4 * (y + 1) * width);
+      this.data.set(row, 4 * ((top + y) * this.width + left));
+    }
+  }
+
+  private setPixel(x: number, y: number, color: string): void {
+    const { r, g, b } = colorToRgb(color);
+    this.data.set([r, g, b, 255], 4 * (y * this.width + x));
+  }
+}
