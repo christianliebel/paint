@@ -1,4 +1,5 @@
 import { clearContext } from '../helpers/clear-context';
+import { getStraightEnd } from '../helpers/constrain-drag';
 import {
   dispatchAreaEndEvent,
   dispatchAreaSizeEvent,
@@ -113,12 +114,12 @@ export class PolygonTool implements Tool {
       updateContext(drawingContext.element);
     }
     this.isSettingCorner = true;
-    this.drawPreview(drawingContext, { x, y });
+    this.drawPreview(drawingContext, this.getCorner(x, y, drawingContext));
   }
 
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
     if (this.isSettingCorner) {
-      this.drawPreview(drawingContext, { x, y });
+      this.drawPreview(drawingContext, this.getCorner(x, y, drawingContext));
     }
   }
 
@@ -133,9 +134,10 @@ export class PolygonTool implements Tool {
     }
 
     this.isSettingCorner = false;
-    this.corners.push({ x, y });
+    const corner = this.getCorner(x, y, drawingContext);
+    this.corners.push(corner);
     const closingDistance = CLOSING_DISTANCE * drawingContext.lineWidth;
-    if (isNextTo({ x, y }, this.corners[0], closingDistance)) {
+    if (isNextTo(corner, this.corners[0], closingDistance)) {
       if (this.corners.length > 2) {
         return this.close(drawingContext);
       }
@@ -166,6 +168,18 @@ export class PolygonTool implements Tool {
    */
   onCancel(drawingContext: DrawingContext): boolean {
     return this.end(drawingContext).length > 0;
+  }
+
+  /**
+   * Returns the corner that a pointer at the given position sets. Measured in
+   * Windows 95 Paint: while the Shift key is held, the side that leads to the
+   * corner is kept straight like a line, see getStraightEnd(), whether the
+   * side is dragged or the corner is clicked.
+   */
+  private getCorner(x: number, y: number, { shiftKey }: DrawingContext): Point {
+    const pointer = { x, y };
+    const last = this.corners[this.corners.length - 1];
+    return shiftKey && last ? getStraightEnd(last, pointer) : pointer;
   }
 
   /**

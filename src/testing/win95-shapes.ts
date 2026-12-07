@@ -82,6 +82,7 @@ export class ToolStage {
     pencilSize: 1,
     brush: { type: 'circle', size: 4 },
     magnifierSize: 1,
+    shiftKey: false,
     element: {
       dispatchEvent: ({ type, detail }: CustomEvent) => {
         this.statusBar[type] = detail;
@@ -203,6 +204,48 @@ export function expectToDrawLikeWindows95(
   ).toEqual(expected);
   // Nothing is painted outside the dragged box.
   expect(stage.context.pixels.size).toBe(countPixels(expected));
+}
+
+/**
+ * A drag with the Shift key held, as measured in Windows 95 Paint: the tool,
+ * the drag and where the drag ended as far as the drawing shows, both as
+ * "<x>x<y>" relative to the start of the drag.
+ */
+export type Win95ShiftDrag = [tool: string, drag: string, end: string];
+
+/**
+ * Reads the drags that were measured in Windows 95 Paint with the Shift key
+ * held, for the tool with the given name.
+ */
+export function readShiftDrags(
+  fixtureDirectory: string,
+  toolName: string,
+): Win95ShiftDrag[] {
+  return readLines(fixtureDirectory, ['win95-shift.txt'])
+    .map((line) => line.split(' ') as Win95ShiftDrag)
+    .filter(([tool]) => tool === toolName);
+}
+
+/**
+ * Expects the tool to draw for a drag with the Shift key held what Windows 95
+ * Paint drew: the same as without the key for a drag that ends where the
+ * measured one did.
+ */
+export function expectToDragLikeWindows95WithShift(
+  tool: Tool,
+  [, drag, end]: Win95ShiftDrag,
+): void {
+  const [width, height] = drag.split('x').map(Number);
+  const [endX, endY] = end.split('x').map(Number);
+  const held = new ToolStage(tool);
+  held.drawingContext.shiftKey = true;
+  const plain = new ToolStage(tool);
+
+  held.drag([50, 50], [50 + width, 50 + height]);
+  plain.drag([50, 50], [50 + endX, 50 + endY]);
+
+  expect(held.context.pixels).toEqual(plain.context.pixels);
+  expect(held.previewContext.pixels.size).toBe(0);
 }
 
 /**
@@ -603,6 +646,51 @@ export const shapeToolBehaviors: [string, ShapeToolCheck][] = [
     },
   ],
   ['reports the start and the size of the drag', expectToReportDrag],
+  [
+    'shows a shape that is as wide as high while the Shift key is held',
+    (tool) => {
+      const held = new ToolStage(tool);
+      held.drawingContext.shiftKey = true;
+      const plain = new ToolStage(tool);
+
+      held.press([10, 5]);
+      held.moveTo([16, 9]);
+      plain.press([10, 5]);
+      plain.moveTo([14, 9]);
+
+      expect(held.previewContext.pixels).toEqual(plain.previewContext.pixels);
+      expect(held.previewContext.pixels.size).toBeGreaterThan(0);
+      // Measured in Windows 95 Paint: the status bar shows the size of the
+      // square, not how far the pointer was dragged.
+      expect(held.statusBar).toEqual({
+        coordinate: { x: 10, y: 5 },
+        area: { width: 5, height: 5 },
+      });
+    },
+  ],
+  [
+    'looks at the Shift key again when the pointer is released',
+    (tool, outline) => {
+      // Measured in Windows 95 Paint: a key that is released before the
+      // button does not count, a key that is pressed before the release does.
+      const released = new ToolStage(tool);
+      released.drawingContext.shiftKey = true;
+      released.press([10, 5]);
+      released.moveTo([16, 9]);
+      released.drawingContext.shiftKey = false;
+      released.release([16, 9]);
+      expect(released.context.draw(10, 5, 6, 4)).toEqual(outline);
+
+      const pressed = new ToolStage(tool);
+      const square = new ToolStage(tool);
+      pressed.press([10, 5]);
+      pressed.moveTo([16, 9]);
+      pressed.drawingContext.shiftKey = true;
+      pressed.release([16, 9]);
+      square.drag([10, 5], [14, 9]);
+      expect(pressed.context.pixels).toEqual(square.context.pixels);
+    },
+  ],
 ];
 
 /**

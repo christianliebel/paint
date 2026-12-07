@@ -98,6 +98,14 @@ export interface DrawingContext {
   previousEditingTool: ToolDefinition;
 
   /**
+   * Whether the Shift key was held when the pointer was last pressed, moved
+   * or released on the canvas. With the key held, the Line, Curve and Polygon
+   * tools keep their lines straight, and the Rectangle, Ellipse and Rounded
+   * Rectangle tools draw shapes that are as wide as high.
+   */
+  shiftKey: boolean;
+
+  /**
    * Contains information about the current selection, if present.
    */
   selection: Selection | null;

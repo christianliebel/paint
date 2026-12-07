@@ -1,4 +1,5 @@
 import { clearContext } from '../helpers/clear-context';
+import { getStraightEnd } from '../helpers/constrain-drag';
 import { getCurve } from '../helpers/curve';
 import {
   dispatchAreaEndEvent,
@@ -58,12 +59,12 @@ export class CurveTool implements Tool {
     this.color = color;
     this.isSettingPoint = true;
     this.start ??= { x, y };
-    this.drawPreview(drawingContext, { x, y });
+    this.drawPreview(drawingContext, this.getPoint(x, y, drawingContext));
   }
 
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
     if (this.isSettingPoint) {
-      this.drawPreview(drawingContext, { x, y });
+      this.drawPreview(drawingContext, this.getPoint(x, y, drawingContext));
     }
   }
 
@@ -77,11 +78,12 @@ export class CurveTool implements Tool {
     }
 
     this.isSettingPoint = false;
-    this.points.push({ x, y });
+    const point = this.getPoint(x, y, drawingContext);
+    this.points.push(point);
     if (this.points.length < POINTS_TO_SET) {
       // The last move of a drag may not have arrived, so the release reports
       // the size as well.
-      this.drawPreview(drawingContext, { x, y });
+      this.drawPreview(drawingContext, point);
       return false;
     }
 
@@ -116,6 +118,19 @@ export class CurveTool implements Tool {
   onCancel(drawingContext: DrawingContext): boolean {
     this.end(drawingContext);
     return false;
+  }
+
+  /**
+   * Returns the point that a pointer at the given position sets. Measured in
+   * Windows 95 Paint: while the Shift key is held, the line that is dragged
+   * first is kept straight, see getStraightEnd(). The bends are set where the
+   * pointer is, whether the key is held or not.
+   */
+  private getPoint(x: number, y: number, { shiftKey }: DrawingContext): Point {
+    const pointer = { x, y };
+    return shiftKey && this.start && this.points.length === 0
+      ? getStraightEnd(this.start, pointer)
+      : pointer;
   }
 
   /**

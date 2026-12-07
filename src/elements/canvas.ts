@@ -257,7 +257,7 @@ export class Canvas extends LitElement {
 
   onPointerDown(event: PointerEvent): void {
     this.pointerDown = true;
-    this.lastPointerPosition = { clientX: event.clientX, clientY: event.clientY };
+    this.setLastPointerPosition(event);
     this.previewColor = event.button !== 2 ? 'primary' : 'secondary';
 
     this.drawingContext.text.active = false;
@@ -275,8 +275,8 @@ export class Canvas extends LitElement {
     event.preventDefault();
   }
 
-  onPointerMove({ clientX, clientY }: PointerPosition): void {
-    this.lastPointerPosition = { clientX, clientY };
+  onPointerMove({ clientX, clientY, shiftKey }: PointerPosition): void {
+    this.setLastPointerPosition({ clientX, clientY, shiftKey });
     const { x, y } = this.getCoordinates({ clientX, clientY });
     if (this.inCanvas) {
       this.dispatchCoordinates(x, y);
@@ -296,7 +296,7 @@ export class Canvas extends LitElement {
       return;
     }
 
-    this.lastPointerPosition = { clientX: event.clientX, clientY: event.clientY };
+    this.setLastPointerPosition(event);
     const { x, y } = this.getCoordinates(event);
     const hasChanged = this.tool?.onPointerUp?.(
       ...this.getToolEventArgs(x, y),
@@ -321,6 +321,20 @@ export class Canvas extends LitElement {
     if (this.tool?.onPointerHover) {
       this.tool.onPointerHover(...this.getToolEventArgs(x, y));
     }
+  }
+
+  /**
+   * Remembers where the pointer is and tells the tools whether the Shift key
+   * is held. Measured in Windows 95 Paint: the tools look at the key when the
+   * pointer moves or is released, not when the key itself goes down or up.
+   */
+  private setLastPointerPosition({
+    clientX,
+    clientY,
+    shiftKey = false,
+  }: PointerPosition): void {
+    this.lastPointerPosition = { clientX, clientY, shiftKey };
+    this.drawingContext.shiftKey = shiftKey;
   }
 
   /**

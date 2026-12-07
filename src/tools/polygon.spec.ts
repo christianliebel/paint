@@ -3,6 +3,7 @@ import {
   drawPolygon,
   expectToDrawPolygonLikeWindows95,
   fillStyles,
+  parseCorners,
   readPolygons,
   ToolStage,
 } from '../testing/win95-shapes';
@@ -66,6 +67,56 @@ describe('PolygonTool', () => {
       expectToDrawPolygonLikeWindows95((now) => new PolygonTool(now), polygon);
     },
   );
+
+  // Measured in Windows 95 Paint: each of these polygons, set with the Shift
+  // key held, came out like the polygon after it without the key. Every side
+  // runs in the nearest of eight directions from the corner before it.
+  test.each([
+    ['0,10;20,18;30,40', '0,10;20,10;20,40'],
+    ['0,10;20,18', '0,10;20,10'],
+    ['0,10;22,30;50,34;44,4', '0,10;21,31;50,31;50,4'],
+  ])(
+    'keeps every side straight while the Shift key is held: %s like %s',
+    (corners, straightCorners) => {
+      const straight = new ToolStage(new PolygonTool(() => clock.time));
+      stage.drawingContext.shiftKey = true;
+
+      drawPolygon(stage, parseCorners(corners), clock);
+      drawPolygon(straight, parseCorners(straightCorners), clock);
+
+      expect(stage.context.pixels).toEqual(straight.context.pixels);
+      expect(stage.context.pixels.size).toBeGreaterThan(0);
+    },
+  );
+
+  // Measured in Windows 95 Paint: with Shift held only for the clicks, the
+  // dragged side stays as it is and the clicked corner moves.
+  test('keeps the side to a clicked corner straight if the Shift key is held for the click', () => {
+    const straight = new ToolStage(new PolygonTool(() => clock.time));
+
+    stage.drag([0, 10], [20, 18]);
+    stage.drawingContext.shiftKey = true;
+    click([30, 40]);
+    clock.time += 100;
+    stage.drag([30, 40], [30, 40]);
+    drawPolygon(straight, parseCorners('0,10;20,18;36,34'), clock);
+
+    expect(stage.context.pixels).toEqual(straight.context.pixels);
+    expect(stage.context.pixels.size).toBeGreaterThan(0);
+  });
+
+  test('shows the straight side while a corner is being set with the Shift key', () => {
+    const straight = new ToolStage(new PolygonTool(() => clock.time));
+    stage.drawingContext.shiftKey = true;
+
+    stage.press([0, 10]);
+    stage.moveTo([20, 18]);
+    straight.press([0, 10]);
+    straight.moveTo([20, 10]);
+
+    expect(stage.previewContext.pixels).toEqual(straight.previewContext.pixels);
+    expect(stage.previewContext.pixels.size).toBeGreaterThan(0);
+  });
 
   test('draws the polygon when it is closed by a double click', () => {
     drawPolygon(stage, triangle, clock);

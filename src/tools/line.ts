@@ -3,6 +3,7 @@ import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
 } from '../helpers/dispatch-area-event';
+import { getStraightEnd } from '../helpers/constrain-drag';
 import { fillLine } from '../helpers/fill-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -24,26 +25,33 @@ export class LineTool implements Tool {
     }
   }
 
-  onPointerMove(
-    x: number,
-    y: number,
-    { previewContext, canvas, element, lineWidth }: DrawingContext,
-  ): void {
+  onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
+    const { previewContext, canvas, element, lineWidth } = drawingContext;
     if (canvas && previewContext) {
-      this.drawLine(x, y, previewContext, previewContext, lineWidth);
-      dispatchAreaEvent(this.startPosition, { x, y }, element, true);
+      const end = this.getEnd(x, y, drawingContext);
+      this.drawLine(end.x, end.y, previewContext, previewContext, lineWidth);
+      dispatchAreaEvent(this.startPosition, end, element, true);
     }
   }
 
-  onPointerUp(
-    x: number,
-    y: number,
-    { previewContext, context, canvas, element, lineWidth }: DrawingContext,
-  ): void {
+  onPointerUp(x: number, y: number, drawingContext: DrawingContext): void {
+    const { previewContext, context, canvas, element, lineWidth } =
+      drawingContext;
     if (previewContext && context && canvas) {
-      this.drawLine(x, y, context, previewContext, lineWidth);
+      const end = this.getEnd(x, y, drawingContext);
+      this.drawLine(end.x, end.y, context, previewContext, lineWidth);
     }
     dispatchAreaEndEvent(element);
+  }
+
+  /**
+   * Returns where the line ends for a pointer at the given position.
+   * Measured in Windows 95 Paint: while the Shift key is held, the line is
+   * kept straight, see getStraightEnd(), and the status bar shows its size.
+   */
+  private getEnd(x: number, y: number, { shiftKey }: DrawingContext): Point {
+    const pointer = { x, y };
+    return shiftKey ? getStraightEnd(this.startPosition, pointer) : pointer;
   }
 
   drawLine(
