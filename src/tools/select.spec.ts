@@ -655,6 +655,69 @@ describe('SelectTool with a selected box', () => {
   });
 });
 
+describe('SelectTool with a box that is moved while the picture is enlarged', () => {
+  // Measured in Windows 95: the pointer is the arrow to all four sides while
+  // the box is moved. At 400 %, the box follows the pointer in steps of four
+  // pixels of the screen, so the pointer wanders along the frame meanwhile.
+  // The box lies from (1, 1) to (3, 2): the line of its frame begins at
+  // (2, 2) on the screen and at (6, 2) once the box is moved to the right by
+  // a pixel, with a handle in its middle at x = 14.
+  test.each<[string, [number, number], [number, number], string | undefined]>([
+    ['onto a handle', [8, 2], [13, 3], 'ns-resize'],
+    ['out of the frame', [6, 2], [10, 0], undefined],
+  ])(
+    'shows the pointer of the box while the pointer wanders %s',
+    (_place, press, move, cursorOfPlace) => {
+      const { tool, drawingContext } = createSelectedStage();
+      drawingContext.magnifierSize = 4;
+      const at = ([x, y]: [number, number]): [number, number] => [
+        Math.floor(x / 4),
+        Math.floor(y / 4),
+      ];
+      const onScreen = ([x, y]: [number, number]) => ({ x, y });
+
+      tool.onPointerDown(
+        ...at(press),
+        drawingContext,
+        undefined,
+        onScreen(press),
+      );
+      tool.onPointerMove(
+        ...at(move),
+        drawingContext,
+        undefined,
+        onScreen(move),
+      );
+      const whileMoved = tool.getCursor(
+        ...at(move),
+        drawingContext,
+        onScreen(move),
+      );
+      tool.onPointerUp(...at(move), drawingContext, undefined, onScreen(move));
+      const afterwards = tool.getCursor(
+        ...at(move),
+        drawingContext,
+        onScreen(move),
+      );
+
+      expect(drawingContext.selection).toMatchObject({ x: 2, y: 1 });
+      expect(whileMoved).toBe('move');
+      // After the release, the pointer shows what a press does there again.
+      expect(afterwards).toBe(cursorOfPlace);
+    },
+  );
+
+  test('shows the pointer of the place again after a move was cancelled', () => {
+    const { tool, drawingContext } = createSelectedStage();
+    tool.onPointerDown(2, 1, drawingContext);
+    tool.onPointerMove(4, 2, drawingContext);
+
+    tool.onCancel(drawingContext);
+
+    expect(tool.getCursor(4, 2, drawingContext)).toBeUndefined();
+  });
+});
+
 describe('SelectTool with a handle of the frame', () => {
   test.each(readStretches())(
     'stretches the box like Windows 95: %s (%s)',
