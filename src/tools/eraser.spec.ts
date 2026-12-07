@@ -30,10 +30,18 @@ const palette: Record<string, string> = {
  */
 class Picture {
   fillStyle = '';
+  /**
+   * How many pixels have been read from the picture so far.
+   */
+  pixelsRead = 0;
   private readonly pixels: string[][];
 
   constructor(rows: string[]) {
     this.pixels = rows.map((row) => [...row].map((symbol) => palette[symbol]));
+  }
+
+  get canvas(): { width: number; height: number } {
+    return { width: this.pixels[0].length, height: this.pixels.length };
   }
 
   get rows(): string[] {
@@ -55,6 +63,7 @@ class Picture {
 
   getImageData(left: number, top: number, width: number, height: number) {
     const data = new Uint8ClampedArray(4 * width * height);
+    this.pixelsRead += width * height;
     this.pixels.slice(top, top + height).forEach((row, y) => {
       row.slice(left, left + width).forEach((hex, x) => {
         const { r, g, b } = hexToRgb(hex);
@@ -98,16 +107,29 @@ describe('EraserTool', () => {
    */
   function erase(button: ToolColor): string[] {
     const picture = new Picture(['rrrrrrrr', 'rgrgrgrg', 'gggggggg']);
+    drag(picture, 2, [2, 1], [5, 1], button);
+    return picture.rows;
+  }
+
+  /**
+   * Presses the button with an eraser of the given size at the first position
+   * and moves the pointer to the second one.
+   */
+  function drag(
+    picture: Picture,
+    eraserSize: number,
+    from: [number, number],
+    to: [number, number],
+    button: ToolColor,
+  ): void {
     const drawingContext = {
       context: picture,
-      eraserSize: 2,
+      eraserSize,
     } as unknown as DrawingContext;
     const tool = new EraserTool();
 
-    tool.onPointerDown(2, 1, drawingContext, button);
-    tool.onPointerMove(5, 1, drawingContext);
-
-    return picture.rows;
+    tool.onPointerDown(...from, drawingContext, button);
+    tool.onPointerMove(...to, drawingContext);
   }
 
   test.each(strokes)(
@@ -134,6 +156,32 @@ describe('EraserTool', () => {
       'rgbgbgrg',
       'gggggggg',
     ]);
+  });
+
+  // An eraser of two pixels reaches one pixel beyond the top and the left of
+  // the pointer.
+  test('replaces colors up to the edge of the picture', () => {
+    const picture = new Picture(['rrrrr', 'rrrrr', 'rrrrr']);
+
+    drag(picture, 2, [0, 0], [2, 0], secondaryButton);
+
+    expect(picture.rows).toEqual(['bbbrr', 'rrrrr', 'rrrrr']);
+  });
+
+  test('reads the picture along a diagonal stroke, not the whole box around it', () => {
+    const size = 300;
+    const picture = new Picture(new Array<string>(size).fill('r'.repeat(size)));
+
+    drag(picture, 1, [0, 0], [size - 1, size - 1], secondaryButton);
+
+    // Every row has one replaced pixel, on the diagonal.
+    expect(picture.rows.map((row) => row.replace(/r/g, ''))).toEqual(
+      new Array<string>(size).fill('b'),
+    );
+    expect(picture.rows.map((row) => row.indexOf('b'))).toEqual(
+      Array.from({ length: size }, (_, index) => index),
+    );
+    expect(picture.pixelsRead).toBeLessThan((size * size) / 4);
   });
 
   test('erases in the picture at once, without a preview', () => {

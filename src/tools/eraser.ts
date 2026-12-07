@@ -9,6 +9,11 @@ import type { ToolColor } from '../models/tool';
 import { FreehandTool } from './freehand';
 
 /**
+ * The red, green and blue part of a color.
+ */
+type Rgb = ReturnType<typeof hexToRgb>;
+
+/**
  * Measured in Windows 95 Paint: the Eraser draws strokes like the square
  * brush of its size, see getBrushStroke(). With the primary button, it paints
  * them in the secondary color. With the other button, it is the Color Eraser:
@@ -83,8 +88,17 @@ export class EraserTool extends FreehandTool {
 }
 
 /**
+ * The number of rows of the picture that the Color Eraser reads at once.
+ */
+const BAND_HEIGHT = 64;
+
+/**
  * Gives the pixels of the blocks that have the first color the second one.
  * The other pixels stay as they are.
+ *
+ * A stroke that runs diagonally covers only a few pixels of the box around
+ * it. So the picture is read and written in bands of rows, each as wide as
+ * the stroke is there, instead of that whole box.
  */
 function replaceColor(
   blocks: PixelBlock[],
@@ -92,30 +106,72 @@ function replaceColor(
   replacement: string,
   context: CanvasRenderingContext2D,
 ): void {
-  const left = Math.min(...blocks.map(({ x }) => x));
-  const top = Math.min(...blocks.map(({ y }) => y));
-  const width =
-    Math.max(...blocks.map((block) => block.x + block.width)) - left;
-  const height =
-    Math.max(...blocks.map((block) => block.y + block.height)) - top;
+  const bands = new Map<number, PixelBlock[]>();
+  for (const row of getRows(blocks, context.canvas)) {
+    const band = Math.floor(row.y / BAND_HEIGHT);
+    const rows = bands.get(band);
+    if (rows) {
+      rows.push(row);
+    } else {
+      bands.set(band, [row]);
+    }
+  }
+
   const match = hexToRgb(color);
-  const { r, g, b } = hexToRgb(replacement);
+  const paint = hexToRgb(replacement);
+  for (const rows of bands.values()) {
+    replaceColorInRows(rows, match, paint, context);
+  }
+}
+
+/**
+ * Returns the rows of the blocks, each one pixel high, as far as they lie in
+ * the picture.
+ */
+function getRows(
+  blocks: PixelBlock[],
+  { width, height }: { width: number; height: number },
+): PixelBlock[] {
+  return blocks.flatMap((block) => {
+    const x = Math.max(block.x, 0);
+    const end = Math.min(block.x + block.width, width);
+    const bottom = Math.min(block.y + block.height, height);
+    const rows: PixelBlock[] = [];
+    for (let y = Math.max(block.y, 0); y < bottom && x < end; y++) {
+      rows.push({ x, y, width: end - x, height: 1 });
+    }
+    return rows;
+  });
+}
+
+/**
+ * Replaces a color in the given rows of pixels. The box around the rows is
+ * read from the picture and written back as a whole.
+ */
+function replaceColorInRows(
+  rows: PixelBlock[],
+  match: Rgb,
+  { r, g, b }: Rgb,
+  context: CanvasRenderingContext2D,
+): void {
+  const left = Math.min(...rows.map(({ x }) => x));
+  const top = Math.min(...rows.map(({ y }) => y));
+  const width = Math.max(...rows.map((row) => row.x + row.width)) - left;
+  const height = Math.max(...rows.map(({ y }) => y)) + 1 - top;
 
   const imageData = context.getImageData(left, top, width, height);
   const { data } = imageData;
-  for (const block of blocks) {
-    for (let y = block.y; y < block.y + block.height; y++) {
-      for (let x = block.x; x < block.x + block.width; x++) {
-        const index = 4 * ((y - top) * width + (x - left));
-        if (
-          data[index] === match.r &&
-          data[index + 1] === match.g &&
-          data[index + 2] === match.b
-        ) {
-          data[index] = r;
-          data[index + 1] = g;
-          data[index + 2] = b;
-        }
+  for (const row of rows) {
+    for (let x = row.x; x < row.x + row.width; x++) {
+      const index = 4 * ((row.y - top) * width + (x - left));
+      if (
+        data[index] === match.r &&
+        data[index + 1] === match.g &&
+        data[index + 2] === match.b
+      ) {
+        data[index] = r;
+        data[index + 1] = g;
+        data[index + 2] = b;
       }
     }
   }
