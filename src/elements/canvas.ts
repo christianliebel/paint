@@ -53,6 +53,18 @@ export class Canvas extends LitElement {
     return this.pointerDown || this.cancelled;
   }
 
+  /**
+   * How far the picture is scrolled, in whole pixels of the picture.
+   */
+  get scrollPosition(): Point {
+    const { magnifierSize } = this.drawingContext;
+    const view = this.shadowRoot?.querySelector('.scroll-container');
+    return {
+      x: Math.floor((view?.scrollLeft ?? 0) / magnifierSize),
+      y: Math.floor((view?.scrollTop ?? 0) / magnifierSize),
+    };
+  }
+
   private pointerDown = false;
   /**
    * Whether what the tool was doing has been cancelled and a button is still
