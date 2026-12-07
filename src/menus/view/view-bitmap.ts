@@ -6,7 +6,9 @@ import type { MenuAction } from '../../models/menu-action';
  * Shows the picture alone, as large as the screen.
  *
  * Measured in Windows 95 Paint: a selected box that has been moved shows in
- * that view where it lies, and it stays selected.
+ * that view where it lies, and it stays selected. A key that is pressed
+ * closes the view and does what it does otherwise: with Ctrl+Z, the view
+ * closes and the move is taken back.
  */
 export class ViewBitmapAction implements MenuAction {
   async execute(drawingContext: DrawingContext): Promise<void> {
@@ -23,23 +25,25 @@ export class ViewBitmapAction implements MenuAction {
     // The moved box is not part of the picture yet, and the canvas of the
     // picture is all that the view shows. So the view shows a copy of the
     // picture that holds the box, for as long as it is open.
-    const view = this.createView(drawingContext, canvas);
+    const { view, discard } = this.createView(drawingContext, canvas);
     try {
       await view.requestFullscreen();
     } catch (error) {
-      view.remove();
+      discard();
       throw error;
     }
   }
 
   /**
-   * Returns a copy of the picture with the moved box drawn into it. The copy
-   * is part of the page until it is no longer shown as large as the screen.
+   * Returns a copy of the picture with the moved box drawn into it, and a
+   * function that removes it again. The copy is part of the page until it is
+   * no longer shown as large as the screen. It does not follow what happens
+   * to the picture, so a key or a press of the pointer closes the view.
    */
   private createView(
     drawingContext: DrawingContext,
     canvas: HTMLCanvasElement,
-  ): HTMLCanvasElement {
+  ): { view: HTMLCanvasElement; discard: () => void } {
     const { ownerDocument } = canvas;
     const view = ownerDocument.createElement('canvas');
     view.width = canvas.width;
@@ -50,12 +54,29 @@ export class ViewBitmapAction implements MenuAction {
     context?.drawImage(canvas, 0, 0);
     stampSelection({ ...drawingContext, context });
 
+    const close = (event: Event): void => {
+      // A key that is held down reports itself again and again, also the
+      // one that has opened the view.
+      if (!(event as KeyboardEvent).repeat) {
+        ownerDocument.exitFullscreen().catch(() => {
+          // The view was not open yet, or it is closed already.
+        });
+      }
+    };
+    const discard = (): void => {
+      ownerDocument.removeEventListener('keydown', close, true);
+      ownerDocument.removeEventListener('pointerdown', close, true);
+      view.remove();
+    };
+
+    ownerDocument.addEventListener('keydown', close, true);
+    ownerDocument.addEventListener('pointerdown', close, true);
     view.addEventListener('fullscreenchange', () => {
       if (ownerDocument.fullscreenElement !== view) {
-        view.remove();
+        discard();
       }
     });
     ownerDocument.body.append(view);
-    return view;
+    return { view, discard };
   }
 }

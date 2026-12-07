@@ -6,17 +6,18 @@ import { ViewBitmapAction } from './view-bitmap';
  * A picture of four by two pixels and a red box of two by one pixels that
  * has been moved to the end of its first row. The copy of the picture that
  * the view shows is empty at first; "drawImage" fills it with the picture.
+ * The listeners are those of the copy and of the page, by their event.
  */
 function createFloatingStage(): {
   calls: string[];
   copy: Picture;
-  listeners: Record<string, () => void>;
+  listeners: Record<string, (event?: object) => void>;
   page: { fullscreenElement: unknown };
   view: { requestFullscreen: jest.Mock };
   drawingContext: DrawingContext;
 } {
   const calls: string[] = [];
-  const listeners: Record<string, () => void> = {};
+  const listeners: Record<string, (event?: object) => void> = {};
   const copy = new Picture(['    ', '    ']);
   Object.assign(copy, {
     drawImage: () => {
@@ -39,6 +40,15 @@ function createFloatingStage(): {
     createElement: () => view,
     body: { append: () => calls.push('append') },
     fullscreenElement: null as unknown,
+    addEventListener: (type: string, listener: () => void) => {
+      listeners[type] = listener;
+    },
+    removeEventListener: (type: string) => {
+      delete listeners[type];
+    },
+    exitFullscreen: async () => {
+      calls.push('exit');
+    },
   };
   const drawingContext = {
     canvas: { width: 4, height: 2, ownerDocument: page },
@@ -99,6 +109,39 @@ describe('ViewBitmapAction', () => {
       page.fullscreenElement = null;
       listeners.fullscreenchange();
       expect(calls).toContain('remove');
+    });
+
+    // Measured in Windows 95: the key closes the view and does what it does
+    // otherwise. The copy does not follow what happens to the picture.
+    test.each(['keydown', 'pointerdown'])(
+      'closes the view of a moved box on %s',
+      async (type) => {
+        const { calls, listeners, drawingContext } = createFloatingStage();
+        await sut.execute(drawingContext);
+
+        listeners[type]({});
+
+        expect(calls).toEqual(['append', 'fullscreen', 'exit']);
+      },
+    );
+
+    test('does not close the view for a key that is held down', async () => {
+      const { calls, listeners, drawingContext } = createFloatingStage();
+      await sut.execute(drawingContext);
+
+      listeners.keydown({ repeat: true });
+
+      expect(calls).not.toContain('exit');
+    });
+
+    test('no longer listens to the page when the view is closed', async () => {
+      const { listeners, drawingContext } = createFloatingStage();
+      await sut.execute(drawingContext);
+      expect(Object.keys(listeners)).toContain('keydown');
+
+      listeners.fullscreenchange();
+
+      expect(Object.keys(listeners)).toEqual(['fullscreenchange']);
     });
 
     test('removes the copy if the browser does not open the view', async () => {
