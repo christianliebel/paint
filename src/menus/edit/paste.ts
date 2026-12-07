@@ -1,8 +1,12 @@
+import { getImageFromBlob } from '../../helpers/get-image-from-blob';
+import { pasteImage } from '../../helpers/paste-image';
 import type { DrawingContext } from '../../models/drawing-context';
-import { getImageFromBlob } from '../../helpers/get-image-from-blob.js';
-import { pasteImage } from '../../helpers/paste-image.js';
 import type { MenuAction } from '../../models/menu-action';
 
+/**
+ * Pastes the image of the clipboard: it becomes a selected box that floats
+ * above the picture {@see pasteImage}.
+ */
 export class PasteAction implements MenuAction {
   canExecute(): boolean {
     // TODO: Is there something we can paste?
@@ -10,19 +14,19 @@ export class PasteAction implements MenuAction {
   }
 
   async execute(context: DrawingContext): Promise<void> {
-    // TODO: Selection
     const items = await navigator.clipboard.read();
     for (const item of items) {
-      try {
-        for (const type of item.types) {
-          if (type.match(/^image\//)) {
-            const blob = await item.getType(type);
-            const image = await getImageFromBlob(blob);
-            await pasteImage(image, context);
-          }
+      // An entry of the clipboard may offer its image in several formats.
+      // The first one that can be read is pasted, and that one alone.
+      for (const type of item.types.filter((type) => /^image\//.test(type))) {
+        try {
+          const blob = await item.getType(type);
+          const image = await getImageFromBlob(blob);
+          await pasteImage(image, context);
+          return;
+        } catch (e) {
+          console.error('Clipboard API paste error', e);
         }
-      } catch (e) {
-        console.error('Clipboard API paste error', e);
       }
     }
   }
