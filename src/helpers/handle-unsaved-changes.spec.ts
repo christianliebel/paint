@@ -63,6 +63,17 @@ describe('handleUnsavedChanges', () => {
     expect(hasUnsavedChanges(drawingContext)).toBe(expected);
   });
 
+  // Measured in Windows 95: with a saved picture and a selected box that
+  // has been moved, Paint asks whether to save.
+  test('has unsaved changes with a selected box that has been moved', () => {
+    drawingContext.document.dirty = false;
+    drawingContext.selection = { x: 0, y: 0, width: 1, height: 1 };
+    expect(hasUnsavedChanges(drawingContext)).toBe(false);
+
+    drawingContext.selection.pixels = {} as ImageData;
+    expect(hasUnsavedChanges(drawingContext)).toBe(true);
+  });
+
   // File > Exit has asked the user already when it closes the window.
   test('has nothing left to ask about while the application closes', () => {
     drawingContext.document.closing = true;

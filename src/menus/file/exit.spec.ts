@@ -59,6 +59,25 @@ describe('ExitAction', () => {
     expect(drawingContext.document.closing).toBe(true);
   });
 
+  // Measured in Windows 95: the box is part of the picture when the question
+  // is asked, and it stays there if the answer is Cancel.
+  test('lets go of a selected box that has been moved before it asks', async () => {
+    drawingContext.selection = {
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      pixels: {} as ImageData,
+    };
+    drawingContext.history = {
+      commit: () => calls.push('step'),
+    } as unknown as DrawingContext['history'];
+
+    await new ExitAction().execute(drawingContext);
+
+    expect(calls.slice(0, 3)).toEqual(['finish', 'step', 'unsaved changes']);
+  });
+
   // A browser only lets a script close some windows. Paint then stays open
   // and must not have given up anything.
   test('keeps the changes and an open shape if the window stays open', async () => {
