@@ -237,12 +237,14 @@ export class Canvas extends LitElement {
       return;
     }
 
-    if (this.pointerDown && this.lastPointerPosition) {
-      // Another tool was chosen while a button is held, with a second finger
-      // for example. The tool gets its release where the pointer is, so that
-      // it stops: the Airbrush would go on spraying, and the next tool would
-      // get the release of a drag it has never seen begin.
-      this.onPointerUp(this.lastPointerPosition);
+    if (this.pointerDown) {
+      // Another tool was chosen while a button is held. What the tool was
+      // doing is cancelled, as with the other mouse button: the Airbrush
+      // would go on spraying otherwise, and the next tool would get the
+      // release of a drag it has never seen begin. A release is not made up
+      // for the tool: Pick Color and the Magnifier choose a tool with it,
+      // and that would replace the one that was just chosen.
+      this.cancel();
     }
 
     this.toolCursor = undefined;
@@ -542,17 +544,17 @@ export class Canvas extends LitElement {
     }
   }
 
-  onPointerUp(position: PointerPosition): void {
+  onPointerUp(event: PointerEvent): void {
     if (!this.pointerDown) {
       if (this.cancelled) {
-        this.setLastPointerPosition(position);
+        this.setLastPointerPosition(event);
         this.endCancel();
       }
       return;
     }
 
-    this.setLastPointerPosition(position);
-    const { x, y } = this.getCoordinates(position);
+    this.setLastPointerPosition(event);
+    const { x, y } = this.getCoordinates(event);
     const hasChanged = this.tool?.onPointerUp?.(
       ...this.getToolEventArgs(x, y),
     );
