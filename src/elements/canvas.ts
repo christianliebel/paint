@@ -250,12 +250,25 @@ export class Canvas extends LitElement {
     }
   }
 
+  /**
+   * The size of the picture on the screen. The picture may have another
+   * size than canvasWidth and canvasHeight, which it has at first: opening a
+   * file, pasting and the Attributes command set the size of the canvas
+   * itself.
+   */
+  private getScreenSize(): { width: string; height: string } {
+    const { canvas, magnifierSize } = this.drawingContext;
+    return {
+      width: `${(canvas?.width ?? this.canvasWidth) * magnifierSize}px`,
+      height: `${(canvas?.height ?? this.canvasHeight) * magnifierSize}px`,
+    };
+  }
+
   render(): TemplateResult {
     const { magnifierSize } = this.drawingContext;
     const canvasStyle = inlineStyle({ transform: `scale(${magnifierSize})` });
     const gridStyle = inlineStyle({
-      width: `${this.canvasWidth * magnifierSize}px`,
-      height: `${this.canvasHeight * magnifierSize}px`,
+      ...this.getScreenSize(),
       '--grid-size': `${magnifierSize}px`,
     });
     return html`
@@ -358,10 +371,7 @@ export class Canvas extends LitElement {
       'border-width': isSolid ? '0' : '1px',
       'background-color': isSolid ? 'black' : color,
     });
-    const areaStyle = inlineStyle({
-      width: `${this.canvasWidth * magnifierSize}px`,
-      height: `${this.canvasHeight * magnifierSize}px`,
-    });
+    const areaStyle = inlineStyle(this.getScreenSize());
     return html`
       <div class="tool-cursor-anchor">
         <div class="tool-cursor-area" style="${areaStyle}">
