@@ -3,9 +3,16 @@ import { isSupportedCanvasSize, showCanvasSizeError } from './canvas-size';
 import { getImageFromBlob } from './get-image-from-blob';
 import { PNG_SIZE_HEADER_LENGTH, readPngSize } from './png-size';
 
+/**
+ * Reads the image of the file and replaces the picture by it. The given
+ * function is called when the image has been read, right before it takes the
+ * place of the picture: whatever is still to be done with the picture as it
+ * was has to be done then.
+ */
 export async function loadFileAndAdjustCanvas(
   file: File,
   { canvas, previewCanvas, context }: DrawingContext,
+  onBeforeAdjust?: () => void,
 ): Promise<void> {
   // A PNG file declares its size in the header. Checking it first rejects an
   // oversized image without decoding it, and also when the browser refuses to
@@ -29,6 +36,7 @@ export async function loadFileAndAdjustCanvas(
   }
 
   if (canvas && previewCanvas && context) {
+    onBeforeAdjust?.();
     canvas.width = previewCanvas.width = image.width;
     canvas.height = previewCanvas.height = image.height;
     context.fillStyle = 'white';

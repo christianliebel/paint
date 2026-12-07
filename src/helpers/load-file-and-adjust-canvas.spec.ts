@@ -66,6 +66,31 @@ describe('loadFileAndAdjustCanvas', () => {
     expect(showMessageBoxMock).not.toHaveBeenCalled();
   });
 
+  // What is still to be done with the old picture is done then.
+  test('tells when the image is about to replace the picture', async () => {
+    getImageFromBlobMock.mockResolvedValue(createImage(640, 480));
+    const sizes: (number | undefined)[] = [];
+
+    await loadFileAndAdjustCanvas(file, drawingContext, () =>
+      sizes.push(drawingContext.canvas?.width),
+    );
+
+    // The picture still had its old size.
+    expect(sizes).toEqual([300]);
+    expect(drawingContext.canvas?.width).toBe(640);
+  });
+
+  test('does not tell if the image is not loaded', async () => {
+    getImageFromBlobMock.mockRejectedValue(new Error('decode failed'));
+    const onBeforeAdjust = jest.fn();
+
+    await expect(
+      loadFileAndAdjustCanvas(file, drawingContext, onBeforeAdjust),
+    ).rejects.toThrow('decode failed');
+
+    expect(onBeforeAdjust).not.toHaveBeenCalled();
+  });
+
   test('reads the size from the first bytes of the file', async () => {
     getImageFromBlobMock.mockResolvedValue(createImage(640, 480));
 
