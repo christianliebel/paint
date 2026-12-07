@@ -11,9 +11,9 @@ import {
   ELLIPSE,
   ERASER,
   FREE_FORM_SELECT,
+  isEditingTool,
   LINE,
   MAGNIFIER,
-  PENCIL,
   PICK_COLOR,
   POLYGON,
   RECTANGLE,
@@ -78,7 +78,7 @@ export class ToolBox extends LitElement {
     this.drawingContext.text.active = false;
     evaluateTextToolbarVisibility(this.drawingContext);
 
-    if (this.isEditingTool(this.drawingContext.tool)) {
+    if (isEditingTool(this.drawingContext.tool)) {
       this.drawingContext.previousEditingTool = this.drawingContext.tool;
     }
 
@@ -93,20 +93,6 @@ export class ToolBox extends LitElement {
     }
 
     updateContext(this);
-  }
-
-  isEditingTool(tool: ToolDefinition): boolean {
-    return [
-      AIRBRUSH,
-      BRUSH,
-      CURVE,
-      ERASER,
-      LINE,
-      PENCIL,
-      POLYGON,
-      RECTANGLE,
-      ROUNDED_RECTANGLE,
-    ].includes(tool);
   }
 
   getToolHtml(tool: ToolDefinition): TemplateResult | '' {
