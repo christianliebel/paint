@@ -14,4 +14,13 @@ export interface PointerPosition {
    * Whether the Shift key was held when the pointer got to this position.
    */
   shiftKey?: boolean;
+  /**
+   * Whether the Ctrl key was held when the pointer got to this position.
+   */
+  ctrlKey?: boolean;
+  /**
+   * Whether the Command key of a Mac was held when the pointer got to this
+   * position.
+   */
+  metaKey?: boolean;
 }

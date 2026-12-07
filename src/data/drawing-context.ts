@@ -26,6 +26,7 @@ export const DRAWING_CONTEXT: DrawingContext = {
   tool: PENCIL,
   previousEditingTool: PENCIL,
   shiftKey: false,
+  ctrlKey: false,
   selection: null,
   view: {
     statusBar: true,

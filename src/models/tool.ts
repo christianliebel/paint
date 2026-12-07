@@ -56,7 +56,7 @@ export interface Tool {
    * discard such a shape. It is not a change that has not been saved: as in
    * Windows 95, Paint closes without asking about it.
    */
-  isDrawing?(): boolean;
+  isDrawing?(drawingContext?: DrawingContext): boolean;
   /**
    * Finishes what the tool is still drawing, or discards it if it cannot
    * become part of the picture yet, like a curve that lacks a bend. Called
@@ -69,4 +69,13 @@ export interface Tool {
    * has to do; if it returns false, Undo takes back the last step as well.
    */
   onCancel?(drawingContext: DrawingContext): boolean;
+  /**
+   * Returns the pointer to show at the given pixel of the picture, as a CSS
+   * cursor, if it is not the usual pointer of the tool there.
+   */
+  getCursor?(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): string | undefined;
 }

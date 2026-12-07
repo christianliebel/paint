@@ -7,6 +7,7 @@ import { clearCanvas } from '../helpers/clear-canvas';
 import { clearContext } from '../helpers/clear-context';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
+import { showSelection } from '../helpers/selection';
 import { getSelectionFrame } from '../helpers/selection-frame';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
@@ -131,6 +132,16 @@ export class Canvas extends LitElement {
 
       div.selection-frame div {
         position: absolute;
+      }
+
+      /*
+       * A box that is dragged out of the picture takes its frame along. The
+       * frame is cut off where the handles of the picture lie around it.
+       */
+      div.selection-frame div.area {
+        top: -3px;
+        left: -3px;
+        overflow: hidden;
       }
 
       /*
@@ -338,16 +349,25 @@ export class Canvas extends LitElement {
    * getSelectionFrame().
    */
   private renderSelectionFrame(): TemplateResult {
-    const { selection, magnifierSize } = this.drawingContext;
-    if (!selection) {
+    const { canvas, selection, magnifierSize } = this.drawingContext;
+    // Measured in Windows 95 Paint: a box that is being dragged shows
+    // without its frame.
+    if (!canvas || !selection || selection.moving) {
       return html``;
     }
 
     const { left, top, right, bottom, patternOffset, handles } =
       getSelectionFrame(selection, magnifierSize);
+    // The area begins three pixels before the picture and ends three pixels
+    // after it.
+    const margin = 3;
+    const areaStyle = inlineStyle({
+      width: `${canvas.width * magnifierSize + 2 * margin}px`,
+      height: `${canvas.height * magnifierSize + 2 * margin}px`,
+    });
     const lineStyle = inlineStyle({
-      left: `${left}px`,
-      top: `${top}px`,
+      left: `${left + margin}px`,
+      top: `${top + margin}px`,
       width: `${right - left + 1}px`,
       height: `${bottom - top + 1}px`,
       // The squares lie still, wherever the frame is.
@@ -355,14 +375,19 @@ export class Canvas extends LitElement {
     });
     return html`
       <div class="selection-frame">
-        <div class="line" style="${lineStyle}"></div>
-        ${handles.map(
-          ({ x, y }) =>
-            html`<div
-              class="handle"
-              style="${inlineStyle({ left: `${x - 1}px`, top: `${y - 1}px` })}"
-            ></div>`,
-        )}
+        <div class="area" style="${areaStyle}">
+          <div class="line" style="${lineStyle}"></div>
+          ${handles.map(
+            ({ x, y }) =>
+              html`<div
+                class="handle"
+                style="${inlineStyle({
+                  left: `${x - 1 + margin}px`,
+                  top: `${y - 1 + margin}px`,
+                })}"
+              ></div>`,
+          )}
+        </div>
       </div>
     `;
   }
@@ -399,6 +424,13 @@ export class Canvas extends LitElement {
     `;
   }
 
+  updated(): void {
+    // A floating box shows above the picture. It looks different when the
+    // option for transparent boxes or the secondary color changes.
+    showSelection(this.drawingContext);
+    this.updateCursor();
+  }
+
   firstUpdated(): void {
     if (!this.shadowRoot) {
       throw new Error('Shadow root not present.');
@@ -409,6 +441,12 @@ export class Canvas extends LitElement {
       this.toolCursor =
         (event as CustomEvent<ToolCursor | null>).detail ?? undefined;
     });
+
+    // The selected box follows the pointer without the whole application
+    // hearing of every move.
+    this.addEventListener('selection-move', () =>
+      showSelection(this.drawingContext),
+    );
 
     const canvas = this.shadowRoot.querySelector(
       'canvas.main',
@@ -528,9 +566,9 @@ export class Canvas extends LitElement {
     event.preventDefault();
   }
 
-  onPointerMove({ clientX, clientY, shiftKey }: PointerPosition): void {
-    this.setLastPointerPosition({ clientX, clientY, shiftKey });
-    const { x, y } = this.getCoordinates({ clientX, clientY });
+  onPointerMove(position: PointerPosition): void {
+    this.setLastPointerPosition(position);
+    const { x, y } = this.getCoordinates(position);
     if (this.inCanvas) {
       this.dispatchCoordinates(x, y);
     }
@@ -542,6 +580,8 @@ export class Canvas extends LitElement {
     if (this.pointerDown && this.tool?.onPointerMove) {
       this.tool.onPointerMove(...this.getToolEventArgs(x, y));
     }
+
+    this.updateCursor();
   }
 
   onPointerUp(event: PointerEvent): void {
@@ -598,13 +638,19 @@ export class Canvas extends LitElement {
    * again; the rest follows as soon as the pointer moves.
    *
    * Without a button held, Esc discards an open polygon or an unfinished
-   * curve and removes the selection.
+   * curve and lets go of a selected box.
    */
   cancel(): void {
     const { history, previewContext, selection } = this.drawingContext;
     const wasPointerDown = this.pointerDown;
     this.pointerDown = false;
-    this.tool?.onCancel?.(this.drawingContext);
+
+    if (!wasPointerDown && selection) {
+      // The box becomes part of the picture where it lies. That is a step.
+      this.finishTool();
+    } else {
+      this.tool?.onCancel?.(this.drawingContext);
+    }
 
     if (wasPointerDown) {
       clearContext(previewContext);
@@ -612,9 +658,6 @@ export class Canvas extends LitElement {
       this.cancelled = true;
       this.toolCursor = undefined;
       this.updateCursor();
-    } else if (selection) {
-      this.drawingContext.selection = null;
-      updateContext(this);
     }
 
     // The status bar no longer shows the size and the start of a drag.
@@ -661,16 +704,22 @@ export class Canvas extends LitElement {
 
   /**
    * Remembers where the pointer is and tells the tools whether the Shift key
-   * is held. Measured in Windows 95 Paint: the tools look at the key when the
-   * pointer moves or is released, not when the key itself goes down or up.
+   * and the Ctrl key are held. Measured in Windows 95 Paint: the tools look
+   * at the Shift key when the pointer moves or is released, not when the key
+   * itself goes down or up. The Command key of a Mac counts as the Ctrl key,
+   * as it does for the shortcuts of the menus.
    */
   private setLastPointerPosition({
     clientX,
     clientY,
     shiftKey = false,
+    ctrlKey = false,
+    metaKey = false,
   }: PointerPosition): void {
-    this.lastPointerPosition = { clientX, clientY, shiftKey };
+    ctrlKey ||= metaKey;
+    this.lastPointerPosition = { clientX, clientY, shiftKey, ctrlKey };
     this.drawingContext.shiftKey = shiftKey;
+    this.drawingContext.ctrlKey = ctrlKey;
   }
 
   /**
@@ -696,13 +745,24 @@ export class Canvas extends LitElement {
     this.updateCursor();
   }
 
+  /**
+   * Shows the pointer of the tool, or the one the tool asks for at the pixel
+   * the pointer is over. After a drag was cancelled, it is the arrow.
+   */
   private updateCursor(): void {
     const { canvas, tool } = this.drawingContext;
-    if (canvas) {
-      canvas.style.cursor = this.cancelled
-        ? 'default'
-        : (tool.cursor ?? 'default');
+    if (!canvas) {
+      return;
     }
+
+    let cursor = tool.cursor ?? 'default';
+    if (this.cancelled) {
+      cursor = 'default';
+    } else if (this.lastPointerPosition && this.tool?.getCursor) {
+      const { x, y } = this.getCoordinates(this.lastPointerPosition);
+      cursor = this.tool.getCursor(x, y, this.drawingContext) ?? cursor;
+    }
+    canvas.style.cursor = cursor;
   }
 
   onPointerLeave(): void {

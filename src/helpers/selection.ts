@@ -1,0 +1,207 @@
+import type { DrawingContext } from '../models/drawing-context';
+import { clearContext } from './clear-context';
+import { colorToRgb } from './color-to-rgb';
+
+/**
+ * What can be done with the selected box of the drawing context.
+ *
+ * Measured in Windows 95 Paint: a box that is moved is lifted off the
+ * picture and floats above it until it is let go. Where it was, the picture
+ * shows the secondary color. Letting go draws the box into the picture where
+ * it lies; what lies outside of the picture is lost. With the transparent
+ * option, the pixels of the box that have the secondary color are left out,
+ * while it floats and when it is drawn: the option and the color count as
+ * they are at that moment, not as they were when the box was lifted.
+ *
+ * The picture is not recorded as a step while the box floats. So the last
+ * step is the picture before the box was lifted, and going back to it takes
+ * back everything that was done with the box.
+ */
+
+/**
+ * Lifts the selected box off the picture, unless it floats already. The
+ * picture keeps the pixels of the box if asked to: the box carries a copy
+ * of them then. Otherwise they give way to the secondary color.
+ */
+export function liftSelection(
+  drawingContext: DrawingContext,
+  keepsPixels: boolean,
+): void {
+  const { context, selection, colors } = drawingContext;
+  if (!context || !selection || selection.pixels) {
+    return;
+  }
+
+  const { x, y, width, height } = selection;
+  selection.pixels = context.getImageData(x, y, width, height);
+  if (!keepsPixels) {
+    context.fillStyle = colors.secondary;
+    context.fillRect(x, y, width, height);
+  }
+}
+
+/**
+ * Draws the floating box into the picture where it lies. The box goes on
+ * floating.
+ */
+export function stampSelection(drawingContext: DrawingContext): void {
+  drawSelection(drawingContext);
+}
+
+/**
+ * Shows the floating box above the picture, in place of what was shown
+ * there before.
+ */
+export function showSelection(drawingContext: DrawingContext): void {
+  const { colors, drawOpaque, previewContext, selection } = drawingContext;
+  if (!previewContext || !selection?.pixels) {
+    return;
+  }
+
+  clearContext(previewContext);
+  const { x, y, pixels } = selection;
+  if (drawOpaque) {
+    previewContext.putImageData(pixels, x, y);
+    return;
+  }
+
+  // Nothing is painted where a pixel is left out, so the picture shows
+  // there. This happens with every move of the box: unlike drawing into the
+  // picture, it must not read back what the canvas holds.
+  const { width, height } = pixels;
+  const shown = previewContext.createImageData(width, height);
+  const isLeftOut = getColorTest(pixels, colors.secondary);
+  for (let index = 0; index < 4 * width * height; index += 4) {
+    if (!isLeftOut(index)) {
+      shown.data.set(pixels.data.subarray(index, index + 4), index);
+    }
+  }
+  previewContext.putImageData(shown, x, y);
+}
+
+/**
+ * Lets go of the selected box: a floating box becomes part of the picture
+ * where it lies. Returns whether that has changed the picture, which is a
+ * step for the caller to record.
+ */
+export function letGoOfSelection(drawingContext: DrawingContext): boolean {
+  const isFloating = !!drawingContext.selection?.pixels;
+  if (isFloating) {
+    stampSelection(drawingContext);
+    clearContext(drawingContext.previewContext);
+  }
+  drawingContext.selection = null;
+  return isFloating;
+}
+
+/**
+ * Lets go of the selected box and takes back everything that was done with
+ * it since it was selected. Returns whether there was anything to take back.
+ */
+export function discardSelection(drawingContext: DrawingContext): boolean {
+  const isFloating = !!drawingContext.selection?.pixels;
+  if (isFloating) {
+    clearContext(drawingContext.previewContext);
+    drawingContext.history?.revert();
+  }
+  drawingContext.selection = null;
+  return isFloating;
+}
+
+/**
+ * Removes the selected box from the picture. A floating box just goes, as
+ * it has left the picture already. Otherwise the secondary color takes the
+ * place of its pixels.
+ */
+export function clearSelection(drawingContext: DrawingContext): void {
+  const { context, colors, previewContext, selection } = drawingContext;
+  if (!context || !selection) {
+    return;
+  }
+
+  if (selection.pixels) {
+    clearContext(previewContext);
+  } else {
+    context.fillStyle = colors.secondary;
+    context.fillRect(
+      selection.x,
+      selection.y,
+      selection.width,
+      selection.height,
+    );
+  }
+  drawingContext.selection = null;
+}
+
+/**
+ * Returns the pixels of the selected box, whether it floats or not.
+ */
+export function getSelectionPixels({
+  context,
+  selection,
+}: DrawingContext): ImageData | undefined {
+  if (!context || !selection) {
+    return undefined;
+  }
+
+  const { x, y, width, height } = selection;
+  return selection.pixels ?? context.getImageData(x, y, width, height);
+}
+
+/**
+ * Draws the floating box into the picture where it lies, as far as it lies
+ * inside of the picture.
+ */
+function drawSelection({
+  colors,
+  context: target,
+  drawOpaque,
+  selection,
+}: DrawingContext): void {
+  if (!target || !selection?.pixels) {
+    return;
+  }
+
+  const { x, y, pixels } = selection;
+  if (drawOpaque) {
+    target.putImageData(pixels, x, y);
+    return;
+  }
+
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  const width = Math.min(target.canvas.width, x + pixels.width) - left;
+  const height = Math.min(target.canvas.height, y + pixels.height) - top;
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+
+  // The pixels that are left out keep what the target shows there.
+  const isLeftOut = getColorTest(pixels, colors.secondary);
+  const imageData = target.getImageData(left, top, width, height);
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      const source = 4 * ((top + row - y) * pixels.width + left + column - x);
+      if (!isLeftOut(source)) {
+        imageData.data.set(
+          pixels.data.subarray(source, source + 4),
+          4 * (row * width + column),
+        );
+      }
+    }
+  }
+  target.putImageData(imageData, left, top);
+}
+
+/**
+ * Returns a function that tells whether the pixel that begins at the given
+ * index of the data has the given color.
+ */
+function getColorTest(
+  { data }: ImageData,
+  color: string,
+): (index: number) => boolean {
+  const { r, g, b } = colorToRgb(color);
+  return (index) =>
+    data[index] === r && data[index + 1] === g && data[index + 2] === b;
+}

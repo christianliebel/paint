@@ -106,6 +106,13 @@ export interface DrawingContext {
   shiftKey: boolean;
 
   /**
+   * Whether the Ctrl key, or the Command key of a Mac, was held when the
+   * pointer was last pressed, moved or released on the canvas. With the key
+   * held, the Select tool drags a copy of the selected box.
+   */
+  ctrlKey: boolean;
+
+  /**
    * Contains information about the current selection, if present.
    */
   selection: Selection | null;
