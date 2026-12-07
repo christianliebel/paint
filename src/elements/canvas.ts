@@ -1,8 +1,10 @@
+import hotkeys from 'hotkeys-js';
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
+import { clearContext } from '../helpers/clear-context';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
 import { updateContext } from '../helpers/update-context';
@@ -225,12 +227,21 @@ export class Canvas extends LitElement {
 
     document.addEventListener('pointerup', (event) => this.onPointerUp(event));
 
+    hotkeys('esc', (event) => this.onEscape(event));
+
     this.dispatchEvent(
       new CustomEvent('canvas-ready', { bubbles: true, composed: true }),
     );
   }
 
   throttledPointerMove(event: PointerEvent): void {
+    // A button that is pressed while another one is held arrives as a move of
+    // the pointer, not as a press. It must not get lost in the throttling.
+    if (this.pointerDown && this.isOtherButtonPressed(event)) {
+      this.cancel();
+      return;
+    }
+
     const currentTime = Date.now();
     if (currentTime - this.lastPointerEventTime < 8) {
       // Throttle mouse polling rate to ~125hz 1000/125 = 8
@@ -325,6 +336,68 @@ export class Canvas extends LitElement {
     if (this.tool?.onPointerHover) {
       this.tool.onPointerHover(...this.getToolEventArgs(x, y));
     }
+  }
+
+  /**
+   * Cancels what the tool is doing.
+   *
+   * Measured in Windows 95 Paint: while a mouse button is held, the other
+   * button and the Esc key take back everything that has happened since the
+   * button went down: a stroke, a filling, a shape that is being dragged, and
+   * with it a polygon or a curve that was begun before. The picture is as it
+   * was, no step is recorded for Undo, and whatever the pointer does until
+   * the button is released is ignored.
+   *
+   * Without a button held, Esc discards an open polygon or an unfinished
+   * curve and removes the selection.
+   */
+  cancel(): void {
+    const { history, previewContext, selection } = this.drawingContext;
+    const wasPointerDown = this.pointerDown;
+    this.pointerDown = false;
+    this.tool?.onCancel?.(this.drawingContext);
+
+    if (wasPointerDown) {
+      clearContext(previewContext);
+      history?.revert();
+    } else if (selection) {
+      this.drawingContext.selection = null;
+      updateContext(this);
+    }
+
+    // The status bar no longer shows the size and the start of a drag.
+    this.dispatchEvent(
+      new CustomEvent('area', { bubbles: true, composed: true }),
+    );
+    if (this.lastPointerPosition) {
+      const { x, y } = this.getCoordinates(this.lastPointerPosition);
+      this.dispatchCoordinates(x, y);
+    }
+  }
+
+  /**
+   * Cancels what the tool is doing, unless the key belongs to a dialog.
+   */
+  private onEscape(event: KeyboardEvent): void {
+    const isInDialog = event
+      .composedPath()
+      .some(
+        (target) =>
+          target instanceof HTMLElement &&
+          target.tagName.toLowerCase().startsWith('paint-dialog'),
+      );
+    if (!isInDialog) {
+      this.cancel();
+    }
+  }
+
+  /**
+   * Returns whether the mouse button is down that the current drag was not
+   * started with.
+   */
+  private isOtherButtonPressed({ buttons }: PointerEvent): boolean {
+    const otherButton = this.previewColor === 'primary' ? 2 : 1;
+    return (buttons & otherButton) !== 0;
   }
 
   /**

@@ -182,6 +182,19 @@ describe('Airbrush', () => {
     expect(dots).toHaveLength(10);
   });
 
+  // Measured in Windows 95 Paint: the other mouse button and the Esc key take
+  // the stroke back, and nothing is sprayed until the button is released.
+  test('stops spraying when the stroke is cancelled', () => {
+    const { tool, drawingContext, dots } = createStage();
+
+    tool.onPointerDown(20, 10, drawingContext, color);
+    expect(tool.onCancel()).toBe(false);
+    jest.advanceTimersByTime(1000);
+    tool.onPointerMove(30, 10, drawingContext);
+
+    expect(dots).toHaveLength(10);
+  });
+
   // Measured in Windows 95 Paint: every position a pointer jumps to gets a
   // burst, however quickly it jumps on.
   test('sprays a burst around the new position when the pointer moves', () => {

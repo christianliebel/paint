@@ -60,6 +60,16 @@ export class History {
     this.restoreEntry();
   }
 
+  /**
+   * Puts the picture back to the state of the last step. That discards what
+   * has been drawn into it since then.
+   */
+  revert(): void {
+    if (this.stackPointer >= 0) {
+      this.restoreEntry();
+    }
+  }
+
   private restoreEntry(): void {
     const { height, width, imageData } = this.stack[this.stackPointer];
     const { canvas, previewCanvas, context } = this.drawingContext;
