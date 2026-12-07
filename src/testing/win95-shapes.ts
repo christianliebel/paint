@@ -392,6 +392,41 @@ export function expectToDrawCurveLikeWindows95(
 }
 
 /**
+ * A scene filled by Windows 95 Paint: its name, the steps with the Fill With
+ * Color tool and the picture before and after them, row by row. The steps are
+ * joined by ">": "<button>:<x>,<y>" is a click with the left or the right
+ * button, "<button>:<x>,<y>;<x>,<y>" a press at the first position that is
+ * released at the second one.
+ */
+export type Win95Fill = [
+  name: string,
+  steps: string,
+  before: string[],
+  after: string[],
+];
+
+/**
+ * Reads the scenes measured in Windows 95 Paint from the given fixture files.
+ * Every line holds the name, the steps and the rows of the two pictures,
+ * written like the rows of a polygon. The symbols of the pixels are those of
+ * the palette of the fake picture.
+ */
+export function readFills(
+  fixtureDirectory: string,
+  fileNames: string[],
+): Win95Fill[] {
+  return readLines(fixtureDirectory, fileNames).map((line): Win95Fill => {
+    const [name, steps, before, after] = line.split(' ');
+    return [
+      name,
+      steps,
+      before.split('/').map(expandRuns),
+      after.split('/').map(expandRuns),
+    ];
+  });
+}
+
+/**
  * A stroke drawn by Windows 95 Paint: the line width, the drag ("<dx>x<dy>")
  * and the painted pixels as "<x>,<y>", relative to the start of the drag. A
  * drag that leads to several positions, one after the other, joins them with

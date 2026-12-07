@@ -16,9 +16,6 @@ import {
   TEXT,
 } from './all';
 
-// The Fill With Color tool loads a library that needs a browser.
-jest.mock('q-floodfill', () => ({}));
-
 // Measured in Windows 95 Paint with the plus and the minus key of the numeric
 // keypad.
 describe('the size of a tool that the plus and the minus key change', () => {
