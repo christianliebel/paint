@@ -1,6 +1,6 @@
 import hotkeys from 'hotkeys-js';
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
-import { customElement, property, query } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
@@ -12,6 +12,7 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { PointerPosition } from '../models/pointer-position';
 import type { Tool, ToolColor } from '../models/tool';
+import type { ToolCursor } from '../models/tool-cursor';
 import type { TextArea } from './text-area';
 import { MIN_GRID_MAGNIFICATION } from '../data/magnifier-sizes';
 
@@ -36,6 +37,10 @@ export class Canvas extends LitElement {
   private lastPointerPosition?: PointerPosition;
   private toolSize = '';
   @query('paint-text-area') private readonly textArea?: TextArea;
+  /**
+   * The box that the tool shows under the pointer, if it shows one.
+   */
+  @state() private toolCursor?: ToolCursor;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -94,10 +99,23 @@ export class Canvas extends LitElement {
         pointer-events: none;
       }
 
+      div.tool-cursor {
+        grid-row: 2;
+        grid-column: 2;
+        place-self: start;
+        box-sizing: border-box;
+        border: 1px solid black;
+        pointer-events: none;
+      }
+
       @media print {
         :host,
         * {
           border: 0 !important;
+        }
+
+        div.tool-cursor {
+          display: none;
         }
 
         canvas.main {
@@ -134,6 +152,8 @@ export class Canvas extends LitElement {
     if (tool === this.tool) {
       return;
     }
+
+    this.toolCursor = undefined;
 
     // A tool that is still drawing, like the Polygon tool, finishes its work
     // when another tool is chosen.
@@ -182,6 +202,7 @@ export class Canvas extends LitElement {
             this.drawingContext.magnifierSize >= MIN_GRID_MAGNIFICATION
               ? html`<paint-grid style="${gridStyle}"></paint-grid>`
               : ''}
+            ${this.renderToolCursor()}
             <paint-text-area
               .drawingContext="${this.drawingContext}"
             ></paint-text-area>
@@ -195,10 +216,41 @@ export class Canvas extends LitElement {
     `;
   }
 
+  /**
+   * Draws the box that the tool shows under the pointer. Measured in Windows
+   * 95 Paint: its outline is one pixel of the screen wide, however much the
+   * picture is enlarged, and it lies above the grid.
+   */
+  private renderToolCursor(): TemplateResult {
+    if (!this.toolCursor) {
+      return html``;
+    }
+
+    const { x, y, size, color } = this.toolCursor;
+    const { magnifierSize } = this.drawingContext;
+    const screenSize = size * magnifierSize;
+    // A box of one or two pixels has no room for anything inside its outline.
+    const isSolid = screenSize <= 2;
+    const style = inlineStyle({
+      transform: `translate(${x * magnifierSize}px, ${y * magnifierSize}px)`,
+      width: `${screenSize}px`,
+      height: `${screenSize}px`,
+      'border-width': isSolid ? '0' : '1px',
+      'background-color': isSolid ? 'black' : color,
+    });
+    return html`<div class="tool-cursor" style="${style}"></div>`;
+  }
+
   firstUpdated(): void {
     if (!this.shadowRoot) {
       throw new Error('Shadow root not present.');
     }
+
+    this.addEventListener('tool-cursor', (event) => {
+      // An event without a box has null as its detail.
+      this.toolCursor =
+        (event as CustomEvent<ToolCursor | null>).detail ?? undefined;
+    });
 
     const canvas = this.shadowRoot.querySelector(
       'canvas.main',
@@ -400,6 +452,7 @@ export class Canvas extends LitElement {
       clearContext(previewContext);
       history?.revert();
       this.cancelled = true;
+      this.toolCursor = undefined;
       this.updateCursor();
     } else if (selection) {
       this.drawingContext.selection = null;
@@ -496,6 +549,7 @@ export class Canvas extends LitElement {
 
   onPointerLeave(): void {
     this.inCanvas = false;
+    this.toolCursor = undefined;
     this.dispatchEvent(
       new CustomEvent('coordinate', { bubbles: true, composed: true }),
     );

@@ -1,5 +1,4 @@
 import { getBrushStroke } from '../helpers/brush-stroke';
-import { clearContext } from '../helpers/clear-context';
 import type { Rgb } from '../helpers/color-to-rgb';
 import { colorToRgb } from '../helpers/color-to-rgb';
 import { fillBlocks } from '../helpers/fill-line';
@@ -7,6 +6,7 @@ import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { ToolColor } from '../models/tool';
+import type { ToolCursor } from '../models/tool-cursor';
 import { FreehandTool } from './freehand';
 
 /**
@@ -20,27 +20,32 @@ import { FreehandTool } from './freehand';
  * of 1 to 4, 6, 8, 10 and 13 pixels.
  */
 export class EraserTool extends FreehandTool {
+  /**
+   * Shows the square of the eraser under the pointer.
+   *
+   * Measured in Windows 95 Paint: the square has a black outline and shows
+   * the secondary color inside. The outline is one pixel of the screen wide,
+   * however much the picture is enlarged, so the canvas draws the square,
+   * not the tool. At normal size, the erasers of one and two pixels are too
+   * small to show anything inside.
+   */
   onPointerHover(
     x: number,
     y: number,
-    { canvas, previewContext, eraserSize, colors }: DrawingContext,
+    { canvas, element, eraserSize, colors }: DrawingContext,
   ): void {
-    // TODO: Eraser outline remains 1px when zoomed in, and above grid.
-    if (canvas && previewContext) {
-      clearContext(previewContext);
-
-      if (x > 0 && x < canvas.width && y > 0 && y < canvas.height) {
-        previewContext.fillStyle = 'black';
-        previewContext.fillRect(...this.getFillRectArgs(x, y, eraserSize));
-        // The smallest erasers are too small to show what is inside them.
-        if (eraserSize > 2) {
-          previewContext.fillStyle = colors.secondary;
-          previewContext.fillRect(
-            ...this.getFillRectArgs(x, y, eraserSize - 2),
-          );
-        }
-      }
+    if (!canvas) {
+      return;
     }
+
+    const isInPicture = x > 0 && x < canvas.width && y > 0 && y < canvas.height;
+    const [left, top, size] = this.getFillRectArgs(x, y, eraserSize);
+    const detail: ToolCursor | undefined = isInPicture
+      ? { x: left, y: top, size, color: colors.secondary }
+      : undefined;
+    element?.dispatchEvent(
+      new CustomEvent('tool-cursor', { detail, bubbles: true, composed: true }),
+    );
   }
 
   /**
