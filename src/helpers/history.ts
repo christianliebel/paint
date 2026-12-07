@@ -26,38 +26,28 @@ export class History {
   }
 
   /**
-   * Records the picture as a step that Undo can take back.
-   *
-   * A picture that has not changed since the last step is no step: Undo
-   * would do nothing then, and it would use up one of the few steps that are
-   * kept. That happens when a tool that does not draw is released, such as
-   * the Select tool, or when a text has been recorded before the click that
-   * ended it is released.
+   * Records the picture as a step that Undo can take back, whether or not
+   * the picture has changed: a tool or a command decides what a step is. In
+   * Windows 95 Paint, a curve that draws nothing is one.
    */
   commit(): void {
-    const { canvas, context } = this.drawingContext;
-    const width = canvas?.width ?? 0;
-    const height = canvas?.height ?? 0;
-    const imageData = context?.getImageData(0, 0, width, height);
-    const entry =
-      height && width && imageData ? { height, width, imageData } : undefined;
+    this.push(this.readEntry());
+    this.updateElement();
+  }
 
+  /**
+   * Records the picture as a step, unless it has not changed since the last
+   * step. That is for a release that may have left the picture as it was:
+   * of a tool that does not draw, such as the Select tool, or of the click
+   * that ended a text that has been recorded already. Undo would do nothing
+   * then, and it would use up one of the few steps that are kept.
+   */
+  commitIfChanged(): void {
+    const entry = this.readEntry();
     if (!entry || !this.isCurrentEntry(entry)) {
-      this.drawingContext.document.dirty = true;
-      this.stack.splice(this.stackPointer + 1);
-
-      if (this.stack.length === MAX_STACK_SIZE + 1) {
-        this.stack.shift();
-      }
-
-      if (entry) {
-        const newLength = this.stack.push(entry);
-        this.stackPointer = newLength - 1;
-      }
+      this.push(entry);
     }
-
-    // TODO: An external component should do this.
-    updateContext(this.drawingContext.element);
+    this.updateElement();
   }
 
   undo(): void {
@@ -85,6 +75,30 @@ export class History {
   revert(): void {
     if (this.stackPointer >= 0) {
       this.restoreEntry();
+    }
+  }
+
+  private readEntry(): CanvasHistoryEntry | undefined {
+    const { canvas, context } = this.drawingContext;
+    const width = canvas?.width ?? 0;
+    const height = canvas?.height ?? 0;
+    const imageData = context?.getImageData(0, 0, width, height);
+    return height && width && imageData
+      ? { height, width, imageData }
+      : undefined;
+  }
+
+  private push(entry?: CanvasHistoryEntry): void {
+    this.drawingContext.document.dirty = true;
+    this.stack.splice(this.stackPointer + 1);
+
+    if (this.stack.length === MAX_STACK_SIZE + 1) {
+      this.stack.shift();
+    }
+
+    if (entry) {
+      const newLength = this.stack.push(entry);
+      this.stackPointer = newLength - 1;
     }
   }
 
@@ -126,6 +140,10 @@ export class History {
       context.putImageData(imageData, 0, 0);
     }
 
+    this.updateElement();
+  }
+
+  private updateElement(): void {
     // TODO: An external component should do this.
     updateContext(this.drawingContext.element);
   }
