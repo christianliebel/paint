@@ -8,10 +8,11 @@ import type { ToolColor } from '../models/tool';
 import { PencilTool } from './pencil';
 
 // The second file holds strokes during which the plus or the minus key
-// changes the size.
+// changes the size, the third one strokes with the Shift key.
 const strokes = readStrokes(join(__dirname, '__fixtures__'), [
   'win95-pencil.txt',
   'win95-pencil-keys.txt',
+  'win95-pencil-shift.txt',
 ]);
 
 describe('PencilTool', () => {
@@ -33,6 +34,34 @@ describe('PencilTool', () => {
       );
     },
   );
+
+  // Measured in Windows 95 Paint: the plus key draws the last piece of the
+  // stroke again. A stroke that the Shift key will lock stays where it is.
+  test('does not lock a stroke to a direction before the pointer has moved', () => {
+    stage.drawingContext.shiftKey = true;
+
+    stage.press([10, 5]);
+    stage.moveTo([10, 5]);
+    stage.moveTo([10, 9]);
+
+    expect(stage.context.draw(9, 5, 3, 5)).toEqual([
+      '.#.',
+      '.#.',
+      '.#.',
+      '.#.',
+      '.#.',
+    ]);
+    expect(stage.context.pixels.size).toBe(5);
+  });
+
+  test('starts every stroke without a lock', () => {
+    stage.drawingContext.shiftKey = true;
+    stage.drag([10, 5], [16, 5]);
+
+    stage.drag([10, 10], [10, 14]);
+
+    expect(stage.context.draw(10, 10, 1, 5)).toEqual(['#', '#', '#', '#', '#']);
+  });
 
   test('leaves a pixel where it is pressed', () => {
     stage.press([10, 5]);
