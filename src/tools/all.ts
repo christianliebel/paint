@@ -156,3 +156,17 @@ export const tools: ToolDefinition[] = [
   ELLIPSE,
   ROUNDED_RECTANGLE,
 ];
+
+/**
+ * Returns whether Pick Color and the Magnifier go back to the given tool once
+ * they have been used.
+ *
+ * Measured in Windows 95 Paint: they go back to the tool that was chosen
+ * before them, but never to a selection tool, to the Text tool or to one of
+ * themselves. Such a tool is skipped, back to the tool before it.
+ */
+export function isEditingTool(tool: ToolDefinition): boolean {
+  return ![FREE_FORM_SELECT, SELECT, TEXT, PICK_COLOR, MAGNIFIER].includes(
+    tool,
+  );
+}
