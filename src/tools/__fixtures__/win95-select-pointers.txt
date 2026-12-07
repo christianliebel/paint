@@ -1,0 +1,16 @@
+# The shape of the pointer around the handles of a selected box in Windows 95 Paint.
+# Measured in a Windows 95 VM at normal size: a box of 30 by 30 pixels is selected, its first pixel
+# at (100, 60). The pointer rests on every pixel of a region, and its shape is read from the screen.
+# Format: <left>,<top> <rows>
+# <left>,<top> is the first pixel of the region. The rows follow from top to bottom, separated by
+# "/", with one symbol per pixel: "." is the cross of the Select tool, "m" the four-way arrow that
+# moves the box, "h" and "v" the double arrows from left to right and up and down, "d" the diagonal
+# double arrow from the upper left to the lower right and "u" the other diagonal one.
+93,53 ............/............/............/............/....mmmmmmmm/....mddmmmmm/....mddmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm
+109,53 ............./............./............./............./mmmmmmmmmmmmm/mmmmmvvvmmmmm/mmmmmvvvmmmmm/mmmmmmmmmmmmm/mmmmmmmmmmmmm/mmmmmmmmmmmmm/mmmmmmmmmmmmm/mmmmmmmmmmmmm
+93,69 ....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mhhmmmmm/....mhhmmmmm/....mhhmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm
+125,85 mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmddd..../mmmmmddd..../mmmmmddd..../............/............/............/............
+125,53 ............/............/............/............/mmmmmmmm..../mmmmmuuu..../mmmmmuuu..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm....
+125,69 mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmhhh..../mmmmmhhh..../mmmmmhhh..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm..../mmmmmmmm....
+93,85 ....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....mmmmmmmm/....muummmmm/....muummmmm/....muummmmm/............/............/............/............
+109,85 mmmmmmmmmmmmm/mmmmmmmmmmmmm/mmmmmmmmmmmmm/mmmmmmmmmmmmm/mmmmmmmmmmmmm/mmmmmvvvmmmmm/mmmmmvvvmmmmm/mmmmmvvvmmmmm/............./............./............./.............

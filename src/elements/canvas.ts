@@ -156,6 +156,26 @@ export class Canvas extends LitElement {
           white 0
         );
         background-size: 8px 8px;
+      }
+
+      /*
+       * The outline of a box that is being stretched inverts every second
+       * pixel of what lies under it: white takes a color away from white,
+       * and nothing is painted in between.
+       */
+      div.selection-frame div.outline {
+        background-image: conic-gradient(
+          white 25%,
+          transparent 0 50%,
+          white 0 75%,
+          transparent 0
+        );
+        background-size: 2px 2px;
+        mix-blend-mode: difference;
+      }
+
+      div.selection-frame div.line,
+      div.selection-frame div.outline {
         clip-path: polygon(
           evenodd,
           0 0,
@@ -387,9 +407,37 @@ export class Canvas extends LitElement {
                 })}"
               ></div>`,
           )}
+          ${this.renderSelectionOutline(margin)}
         </div>
       </div>
     `;
+  }
+
+  /**
+   * Draws the outline of the box as it will be while a handle of the frame
+   * is dragged. Measured in Windows 95 Paint: the outline lies on the
+   * outermost pixels of the screen of that box, however much the picture is
+   * enlarged, and inverts those whose column and row, counted from the
+   * corner of the picture, add up to an odd number.
+   */
+  private renderSelectionOutline(margin: number): TemplateResult {
+    const { magnifierSize, selection } = this.drawingContext;
+    if (!selection?.outline) {
+      return html``;
+    }
+
+    const { x, y, width, height } = selection.outline;
+    const left = x * magnifierSize;
+    const top = y * magnifierSize;
+    const style = inlineStyle({
+      left: `${left + margin}px`,
+      top: `${top + margin}px`,
+      width: `${width * magnifierSize}px`,
+      height: `${height * magnifierSize}px`,
+      // The pattern of two by two pixels begins at an even column and row.
+      'background-position': `${-(Math.abs(left) % 2)}px ${-(Math.abs(top) % 2)}px`,
+    });
+    return html`<div class="outline" style="${style}"></div>`;
   }
 
   /**
@@ -444,9 +492,11 @@ export class Canvas extends LitElement {
 
     // The selected box follows the pointer without the whole application
     // hearing of every move.
-    this.addEventListener('selection-move', () =>
-      showSelection(this.drawingContext),
-    );
+    this.addEventListener('selection-move', () => {
+      showSelection(this.drawingContext);
+      // The outline of a box that is being stretched is drawn anew.
+      this.requestUpdate();
+    });
 
     const canvas = this.shadowRoot.querySelector(
       'canvas.main',
@@ -557,10 +607,10 @@ export class Canvas extends LitElement {
 
     if (this.tool?.onPointerDown) {
       const { x, y } = this.getCoordinates(event);
-      this.tool.onPointerDown(...this.getToolEventArgs(x, y), {
-        x: event.clientX,
-        y: event.clientY,
-      });
+      this.tool.onPointerDown(
+        ...this.getToolEventArgs(x, y),
+        this.getScreenPosition(event),
+      );
     }
 
     event.preventDefault();
@@ -578,10 +628,10 @@ export class Canvas extends LitElement {
     }
 
     if (this.pointerDown && this.tool?.onPointerMove) {
-      this.tool.onPointerMove(...this.getToolEventArgs(x, y), {
-        x: position.clientX,
-        y: position.clientY,
-      });
+      this.tool.onPointerMove(
+        ...this.getToolEventArgs(x, y),
+        this.getScreenPosition(position),
+      );
     }
 
     this.updateCursor();
@@ -600,7 +650,7 @@ export class Canvas extends LitElement {
     const { x, y } = this.getCoordinates(event);
     const hasChanged = this.tool?.onPointerUp?.(
       ...this.getToolEventArgs(x, y),
-      { x: event.clientX, y: event.clientY },
+      this.getScreenPosition(event),
     );
 
     // During a drag, some tools show where it started. Afterwards, the status
@@ -652,13 +702,17 @@ export class Canvas extends LitElement {
     if (!wasPointerDown && selection) {
       // The box becomes part of the picture where it lies. That is a step.
       this.finishTool();
-    } else {
+    } else if (!wasPointerDown) {
       this.tool?.onCancel?.(this.drawingContext);
+    } else if (!this.tool?.onDragCancel?.(this.drawingContext)) {
+      // The tool has not taken the drag back itself: everything it has done
+      // since the last step goes.
+      this.tool?.onCancel?.(this.drawingContext);
+      clearContext(previewContext);
+      history?.revert();
     }
 
     if (wasPointerDown) {
-      clearContext(previewContext);
-      history?.revert();
       this.cancelled = true;
       this.toolCursor = undefined;
       this.updateCursor();
@@ -764,7 +818,10 @@ export class Canvas extends LitElement {
       cursor = 'default';
     } else if (this.lastPointerPosition && this.tool?.getCursor) {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
-      cursor = this.tool.getCursor(x, y, this.drawingContext) ?? cursor;
+      const screenPosition = this.getScreenPosition(this.lastPointerPosition);
+      cursor =
+        this.tool.getCursor(x, y, this.drawingContext, screenPosition) ??
+        cursor;
     }
     canvas.style.cursor = cursor;
   }
@@ -775,6 +832,19 @@ export class Canvas extends LitElement {
     this.dispatchEvent(
       new CustomEvent('coordinate', { bubbles: true, composed: true }),
     );
+  }
+
+  /**
+   * Returns where the pointer is on the screen, in pixels of the screen
+   * counted from the upper left corner of the picture.
+   */
+  private getScreenPosition({ clientX, clientY }: PointerPosition): Point {
+    if (!this.drawingContext.canvas) {
+      throw new Error('Canvas not initialized yet.');
+    }
+
+    const { left, top } = this.drawingContext.canvas.getBoundingClientRect();
+    return { x: clientX - left, y: clientY - top };
   }
 
   getCoordinates({ clientX, clientY }: PointerPosition): Point {

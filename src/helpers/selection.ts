@@ -1,6 +1,8 @@
 import type { DrawingContext } from '../models/drawing-context';
+import type { Box } from '../models/selection';
 import { clearContext } from './clear-context';
 import { colorToRgb } from './color-to-rgb';
+import { stretchPixels } from './stretch';
 
 /**
  * What can be done with the selected box of the drawing context.
@@ -37,6 +39,31 @@ export function liftSelection(
   if (!keepsPixels) {
     context.fillStyle = colors.secondary;
     context.fillRect(x, y, width, height);
+  }
+}
+
+/**
+ * Stretches the selected box so that it becomes the given box, see
+ * getStretchSources(). The box is lifted off the picture for that, unless
+ * it floats already.
+ *
+ * Measured in Windows 95 Paint: the picture shows the secondary color where
+ * the box was, as if it had been moved. A box that is stretched again is
+ * stretched as it is then, not from the pixels that were selected.
+ */
+export function stretchSelection(
+  drawingContext: DrawingContext,
+  { x, y, width, height }: Box,
+): void {
+  const { context, selection } = drawingContext;
+  if (!context || !selection) {
+    return;
+  }
+
+  liftSelection(drawingContext, false);
+  if (selection.pixels) {
+    selection.pixels = stretchPixels(context, selection.pixels, width, height);
+    Object.assign(selection, { x, y, width, height });
   }
 }
 
