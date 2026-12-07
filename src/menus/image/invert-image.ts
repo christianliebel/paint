@@ -1,4 +1,5 @@
 import { finishDrawing } from '../../helpers/finish-drawing';
+import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -9,6 +10,20 @@ export class InvertColorsAction implements MenuAction {
     // stays selected. Otherwise the tool first finishes what it is drawing.
     if (!selection) {
       finishDrawing(drawingContext);
+    }
+
+    if (selection?.pixels) {
+      // A box that has been moved carries its pixels along. They are not
+      // part of the picture, so there is no step to record yet.
+      const { data } = selection.pixels;
+      for (let index = 0; index < data.length; index++) {
+        // Every fourth value is how opaque the pixel is.
+        if (index % 4 !== 3) {
+          data[index] = 255 - data[index];
+        }
+      }
+      updateContext(drawingContext.element);
+      return;
     }
 
     const { canvas, context, history } = drawingContext;
