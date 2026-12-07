@@ -26,6 +26,11 @@ export class Canvas extends LitElement {
   @property({ attribute: false }) canvasHeight = screen.height;
 
   private pointerDown = false;
+  /**
+   * Whether what the tool was doing has been cancelled and a button is still
+   * held since then.
+   */
+  private cancelled = false;
   private previewColor: 'primary' | 'secondary' = 'primary';
   private lastPointerEventTime = 0;
   private lastPointerPosition?: PointerPosition;
@@ -113,7 +118,7 @@ export class Canvas extends LitElement {
     const toolSize = getToolSize(this.drawingContext);
     const hasNewSize = tool === this.tool && toolSize !== this.toolSize;
     this.toolSize = toolSize;
-    if (hasNewSize && this.lastPointerPosition) {
+    if (hasNewSize && this.lastPointerPosition && !this.cancelled) {
       // Measured in Windows 95 Paint: a size that is changed with the plus
       // or the minus key shows at once, where the pointer rests and in a
       // shape that is being dragged, not only when the pointer moves again.
@@ -250,6 +255,16 @@ export class Canvas extends LitElement {
       return;
     }
 
+    if (this.cancelled) {
+      if (event.buttons !== 0) {
+        // Nothing follows the pointer until every button is released.
+        this.setLastPointerPosition(event);
+        return;
+      }
+      // The release itself has not arrived, as it happened somewhere else.
+      this.endCancel();
+    }
+
     const currentTime = Date.now();
     if (currentTime - this.lastPointerEventTime < 8) {
       // Throttle mouse polling rate to ~125hz 1000/125 = 8
@@ -280,6 +295,7 @@ export class Canvas extends LitElement {
 
   onPointerDown(event: PointerEvent): void {
     this.pointerDown = true;
+    this.endCancel();
     this.setLastPointerPosition(event);
     this.previewColor = event.button !== 2 ? 'primary' : 'secondary';
 
@@ -320,6 +336,10 @@ export class Canvas extends LitElement {
 
   onPointerUp(event: PointerEvent): void {
     if (!this.pointerDown) {
+      if (this.cancelled) {
+        this.setLastPointerPosition(event);
+        this.endCancel();
+      }
       return;
     }
 
@@ -358,7 +378,10 @@ export class Canvas extends LitElement {
    * button went down: a stroke, a filling, a shape that is being dragged, and
    * with it a polygon or a curve that was begun before. The picture is as it
    * was, no step is recorded for Undo, and whatever the pointer does until
-   * the button is released is ignored.
+   * every button is released is ignored: the pointer is an arrow, the tool
+   * shows nothing under it, and the status bar keeps the position at which
+   * the tool was cancelled. With the release, the pointer is the tool's
+   * again; the rest follows as soon as the pointer moves.
    *
    * Without a button held, Esc discards an open polygon or an unfinished
    * curve and removes the selection.
@@ -372,6 +395,8 @@ export class Canvas extends LitElement {
     if (wasPointerDown) {
       clearContext(previewContext);
       history?.revert();
+      this.cancelled = true;
+      this.updateCursor();
     } else if (selection) {
       this.drawingContext.selection = null;
       updateContext(this);
@@ -384,6 +409,13 @@ export class Canvas extends LitElement {
     if (this.lastPointerPosition) {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
       this.dispatchCoordinates(x, y);
+    }
+  }
+
+  private endCancel(): void {
+    if (this.cancelled) {
+      this.cancelled = false;
+      this.updateCursor();
     }
   }
 
@@ -446,9 +478,15 @@ export class Canvas extends LitElement {
 
   onPointerEnter(): void {
     this.inCanvas = true;
+    this.updateCursor();
+  }
+
+  private updateCursor(): void {
     const { canvas, tool } = this.drawingContext;
     if (canvas) {
-      canvas.style.cursor = tool.cursor ?? 'default';
+      canvas.style.cursor = this.cancelled
+        ? 'default'
+        : (tool.cursor ?? 'default');
     }
   }
 
