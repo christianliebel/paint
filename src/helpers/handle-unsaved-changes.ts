@@ -11,10 +11,13 @@ import { showMessageBox } from './message-box';
  * with a saved picture and an open polygon or an unfinished curve, Paint exits
  * without a question, and File > Open only asks because it closes the polygon
  * first.
+ *
+ * A selected box that has been moved does count, although it is not part of
+ * the picture yet: with a saved picture and such a box, Paint asks.
  */
 export function hasUnsavedChanges(drawingContext: DrawingContext): boolean {
-  const { document } = drawingContext;
-  return !document.closing && document.dirty;
+  const { document, selection } = drawingContext;
+  return !document.closing && (document.dirty || !!selection?.pixels);
 }
 
 export async function handleUnsavedChanges(

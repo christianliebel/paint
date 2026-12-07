@@ -1,3 +1,4 @@
+import { finishDrawing } from '../../helpers/finish-drawing';
 import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
@@ -5,6 +6,14 @@ import type { MenuAction } from '../../models/menu-action';
 export class ExitAction implements MenuAction {
   async execute(drawingContext: DrawingContext): Promise<void> {
     try {
+      // Measured in Windows 95 Paint: a selected box that has been moved is
+      // let go before the question is asked, and it stays part of the
+      // picture if the answer is Cancel. A shape that is still being drawn,
+      // like an open polygon, is left as it is.
+      if (drawingContext.selection?.pixels) {
+        finishDrawing(drawingContext);
+      }
+
       await handleUnsavedChanges(drawingContext);
 
       // The user has answered the question about unsaved changes, so the
