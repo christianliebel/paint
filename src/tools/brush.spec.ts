@@ -106,6 +106,22 @@ describe('BrushTool', () => {
     expect(stage.context.pixels.size).toBe(0);
   });
 
+  // Measured in Windows 95 Paint: the Brush draws the same strokes with and
+  // without the Shift key.
+  test('ignores the Shift key', () => {
+    const held = new ToolStage(new BrushTool());
+    const plain = new ToolStage(new BrushTool());
+    held.drawingContext.shiftKey = true;
+
+    for (const stage of [held, plain]) {
+      stage.press([10, 5]);
+      stage.moveTo([18, 6]);
+      stage.moveTo([18, 14]);
+    }
+
+    expect(held.context.pixels).toEqual(plain.context.pixels);
+  });
+
   test('draws nothing without a canvas', () => {
     const { tool, drawingContext } = stage;
     drawingContext.canvas = null;

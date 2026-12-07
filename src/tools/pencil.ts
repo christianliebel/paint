@@ -14,6 +14,8 @@ import { FreehandTool } from './freehand';
  * plus and the minus key change it, see changeToolSize().
  */
 export class PencilTool extends FreehandTool {
+  protected readonly isLockedByShift = true;
+
   protected getStroke(
     from: Point,
     to: Point,

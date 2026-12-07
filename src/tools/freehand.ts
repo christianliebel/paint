@@ -1,4 +1,6 @@
 import { fillBlocks } from '../helpers/fill-line';
+import type { StrokeLock } from '../helpers/stroke-lock';
+import { followStrokeLock, getStrokeLock } from '../helpers/stroke-lock';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -14,11 +16,24 @@ import type { Tool, ToolColor } from '../models/tool';
  */
 export abstract class FreehandTool implements Tool {
   /**
-   * The last two positions of the pointer: the ends of the piece of the
-   * stroke that was drawn last.
+   * Whether the Shift key locks the strokes of this tool to a direction.
+   * Measured in Windows 95 Paint: it does so for the Pencil, but not for the
+   * Brush and the Eraser.
+   */
+  protected readonly isLockedByShift: boolean = false;
+
+  /**
+   * The last two points that the stroke has reached: the ends of the piece
+   * that was drawn last. They are positions of the pointer, unless the stroke
+   * is locked to a direction.
    */
   private from: Point = { x: 0, y: 0 };
   private to: Point = { x: 0, y: 0 };
+
+  /**
+   * The direction that the stroke is locked to, if it is.
+   */
+  private lock?: StrokeLock;
 
   /**
    * The colors of the button that the stroke was started with.
@@ -33,6 +48,7 @@ export abstract class FreehandTool implements Tool {
   ): void {
     this.color = color;
     this.from = this.to = { x, y };
+    this.lock = undefined;
     this.draw(drawingContext);
   }
 
@@ -44,9 +60,10 @@ export abstract class FreehandTool implements Tool {
    * piece again.
    */
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
-    if (x !== this.to.x || y !== this.to.y) {
+    const target = this.getTarget({ x, y }, drawingContext);
+    if (target.x !== this.to.x || target.y !== this.to.y) {
       this.from = this.to;
-      this.to = { x, y };
+      this.to = target;
     }
     this.draw(drawingContext);
   }
@@ -73,6 +90,33 @@ export abstract class FreehandTool implements Tool {
   ): void {
     context.fillStyle = color.stroke.value;
     fillBlocks(blocks, context);
+  }
+
+  /**
+   * Returns the point that the stroke goes to when the pointer is at the
+   * given position.
+   *
+   * Measured in Windows 95 Paint with the Pencil: the first move of the
+   * pointer with the Shift key held locks the stroke to a direction, see
+   * getStrokeLock(), and the stroke keeps that direction, see
+   * followStrokeLock(), until the pointer moves without the key. The key by
+   * itself changes nothing: a lock survives a release of the key that is
+   * followed by a press before the pointer moves again.
+   */
+  private getTarget(pointer: Point, { shiftKey }: DrawingContext): Point {
+    if (!this.isLockedByShift || !shiftKey) {
+      this.lock = undefined;
+      return pointer;
+    }
+
+    const hasMoved = pointer.x !== this.to.x || pointer.y !== this.to.y;
+    if (!this.lock && !hasMoved) {
+      // The canvas reports the position again when the size of the tool
+      // changes. That is not a move to lock the stroke with.
+      return pointer;
+    }
+    this.lock ??= getStrokeLock(this.to, pointer);
+    return followStrokeLock(this.lock, this.to, pointer);
   }
 
   private draw(drawingContext: DrawingContext): void {

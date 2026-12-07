@@ -474,7 +474,8 @@ export function readFills(
  * and the painted pixels as "<x>,<y>", relative to the start of the drag. A
  * drag that leads to several positions, one after the other, joins them with
  * ">", each relative to the start. Between them, "+" and "-" stand for a
- * press of the key that makes the tool one pixel larger or smaller.
+ * press of the key that makes the tool one pixel larger or smaller, "S" for
+ * the Shift key going down and "s" for the key going up.
  */
 export type Win95Stroke = [lineWidth: number, drag: string, pixels: string[]];
 
@@ -540,6 +541,12 @@ export function expectToStrokeLikeWindows95(
 
   stage.press(position);
   for (const step of drag.split('>')) {
+    if (step === 'S' || step === 's') {
+      // The tools hear of the Shift key when the pointer moves the next time.
+      stage.drawingContext.shiftKey = step === 'S';
+      continue;
+    }
+
     if (step === '+' || step === '-') {
       size += step === '+' ? 1 : -1;
       setSize(stage.drawingContext, size);
