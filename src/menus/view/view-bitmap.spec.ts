@@ -125,6 +125,32 @@ describe('ViewBitmapAction', () => {
       },
     );
 
+    // The browser takes a while to open the view. What the key does may
+    // have changed the picture by then.
+    test('closes the view once it is open if a key was pressed before', async () => {
+      const { calls, listeners, page, view, drawingContext } =
+        createFloatingStage();
+      await sut.execute(drawingContext);
+      listeners.keydown({});
+      calls.length = 0;
+
+      page.fullscreenElement = view;
+      listeners.fullscreenchange();
+
+      expect(calls).toEqual(['exit']);
+    });
+
+    test('leaves the view open if no key was pressed', async () => {
+      const { calls, listeners, page, view, drawingContext } =
+        createFloatingStage();
+      await sut.execute(drawingContext);
+
+      page.fullscreenElement = view;
+      listeners.fullscreenchange();
+
+      expect(calls).toEqual(['append', 'fullscreen']);
+    });
+
     test('does not close the view for a key that is held down', async () => {
       const { calls, listeners, drawingContext } = createFloatingStage();
       await sut.execute(drawingContext);
