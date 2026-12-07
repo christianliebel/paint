@@ -54,13 +54,18 @@ export class ViewBitmapAction implements MenuAction {
     context?.drawImage(canvas, 0, 0);
     stampSelection({ ...drawingContext, context });
 
+    let isCloseRequested = false;
+    const exit = (): void => {
+      ownerDocument.exitFullscreen().catch(() => {
+        // The view is not open yet, or it is closed already.
+      });
+    };
     const close = (event: Event): void => {
       // A key that is held down reports itself again and again, also the
       // one that has opened the view.
       if (!(event as KeyboardEvent).repeat) {
-        ownerDocument.exitFullscreen().catch(() => {
-          // The view was not open yet, or it is closed already.
-        });
+        isCloseRequested = true;
+        exit();
       }
     };
     const discard = (): void => {
@@ -74,6 +79,10 @@ export class ViewBitmapAction implements MenuAction {
     view.addEventListener('fullscreenchange', () => {
       if (ownerDocument.fullscreenElement !== view) {
         discard();
+      } else if (isCloseRequested) {
+        // A key was pressed while the browser was still opening the view.
+        // It could not be closed then, and the copy may be out of date.
+        exit();
       }
     });
     ownerDocument.body.append(view);
