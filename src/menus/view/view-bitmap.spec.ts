@@ -1,6 +1,59 @@
-import { instance, mock, verify } from 'ts-mockito';
 import type { DrawingContext } from '../../models/drawing-context';
+import { palette, Picture } from '../../testing/picture';
 import { ViewBitmapAction } from './view-bitmap';
+
+/**
+ * A picture of four by two pixels and a red box of two by one pixels that
+ * has been moved to the end of its first row. The copy of the picture that
+ * the view shows is empty at first; "drawImage" fills it with the picture.
+ */
+function createFloatingStage(): {
+  calls: string[];
+  copy: Picture;
+  listeners: Record<string, () => void>;
+  page: { fullscreenElement: unknown };
+  view: { requestFullscreen: jest.Mock };
+  drawingContext: DrawingContext;
+} {
+  const calls: string[] = [];
+  const listeners: Record<string, () => void> = {};
+  const copy = new Picture(['    ', '    ']);
+  Object.assign(copy, {
+    drawImage: () => {
+      copy.fillStyle = palette['.'];
+      copy.fillRect(0, 0, 4, 2);
+    },
+  });
+  const view = {
+    style: {},
+    getContext: () => copy,
+    addEventListener: (type: string, listener: () => void) => {
+      listeners[type] = listener;
+    },
+    requestFullscreen: jest.fn(async () => {
+      calls.push('fullscreen');
+    }),
+    remove: () => calls.push('remove'),
+  };
+  const page = {
+    createElement: () => view,
+    body: { append: () => calls.push('append') },
+    fullscreenElement: null as unknown,
+  };
+  const drawingContext = {
+    canvas: { width: 4, height: 2, ownerDocument: page },
+    colors: { primary: palette['#'], secondary: palette['.'] },
+    drawOpaque: true,
+    selection: {
+      x: 2,
+      y: 0,
+      width: 2,
+      height: 1,
+      pixels: new Picture(['rr']).getImageData(0, 0, 2, 1),
+    },
+  } as unknown as DrawingContext;
+  return { calls, copy, listeners, page, view, drawingContext };
+}
 
 describe('ViewBitmapAction', () => {
   let sut: ViewBitmapAction;
@@ -10,12 +63,51 @@ describe('ViewBitmapAction', () => {
   });
 
   describe('execute', () => {
-    test('should show canvas element in fullscreen', () => {
-      const canvasMock = mock<HTMLCanvasElement>();
+    test('should show canvas element in fullscreen', async () => {
+      const requestFullscreen = jest.fn();
 
-      sut.execute({ canvas: instance(canvasMock) } as DrawingContext);
+      await sut.execute({
+        canvas: { requestFullscreen },
+      } as unknown as DrawingContext);
 
-      verify(canvasMock.requestFullscreen()).once();
+      expect(requestFullscreen).toHaveBeenCalledTimes(1);
+    });
+
+    // Measured in Windows 95: the view shows the box where it lies.
+    test('shows a copy of the picture that holds a moved box', async () => {
+      const { calls, copy, drawingContext } = createFloatingStage();
+
+      await sut.execute(drawingContext);
+
+      expect(copy.rows).toEqual(['..rr', '....']);
+      expect(calls).toEqual(['append', 'fullscreen']);
+      // The box goes on floating.
+      expect(drawingContext.selection?.pixels).toBeTruthy();
+    });
+
+    test('removes the copy when the view is closed', async () => {
+      const { calls, listeners, page, view, drawingContext } =
+        createFloatingStage();
+      await sut.execute(drawingContext);
+
+      // The view opens.
+      page.fullscreenElement = view;
+      listeners.fullscreenchange();
+      expect(calls).not.toContain('remove');
+
+      // The view closes.
+      page.fullscreenElement = null;
+      listeners.fullscreenchange();
+      expect(calls).toContain('remove');
+    });
+
+    test('removes the copy if the browser does not open the view', async () => {
+      const { calls, view, drawingContext } = createFloatingStage();
+      view.requestFullscreen.mockRejectedValue(new Error('not allowed'));
+
+      await expect(sut.execute(drawingContext)).rejects.toThrow('not allowed');
+
+      expect(calls).toEqual(['append', 'remove']);
     });
   });
 });
