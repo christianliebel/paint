@@ -174,9 +174,15 @@ export interface DrawingContext {
   /**
    * Contains an element used for dispatching updates when the drawing context
    * changes and there's no direct reference to another element
-   * {@see updateContext}.
+   * {@see updateContext}. It is the canvas, which also tells whether a mouse
+   * button is held in the picture {@see isPointerHeld}.
    */
-  element: (HTMLElement & { drawingContext: DrawingContext }) | null;
+  element:
+    | (HTMLElement & {
+        drawingContext: DrawingContext;
+        isPointerHeld?: boolean;
+      })
+    | null;
 
   /**
    * Contains a reference to the preview canvas.

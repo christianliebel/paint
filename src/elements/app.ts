@@ -10,6 +10,7 @@ import { deselectTextToolWhenZoomedIn } from '../helpers/deselect-text-tool-when
 import { getLaunchImage } from '../helpers/file-handling-api';
 import { hasUnsavedChanges } from '../helpers/handle-unsaved-changes';
 import { History } from '../helpers/history';
+import { isPointerHeld } from '../helpers/is-pointer-held';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
 import { registerDragDrop } from '../helpers/register-drag-drop';
 import { updateContext } from '../helpers/update-context';
@@ -197,7 +198,12 @@ export class App extends LitElement {
 
         if ('shortcut' in entry && typeof entry.shortcut === 'string') {
           hotkeys(normalizeHotkey(entry.shortcut), () => {
-            if (this.canActionExecute(entry, this.drawingContext)) {
+            // Measured in Windows 95 Paint: the shortcuts of the menus do
+            // nothing while a mouse button is held in the picture.
+            if (
+              !isPointerHeld(this.drawingContext) &&
+              this.canActionExecute(entry, this.drawingContext)
+            ) {
               this.dispatchEvent(
                 new CustomEvent('invoke-action', {
                   detail: entry.instance?.execute.bind(entry.instance),

@@ -27,6 +27,14 @@ export class Canvas extends LitElement {
   @property({ attribute: false }) canvasWidth = screen.width;
   @property({ attribute: false }) canvasHeight = screen.height;
 
+  /**
+   * Whether a mouse button is held in the picture: a tool is being dragged,
+   * or a drag was cancelled and the button has not been released yet.
+   */
+  get isPointerHeld(): boolean {
+    return this.pointerDown || this.cancelled;
+  }
+
   private pointerDown = false;
   /**
    * Whether what the tool was doing has been cancelled and a button is still
@@ -227,6 +235,14 @@ export class Canvas extends LitElement {
 
     if (tool === this.tool) {
       return;
+    }
+
+    if (this.pointerDown && this.lastPointerPosition) {
+      // Another tool was chosen while a button is held, with a second finger
+      // for example. The tool gets its release where the pointer is, so that
+      // it stops: the Airbrush would go on spraying, and the next tool would
+      // get the release of a drag it has never seen begin.
+      this.onPointerUp(this.lastPointerPosition);
     }
 
     this.toolCursor = undefined;
@@ -526,17 +542,17 @@ export class Canvas extends LitElement {
     }
   }
 
-  onPointerUp(event: PointerEvent): void {
+  onPointerUp(position: PointerPosition): void {
     if (!this.pointerDown) {
       if (this.cancelled) {
-        this.setLastPointerPosition(event);
+        this.setLastPointerPosition(position);
         this.endCancel();
       }
       return;
     }
 
-    this.setLastPointerPosition(event);
-    const { x, y } = this.getCoordinates(event);
+    this.setLastPointerPosition(position);
+    const { x, y } = this.getCoordinates(position);
     const hasChanged = this.tool?.onPointerUp?.(
       ...this.getToolEventArgs(x, y),
     );
