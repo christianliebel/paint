@@ -7,6 +7,7 @@ import { clearCanvas } from '../helpers/clear-canvas';
 import { clearContext } from '../helpers/clear-context';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
+import { getSelectionFrame } from '../helpers/selection-frame';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -105,8 +106,11 @@ export class Canvas extends LitElement {
        * grid larger. So an element without a size marks the upper left corner
        * of the picture, and the box lies in an area of the picture's size
        * that is positioned from there and cuts off what is outside of it.
+       * The frame of a selected box is positioned the same way. It reaches
+       * beyond the picture if the box lies at its edge.
        */
-      div.tool-cursor-anchor {
+      div.tool-cursor-anchor,
+      div.selection-frame {
         grid-row: 2;
         grid-column: 2;
         place-self: start;
@@ -114,6 +118,43 @@ export class Canvas extends LitElement {
         width: 0;
         height: 0;
         pointer-events: none;
+      }
+
+      div.selection-frame div {
+        position: absolute;
+      }
+
+      /*
+       * The line of the frame: of a box filled with squares of four by four
+       * pixels, dark and light in turns, only the outermost pixels show.
+       */
+      div.selection-frame div.line {
+        background-image: conic-gradient(
+          rgb(0 0 128) 25%,
+          white 0 50%,
+          rgb(0 0 128) 0 75%,
+          white 0
+        );
+        background-size: 8px 8px;
+        clip-path: polygon(
+          evenodd,
+          0 0,
+          100% 0,
+          100% 100%,
+          0 100%,
+          0 0,
+          1px 1px,
+          1px calc(100% - 1px),
+          calc(100% - 1px) calc(100% - 1px),
+          calc(100% - 1px) 1px,
+          1px 1px
+        );
+      }
+
+      div.selection-frame div.handle {
+        width: 3px;
+        height: 3px;
+        background-color: rgb(0 0 128);
       }
 
       div.tool-cursor-area {
@@ -137,7 +178,8 @@ export class Canvas extends LitElement {
           border: 0 !important;
         }
 
-        div.tool-cursor-anchor {
+        div.tool-cursor-anchor,
+        div.selection-frame {
           display: none;
         }
 
@@ -228,7 +270,7 @@ export class Canvas extends LitElement {
             this.drawingContext.magnifierSize >= MIN_GRID_MAGNIFICATION
               ? html`<paint-grid style="${gridStyle}"></paint-grid>`
               : ''}
-            ${this.renderToolCursor()}
+            ${this.renderSelectionFrame()} ${this.renderToolCursor()}
             <paint-text-area
               .drawingContext="${this.drawingContext}"
             ></paint-text-area>
@@ -238,6 +280,40 @@ export class Canvas extends LitElement {
             <paint-handle></paint-handle>
           </div>
         </div>
+      </div>
+    `;
+  }
+
+  /**
+   * Draws the frame around the selected box: a line and eight handles, see
+   * getSelectionFrame().
+   */
+  private renderSelectionFrame(): TemplateResult {
+    const { selection, magnifierSize } = this.drawingContext;
+    if (!selection) {
+      return html``;
+    }
+
+    const { left, top, right, bottom, patternOffset, handles } =
+      getSelectionFrame(selection, magnifierSize);
+    const lineStyle = inlineStyle({
+      left: `${left}px`,
+      top: `${top}px`,
+      width: `${right - left + 1}px`,
+      height: `${bottom - top + 1}px`,
+      // The squares lie still, wherever the frame is.
+      'background-position': `${-patternOffset.x}px ${-patternOffset.y}px`,
+    });
+    return html`
+      <div class="selection-frame">
+        <div class="line" style="${lineStyle}"></div>
+        ${handles.map(
+          ({ x, y }) =>
+            html`<div
+              class="handle"
+              style="${inlineStyle({ left: `${x - 1}px`, top: `${y - 1}px` })}"
+            ></div>`,
+        )}
       </div>
     `;
   }

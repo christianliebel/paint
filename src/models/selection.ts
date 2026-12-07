@@ -1,7 +1,9 @@
 import type { Point } from './point';
 
 /**
- * Defines a selection on the canvas, created by the Select or Text tools.
+ * Defines the box that is selected in the picture: its first pixel and its
+ * size in pixels of the picture. The Select tool and the Select All command
+ * create it, and the canvas shows a frame around it.
  */
 export interface Selection extends Point {
   /**
