@@ -37,6 +37,7 @@ export class Canvas extends LitElement {
   private lastPointerEventTime = 0;
   private lastPointerPosition?: PointerPosition;
   private toolSize = '';
+  private magnifierSize?: number;
   @query('paint-text-area') private readonly textArea?: TextArea;
   /**
    * The box that the tool shows under the pointer, if it shows one.
@@ -214,6 +215,16 @@ export class Canvas extends LitElement {
       });
     }
 
+    const { magnifierSize, selection } = this.drawingContext;
+    const hasNewMagnifierSize =
+      this.magnifierSize !== undefined && magnifierSize !== this.magnifierSize;
+    this.magnifierSize = magnifierSize;
+    if (hasNewMagnifierSize && selection) {
+      // Measured in Windows 95 Paint: a selected box is let go when the
+      // picture is shown in another size.
+      this.finishTool();
+    }
+
     if (tool === this.tool) {
       return;
     }
@@ -222,12 +233,19 @@ export class Canvas extends LitElement {
 
     // A tool that is still drawing, like the Polygon tool, finishes its work
     // when another tool is chosen.
-    const hasDrawn = this.tool?.onFinish?.(this.drawingContext);
+    this.finishTool();
     // What the tool showed under the pointer, like the Brush, goes with it:
     // the next tool may never draw a preview that would replace it.
     clearContext(this.drawingContext.previewContext);
     this.tool = tool;
-    if (hasDrawn) {
+  }
+
+  /**
+   * Lets the tool finish what it is drawing or has selected, and records a
+   * step if that has changed the picture.
+   */
+  private finishTool(): void {
+    if (this.tool?.onFinish?.(this.drawingContext)) {
       this.drawingContext.history?.commit();
     }
   }

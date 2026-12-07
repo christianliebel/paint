@@ -1,3 +1,4 @@
+import type { DrawingContext } from '../models/drawing-context';
 import type { Selection } from '../models/selection';
 import { ToolStage } from '../testing/win95-shapes';
 import { SelectTool } from './select';
@@ -113,5 +114,31 @@ describe('SelectTool', () => {
     stage.press([20, 20]);
 
     expect(stage.drawingContext.selection).toBeNull();
+  });
+
+  describe.each<[string, (context: DrawingContext) => boolean]>([
+    ['finishes', (context) => new SelectTool().onFinish(context)],
+    ['is cancelled', (context) => new SelectTool().onCancel(context)],
+  ])('when it %s', (_event, act) => {
+    // Undo goes on with the last step, and nothing is recorded as a step.
+    test('lets go of the box and leaves the picture as it is', () => {
+      const { stage } = createStage();
+      stage.drag([10, 5], [16, 9]);
+      delete stage.statusBar['drawing-context-changed'];
+
+      expect(act(stage.drawingContext)).toBe(false);
+
+      expect(stage.drawingContext.selection).toBeNull();
+      // The canvas hears of it, so that the frame goes.
+      expect(stage.statusBar['drawing-context-changed']).toBeTruthy();
+    });
+
+    test('does not report a change if nothing is selected', () => {
+      const { stage } = createStage();
+
+      expect(act(stage.drawingContext)).toBe(false);
+
+      expect(stage.statusBar['drawing-context-changed']).toBeUndefined();
+    });
   });
 });
