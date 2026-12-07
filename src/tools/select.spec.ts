@@ -398,6 +398,39 @@ describe('SelectTool with a selected box', () => {
     expect(drawingContext.selection?.moving).toBe(false);
   });
 
+  // Measured in Windows 95 at 400 %: one pixel of the screen is enough, even
+  // if the pointer is still over the same pixel of the picture.
+  test.each<[string, number, boolean]>([
+    [
+      'trembles inside of the pixel of the screen it was pressed in',
+      100.9,
+      false,
+    ],
+    ['moves to the next pixel of the screen', 101, true],
+  ])('lifts the box only if the pointer %s', (_move, screenX, isLifted) => {
+    const { tool, drawingContext } = createSelectedStage();
+
+    tool.onPointerDown(2, 1, drawingContext, undefined, { x: 100.2, y: 50.5 });
+    tool.onPointerMove(2, 1, drawingContext, undefined, {
+      x: screenX,
+      y: 50.1,
+    });
+
+    expect(!!drawingContext.selection?.pixels).toBe(isLifted);
+    expect(!!drawingContext.selection?.moving).toBe(isLifted);
+  });
+
+  test('follows the pointer back into the pixel it was pressed in', () => {
+    const { tool, drawingContext } = createSelectedStage();
+    tool.onPointerDown(2, 1, drawingContext, undefined, { x: 100, y: 50 });
+    tool.onPointerMove(4, 1, drawingContext, undefined, { x: 102, y: 50 });
+
+    tool.onPointerMove(2, 1, drawingContext, undefined, { x: 100, y: 50 });
+
+    expect(drawingContext.selection).toMatchObject({ x: 1, y: 1 });
+    expect(drawingContext.selection?.pixels).toBeTruthy();
+  });
+
   // The pointer may be released before a move of it has arrived.
   test('moves the box to where the button is released', () => {
     const { tool, drawingContext } = createSelectedStage();
