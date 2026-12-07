@@ -319,14 +319,27 @@ export class Canvas extends LitElement {
   render(): TemplateResult {
     const { magnifierSize } = this.drawingContext;
     const canvasStyle = inlineStyle({ transform: `scale(${magnifierSize})` });
+    const { width, height } = this.getScreenSize();
     const gridStyle = inlineStyle({
-      ...this.getScreenSize(),
+      width,
+      height,
       '--grid-size': `${magnifierSize}px`,
+    });
+    // The picture is enlarged by a transformation, which takes no room. Its
+    // cell is given the size the picture shows in, so that the handles
+    // around it lie where the picture ends.
+    const documentStyle = inlineStyle({
+      'grid-template-columns': `3px ${width} 3px`,
+      'grid-template-rows': `3px ${height} 3px`,
     });
     return html`
       <div class="frame">
         <div class="scroll-container">
-          <div class="document" @pointerdown="${this.onMarginPointerDown}">
+          <div
+            class="document"
+            style="${documentStyle}"
+            @pointerdown="${this.onMarginPointerDown}"
+          >
             <paint-handle disabled></paint-handle>
             <paint-handle disabled></paint-handle>
             <paint-handle disabled></paint-handle>
