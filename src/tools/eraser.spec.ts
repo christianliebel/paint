@@ -154,7 +154,10 @@ describe('EraserTool', () => {
     expect(stage.context.pixels.size).toBe(0);
   });
 
-  test('shows its square under the pointer, filled with the secondary color', () => {
+  // Measured in Windows 95 Paint: the square begins half the eraser's size to
+  // the upper left of the pointer. The canvas draws it, with an outline that
+  // is one pixel of the screen wide however much the picture is enlarged.
+  test('shows its square under the pointer, with the secondary color inside', () => {
     const stage = new ToolStage(new EraserTool());
     const { tool, drawingContext, previewContext } = stage;
     drawingContext.eraserSize = 4;
@@ -162,30 +165,25 @@ describe('EraserTool', () => {
     tool.onPointerHover?.(20, 9, drawingContext, color);
     tool.onPointerHover?.(10, 5, drawingContext, color);
 
-    expect(previewContext.pixels.size).toBe(16);
-    expect(
-      [3, 4, 5, 6].map((row) =>
-        [8, 9, 10, 11]
-          .map((column) => previewContext.pixels.get(`${column},${row}`))
-          .join(' '),
-      ),
-    ).toEqual([
-      'black black black black',
-      'black fill fill black',
-      'black fill fill black',
-      'black black black black',
-    ]);
+    expect(stage.statusBar['tool-cursor']).toEqual({
+      x: 8,
+      y: 3,
+      size: 4,
+      color: 'fill',
+    });
+    expect(previewContext.pixels.size).toBe(0);
   });
 
   test('shows nothing when the pointer is outside the picture', () => {
     const stage = new ToolStage(new EraserTool());
-    const { tool, drawingContext, previewContext } = stage;
+    const { tool, drawingContext } = stage;
     drawingContext.eraserSize = 4;
 
     tool.onPointerHover?.(10, 5, drawingContext, color);
-    tool.onPointerHover?.(-3, 5, drawingContext, color);
+    expect(stage.statusBar['tool-cursor']).toBeTruthy();
 
-    expect(previewContext.pixels.size).toBe(0);
+    tool.onPointerHover?.(-3, 5, drawingContext, color);
+    expect(stage.statusBar['tool-cursor']).toBeFalsy();
   });
 
   // Measured in Windows 95 Paint with a click of the eraser. The sizes other
