@@ -54,6 +54,27 @@ describe('PencilTool', () => {
     expect(stage.context.pixels.size).toBe(5);
   });
 
+  // The stroke is at 7, 7 when the pointer is at 9, -5. From there, the rule
+  // of the lock would take it on to 9, 9 if the pointer counted as moved.
+  test('does not take a locked stroke further when the size changes', () => {
+    const plain = new ToolStage(new PencilTool());
+    stage.drawingContext.shiftKey = true;
+    stage.press([0, 0]);
+    stage.moveTo([1, 1]);
+    stage.moveTo([9, -5]);
+    plain.press([0, 0]);
+    plain.moveTo([1, 1]);
+    plain.moveTo([7, 7]);
+
+    // The canvas reports the position of the pointer again.
+    stage.drawingContext.pencilSize = plain.drawingContext.pencilSize = 2;
+    stage.moveTo([9, -5]);
+    plain.moveTo([7, 7]);
+
+    expect(stage.context.pixels).toEqual(plain.context.pixels);
+    expect(stage.context.pixels.has('8,8')).toBe(false);
+  });
+
   test('starts every stroke without a lock', () => {
     stage.drawingContext.shiftKey = true;
     stage.drag([10, 5], [16, 5]);
