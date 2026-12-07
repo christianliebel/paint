@@ -181,6 +181,9 @@ export class Canvas extends LitElement {
     // A tool that is still drawing, like the Polygon tool, finishes its work
     // when another tool is chosen.
     const hasDrawn = this.tool?.onFinish?.(this.drawingContext);
+    // What the tool showed under the pointer, like the Brush, goes with it:
+    // the next tool may never draw a preview that would replace it.
+    clearContext(this.drawingContext.previewContext);
     this.tool = tool;
     if (hasDrawn) {
       this.drawingContext.history?.commit();
