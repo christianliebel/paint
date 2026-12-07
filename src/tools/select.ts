@@ -26,6 +26,11 @@ import type { Box } from '../models/selection';
 import type { Tool, ToolColor } from '../models/tool';
 
 /**
+ * The place of the frame that stands for the box itself.
+ */
+const BOX: FrameHandle = { horizontal: 'middle', vertical: 'middle' };
+
+/**
  * Selects a box in the picture and moves it.
  *
  * Measured in Windows 95 Paint: both ends of the drag belong to the box, so
@@ -248,6 +253,11 @@ export class SelectTool implements Tool {
    * The pointer shows what a press does where it is: a double arrow on a
    * handle, in the direction the handle stretches the box in, and the arrow
    * to all four sides where the box can be moved.
+   *
+   * Measured in Windows 95 Paint: while the box is moved or a handle is
+   * dragged, the pointer stays the one of the press, wherever it is. That
+   * shows while the picture is enlarged: the box follows the pointer in
+   * whole pixels of the picture, so the pointer wanders along the frame.
    */
   getCursor(
     x: number,
@@ -255,7 +265,8 @@ export class SelectTool implements Tool {
     drawingContext: DrawingContext,
     screenPosition?: Point,
   ): string | undefined {
-    const hit = this.handle ?? this.hit(x, y, drawingContext, screenPosition);
+    const held = this.grip ? BOX : this.handle;
+    const hit = held ?? this.hit(x, y, drawingContext, screenPosition);
     return hit && getHandleCursor(hit);
   }
 
@@ -304,6 +315,7 @@ export class SelectTool implements Tool {
     const { element, selection } = drawingContext;
     const grip = this.grip;
     if (!selection || !grip) {
+      this.grip = undefined;
       return;
     }
 
