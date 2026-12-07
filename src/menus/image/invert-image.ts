@@ -4,9 +4,14 @@ import type { MenuAction } from '../../models/menu-action';
 
 export class InvertColorsAction implements MenuAction {
   execute(drawingContext: DrawingContext): void {
-    finishDrawing(drawingContext);
+    const { selection } = drawingContext;
+    // The command works on the selected box if there is one, and the box
+    // stays selected. Otherwise the tool first finishes what it is drawing.
+    if (!selection) {
+      finishDrawing(drawingContext);
+    }
 
-    const { canvas, context, selection, history } = drawingContext;
+    const { canvas, context, history } = drawingContext;
     if (context && canvas) {
       const previousCompositeOperation = context.globalCompositeOperation;
       context.globalCompositeOperation = 'difference';

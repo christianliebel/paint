@@ -1,0 +1,51 @@
+import type { DrawingContext } from '../../models/drawing-context';
+import type { Selection } from '../../models/selection';
+import { InvertColorsAction } from './invert-image';
+
+/**
+ * A picture of 40 by 30 pixels, the areas that have been inverted in it and
+ * how often the tool was told to finish its shape.
+ */
+function createContext(selection: Selection | null): {
+  fillRect: jest.Mock;
+  onFinish: jest.Mock;
+  drawingContext: DrawingContext;
+} {
+  const fillRect = jest.fn();
+  const onFinish = jest.fn(() => false);
+  const drawingContext = {
+    canvas: { width: 40, height: 30 },
+    context: { fillRect, fillStyle: '', globalCompositeOperation: '' },
+    selection,
+    history: { commit: jest.fn() },
+    tool: { instance: { onFinish } },
+  } as unknown as DrawingContext;
+  return { fillRect, onFinish, drawingContext };
+}
+
+describe('InvertColorsAction', () => {
+  const action = new InvertColorsAction();
+
+  test('inverts the whole picture once the tool has finished its shape', () => {
+    const { fillRect, onFinish, drawingContext } = createContext(null);
+
+    action.execute(drawingContext);
+
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(fillRect.mock.calls).toEqual([[0, 0, 40, 30]]);
+    expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
+  });
+
+  // The Select tool would let go of the box if it were told to finish.
+  test('inverts only the selected box and leaves it selected', () => {
+    const selection = { x: 10, y: 5, width: 7, height: 5 };
+    const { fillRect, onFinish, drawingContext } = createContext(selection);
+
+    action.execute(drawingContext);
+
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(fillRect.mock.calls).toEqual([[10, 5, 7, 5]]);
+    expect(drawingContext.selection).toBe(selection);
+    expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
+  });
+});

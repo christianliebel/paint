@@ -16,7 +16,12 @@ import type { Tool } from '../models/tool';
  * it is one pixel wider and higher than the distance between them. The end
  * of the drag is held at the edge of the picture, at its first or last
  * column and row. A drag that has no width or no height after that selects
- * nothing. The press lets go of the box that was selected before.
+ * nothing.
+ *
+ * The press lets go of the box that was selected before. So does choosing
+ * another tool, showing the picture in another size, Undo, which takes back
+ * the last step as well, and every command that makes a tool finish what it
+ * is drawing, like Save.
  */
 export class SelectTool implements Tool {
   private startPosition: Point = { x: 0, y: 0 };
@@ -54,6 +59,30 @@ export class SelectTool implements Tool {
       height: Math.abs(end.y - start.y) + 1,
     };
     updateContext(element);
+  }
+
+  /**
+   * Lets go of the selected box. The picture stays as it is.
+   */
+  onFinish(drawingContext: DrawingContext): boolean {
+    this.letGo(drawingContext);
+    return false;
+  }
+
+  /**
+   * Lets go of the selected box. Undo then goes on with the last step.
+   */
+  onCancel(drawingContext: DrawingContext): boolean {
+    this.letGo(drawingContext);
+    return false;
+  }
+
+  private letGo(drawingContext: DrawingContext): void {
+    if (drawingContext.selection) {
+      drawingContext.selection = null;
+      // The frame goes even if nothing else changes.
+      updateContext(drawingContext.element);
+    }
   }
 
   /**
