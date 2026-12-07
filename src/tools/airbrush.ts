@@ -107,4 +107,14 @@ export class Airbrush implements Tool {
       this.intervalHandle = this.currentPosition = undefined;
     }
   }
+
+  /**
+   * Stops spraying when the stroke is cancelled. Returns false, because the
+   * airbrush has nothing of its own to discard: the canvas takes the stroke
+   * back, and Undo goes on to take back the last step.
+   */
+  onCancel(): boolean {
+    this.onPointerUp();
+    return false;
+  }
 }
