@@ -1,0 +1,58 @@
+import type { DrawingContext } from '../../models/drawing-context';
+import { Picture } from '../../testing/picture';
+import { ClearSelectionAction } from './clear-selection';
+
+describe('ClearSelectionAction', () => {
+  const action = new ClearSelectionAction();
+
+  function createContext(): {
+    picture: Picture;
+    drawingContext: DrawingContext;
+  } {
+    const picture = new Picture(['rrrr', 'rrrr', 'rrrr']);
+    const drawingContext = {
+      context: picture,
+      colors: { primary: '#000000', secondary: '#0000ff' },
+      selection: { x: 1, y: 0, width: 2, height: 2 },
+      history: { commit: jest.fn() },
+    } as unknown as DrawingContext;
+    return { picture, drawingContext };
+  }
+
+  test('is available while something is selected', () => {
+    const { drawingContext } = createContext();
+
+    expect(action.canExecute(drawingContext)).toBe(true);
+    drawingContext.selection = null;
+    expect(action.canExecute(drawingContext)).toBe(false);
+  });
+
+  test('fills the selection with the secondary color and removes it', () => {
+    const { picture, drawingContext } = createContext();
+
+    action.execute(drawingContext);
+
+    expect(picture.rows).toEqual(['rbbr', 'rbbr', 'rrrr']);
+    expect(drawingContext.selection).toBeNull();
+  });
+
+  // What is cancelled afterwards goes back to the last recorded step, which
+  // must not bring the cleared pixels back.
+  test('records a step that Undo can take back', () => {
+    const { drawingContext } = createContext();
+
+    action.execute(drawingContext);
+
+    expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
+  });
+
+  test('does nothing without a selection', () => {
+    const { picture, drawingContext } = createContext();
+    drawingContext.selection = null;
+
+    action.execute(drawingContext);
+
+    expect(picture.rows).toEqual(['rrrr', 'rrrr', 'rrrr']);
+    expect(drawingContext.history?.commit).not.toHaveBeenCalled();
+  });
+});

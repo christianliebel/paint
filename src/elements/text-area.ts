@@ -115,6 +115,9 @@ export class TextArea extends LitElement {
       clearContext(this.drawingContext.previewContext);
       this.drawTextBox(this.drawingContext.context);
       this.textarea.value = '';
+      // The text is a step of its own: Undo takes it back, and a drag that
+      // is cancelled afterwards leaves it in the picture.
+      this.drawingContext.history?.commit();
     }
   }
 
