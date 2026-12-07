@@ -117,7 +117,7 @@ export class TextArea extends LitElement {
       this.textarea.value = '';
       // The text is a step of its own: Undo takes it back, and a drag that
       // is cancelled afterwards leaves it in the picture.
-      this.drawingContext.history?.commit();
+      this.drawingContext.history?.commitIfChanged();
     }
   }
 

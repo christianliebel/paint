@@ -47,60 +47,106 @@ describe('History', () => {
     expect(history.canRedo()).toBe(false);
   });
 
-  // The Select tool and a click that ends a text that is already recorded
-  // leave the picture as it is. Undo must not do nothing then.
-  test('records no step for a picture that has not changed', () => {
+  // Measured in Windows 95 Paint: a finished curve is a step even if it
+  // draws nothing. Undo takes it back first, and what was undone before
+  // cannot be repeated after it.
+  test('records a step that is asked for even if the picture has not changed', () => {
     const { picture, history } = createHistory();
     paint(picture, '#0000ff');
     history.commit();
+    history.undo();
 
     history.commit();
-    history.commit();
 
+    expect(history.canRedo()).toBe(false);
+    expect(history.canUndo()).toBe(true);
     history.undo();
     expect(picture.rows).toEqual(['rr']);
-    expect(history.canUndo()).toBe(false);
   });
 
-  test('keeps the steps to repeat if the picture has not changed', () => {
-    const { picture, history } = createHistory();
-    paint(picture, '#0000ff');
-    history.commit();
-    history.undo();
+  describe('for a release that may have left the picture as it was', () => {
+    // The Select tool and a click that ends a text that is already recorded
+    // leave the picture as it is. Undo must not do nothing then.
+    test('records no step for a picture that has not changed', () => {
+      const { picture, history } = createHistory();
+      paint(picture, '#0000ff');
+      history.commit();
 
-    history.commit();
+      history.commitIfChanged();
+      history.commitIfChanged();
 
-    expect(history.canRedo()).toBe(true);
-    history.redo();
-    expect(picture.rows).toEqual(['br']);
-  });
+      history.undo();
+      expect(picture.rows).toEqual(['rr']);
+      expect(history.canUndo()).toBe(false);
+    });
 
-  test('marks the document as changed only if the picture has changed', () => {
-    const picture = new Picture(['rr']);
-    const document = { dirty: false };
-    const history = new History({
-      canvas: picture,
-      context: picture,
-      document,
-    } as unknown as DrawingContext);
-    history.commit();
-    document.dirty = false;
+    test('records a step for a picture that has changed', () => {
+      const { picture, history } = createHistory();
+      paint(picture, '#0000ff');
 
-    history.commit();
-    expect(document.dirty).toBe(false);
+      history.commitIfChanged();
 
-    paint(picture, '#0000ff');
-    history.commit();
-    expect(document.dirty).toBe(true);
-  });
+      history.undo();
+      expect(picture.rows).toEqual(['rr']);
+      history.redo();
+      expect(picture.rows).toEqual(['br']);
+    });
 
-  test('records a picture that has the same pixels in another size', () => {
-    const { picture, history } = createHistory();
-    Object.assign(picture, { width: 1, height: 2 });
+    test('keeps the steps to repeat if the picture has not changed', () => {
+      const { picture, history } = createHistory();
+      paint(picture, '#0000ff');
+      history.commit();
+      history.undo();
 
-    history.commit();
+      history.commitIfChanged();
 
-    expect(history.canUndo()).toBe(true);
+      expect(history.canRedo()).toBe(true);
+      history.redo();
+      expect(picture.rows).toEqual(['br']);
+    });
+
+    test('marks the document as changed only if the picture has changed', () => {
+      const picture = new Picture(['rr']);
+      const document = { dirty: false };
+      const history = new History({
+        canvas: picture,
+        context: picture,
+        document,
+      } as unknown as DrawingContext);
+      history.commit();
+      document.dirty = false;
+
+      history.commitIfChanged();
+      expect(document.dirty).toBe(false);
+
+      paint(picture, '#0000ff');
+      history.commitIfChanged();
+      expect(document.dirty).toBe(true);
+    });
+
+    test('records a picture that has the same pixels in another size', () => {
+      const { picture, history } = createHistory();
+      Object.assign(picture, { width: 1, height: 2 });
+
+      history.commitIfChanged();
+
+      expect(history.canUndo()).toBe(true);
+    });
+
+    test('records the first step', () => {
+      const picture = new Picture(['rr']);
+      const history = new History({
+        canvas: picture,
+        context: picture,
+        document: { dirty: false },
+      } as unknown as DrawingContext);
+
+      history.commitIfChanged();
+      paint(picture, '#0000ff');
+      history.commit();
+
+      expect(history.canUndo()).toBe(true);
+    });
   });
 
   // What a tool has drawn before it was cancelled is no step: Undo then takes

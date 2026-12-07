@@ -355,9 +355,13 @@ export class Canvas extends LitElement {
 
     // A tool that needs several clicks for one shape, like the Polygon tool,
     // says so if a release has not changed the picture. Such a release must
-    // not use up one of the few steps that can be undone.
-    if (hasChanged !== false) {
+    // not use up one of the few steps that can be undone. If it says that it
+    // has finished a shape, that is a step whatever the picture looks like.
+    // All other tools get a step if the picture is not as it was.
+    if (hasChanged) {
       this.drawingContext.history?.commit();
+    } else if (hasChanged !== false) {
+      this.drawingContext.history?.commitIfChanged();
     }
 
     // This position is important for correct preview behavior
