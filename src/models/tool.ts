@@ -34,11 +34,16 @@ export interface Tool {
     color?: ToolColor,
     screenPosition?: Point,
   ): void;
+  /**
+   * The last argument is where the pointer is on the screen, as for a
+   * press.
+   */
   onPointerMove?(
     x?: number,
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
+    screenPosition?: Point,
   ): void;
   /**
    * Returns false if the release has left the picture as it was, so that it

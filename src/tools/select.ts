@@ -13,7 +13,7 @@ import {
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
-import type { Tool } from '../models/tool';
+import type { Tool, ToolColor } from '../models/tool';
 
 /**
  * Selects a box in the picture and moves it.
@@ -29,7 +29,9 @@ import type { Tool } from '../models/tool';
  * was. With the Ctrl key held, the picture keeps the pixels and the box is a
  * copy of them; a box that floats already leaves a copy where it lies. With
  * the Shift key held, the box leaves a copy wherever the pointer gets to. A
- * press and a release without a move in between change nothing.
+ * press and a release without a move in between change nothing. A move by
+ * one pixel of the screen is enough to lift the box, even if the pointer is
+ * still over the same pixel of an enlarged picture.
  *
  * A press outside of the box lets go of it: it becomes part of the picture
  * where it lies. So does choosing another tool, showing the picture in
@@ -50,8 +52,19 @@ export class SelectTool implements Tool {
    * pointer has taken hold of, counted from the first pixel of the box.
    */
   private grip?: Point;
+  /**
+   * Where on the screen the button was pressed, if the canvas has told.
+   */
+  private pressPosition?: Point;
 
-  onPointerDown(x: number, y: number, drawingContext: DrawingContext): void {
+  onPointerDown(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    _color?: ToolColor,
+    screenPosition?: Point,
+  ): void {
+    this.pressPosition = screenPosition;
     const { selection } = drawingContext;
     if (selection && this.isInside(x, y, drawingContext)) {
       this.grip = { x: x - selection.x, y: y - selection.y };
@@ -70,9 +83,21 @@ export class SelectTool implements Tool {
     updateContext(drawingContext.element);
   }
 
-  onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
+  onPointerMove(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    _color?: ToolColor,
+    screenPosition?: Point,
+  ): void {
     if (this.grip) {
-      this.moveSelection(x, y, drawingContext);
+      // A mouse reports a move when the pointer is on another pixel of the
+      // screen. A pointer that trembles inside of the pixel it was pressed
+      // in has not moved, so the box stays where it is and is not lifted.
+      const { selection } = drawingContext;
+      if (selection?.moving || !this.isAtPress(screenPosition)) {
+        this.moveSelection(x, y, drawingContext);
+      }
       return;
     }
 
@@ -220,6 +245,20 @@ export class SelectTool implements Tool {
       updateContext(element);
     }
     this.grip = undefined;
+  }
+
+  /**
+   * Returns whether the given position on the screen lies in the pixel of
+   * the screen that the button was pressed in.
+   */
+  private isAtPress(screenPosition?: Point): boolean {
+    const press = this.pressPosition;
+    return (
+      !!press &&
+      !!screenPosition &&
+      Math.floor(screenPosition.x) === Math.floor(press.x) &&
+      Math.floor(screenPosition.y) === Math.floor(press.y)
+    );
   }
 
   private isInside(

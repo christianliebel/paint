@@ -578,7 +578,10 @@ export class Canvas extends LitElement {
     }
 
     if (this.pointerDown && this.tool?.onPointerMove) {
-      this.tool.onPointerMove(...this.getToolEventArgs(x, y));
+      this.tool.onPointerMove(...this.getToolEventArgs(x, y), {
+        x: position.clientX,
+        y: position.clientY,
+      });
     }
 
     this.updateCursor();
