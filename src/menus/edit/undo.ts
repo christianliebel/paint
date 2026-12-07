@@ -6,7 +6,7 @@ export class UndoAction implements MenuAction {
     // A shape that is still being drawn can be discarded even if the picture
     // itself has no step to undo.
     return (
-      (drawingContext?.tool.instance?.isDrawing?.() ?? false) ||
+      (drawingContext?.tool.instance?.isDrawing?.(drawingContext) ?? false) ||
       (drawingContext?.history?.canUndo() ?? false)
     );
   }

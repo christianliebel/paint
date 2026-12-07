@@ -72,6 +72,16 @@ describe('UndoAction', () => {
     expect(new UndoAction().canExecute(drawingContext)).toBe(expected);
   });
 
+  // The Select tool looks at the selected box of the drawing context.
+  test('tells the tool which drawing context it asks about', () => {
+    const isDrawing = jest.fn(() => true);
+    const { drawingContext } = createContext({ isDrawing }, false);
+
+    new UndoAction().canExecute(drawingContext);
+
+    expect(isDrawing).toHaveBeenCalledWith(drawingContext);
+  });
+
   test('cannot be executed without a drawing context', () => {
     expect(new UndoAction().canExecute()).toBe(false);
   });

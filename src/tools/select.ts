@@ -4,13 +4,19 @@ import {
   dispatchAreaEvent,
 } from '../helpers/dispatch-area-event';
 import { drawAreaRectangle } from '../helpers/draw-area-rectangle';
+import {
+  discardSelection,
+  letGoOfSelection,
+  liftSelection,
+  stampSelection,
+} from '../helpers/selection';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Tool } from '../models/tool';
 
 /**
- * Selects a box in the picture.
+ * Selects a box in the picture and moves it.
  *
  * Measured in Windows 95 Paint: both ends of the drag belong to the box, so
  * it is one pixel wider and higher than the distance between them. The end
@@ -18,29 +24,78 @@ import type { Tool } from '../models/tool';
  * column and row. A drag that has no width or no height after that selects
  * nothing.
  *
- * The press lets go of the box that was selected before. So does choosing
- * another tool, showing the picture in another size, Undo, which takes back
- * the last step as well, and every command that makes a tool finish what it
- * is drawing, like Save.
+ * A drag that begins inside of the box moves it: the box is lifted off the
+ * picture and follows the pointer, and the secondary color shows where it
+ * was. With the Ctrl key held, the picture keeps the pixels and the box is a
+ * copy of them; a box that floats already leaves a copy where it lies. With
+ * the Shift key held, the box leaves a copy wherever the pointer gets to. A
+ * press and a release without a move in between change nothing.
+ *
+ * A press outside of the box lets go of it: it becomes part of the picture
+ * where it lies. So does choosing another tool, showing the picture in
+ * another size, the Esc key and every command that makes a tool finish what
+ * it is drawing, like Save. Everything that was done with the box since it
+ * was selected is one step for Undo. Undo while the box still floats, and
+ * the other mouse button or Esc while it is dragged, take all of it back
+ * and leave nothing selected. Undo with a box that has not been moved lets
+ * go of it and takes back the last step as well.
  */
 export class SelectTool implements Tool {
+  /**
+   * Where the drag began that selects a box.
+   */
   private startPosition: Point = { x: 0, y: 0 };
+  /**
+   * While the selected box is dragged: the pixel of the box that the
+   * pointer has taken hold of, counted from the first pixel of the box.
+   */
+  private grip?: Point;
 
   onPointerDown(x: number, y: number, drawingContext: DrawingContext): void {
+    const { selection } = drawingContext;
+    if (selection && this.isInside(x, y, drawingContext)) {
+      this.grip = { x: x - selection.x, y: y - selection.y };
+      return;
+    }
+
+    this.grip = undefined;
     this.startPosition = { x, y };
 
-    drawingContext.selection = null;
+    // Letting go of a floating box is a step that is recorded right away:
+    // if the drag that begins now is cancelled, the picture goes back to
+    // the last step, and that must not be the one before the box was moved.
+    if (letGoOfSelection(drawingContext)) {
+      drawingContext.history?.commit();
+    }
     updateContext(drawingContext.element);
   }
 
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
+    if (this.grip) {
+      this.moveSelection(x, y, drawingContext);
+      return;
+    }
+
     const { element, previewContext } = drawingContext;
     const endPosition = this.getEndPosition(x, y, drawingContext);
     drawAreaRectangle(this.startPosition, endPosition, previewContext);
     dispatchAreaEvent(this.startPosition, endPosition, element);
   }
 
-  onPointerUp(x: number, y: number, drawingContext: DrawingContext): void {
+  /**
+   * Returns false after a move: the release is no step. The picture lacks
+   * the box while it floats, and that must not be recorded.
+   */
+  onPointerUp(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): boolean | void {
+    if (this.grip) {
+      this.endMove(x, y, drawingContext);
+      return false;
+    }
+
     const { element, previewContext } = drawingContext;
     clearContext(previewContext);
 
@@ -62,27 +117,123 @@ export class SelectTool implements Tool {
   }
 
   /**
-   * Lets go of the selected box. The picture stays as it is.
+   * Returns whether there is a box that has been moved and not let go yet.
+   * Undo takes that back.
    */
-  onFinish(drawingContext: DrawingContext): boolean {
-    this.letGo(drawingContext);
-    return false;
+  isDrawing(drawingContext?: DrawingContext): boolean {
+    return !!drawingContext?.selection?.pixels;
   }
 
   /**
-   * Lets go of the selected box. Undo then goes on with the last step.
+   * Lets go of the selected box. Returns whether it has become part of the
+   * picture at another place.
    */
-  onCancel(drawingContext: DrawingContext): boolean {
-    this.letGo(drawingContext);
-    return false;
-  }
-
-  private letGo(drawingContext: DrawingContext): void {
-    if (drawingContext.selection) {
-      drawingContext.selection = null;
+  onFinish(drawingContext: DrawingContext): boolean {
+    this.grip = undefined;
+    const hadSelection = !!drawingContext.selection;
+    const hasChanged = letGoOfSelection(drawingContext);
+    if (hadSelection) {
       // The frame goes even if nothing else changes.
       updateContext(drawingContext.element);
     }
+    return hasChanged;
+  }
+
+  /**
+   * Lets go of the selected box and takes back what was done with it.
+   * Returns whether there was anything to take back: if not, Undo goes on
+   * with the last step.
+   */
+  onCancel(drawingContext: DrawingContext): boolean {
+    this.grip = undefined;
+    const hadSelection = !!drawingContext.selection;
+    const hasTakenBack = discardSelection(drawingContext);
+    if (hadSelection) {
+      updateContext(drawingContext.element);
+    }
+    return hasTakenBack;
+  }
+
+  /**
+   * The pointer shows that the box can be moved while it is inside of it.
+   */
+  getCursor(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): string | undefined {
+    return this.isInside(x, y, drawingContext) ? 'move' : undefined;
+  }
+
+  /**
+   * Moves the box so that the pixel it is held by lies under the pointer.
+   */
+  private moveSelection(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): void {
+    const { ctrlKey, element, selection, shiftKey } = drawingContext;
+    if (!selection || !this.grip) {
+      return;
+    }
+
+    if (!selection.moving) {
+      // The first move of this drag.
+      selection.moving = true;
+      const leavesCopy = ctrlKey || shiftKey;
+      if (!selection.pixels) {
+        liftSelection(drawingContext, leavesCopy);
+      } else if (leavesCopy) {
+        stampSelection(drawingContext);
+      }
+      // The frame goes, and there is something for Undo to take back.
+      updateContext(element);
+    }
+
+    selection.x = x - this.grip.x;
+    selection.y = y - this.grip.y;
+    if (shiftKey) {
+      stampSelection(drawingContext);
+    }
+    element?.dispatchEvent(
+      new CustomEvent('selection-move', { bubbles: true, composed: true }),
+    );
+  }
+
+  private endMove(x: number, y: number, drawingContext: DrawingContext): void {
+    const { element, selection } = drawingContext;
+    const grip = this.grip;
+    if (!selection || !grip) {
+      return;
+    }
+
+    // A release where the button was pressed has moved nothing.
+    const hasMoved =
+      selection.moving ||
+      x - grip.x !== selection.x ||
+      y - grip.y !== selection.y;
+    if (hasMoved) {
+      this.moveSelection(x, y, drawingContext);
+      selection.moving = false;
+      // The frame shows again.
+      updateContext(element);
+    }
+    this.grip = undefined;
+  }
+
+  private isInside(
+    x: number,
+    y: number,
+    { selection }: DrawingContext,
+  ): boolean {
+    return (
+      !!selection &&
+      x >= selection.x &&
+      x < selection.x + selection.width &&
+      y >= selection.y &&
+      y < selection.y + selection.height
+    );
   }
 
   /**

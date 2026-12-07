@@ -26,6 +26,7 @@ export const SELECT: ToolDefinition = {
   helpText: 'Selects a rectangular part of the picture to move, copy, or edit.',
   imagePosition: '-16px 0',
   instance: new SelectTool(),
+  cursor: 'crosshair',
 };
 
 export const ERASER: ToolDefinition = {

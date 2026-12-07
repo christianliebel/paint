@@ -1,0 +1,281 @@
+import type { DrawingContext } from '../models/drawing-context';
+import type { Selection } from '../models/selection';
+import { palette, Picture } from '../testing/picture';
+import {
+  clearSelection,
+  discardSelection,
+  getSelectionPixels,
+  letGoOfSelection,
+  liftSelection,
+  showSelection,
+  stampSelection,
+} from './selection';
+
+/**
+ * A picture of six by four pixels with a box of three by two pixels
+ * selected in it, which holds red, green and blue pixels. Blue is the
+ * secondary color. The preview above the picture shows nothing.
+ */
+function createStage(drawOpaque = true): {
+  picture: Picture;
+  preview: Picture;
+  drawingContext: DrawingContext;
+} {
+  const picture = new Picture(['......', '.rgb..', '.bgr..', '......']);
+  const preview = new Picture(['      ', '      ', '      ', '      ']);
+  const drawingContext = {
+    context: picture,
+    previewContext: preview,
+    colors: { primary: palette['#'], secondary: palette.b },
+    drawOpaque,
+    selection: { x: 1, y: 1, width: 3, height: 2 },
+    history: { revert: jest.fn() },
+  } as unknown as DrawingContext;
+  return { picture, preview, drawingContext };
+}
+
+/**
+ * The same stage with the box lifted off the picture and moved by the
+ * given distance.
+ */
+function createFloatingStage(
+  dx: number,
+  dy: number,
+  drawOpaque = true,
+): ReturnType<typeof createStage> {
+  const stage = createStage(drawOpaque);
+  liftSelection(stage.drawingContext, false);
+  const selection = stage.drawingContext.selection as Selection;
+  selection.x += dx;
+  selection.y += dy;
+  return stage;
+}
+
+describe('liftSelection', () => {
+  test('leaves the secondary color where the box was', () => {
+    const { picture, drawingContext } = createStage();
+
+    liftSelection(drawingContext, false);
+
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+    expect(drawingContext.selection?.pixels?.width).toBe(3);
+  });
+
+  test('leaves the picture as it is if the box carries a copy', () => {
+    const { picture, drawingContext } = createStage();
+
+    liftSelection(drawingContext, true);
+
+    expect(picture.rows).toEqual(['......', '.rgb..', '.bgr..', '......']);
+    expect(drawingContext.selection?.pixels).toBeTruthy();
+  });
+
+  test('does not lift a box that floats already', () => {
+    const { picture, drawingContext } = createFloatingStage(2, 1);
+    const pixels = drawingContext.selection?.pixels;
+
+    liftSelection(drawingContext, false);
+
+    expect(drawingContext.selection?.pixels).toBe(pixels);
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+  });
+});
+
+describe('stampSelection', () => {
+  test.each<[string, boolean, number, number, string[]]>([
+    [
+      'the whole box with the opaque option',
+      true,
+      2,
+      1,
+      ['......', '.bbb..', '.bbrgb', '...bgr'],
+    ],
+    [
+      'the box without its pixels of the secondary color otherwise',
+      false,
+      2,
+      1,
+      ['......', '.bbb..', '.bbrg.', '....gr'],
+    ],
+    [
+      'the part of an opaque box that lies in the picture',
+      true,
+      -2,
+      -2,
+      ['gr....', '.bbb..', '.bbb..', '......'],
+    ],
+    [
+      'the part of a transparent box that lies in the picture',
+      false,
+      4,
+      2,
+      ['......', '.bbb..', '.bbb..', '.....r'],
+    ],
+  ])('draws %s', (_part, drawOpaque, dx, dy, rows) => {
+    const { picture, drawingContext } = createFloatingStage(dx, dy, drawOpaque);
+
+    stampSelection(drawingContext);
+
+    expect(picture.rows).toEqual(rows);
+    // The box goes on floating.
+    expect(drawingContext.selection?.pixels).toBeTruthy();
+  });
+
+  test('draws nothing of a box that lies outside of the picture', () => {
+    const { picture, drawingContext } = createFloatingStage(9, 9, false);
+
+    stampSelection(drawingContext);
+
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+  });
+
+  // Measured in Windows 95: the box changes at once when another secondary
+  // color is chosen while it floats.
+  test('leaves out the secondary color as it is now', () => {
+    const { picture, drawingContext } = createFloatingStage(2, 1, false);
+    drawingContext.colors.secondary = palette.r;
+
+    stampSelection(drawingContext);
+
+    // Where red is left out, the picture keeps the color the box left behind.
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbbgb', '...bg.']);
+  });
+});
+
+describe('showSelection', () => {
+  test.each<[string, boolean, string[]]>([
+    ['opaque', true, ['      ', '      ', '   rgb', '   bgr']],
+    ['transparent', false, ['      ', '      ', '   rg ', '    gr']],
+  ])(
+    'shows a floating %s box above the picture',
+    (_option, drawOpaque, rows) => {
+      const { picture, preview, drawingContext } = createFloatingStage(
+        2,
+        1,
+        drawOpaque,
+      );
+
+      showSelection(drawingContext);
+
+      expect(preview.rows).toEqual(rows);
+      expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+    },
+  );
+
+  // It happens with every move of the pointer.
+  test('does not read back what the preview shows', () => {
+    const { preview, drawingContext } = createFloatingStage(2, 1, false);
+
+    showSelection(drawingContext);
+
+    expect(preview.pixelsRead).toBe(0);
+  });
+
+  test('removes what was shown before', () => {
+    const { preview, drawingContext } = createFloatingStage(2, 1);
+    showSelection(drawingContext);
+    (drawingContext.selection as Selection).x = 0;
+
+    showSelection(drawingContext);
+
+    expect(preview.rows).toEqual(['      ', '      ', 'rgb   ', 'bgr   ']);
+  });
+
+  // Another tool may be showing something there.
+  test('leaves the preview alone while the box does not float', () => {
+    const { preview, drawingContext } = createStage();
+    preview.fillStyle = palette.r;
+    preview.fillRect(0, 0, 1, 1);
+
+    showSelection(drawingContext);
+
+    expect(preview.rows[0]).toBe('r     ');
+  });
+});
+
+describe('letGoOfSelection', () => {
+  test('makes a floating box part of the picture', () => {
+    const { picture, preview, drawingContext } = createFloatingStage(2, 1);
+    showSelection(drawingContext);
+
+    expect(letGoOfSelection(drawingContext)).toBe(true);
+
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbrgb', '...bgr']);
+    expect(preview.rows).toEqual(['      ', '      ', '      ', '      ']);
+    expect(drawingContext.selection).toBeNull();
+  });
+
+  test('leaves the picture as it is if the box does not float', () => {
+    const { picture, drawingContext } = createStage();
+
+    expect(letGoOfSelection(drawingContext)).toBe(false);
+
+    expect(picture.rows).toEqual(['......', '.rgb..', '.bgr..', '......']);
+    expect(drawingContext.selection).toBeNull();
+  });
+});
+
+describe('discardSelection', () => {
+  test('goes back to the picture before the box was lifted', () => {
+    const { preview, drawingContext } = createFloatingStage(2, 1);
+    showSelection(drawingContext);
+
+    expect(discardSelection(drawingContext)).toBe(true);
+
+    expect(drawingContext.history?.revert).toHaveBeenCalledTimes(1);
+    expect(preview.rows).toEqual(['      ', '      ', '      ', '      ']);
+    expect(drawingContext.selection).toBeNull();
+  });
+
+  test('only lets go of a box that does not float', () => {
+    const { drawingContext } = createStage();
+
+    expect(discardSelection(drawingContext)).toBe(false);
+
+    expect(drawingContext.history?.revert).not.toHaveBeenCalled();
+    expect(drawingContext.selection).toBeNull();
+  });
+});
+
+describe('clearSelection', () => {
+  test('fills a box that does not float with the secondary color', () => {
+    const { picture, drawingContext } = createStage();
+
+    clearSelection(drawingContext);
+
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+    expect(drawingContext.selection).toBeNull();
+  });
+
+  // Measured in Windows 95: the box goes, what it left behind stays.
+  test('removes a floating box and leaves the picture as it is', () => {
+    const { picture, preview, drawingContext } = createFloatingStage(2, 1);
+    showSelection(drawingContext);
+
+    clearSelection(drawingContext);
+
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbb..', '......']);
+    expect(preview.rows).toEqual(['      ', '      ', '      ', '      ']);
+    expect(drawingContext.selection).toBeNull();
+  });
+});
+
+describe('getSelectionPixels', () => {
+  test.each<[string, () => DrawingContext]>([
+    ['from the picture', () => createStage().drawingContext],
+    ['of a floating box', () => createFloatingStage(2, 1).drawingContext],
+  ])('returns the pixels of the box %s', (_source, create) => {
+    const pixels = getSelectionPixels(create());
+
+    // The first pixel of the box is red.
+    expect([pixels?.width, pixels?.height]).toEqual([3, 2]);
+    expect([...(pixels?.data.slice(0, 3) ?? [])]).toEqual([255, 0, 0]);
+  });
+
+  test('returns nothing if nothing is selected', () => {
+    const { drawingContext } = createStage();
+    drawingContext.selection = null;
+
+    expect(getSelectionPixels(drawingContext)).toBeUndefined();
+  });
+});
