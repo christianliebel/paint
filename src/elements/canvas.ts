@@ -339,6 +339,7 @@ export class Canvas extends LitElement {
             class="document"
             style="${documentStyle}"
             @pointerdown="${this.onMarginPointerDown}"
+            @contextmenu="${this.onMarginContextMenu}"
           >
             <paint-handle disabled></paint-handle>
             <paint-handle disabled></paint-handle>
@@ -870,16 +871,34 @@ export class Canvas extends LitElement {
    * at its edge, and all of it after Select All.
    */
   private onMarginPointerDown(event: PointerEvent): void {
+    if (this.isOnFrameInMargin(event)) {
+      this.onPointerDown(event);
+    }
+  }
+
+  /**
+   * Keeps the browser from showing its menu for a press of the right button
+   * that belongs to the selected box, as it does on the picture.
+   */
+  private onMarginContextMenu(event: MouseEvent): void {
+    if (this.isOnFrameInMargin(event)) {
+      event.preventDefault();
+    }
+  }
+
+  /**
+   * Returns whether the pointer is next to the picture and on the frame of
+   * the selected box.
+   */
+  private isOnFrameInMargin(event: MouseEvent): boolean {
     const { canvas, magnifierSize, selection } = this.drawingContext;
-    // A press on the picture has arrived there already.
+    // What happens on the picture arrives at the picture itself.
     if (!canvas || !selection || event.target === canvas) {
-      return;
+      return false;
     }
 
     const frame = getSelectionFrame(selection, magnifierSize);
-    if (hitSelectionFrame(frame, this.getScreenPosition(event))) {
-      this.onPointerDown(event);
-    }
+    return !!hitSelectionFrame(frame, this.getScreenPosition(event));
   }
 
   onPointerLeave(): void {
