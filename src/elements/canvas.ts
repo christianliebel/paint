@@ -99,13 +99,36 @@ export class Canvas extends LitElement {
         pointer-events: none;
       }
 
-      div.tool-cursor {
+      /*
+       * The box under the pointer must not take part in the layout: a box
+       * that is larger than the picture would make the picture's cell of the
+       * grid larger. So an element without a size marks the upper left corner
+       * of the picture, and the box lies in an area of the picture's size
+       * that is positioned from there and cuts off what is outside of it.
+       */
+      div.tool-cursor-anchor {
         grid-row: 2;
         grid-column: 2;
         place-self: start;
+        position: relative;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+      }
+
+      div.tool-cursor-area {
+        position: absolute;
+        top: 0;
+        left: 0;
+        overflow: hidden;
+      }
+
+      div.tool-cursor {
+        position: absolute;
+        top: 0;
+        left: 0;
         box-sizing: border-box;
         border: 1px solid black;
-        pointer-events: none;
       }
 
       @media print {
@@ -114,7 +137,7 @@ export class Canvas extends LitElement {
           border: 0 !important;
         }
 
-        div.tool-cursor {
+        div.tool-cursor-anchor {
           display: none;
         }
 
@@ -238,7 +261,17 @@ export class Canvas extends LitElement {
       'border-width': isSolid ? '0' : '1px',
       'background-color': isSolid ? 'black' : color,
     });
-    return html`<div class="tool-cursor" style="${style}"></div>`;
+    const areaStyle = inlineStyle({
+      width: `${this.canvasWidth * magnifierSize}px`,
+      height: `${this.canvasHeight * magnifierSize}px`,
+    });
+    return html`
+      <div class="tool-cursor-anchor">
+        <div class="tool-cursor-area" style="${areaStyle}">
+          <div class="tool-cursor" style="${style}"></div>
+        </div>
+      </div>
+    `;
   }
 
   firstUpdated(): void {
