@@ -863,6 +863,20 @@ describe('SelectTool with a handle of the frame', () => {
     expect(tool.getCursor(7, 4, drawingContext)).toBe('ew-resize');
   });
 
+  // Without the position on the screen, the pixel of the picture is all
+  // there is to tell whether the pointer has moved.
+  test('stretches nothing at a click on a handle that tells no position on the screen', () => {
+    const { tool, drawingContext } = createSelectedStage();
+
+    tool.onPointerDown(5, 2, drawingContext);
+    tool.onPointerMove(5, 2, drawingContext);
+    tool.onPointerUp(5, 2, drawingContext);
+
+    expect(drawingContext.selection).toMatchObject({ x: 1, width: 3 });
+    expect(drawingContext.selection?.outline).toBeUndefined();
+    expect(drawingContext.selection?.pixels).toBeUndefined();
+  });
+
   // Measured in Windows 95: the other mouse button or Esc take back the
   // drag of a handle alone.
   test('takes back the drag of a handle when it is cancelled', () => {

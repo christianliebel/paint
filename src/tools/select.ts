@@ -80,7 +80,7 @@ export class SelectTool implements Tool {
    */
   private handle?: FrameHandle;
   /**
-   * Where on the screen the button was pressed, if the canvas has told.
+   * Where on the screen the button was pressed.
    */
   private pressPosition?: Point;
 
@@ -91,12 +91,13 @@ export class SelectTool implements Tool {
     _color?: ToolColor,
     screenPosition?: Point,
   ): void {
-    this.pressPosition = screenPosition;
+    const position = this.onScreen(x, y, drawingContext, screenPosition);
+    this.pressPosition = position;
     this.grip = undefined;
     this.handle = undefined;
 
     const { selection } = drawingContext;
-    const hit = this.hit(x, y, drawingContext, screenPosition);
+    const hit = this.hit(drawingContext, position);
     if (selection && hit) {
       if (movesBox(hit)) {
         this.grip = { x: x - selection.x, y: y - selection.y };
@@ -128,15 +129,16 @@ export class SelectTool implements Tool {
     // screen. A pointer that trembles inside of the pixel it was pressed in
     // has not moved, so the box stays as it is and is not lifted.
     const { selection } = drawingContext;
+    const position = this.onScreen(x, y, drawingContext, screenPosition);
     if (this.grip) {
-      if (selection?.moving || !this.isAtPress(screenPosition)) {
+      if (selection?.moving || !this.isAtPress(position)) {
         this.moveSelection(x, y, drawingContext);
       }
       return;
     }
 
     if (this.handle) {
-      if (selection?.outline || !this.isAtPress(screenPosition)) {
+      if (selection?.outline || !this.isAtPress(position)) {
         this.showStretch(x, y, drawingContext);
       }
       return;
@@ -160,13 +162,14 @@ export class SelectTool implements Tool {
     _color?: ToolColor,
     screenPosition?: Point,
   ): boolean | void {
+    const position = this.onScreen(x, y, drawingContext, screenPosition);
     if (this.grip) {
-      this.endMove(x, y, drawingContext, screenPosition);
+      this.endMove(x, y, drawingContext, position);
       return false;
     }
 
     if (this.handle) {
-      this.endStretch(x, y, drawingContext, screenPosition);
+      this.endStretch(x, y, drawingContext, position);
       return false;
     }
 
@@ -266,7 +269,8 @@ export class SelectTool implements Tool {
     screenPosition?: Point,
   ): string | undefined {
     const held = this.grip ? BOX : this.handle;
-    const hit = held ?? this.hit(x, y, drawingContext, screenPosition);
+    const position = this.onScreen(x, y, drawingContext, screenPosition);
+    const hit = held ?? this.hit(drawingContext, position);
     return hit && getHandleCursor(hit);
   }
 
@@ -310,7 +314,7 @@ export class SelectTool implements Tool {
     x: number,
     y: number,
     drawingContext: DrawingContext,
-    screenPosition?: Point,
+    screenPosition: Point,
   ): void {
     const { element, selection } = drawingContext;
     const grip = this.grip;
@@ -326,7 +330,7 @@ export class SelectTool implements Tool {
       selection.moving ||
       x - grip.x !== selection.x ||
       y - grip.y !== selection.y ||
-      (!!screenPosition && !this.isAtPress(screenPosition));
+      !this.isAtPress(screenPosition);
     if (hasMoved) {
       this.moveSelection(x, y, drawingContext);
       selection.moving = false;
@@ -366,7 +370,7 @@ export class SelectTool implements Tool {
     x: number,
     y: number,
     drawingContext: DrawingContext,
-    screenPosition?: Point,
+    screenPosition: Point,
   ): void {
     const { element, selection } = drawingContext;
     const handle = this.handle;
@@ -430,28 +434,38 @@ export class SelectTool implements Tool {
    * Returns whether the given position on the screen lies in the pixel of
    * the screen that the button was pressed in.
    */
-  private isAtPress(screenPosition?: Point): boolean {
+  private isAtPress(screenPosition: Point): boolean {
     const press = this.pressPosition;
     return (
       !!press &&
-      !!screenPosition &&
       Math.floor(screenPosition.x) === Math.floor(press.x) &&
       Math.floor(screenPosition.y) === Math.floor(press.y)
     );
   }
 
   /**
-   * Returns where the pointer takes hold of the selected box: at one of the
-   * handles of its frame, at the box itself, or not at all. The frame is
-   * measured in pixels of the screen. Without the position on the screen,
-   * the first pixel of the screen of the given pixel of the picture stands
-   * in for it.
+   * Returns the position of the pointer on the screen. If the canvas has
+   * not told it, the first pixel of the screen of the given pixel of the
+   * picture stands in for it: the pointer has moved then once it is in
+   * another pixel of the picture.
    */
-  private hit(
+  private onScreen(
     x: number,
     y: number,
-    { magnifierSize, selection }: DrawingContext,
+    { magnifierSize }: DrawingContext,
     screenPosition?: Point,
+  ): Point {
+    return screenPosition ?? { x: x * magnifierSize, y: y * magnifierSize };
+  }
+
+  /**
+   * Returns where the pointer takes hold of the selected box: at one of the
+   * handles of its frame, at the box itself, or not at all. The frame is
+   * measured in pixels of the screen.
+   */
+  private hit(
+    { magnifierSize, selection }: DrawingContext,
+    screenPosition: Point,
   ): FrameHandle | undefined {
     if (!selection) {
       return undefined;
@@ -459,7 +473,7 @@ export class SelectTool implements Tool {
 
     return hitSelectionFrame(
       getSelectionFrame(selection, magnifierSize),
-      screenPosition ?? { x: x * magnifierSize, y: y * magnifierSize },
+      screenPosition,
     );
   }
 
