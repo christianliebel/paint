@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import { hexToRgb } from '../helpers/hex-to-rgb';
 import type { DrawingContext } from '../models/drawing-context';
 import type { ToolColor } from '../models/tool';
+import { palette, Picture } from '../testing/picture';
 import {
   color,
   expectToStrokeLikeWindows95,
@@ -13,83 +13,6 @@ import { EraserTool } from './eraser';
 const strokes = readStrokes(join(__dirname, '__fixtures__'), [
   'win95-eraser.txt',
 ]);
-
-/**
- * The colors of the pictures below, by their symbol.
- */
-const palette: Record<string, string> = {
-  r: '#ff0000',
-  g: '#00ff00',
-  b: '#0000ff',
-};
-
-/**
- * Stands in for a 2D context whose pixels can be read and written, as the
- * Color Eraser needs it. The rows hold a symbol of the palette for every
- * pixel.
- */
-class Picture {
-  fillStyle = '';
-  /**
-   * How many pixels have been read from the picture so far.
-   */
-  pixelsRead = 0;
-  private readonly pixels: string[][];
-
-  constructor(rows: string[]) {
-    this.pixels = rows.map((row) => [...row].map((symbol) => palette[symbol]));
-  }
-
-  get canvas(): { width: number; height: number } {
-    return { width: this.pixels[0].length, height: this.pixels.length };
-  }
-
-  get rows(): string[] {
-    const symbols = Object.keys(palette);
-    return this.pixels.map((row) =>
-      row
-        .map((hex) => symbols.find((symbol) => palette[symbol] === hex))
-        .join(''),
-    );
-  }
-
-  fillRect(x: number, y: number, width: number, height: number): void {
-    for (let row = y; row < y + height; row++) {
-      for (let column = x; column < x + width; column++) {
-        this.pixels[row][column] = this.fillStyle;
-      }
-    }
-  }
-
-  getImageData(left: number, top: number, width: number, height: number) {
-    const data = new Uint8ClampedArray(4 * width * height);
-    this.pixelsRead += width * height;
-    this.pixels.slice(top, top + height).forEach((row, y) => {
-      row.slice(left, left + width).forEach((hex, x) => {
-        const { r, g, b } = hexToRgb(hex);
-        data.set([r, g, b, 255], 4 * (y * width + x));
-      });
-    });
-    return { data, width, height };
-  }
-
-  putImageData(
-    { data, width, height }: ReturnType<Picture['getImageData']>,
-    left: number,
-    top: number,
-  ): void {
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const index = 4 * (y * width + x);
-        this.pixels[top + y][left + x] =
-          '#' +
-          [...data.slice(index, index + 3)]
-            .map((value) => value.toString(16).padStart(2, '0'))
-            .join('');
-      }
-    }
-  }
-}
 
 describe('EraserTool', () => {
   const primaryButton: ToolColor = {
@@ -182,6 +105,16 @@ describe('EraserTool', () => {
       Array.from({ length: size }, (_, index) => index),
     );
     expect(picture.pixelsRead).toBeLessThan((size * size) / 4);
+  });
+
+  // Pick Color and a loaded palette store their colors as "rgb(r g b)".
+  test('replaces a color that Pick Color has chosen', () => {
+    expect(
+      erase({
+        stroke: { key: 'secondary', value: 'rgb(0 0 255)' },
+        fill: { key: 'primary', value: 'rgb(255 0 0)' },
+      }),
+    ).toEqual(['rbbbbbrr', 'rgbgbgrg', 'gggggggg']);
   });
 
   test('erases in the picture at once, without a preview', () => {

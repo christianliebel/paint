@@ -1,17 +1,13 @@
 import { getBrushStroke } from '../helpers/brush-stroke';
 import { clearContext } from '../helpers/clear-context';
+import type { Rgb } from '../helpers/color-to-rgb';
+import { colorToRgb } from '../helpers/color-to-rgb';
 import { fillBlocks } from '../helpers/fill-line';
-import { hexToRgb } from '../helpers/hex-to-rgb';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { ToolColor } from '../models/tool';
 import { FreehandTool } from './freehand';
-
-/**
- * The red, green and blue part of a color.
- */
-type Rgb = ReturnType<typeof hexToRgb>;
 
 /**
  * Measured in Windows 95 Paint: the Eraser draws strokes like the square
@@ -117,8 +113,8 @@ function replaceColor(
     }
   }
 
-  const match = hexToRgb(color);
-  const paint = hexToRgb(replacement);
+  const match = colorToRgb(color);
+  const paint = colorToRgb(replacement);
   for (const rows of bands.values()) {
     replaceColorInRows(rows, match, paint, context);
   }
