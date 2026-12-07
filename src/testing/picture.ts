@@ -24,7 +24,8 @@ interface PictureData {
 /**
  * Stands in for a canvas and its 2D context whose pixels can be read and
  * written, as the tools need it that look at the picture. Its rows hold a
- * symbol of the palette for every pixel.
+ * symbol of the palette for every pixel, or a blank for a pixel that
+ * nothing has been painted on, as on a canvas that lies above the picture.
  */
 export class Picture {
   fillStyle = '';
@@ -41,7 +42,11 @@ export class Picture {
     this.height = rows.length;
     this.data = new Uint8ClampedArray(4 * this.width * this.height);
     rows.forEach((row, y) => {
-      [...row].forEach((symbol, x) => this.setPixel(x, y, palette[symbol]));
+      [...row].forEach((symbol, x) => {
+        if (symbol !== ' ') {
+          this.setPixel(x, y, palette[symbol]);
+        }
+      });
     });
   }
 
@@ -53,7 +58,8 @@ export class Picture {
   }
 
   /**
-   * The picture row by row. A color that is not in the palette shows as "?".
+   * The picture row by row. A color that is not in the palette shows as "?",
+   * a pixel without any paint as a blank.
    */
   get rows(): string[] {
     const symbols = new Map(
@@ -67,7 +73,10 @@ export class Picture {
       let row = '';
       for (let x = 0; x < this.width; x++) {
         const index = 4 * (y * this.width + x);
-        row += symbols.get(this.data.slice(index, index + 3).join()) ?? '?';
+        row +=
+          this.data[index + 3] === 0
+            ? ' '
+            : (symbols.get(this.data.slice(index, index + 3).join()) ?? '?');
       }
       rows.push(row);
     }
@@ -80,6 +89,26 @@ export class Picture {
         this.setPixel(column, row, this.fillStyle);
       }
     }
+  }
+
+  /**
+   * Removes the paint from the given part of the picture.
+   */
+  clearRect(x: number, y: number, width: number, height: number): void {
+    for (let row = y; row < y + height; row++) {
+      this.data.fill(
+        0,
+        4 * (row * this.width + x),
+        4 * (row * this.width + x + width),
+      );
+    }
+  }
+
+  /**
+   * Returns pixels without any paint.
+   */
+  createImageData(width: number, height: number): PictureData {
+    return { data: new Uint8ClampedArray(4 * width * height), width, height };
   }
 
   getImageData(
@@ -97,14 +126,26 @@ export class Picture {
     return { data, width, height };
   }
 
+  /**
+   * Writes the pixels at the given position. As on a canvas, those that lie
+   * outside of the picture are left out.
+   */
   putImageData(
     { data, width, height }: PictureData,
     left: number,
     top: number,
   ): void {
-    for (let y = 0; y < height; y++) {
-      const row = data.slice(4 * y * width, 4 * (y + 1) * width);
-      this.data.set(row, 4 * ((top + y) * this.width + left));
+    const first = Math.max(0, -left);
+    const end = Math.min(width, this.width - left);
+    for (
+      let y = Math.max(0, -top);
+      y < Math.min(height, this.height - top);
+      y++
+    ) {
+      if (first < end) {
+        const row = data.slice(4 * (y * width + first), 4 * (y * width + end));
+        this.data.set(row, 4 * ((top + y) * this.width + left + first));
+      }
     }
   }
 
