@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../../models/drawing-context';
+import type { Selection } from '../../models/selection';
 import { Picture } from '../../testing/picture';
 import { ClearSelectionAction } from './clear-selection';
 
@@ -43,6 +44,20 @@ describe('ClearSelectionAction', () => {
 
     action.execute(drawingContext);
 
+    expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
+  });
+
+  // Measured in Windows 95: the box goes, what it left behind stays.
+  test('removes a box that has been moved without painting', () => {
+    const { picture, drawingContext } = createContext();
+    const selection = drawingContext.selection as Selection;
+    selection.pixels = picture.getImageData(1, 0, 2, 2) as ImageData;
+    selection.x = 2;
+
+    action.execute(drawingContext);
+
+    expect(picture.rows).toEqual(['rrrr', 'rrrr', 'rrrr']);
+    expect(drawingContext.selection).toBeNull();
     expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
   });
 

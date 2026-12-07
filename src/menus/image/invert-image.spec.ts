@@ -26,6 +26,27 @@ function createContext(selection: Selection | null): {
 describe('InvertColorsAction', () => {
   const action = new InvertColorsAction();
 
+  // The box is not part of the picture while it floats above it.
+  test('inverts the pixels that a moved box carries along', () => {
+    const pixels = { data: new Uint8ClampedArray([255, 0, 10, 255]) };
+    const selection = { x: 10, y: 5, width: 1, height: 1, pixels };
+    const { fillRect, drawingContext } = createContext(
+      selection as unknown as Selection,
+    );
+    const dispatchEvent = jest.fn();
+    drawingContext.element = {
+      dispatchEvent,
+    } as unknown as DrawingContext['element'];
+
+    action.execute(drawingContext);
+
+    expect([...pixels.data]).toEqual([0, 255, 245, 255]);
+    expect(fillRect).not.toHaveBeenCalled();
+    expect(drawingContext.history?.commit).not.toHaveBeenCalled();
+    // The canvas shows the box anew.
+    expect(dispatchEvent).toHaveBeenCalledTimes(1);
+  });
+
   test('inverts the whole picture once the tool has finished its shape', () => {
     const { fillRect, onFinish, drawingContext } = createContext(null);
 
