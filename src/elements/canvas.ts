@@ -600,6 +600,7 @@ export class Canvas extends LitElement {
     const { x, y } = this.getCoordinates(event);
     const hasChanged = this.tool?.onPointerUp?.(
       ...this.getToolEventArgs(x, y),
+      { x: event.clientX, y: event.clientY },
     );
 
     // During a drag, some tools show where it started. Afterwards, the status

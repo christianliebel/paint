@@ -47,13 +47,15 @@ export interface Tool {
   ): void;
   /**
    * Returns false if the release has left the picture as it was, so that it
-   * is not recorded as a step that can be undone.
+   * is not recorded as a step that can be undone. The last argument is
+   * where the pointer is on the screen, as for a press.
    */
   onPointerUp?(
     x?: number,
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
+    screenPosition?: Point,
   ): boolean | void;
   /**
    * Returns whether the tool is in the middle of a shape that becomes part of
