@@ -1,6 +1,6 @@
 import hotkeys from 'hotkeys-js';
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, query } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
@@ -12,6 +12,7 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { PointerPosition } from '../models/pointer-position';
 import type { Tool, ToolColor } from '../models/tool';
+import type { TextArea } from './text-area';
 import { MIN_GRID_MAGNIFICATION } from '../data/magnifier-sizes';
 
 @customElement('paint-canvas')
@@ -29,6 +30,7 @@ export class Canvas extends LitElement {
   private lastPointerEventTime = 0;
   private lastPointerPosition?: PointerPosition;
   private toolSize = '';
+  @query('paint-text-area') private readonly textArea?: TextArea;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -227,7 +229,13 @@ export class Canvas extends LitElement {
 
     document.addEventListener('pointerup', (event) => this.onPointerUp(event));
 
-    hotkeys('esc', (event) => this.onEscape(event));
+    // Not hotkeys('esc'): that would not fire while Shift is held to keep a
+    // line straight, or with any other modifier key.
+    hotkeys('*', (event) => {
+      if (event.key === 'Escape') {
+        this.onEscape(event);
+      }
+    });
 
     this.dispatchEvent(
       new CustomEvent('canvas-ready', { bubbles: true, composed: true }),
@@ -277,6 +285,10 @@ export class Canvas extends LitElement {
 
     this.drawingContext.text.active = false;
     evaluateTextToolbarVisibility(this.drawingContext);
+    // The press ends a text that is being typed. It becomes part of the
+    // picture, and a step of its own, before the tool starts: what the tool
+    // does can be cancelled, and that must not take the text with it.
+    this.textArea?.commitTextBox();
     updateContext(this);
 
     if (this.tool?.onPointerDown) {
