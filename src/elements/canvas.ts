@@ -8,7 +8,10 @@ import { clearContext } from '../helpers/clear-context';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
 import { showSelection } from '../helpers/selection';
-import { getSelectionFrame } from '../helpers/selection-frame';
+import {
+  getSelectionFrame,
+  hitSelectionFrame,
+} from '../helpers/selection-frame';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -323,7 +326,7 @@ export class Canvas extends LitElement {
     return html`
       <div class="frame">
         <div class="scroll-container">
-          <div class="document">
+          <div class="document" @pointerdown="${this.onMarginPointerDown}">
             <paint-handle disabled></paint-handle>
             <paint-handle disabled></paint-handle>
             <paint-handle disabled></paint-handle>
@@ -814,16 +817,45 @@ export class Canvas extends LitElement {
     }
 
     let cursor = tool.cursor ?? 'default';
+    let toolCursor: string | undefined;
     if (this.cancelled) {
       cursor = 'default';
     } else if (this.lastPointerPosition && this.tool?.getCursor) {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
       const screenPosition = this.getScreenPosition(this.lastPointerPosition);
-      cursor =
-        this.tool.getCursor(x, y, this.drawingContext, screenPosition) ??
-        cursor;
+      toolCursor = this.tool.getCursor(
+        x,
+        y,
+        this.drawingContext,
+        screenPosition,
+      );
+      cursor = toolCursor ?? cursor;
     }
     canvas.style.cursor = cursor;
+    // The frame of a box at the edge of the picture lies next to the
+    // picture. The pointer shows there as well what a press does.
+    if (canvas.parentElement) {
+      canvas.parentElement.style.cursor = toolCursor ?? '';
+    }
+  }
+
+  /**
+   * Takes a press next to the picture for the selected box if it hits the
+   * frame of the box: the frame reaches three pixels beyond the box, so a
+   * part of it and of its handles lies next to the picture if the box lies
+   * at its edge, and all of it after Select All.
+   */
+  private onMarginPointerDown(event: PointerEvent): void {
+    const { canvas, magnifierSize, selection } = this.drawingContext;
+    // A press on the picture has arrived there already.
+    if (!canvas || !selection || event.target === canvas) {
+      return;
+    }
+
+    const frame = getSelectionFrame(selection, magnifierSize);
+    if (hitSelectionFrame(frame, this.getScreenPosition(event))) {
+      this.onPointerDown(event);
+    }
   }
 
   onPointerLeave(): void {
