@@ -2,10 +2,10 @@ import {
   isSupportedCanvasSize,
   showCanvasSizeError,
 } from '../../helpers/canvas-size';
-import { clearCanvas } from '../../helpers/clear-canvas';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { showMessageBox } from '../../helpers/message-box';
+import { resizePicture } from '../../helpers/resize-picture';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -46,14 +46,7 @@ export class AttributesAction implements MenuAction {
       return;
     }
 
-    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-
-    canvas.width = previewCanvas.width = newWidth;
-    canvas.height = previewCanvas.height = newHeight;
-
-    clearCanvas(drawingContext, false);
-    context.putImageData(imageData, 0, 0);
-
+    resizePicture(drawingContext, newWidth, newHeight);
     drawingContext.history?.commit();
   }
 
