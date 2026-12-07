@@ -1,0 +1,152 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Selection } from '../models/selection';
+import {
+  FRAME_PATTERN_SIZE,
+  getSelectionFrame,
+  SelectionFrame,
+} from './selection-frame';
+
+/**
+ * A frame measured in Windows 95 Paint: the factor the picture is enlarged
+ * by, the selected box as "x,y,width,height" and the dark pixels of the frame
+ * on the screen, counted from the corner of the picture.
+ */
+type Win95Frame = [zoom: number, box: string, pixels: string[]];
+
+/**
+ * Reads the frames of the fixture. Every line holds the zoom factor, the
+ * box, the position of the first row ("<left>,<top>") and the rows from top
+ * to bottom, separated by "/". A row lists its runs of dark pixels as
+ * "<first>-<last>" or as a single column, counted from that left position.
+ */
+function readFrames(): Win95Frame[] {
+  return readFileSync(
+    join(__dirname, '..', 'tools', '__fixtures__', 'win95-selection-frame.txt'),
+    'utf8',
+  )
+    .split('\n')
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => {
+      const [zoom, box, origin, rows] = line.split(' ');
+      const [left, top] = origin.split(',').map(Number);
+      const pixels = rows.split('/').flatMap((row, y) =>
+        row
+          .split(',')
+          .filter(Boolean)
+          .flatMap((run) => {
+            const [first, last = first] = run.split('-').map(Number);
+            return Array.from(
+              { length: last - first + 1 },
+              (_, index) => `${left + first + index},${top + y}`,
+            );
+          }),
+      );
+      return [Number(zoom), box, pixels];
+    });
+}
+
+function parseBox(box: string): Selection {
+  const [x, y, width, height] = box.split(',').map(Number);
+  return { x, y, width, height };
+}
+
+/**
+ * Returns the dark pixels of a frame, the way the canvas shows it: the line
+ * from corner to corner shows the pattern of squares, which begins the
+ * pattern's offset before the upper left corner, and every handle is a dark
+ * square of three by three pixels.
+ */
+function paint(frame: SelectionFrame): string[] {
+  const { left, top, right, bottom, patternOffset, handles } = frame;
+  const square = FRAME_PATTERN_SIZE / 2;
+  const pixels = new Set<string>();
+
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const isOnLine = x === left || x === right || y === top || y === bottom;
+      const column = (x - left + patternOffset.x) % FRAME_PATTERN_SIZE;
+      const row = (y - top + patternOffset.y) % FRAME_PATTERN_SIZE;
+      if (isOnLine && column < square !== row < square) {
+        pixels.add(`${x},${y}`);
+      }
+    }
+  }
+
+  for (const handle of handles) {
+    for (const dx of [-1, 0, 1]) {
+      for (const dy of [-1, 0, 1]) {
+        pixels.add(`${handle.x + dx},${handle.y + dy}`);
+      }
+    }
+  }
+
+  return [...pixels];
+}
+
+describe('getSelectionFrame', () => {
+  test.each(readFrames())(
+    'frames a box like Windows 95: zoom %i, box %s',
+    (zoom, box, pixels) => {
+      const frame = getSelectionFrame(parseBox(box), zoom);
+
+      expect(new Set(paint(frame))).toEqual(new Set(pixels));
+    },
+  );
+
+  test('lies two pixels of the screen outside of the box', () => {
+    const box = { x: 10, y: 8, width: 16, height: 13 };
+
+    expect(getSelectionFrame(box, 1)).toMatchObject({
+      left: 8,
+      top: 6,
+      right: 27,
+      bottom: 22,
+    });
+    expect(getSelectionFrame(box, 4)).toMatchObject({
+      left: 38,
+      top: 30,
+      right: 105,
+      bottom: 85,
+    });
+  });
+
+  test('has handles on the corners and in the middle of the sides', () => {
+    const { handles } = getSelectionFrame(
+      { x: 10, y: 8, width: 16, height: 13 },
+      4,
+    );
+
+    expect(handles).toEqual([
+      { x: 38, y: 30 },
+      { x: 72, y: 30 },
+      { x: 105, y: 30 },
+      { x: 38, y: 58 },
+      { x: 105, y: 58 },
+      { x: 38, y: 85 },
+      { x: 72, y: 85 },
+      { x: 105, y: 85 },
+    ]);
+  });
+
+  // A side of 25 pixels has a pixel in its middle, the thirteenth. The handle
+  // is on the fourteenth.
+  test('puts a handle after the middle of a side of odd length', () => {
+    const { left, handles } = getSelectionFrame(
+      { x: 55, y: 45, width: 21, height: 16 },
+      1,
+    );
+
+    expect(handles[1].x - left).toBe(13);
+  });
+
+  test('keeps the pattern still for a box at the edge of the picture', () => {
+    const { left, top, patternOffset } = getSelectionFrame(
+      { x: 0, y: 0, width: 5, height: 5 },
+      1,
+    );
+
+    expect({ left, top }).toEqual({ left: -2, top: -2 });
+    expect(patternOffset).toEqual({ x: 6, y: 5 });
+  });
+});
