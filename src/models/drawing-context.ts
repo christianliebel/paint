@@ -1,6 +1,7 @@
 import type { History } from '../helpers/history';
 import type { Brush } from './brush';
 import type { FillStyle } from './fill-style';
+import type { Point } from './point';
 import type { Selection } from './selection';
 import type { TextContext } from './text-context';
 import type { ToolDefinition } from './tool-definition';
@@ -182,12 +183,14 @@ export interface DrawingContext {
    * Contains an element used for dispatching updates when the drawing context
    * changes and there's no direct reference to another element
    * {@see updateContext}. It is the canvas, which also tells whether a mouse
-   * button is held in the picture {@see isPointerHeld}.
+   * button is held in the picture {@see isPointerHeld} and how far the
+   * picture is scrolled {@see getScrollPosition}.
    */
   element:
     | (HTMLElement & {
         drawingContext: DrawingContext;
         isPointerHeld?: boolean;
+        scrollPosition?: Point;
       })
     | null;
 
