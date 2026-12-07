@@ -14,6 +14,12 @@ import { clearCanvas } from '../helpers/clear-canvas';
 import { clearContext } from '../helpers/clear-context';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
+import {
+  getScrollMetrics,
+  getVisibleBars,
+  ScrollMetrics,
+  VisibleBars,
+} from '../helpers/scroll-bar';
 import { showSelection } from '../helpers/selection';
 import {
   getSelectionFrame,
@@ -25,6 +31,7 @@ import type { Point } from '../models/point';
 import type { PointerPosition } from '../models/pointer-position';
 import type { Tool, ToolColor } from '../models/tool';
 import type { ToolCursor } from '../models/tool-cursor';
+import type { ScrollBar } from './scroll-bar';
 import type { TextArea } from './text-area';
 import { MIN_GRID_MAGNIFICATION } from '../data/magnifier-sizes';
 
@@ -62,6 +69,22 @@ export class Canvas extends LitElement {
    * The box that the tool shows under the pointer, if it shows one.
    */
   @state() private toolCursor?: ToolCursor;
+  /**
+   * Which scroll bars show: those that are needed to reach every part of
+   * the picture and its margin.
+   */
+  @state() private scrollBars: VisibleBars = {
+    horizontal: false,
+    vertical: false,
+  };
+  @query('div.frame') private readonly frame?: HTMLDivElement;
+  @query('div.scroll-container')
+  private readonly scrollContainer?: HTMLDivElement;
+  @query('div.document') private readonly documentArea?: HTMLDivElement;
+  @query('paint-scroll-bar[orientation="horizontal"]')
+  private readonly horizontalScrollBar?: ScrollBar;
+  @query('paint-scroll-bar[orientation="vertical"]')
+  private readonly verticalScrollBar?: ScrollBar;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -76,6 +99,12 @@ export class Canvas extends LitElement {
         overflow: hidden;
       }
 
+      /*
+       * The scroll bars lie inside the inner edge of the frame, the vertical
+       * one to the right of the picture and the horizontal one below it. A
+       * bar that is not needed takes no room. Measured in Windows 95 Paint:
+       * where both bars meet, a square of the button face fills the corner.
+       */
       div.frame {
         height: 100%;
 
@@ -85,12 +114,41 @@ export class Canvas extends LitElement {
         border-right-color: var(--button-face);
 
         overflow: hidden;
+
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: minmax(0, 1fr) auto;
       }
 
+      /*
+       * The area still scrolls by itself, with the wheel, the keyboard or
+       * when an element is scrolled into view, but it shows the scroll bars
+       * of the application instead of those of the browser.
+       */
       div.scroll-container {
-        height: 100%;
         overflow: auto;
         touch-action: none;
+        scrollbar-width: none;
+      }
+
+      div.scroll-container::-webkit-scrollbar {
+        display: none;
+      }
+
+      paint-scroll-bar[orientation='horizontal'] {
+        grid-row: 2;
+        grid-column: 1;
+      }
+
+      paint-scroll-bar[orientation='vertical'] {
+        grid-row: 1;
+        grid-column: 2;
+      }
+
+      div.scroll-bar-corner {
+        grid-row: 2;
+        grid-column: 2;
+        background-color: var(--button-face);
       }
 
       div.document {
@@ -229,7 +287,9 @@ export class Canvas extends LitElement {
         }
 
         div.tool-cursor-anchor,
-        div.selection-frame {
+        div.selection-frame,
+        paint-scroll-bar,
+        div.scroll-bar-corner {
           display: none;
         }
 
@@ -341,7 +401,11 @@ export class Canvas extends LitElement {
     });
     return html`
       <div class="frame">
-        <div class="scroll-container">
+        <div
+          class="scroll-container"
+          id="picture-area"
+          @scroll="${this.syncScrollBars}"
+        >
           <div
             class="document"
             style="${documentStyle}"
@@ -384,8 +448,108 @@ export class Canvas extends LitElement {
             <paint-handle></paint-handle>
           </div>
         </div>
+        ${this.renderScrollBars()}
       </div>
     `;
+  }
+
+  /**
+   * Draws the scroll bars that are needed, and the square where they meet.
+   */
+  private renderScrollBars(): TemplateResult {
+    const { horizontal, vertical } = this.scrollBars;
+    return html`
+      ${horizontal
+        ? html`<paint-scroll-bar
+            orientation="horizontal"
+            aria-controls="picture-area"
+            @scroll-position="${this.onHorizontalScrollPosition}"
+          ></paint-scroll-bar>`
+        : ''}
+      ${vertical
+        ? html`<paint-scroll-bar
+            orientation="vertical"
+            aria-controls="picture-area"
+            @scroll-position="${this.onVerticalScrollPosition}"
+          ></paint-scroll-bar>`
+        : ''}
+      ${horizontal && vertical
+        ? html`<div class="scroll-bar-corner"></div>`
+        : ''}
+    `;
+  }
+
+  // The bars count in pixels of the picture, see syncScrollBars().
+  private onHorizontalScrollPosition(event: CustomEvent<number>): void {
+    if (this.scrollContainer) {
+      this.scrollContainer.scrollLeft =
+        event.detail * this.drawingContext.magnifierSize;
+    }
+    this.syncScrollBars();
+  }
+
+  private onVerticalScrollPosition(event: CustomEvent<number>): void {
+    if (this.scrollContainer) {
+      this.scrollContainer.scrollTop =
+        event.detail * this.drawingContext.magnifierSize;
+    }
+    this.syncScrollBars();
+  }
+
+  /**
+   * Shows the bars that the picture needs in the room the frame has. Called
+   * whenever the frame or the picture with its margin changes its size.
+   */
+  private layoutScrollBars(): void {
+    if (!this.frame || !this.documentArea) {
+      return;
+    }
+
+    const { horizontal, vertical } = getVisibleBars(
+      this.frame.clientWidth,
+      this.frame.clientHeight,
+      this.documentArea.offsetWidth,
+      this.documentArea.offsetHeight,
+    );
+    if (
+      horizontal !== this.scrollBars.horizontal ||
+      vertical !== this.scrollBars.vertical
+    ) {
+      this.scrollBars = { horizontal, vertical };
+    }
+    this.syncScrollBars();
+  }
+
+  /**
+   * Gives the bars the position and the sizes of the area that scrolls,
+   * however it was scrolled. They count in pixels of the picture, see
+   * getScrollMetrics().
+   */
+  private syncScrollBars(): void {
+    const container = this.scrollContainer;
+    if (!container) {
+      return;
+    }
+
+    const { magnifierSize } = this.drawingContext;
+    updateScrollBar(
+      this.horizontalScrollBar,
+      getScrollMetrics(
+        container.scrollLeft,
+        container.clientWidth,
+        container.scrollWidth,
+        magnifierSize,
+      ),
+    );
+    updateScrollBar(
+      this.verticalScrollBar,
+      getScrollMetrics(
+        container.scrollTop,
+        container.clientHeight,
+        container.scrollHeight,
+        magnifierSize,
+      ),
+    );
   }
 
   /**
@@ -511,6 +675,10 @@ export class Canvas extends LitElement {
       showSelection(this.drawingContext);
     }
     this.updateCursor();
+    // A bar that has just been added learns where the picture is.
+    if (changedProperties.has('scrollBars')) {
+      this.syncScrollBars();
+    }
   }
 
   firstUpdated(): void {
@@ -577,6 +745,15 @@ export class Canvas extends LitElement {
         this.onEscape(event);
       }
     });
+
+    // The bars follow the size of the frame, which changes with the window,
+    // and the size of the picture, which changes with the zoom and when the
+    // picture is resized.
+    const resizeObserver = new ResizeObserver(() => this.layoutScrollBars());
+    if (this.frame && this.documentArea) {
+      resizeObserver.observe(this.frame);
+      resizeObserver.observe(this.documentArea);
+    }
 
     this.dispatchEvent(
       new CustomEvent('canvas-ready', { bubbles: true, composed: true }),
@@ -945,5 +1122,20 @@ export class Canvas extends LitElement {
     const x = Math.floor((clientX - left) / this.drawingContext.magnifierSize);
     const y = Math.floor((clientY - top) / this.drawingContext.magnifierSize);
     return { x, y };
+  }
+}
+
+/**
+ * Gives a scroll bar, if it shows, the position and the sizes of the
+ * picture along it.
+ */
+function updateScrollBar(
+  bar: ScrollBar | undefined,
+  { position, visible, content }: ScrollMetrics,
+): void {
+  if (bar) {
+    bar.position = position;
+    bar.visible = visible;
+    bar.content = content;
   }
 }

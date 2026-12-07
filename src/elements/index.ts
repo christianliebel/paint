@@ -18,6 +18,7 @@ import './inset-container';
 import './menu';
 import './menu-bar';
 import './ruler';
+import './scroll-bar';
 import './status-bar';
 import './text-area';
 import './tool';
