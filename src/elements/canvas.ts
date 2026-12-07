@@ -1,5 +1,12 @@
 import hotkeys from 'hotkeys-js';
-import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  PropertyValues,
+  TemplateResult,
+} from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { getToolSize } from '../helpers/change-tool-size';
@@ -496,10 +503,13 @@ export class Canvas extends LitElement {
     `;
   }
 
-  updated(): void {
+  updated(changedProperties: PropertyValues): void {
     // A floating box shows above the picture. It looks different when the
-    // option for transparent boxes or the secondary color changes.
-    showSelection(this.drawingContext);
+    // option for transparent boxes or the secondary color changes. Nothing
+    // about it has changed if the canvas is only drawn anew.
+    if (changedProperties.has('drawingContext')) {
+      showSelection(this.drawingContext);
+    }
     this.updateCursor();
   }
 
@@ -517,9 +527,13 @@ export class Canvas extends LitElement {
     // The selected box follows the pointer without the whole application
     // hearing of every move.
     this.addEventListener('selection-move', () => {
-      showSelection(this.drawingContext);
-      // The outline of a box that is being stretched is drawn anew.
-      this.requestUpdate();
+      if (this.drawingContext.selection?.outline) {
+        // A handle is dragged: the outline of the box as it will be is
+        // drawn anew. The box itself stays as it is.
+        this.requestUpdate();
+      } else {
+        showSelection(this.drawingContext);
+      }
     });
 
     const canvas = this.shadowRoot.querySelector(
