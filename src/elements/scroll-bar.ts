@@ -98,6 +98,11 @@ export class ScrollBar extends LitElement {
    */
   @state() private dragOffset?: number;
   private drag?: ThumbDrag;
+  /**
+   * The pointer that holds the bar. What other pointers do meanwhile, a
+   * second finger for example, is not the bar's business.
+   */
+  private pointerId?: number;
   private repeatTimer?: ReturnType<typeof setTimeout>;
   private readonly resizeObserver = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
@@ -452,6 +457,7 @@ export class ScrollBar extends LitElement {
       return;
     }
 
+    this.pointerId = event.pointerId;
     this.setPointerCapture(event.pointerId);
     this.pointer = this.getPointer(event);
     const part = this.getPart(this.pointer.along);
@@ -495,7 +501,7 @@ export class ScrollBar extends LitElement {
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (!this.pressedPart) {
+    if (!this.pressedPart || event.pointerId !== this.pointerId) {
       return;
     }
 
@@ -547,7 +553,7 @@ export class ScrollBar extends LitElement {
   }
 
   private readonly onPointerUp = (event: PointerEvent): void => {
-    if (this.pressedPart) {
+    if (this.pressedPart && event.pointerId === this.pointerId) {
       event.stopPropagation();
       this.endPress();
     }
@@ -581,6 +587,11 @@ export class ScrollBar extends LitElement {
     this.pointer = undefined;
     this.drag = undefined;
     this.dragOffset = undefined;
+    const { pointerId } = this;
+    this.pointerId = undefined;
+    if (pointerId !== undefined && this.hasPointerCapture(pointerId)) {
+      this.releasePointerCapture(pointerId);
+    }
   }
 
   private readonly onContextMenu = (event: MouseEvent): void => {
