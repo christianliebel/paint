@@ -225,8 +225,11 @@ export class App extends LitElement {
         if ('shortcut' in entry && typeof entry.shortcut === 'string') {
           hotkeys(normalizeHotkey(entry.shortcut), () => {
             // Measured in Windows 95 Paint: the shortcuts of the menus do
-            // nothing while a mouse button is held in the picture.
+            // nothing while a mouse button is held in the picture. A dialog
+            // takes the keys as well: Ctrl+I with a button of it in focus
+            // must not invert the picture behind it.
             if (
+              !isDialogOpen() &&
               !isPointerHeld(this.drawingContext) &&
               this.canActionExecute(entry, this.drawingContext)
             ) {
