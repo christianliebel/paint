@@ -1,5 +1,6 @@
 import {
   checkStretchSkewField,
+  getStretchSkewFieldByKey,
   STRETCH_SKEW_FIELDS,
   type StretchSkewFieldName,
 } from './stretch-skew-fields';
@@ -63,4 +64,30 @@ test.each<[StretchSkewFieldName, string, string | undefined]>([
   ['skewHorizontal', 'b', 'Please enter a positive integer.'],
 ])('%s with "%s" brings up %p', (name, value, message) => {
   expect(checkStretchSkewField(field(name), value)).toBe(message);
+});
+
+// The key that was pressed: what it types and where it lies on a US keyboard.
+test.each<[string, string, string, StretchSkewFieldName | undefined]>([
+  ['the letter', 'h', 'KeyH', 'stretchHorizontal'],
+  ['the capital letter', 'V', 'KeyV', 'stretchVertical'],
+  ['the letter of the Skew group', 'o', 'KeyO', 'skewHorizontal'],
+  ['the letter where another layout has it', 'h', 'KeyJ', 'stretchHorizontal'],
+  ['another letter at the place of the letter', 'd', 'KeyH', undefined],
+  [
+    'the letter key with the Option key of a Mac',
+    '˙',
+    'KeyH',
+    'stretchHorizontal',
+  ],
+  ['a letter key that waits for an accent', 'Dead', 'KeyE', 'skewVertical'],
+  [
+    'the key at its place in another alphabet',
+    'р',
+    'KeyH',
+    'stretchHorizontal',
+  ],
+  ['a letter that no field has', 'x', 'KeyX', undefined],
+  ['a key that is no letter', 'Tab', 'Tab', undefined],
+])('%s stands for its field', (_case, key, code, name) => {
+  expect(getStretchSkewFieldByKey({ key, code })?.name).toBe(name);
 });

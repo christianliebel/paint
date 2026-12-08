@@ -122,3 +122,23 @@ export function checkStretchSkewField(
   // number that fits.
   return value.trim().startsWith('-') ? field.notANumber : undefined;
 }
+
+/**
+ * Returns the field whose underlined letter a key press stands for, if any.
+ *
+ * The letter that the key types counts, wherever the layout of the keyboard
+ * has it. A key that types no letter of the Latin alphabet stands for the
+ * letter at its place on a US keyboard: on a Mac, the Option key makes the
+ * letter keys type other characters, and other alphabets have no H or V.
+ */
+export function getStretchSkewFieldByKey({
+  key,
+  code,
+}: Pick<KeyboardEvent, 'key' | 'code'>): StretchSkewField | undefined {
+  const typesLetter = /^[a-z]$/i.test(key);
+  return STRETCH_SKEW_FIELDS.find(({ mnemonic }) =>
+    typesLetter
+      ? key.toLowerCase() === mnemonic.toLowerCase()
+      : code === `Key${mnemonic.toUpperCase()}`,
+  );
+}

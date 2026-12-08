@@ -12,6 +12,7 @@ import { showMessageBox } from '../../helpers/message-box';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import {
   checkStretchSkewField,
+  getStretchSkewFieldByKey,
   STRETCH_SKEW_FIELDS,
   type StretchSkewField,
   type StretchSkewFieldName,
@@ -515,9 +516,7 @@ export class StretchSkew extends LitElement {
       return;
     }
 
-    const field = STRETCH_SKEW_FIELDS.find(
-      ({ mnemonic }) => event.code === `Key${mnemonic.toUpperCase()}`,
-    );
+    const field = getStretchSkewFieldByKey(event);
     if (!field) {
       return;
     }
