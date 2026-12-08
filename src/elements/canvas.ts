@@ -35,6 +35,7 @@ import {
   VisibleBars,
 } from '../helpers/scroll-bar';
 import { showSelection } from '../helpers/selection';
+import type { SelectionMenuRequest } from '../helpers/selection-menu';
 import {
   getSelectionFrame,
   hitSelectionFrame,
@@ -895,6 +896,12 @@ export class Canvas extends LitElement {
       }
     });
 
+    this.addEventListener('selection-menu', (event) =>
+      this.openSelectionMenu(
+        (event as CustomEvent<SelectionMenuRequest>).detail,
+      ),
+    );
+
     const canvas = this.shadowRoot.querySelector(
       'canvas.main',
     ) as HTMLCanvasElement;
@@ -1497,6 +1504,38 @@ export class Canvas extends LitElement {
 
     const frame = getSelectionFrame(selection, magnifierSize);
     return !!hitSelectionFrame(frame, this.getScreenPosition(event));
+  }
+
+  /**
+   * Opens the menu of a selection where the tool asks for it: the corner of
+   * the menu lies on the first pixel of the screen of the given pixel of the
+   * picture. Measured in Windows 95 Paint, also at 400 %: the menu does not
+   * open at the pointer itself, but at the pixel of the picture under it.
+   *
+   * A menu that opens with the press takes the rest of the drag. Measured in
+   * Windows 95 Paint: the other button pressed meanwhile changes nothing,
+   * and the release chooses the entry it happens on, see paint-menu.
+   */
+  private openSelectionMenu({ point, onPress }: SelectionMenuRequest): void {
+    const { canvas, magnifierSize } = this.drawingContext;
+    if (!canvas) {
+      return;
+    }
+
+    if (onPress) {
+      this.pointerDown = false;
+    }
+    const { left, top } = canvas.getBoundingClientRect();
+    this.dispatchEvent(
+      new CustomEvent<Point>('open-context-menu', {
+        detail: {
+          x: left + point.x * magnifierSize,
+          y: top + point.y * magnifierSize,
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   onPointerLeave(): void {

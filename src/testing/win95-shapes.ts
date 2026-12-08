@@ -14,6 +14,15 @@ export const color: ToolColor = {
 };
 
 /**
+ * The colors a tool gets for a press of the right mouse button: it draws with
+ * the secondary color.
+ */
+export const rightButtonColor: ToolColor = {
+  stroke: { key: 'secondary', value: 'fill' },
+  fill: { key: 'primary', value: 'stroke' },
+};
+
+/**
  * The three fill styles of the shape tools, by their name in the fixtures.
  */
 export const fillStyles: Record<string, FillStyle> = {

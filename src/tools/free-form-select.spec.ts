@@ -9,6 +9,7 @@ import type { Point } from '../models/point';
 import type { ToolColor } from '../models/tool';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
+import { rightButtonColor } from '../testing/win95-shapes';
 import { FREE_FORM_SELECT } from './all';
 import { FreeFormSelectTool } from './free-form-select';
 
@@ -388,12 +389,8 @@ describe('FreeFormSelectTool while a path is dragged', () => {
   // Measured in Windows 95: the right button draws a path like the left one.
   test('selects the same area with the right button', () => {
     const stage = createStage(createWhiteRows(20, 20));
-    const right = {
-      stroke: { key: 'secondary', value: palette['.'] },
-      fill: { key: 'primary', value: palette['#'] },
-    } as ToolColor;
 
-    pressAndMove(stage, toPoints('5,5;15,5;15,15'), right);
+    pressAndMove(stage, toPoints('5,5;15,5;15,15'), rightButtonColor);
     release(stage, { x: 15, y: 15 });
 
     expect(stage.drawingContext.selection).toMatchObject({
@@ -426,6 +423,57 @@ describe('FreeFormSelectTool while a path is dragged', () => {
 
     expect(stage.drawingContext.selection).toBeNull();
     expect(stage.preview.rows.join('').trim()).toBe('');
+  });
+});
+
+describe('FreeFormSelectTool with the right button', () => {
+  // Measured in Windows 95: with the release of a path of the right button
+  // the menu opens at the pixel one right of and below the largest x and y
+  // of the corners, also after a click, which is a path of one corner.
+  test.each<[string, string, Point]>([
+    ['a path', '5,5;15,5;12,18', { x: 16, y: 19 }],
+    ['a click', '10,10', { x: 11, y: 11 }],
+  ])(
+    'opens the menu after %s at its lower right corner',
+    (_path, corners, point) => {
+      const stage = createStage(createWhiteRows(30, 30));
+
+      pressAndMove(stage, toPoints(corners), rightButtonColor);
+      expect(stage.events['selection-menu']).toBeUndefined();
+      release(stage, toPoints(corners).pop() as Point);
+
+      expect(stage.events['selection-menu']).toEqual({ point, onPress: false });
+    },
+  );
+
+  // Measured in Windows 95: a right press inside of the box of the frame
+  // opens the menu at the pointer, and the area stays where it is.
+  test('opens the menu with a press inside of the area and does not move it', () => {
+    const stage = createStage([
+      '..........',
+      '..##......',
+      ...createWhiteRows(10, 8),
+    ]);
+    dragAlong(stage, toPoints('1,1;5,1;5,3;1,3'));
+    const selection = { ...stage.drawingContext.selection };
+
+    pressAndMove(stage, toPoints('3,2;8,7'), rightButtonColor);
+    release(stage, { x: 8, y: 7 });
+
+    expect(stage.events['selection-menu']).toEqual({
+      point: { x: 3, y: 2 },
+      onPress: true,
+    });
+    expect(stage.drawingContext.selection).toEqual(selection);
+    expect(stage.picture.rows[1]).toBe('..##......');
+  });
+
+  test('opens no menu after a path of the left button', () => {
+    const stage = createStage(createWhiteRows(20, 20));
+
+    dragAlong(stage, toPoints('5,5;15,5;15,15'));
+
+    expect(stage.events['selection-menu']).toBeUndefined();
   });
 });
 
