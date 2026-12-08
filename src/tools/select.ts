@@ -90,13 +90,13 @@ export class SelectTool implements Tool {
    */
   private scaledInDrag = false;
   /**
-   * While the selected box is held to be dragged: the pixel of the picture
+   * While the selected box is held to be dragged: the pixel of the screen
    * that the pointer was at last.
    */
   private heldAt?: Point;
   /**
-   * The pixel the pointer was at when such a key was pressed, for as long
-   * as the pointer has not moved the box since.
+   * The pixel of the screen the pointer was at when such a key was pressed,
+   * for as long as the pointer has not moved the box since.
    */
   private scaledAt?: Point;
   /**
@@ -146,7 +146,7 @@ export class SelectTool implements Tool {
     if (selection && hit) {
       if (movesBox(hit)) {
         this.grip = { x: x - selection.x, y: y - selection.y };
-        this.heldAt = { x, y };
+        this.heldAt = position;
         this.scaledInDrag = false;
         this.scaledAt = undefined;
       } else {
@@ -183,7 +183,7 @@ export class SelectTool implements Tool {
     }
 
     if (this.grip) {
-      this.heldAt = { x, y };
+      this.heldAt = position;
       if (selection?.moving || !this.isAtPress(position)) {
         this.moveSelection(x, y, drawingContext);
       }
@@ -475,9 +475,12 @@ export class SelectTool implements Tool {
       // A box that the keypad has made larger or smaller while it was held
       // only follows moves of the pointer, see getScaleShift(). Measured in
       // Windows 95 Paint: released without another move, it stays where the
-      // key has put it. A release somewhere else is a move that has not
-      // arrived, see above.
-      const rests = this.scaledAt?.x === x && this.scaledAt.y === y;
+      // key has put it. A release somewhere else on the screen is a move
+      // that has not arrived, see above, also if it stays in the same pixel
+      // of an enlarged picture: such a move puts the box anew as well.
+      const rests =
+        this.scaledAt?.x === screenPosition.x &&
+        this.scaledAt.y === screenPosition.y;
       if (!rests) {
         this.moveSelection(x, y, drawingContext);
       }

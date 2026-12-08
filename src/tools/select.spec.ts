@@ -709,6 +709,42 @@ describe('SelectTool with the keypad keys during a drag of the box', () => {
   });
 });
 
+describe('SelectTool with the keypad keys while the picture is enlarged', () => {
+  // The box lies from (1, 1) to (3, 2) and is held at its pixel (1, 0), at
+  // 400 %. It is moved one pixel to the right and made 6 by 4 pixels, which
+  // puts it at (1, 0). A move puts it at the pointer's pixel (3, 1) minus
+  // (1, 0) minus half its size. The canvas passes on only some of the moves,
+  // and a move of one pixel of the screen stays in the pixel of the picture.
+  test.each<[string, number, boolean, string]>([
+    ['is released where the key was pressed', 13, false, '1,0'],
+    ['is moved inside of the same pixel of the picture', 14, true, '-1,-1'],
+    ['is released there without a move that arrives', 14, false, '-1,-1'],
+  ])(
+    'puts the box anew only if the pointer %s',
+    (_case, screenX, hearsOfMove, place) => {
+      const { tool, drawingContext } = createSelectedStage();
+      drawingContext.magnifierSize = 4;
+      Object.assign(drawingContext, { tool: { instance: tool } });
+      Object.assign(drawingContext.element ?? {}, { isPointerHeld: true });
+
+      tool.onPointerDown(2, 1, drawingContext, undefined, { x: 9, y: 5 });
+      tool.onPointerMove(3, 1, drawingContext, undefined, { x: 13, y: 5 });
+      scaleSelection(drawingContext, 1);
+      if (hearsOfMove) {
+        tool.onPointerMove(3, 1, drawingContext, undefined, {
+          x: screenX,
+          y: 5,
+        });
+      }
+      tool.onPointerUp(3, 1, drawingContext, undefined, { x: screenX, y: 5 });
+
+      const { selection } = drawingContext;
+      expect([selection?.x, selection?.y].join()).toBe(place);
+      expect(selection).toMatchObject({ width: 6, height: 4 });
+    },
+  );
+});
+
 describe('SelectTool with a box that is moved while the picture is enlarged', () => {
   // Measured in Windows 95: the pointer is the arrow to all four sides while
   // the box is moved. At 400 %, the box follows the pointer in steps of four
