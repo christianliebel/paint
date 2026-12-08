@@ -1,7 +1,9 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { getCurrentContext } from './current-context';
 import { cancelDrawing, finishDrawing } from './finish-drawing';
 import { handleUnsavedChanges } from './handle-unsaved-changes';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
+import { resetView } from './magnifier';
 import { isPngFileName } from './png-file-name';
 import { updateDocumentContext } from './update-document-context';
 
@@ -49,6 +51,11 @@ export async function openDocument(
   drawingContext.history?.clear();
   drawingContext.history?.commit();
   drawingContext.document.dirty = false;
+
+  // Measured in Windows 95 Paint: a picture that was opened shows at its
+  // normal size and is not scrolled, like a new one. The file took a while
+  // to load, so this goes to the drawing context of now.
+  resetView(getCurrentContext(drawingContext));
 
   updateDocumentContext(
     isPngFileName(currentFile.name) ? handle : undefined,

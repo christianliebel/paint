@@ -61,6 +61,18 @@ describe('openDocument', () => {
     );
   });
 
+  // Measured in Windows 95 Paint: a picture that was opened shows at its
+  // normal size, and the frame of the Magnifier has the size of 400 % again.
+  test('shows the opened picture at its normal size', async () => {
+    drawingContext.magnifierSize = 2;
+    drawingContext.previousMagnifierSize = 2;
+
+    await openDocument(createFile('image.png'), undefined, drawingContext);
+
+    expect(drawingContext.magnifierSize).toBe(1);
+    expect(drawingContext.previousMagnifierSize).toBe(4);
+  });
+
   test('makes a PNG file the current document', async () => {
     const handle = createHandle('image.png');
 

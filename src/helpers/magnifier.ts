@@ -98,9 +98,9 @@ export function scrollPictureTo(
 /**
  * Shows the picture as a new picture is shown.
  *
- * Measured in Windows 95 Paint: after File > New, the picture shows at its
- * normal size and is not scrolled, whether it was enlarged before (400 %,
- * scrolled to (246, 150)) or not (100 %, scrolled to the same pixel). The
+ * Measured in Windows 95 Paint: after File > New and after File > Open, the
+ * picture shows at its normal size and is not scrolled, whether it was
+ * enlarged before (400 % and 200 %, scrolled) or not (100 %, scrolled). The
  * frame of the Magnifier has the size of 400 % again, also if the last zoom
  * factor was another one.
  */
