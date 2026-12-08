@@ -85,8 +85,8 @@ export interface Tool {
    */
   onDragCancel?(drawingContext: DrawingContext): boolean;
   /**
-   * Called when the plus or the minus key of the numeric keypad is about to
-   * make the selected box larger or smaller while a mouse button is held.
+   * Called when the plus or the minus key is about to make the selected box
+   * larger or smaller while a mouse button is held.
    * Returns whether the keys count then: only for a tool that holds the box
    * itself.
    */

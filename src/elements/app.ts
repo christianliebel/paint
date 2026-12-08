@@ -326,9 +326,10 @@ export class App extends LitElement {
   }
 
   /**
-   * Lets the plus and the minus key of the numeric keypad make the selected
-   * box larger or smaller, or else change the size of the selected tool, as
-   * in Windows 95 Paint.
+   * Lets the plus and the minus key make the selected box larger or smaller,
+   * or else change the size of the selected tool, as in Windows 95 Paint.
+   * Unlike there, the plus and the minus typed in the main block of the
+   * keyboard count as well, see getToolSizeStep().
    */
   onKeyDown(event: KeyboardEvent): void {
     // A dialog takes the keys: with a link or a button of it in focus, they

@@ -81,6 +81,15 @@ function createEvent(
   } as unknown as KeyboardEvent;
 }
 
+/**
+ * The options of a key press that goes to a field of the given kind.
+ */
+function typedInto(tagName: string): Partial<KeyboardEvent> {
+  return {
+    composedPath: () => [{ tagName } as unknown as EventTarget],
+  };
+}
+
 describe('getSelectionScaleStep', () => {
   // Measured in Windows 95 Paint.
   test.each([
@@ -95,7 +104,7 @@ describe('getSelectionScaleStep', () => {
     ['Ctrl', { ctrlKey: true }],
     ['Shift', { shiftKey: true }],
     ['Alt', { altKey: true }],
-    ['the command key', { metaKey: true }],
+    ['with the command key', { metaKey: true }],
   ])('ignores the keys of the keypad together with %s', (_key, options) => {
     expect(getSelectionScaleStep(createEvent('NumpadAdd', '+', options))).toBe(
       0,
@@ -105,15 +114,41 @@ describe('getSelectionScaleStep', () => {
     ).toBe(0);
   });
 
-  // Measured in Windows 95 Paint: the main block's plus and minus do
-  // nothing to a selected box.
+  // Unlike Windows 95: the plus and the minus typed in the main block of the
+  // keyboard scale the box as well, on whichever key the layout has them.
+  test.each<[string, string, Partial<KeyboardEvent>, number]>([
+    ['Equal', '+', { shiftKey: true }, 1],
+    ['BracketRight', '+', {}, 1],
+    ['Minus', '-', {}, -1],
+    ['Slash', '-', {}, -1],
+    ['Slash', '-', { shiftKey: true }, -1],
+  ])(
+    'takes the character typed with the key %s: %s',
+    (code, key, options, step) => {
+      expect(getSelectionScaleStep(createEvent(code, key, options))).toBe(step);
+    },
+  );
+
+  // With Ctrl, plus and minus zoom the page in a browser, and keys typed
+  // into a field belong to that field.
+  test.each<[string, string, string, Partial<KeyboardEvent>]>([
+    ['Equal', '+', 'with Ctrl', { ctrlKey: true, shiftKey: true }],
+    ['BracketRight', '+', 'with Ctrl', { ctrlKey: true }],
+    ['Minus', '-', 'with Ctrl', { ctrlKey: true }],
+    ['BracketRight', '+', 'with Alt', { altKey: true }],
+    ['Slash', '-', 'with Alt', { altKey: true }],
+    ['Equal', '+', 'with the command key', { metaKey: true, shiftKey: true }],
+    ['Minus', '-', 'with the command key', { metaKey: true }],
+    ['BracketRight', '+', 'into a text field', typedInto('TEXTAREA')],
+    ['Minus', '-', 'into a text field', typedInto('INPUT')],
+  ])('ignores the key %s typed as %s %s', (code, key, _with, options) => {
+    expect(getSelectionScaleStep(createEvent(code, key, options))).toBe(0);
+  });
+
   test.each([
-    ['Equal', '+'],
-    ['BracketRight', '+'],
-    ['Minus', '-'],
-    ['Slash', '-'],
+    ['Equal', '='],
     ['NumpadMultiply', '*'],
-  ])('ignores the key %s', (code, key) => {
+  ])('ignores the key %s typed as %s', (code, key) => {
     expect(getSelectionScaleStep(createEvent(code, key))).toBe(0);
   });
 });
