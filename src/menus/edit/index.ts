@@ -9,6 +9,61 @@ import { RedoAction } from './redo';
 import { SelectAllAction } from './select-all';
 import { UndoAction } from './undo';
 
+// The entries that the menu of a selection shows as well.
+export const cutEntry: MenuEntry = {
+  caption: 'Cut',
+  mnemonic: 't',
+  shortcut: 'Ctrl+X',
+  helpText: 'Cuts the selection and puts it on the Clipboard.',
+  instance: new CutAction(),
+};
+
+export const copyEntry: MenuEntry = {
+  caption: 'Copy',
+  mnemonic: 'C',
+  shortcut: 'Ctrl+C',
+  helpText: 'Copies the selection and puts it on the Clipboard.',
+  instance: new CopyAction(),
+};
+
+export const pasteEntry: MenuEntry = {
+  caption: 'Paste',
+  mnemonic: 'P',
+  shortcut: 'Ctrl+V',
+  helpText: 'Inserts the contents of the Clipboard.',
+  instance: new PasteAction(),
+};
+
+export const clearSelectionEntry: MenuEntry = {
+  caption: 'Clear Selection',
+  mnemonic: 'l',
+  shortcut: 'Del',
+  helpText: 'Deletes the selection.',
+  instance: new ClearSelectionAction(),
+};
+
+export const selectAllEntry: MenuEntry = {
+  caption: 'Select All',
+  mnemonic: 'A',
+  shortcut: 'Ctrl+L',
+  helpText: 'Selects everything.',
+  instance: new SelectAllAction(),
+};
+
+export const copyToEntry: MenuEntry = {
+  caption: 'Copy To…',
+  mnemonic: 'o',
+  helpText: 'Copies the selection to a file.',
+  instance: new CopyToAction(),
+};
+
+export const pasteFromEntry: MenuEntry = {
+  caption: 'Paste From…',
+  mnemonic: 'F',
+  helpText: 'Pastes a file into the selection.',
+  instance: new PasteFromAction(),
+};
+
 export const editMenu: MenuEntry = {
   caption: 'Edit',
   mnemonic: 'E',
@@ -31,55 +86,15 @@ export const editMenu: MenuEntry = {
     {
       separator: true,
     },
-    {
-      caption: 'Cut',
-      mnemonic: 't',
-      shortcut: 'Ctrl+X',
-      helpText: 'Cuts the selection and puts it on the Clipboard.',
-      instance: new CutAction(),
-    },
-    {
-      caption: 'Copy',
-      mnemonic: 'C',
-      shortcut: 'Ctrl+C',
-      helpText: 'Copies the selection and puts it on the Clipboard.',
-      instance: new CopyAction(),
-    },
-    {
-      caption: 'Paste',
-      mnemonic: 'P',
-      shortcut: 'Ctrl+V',
-      helpText: 'Inserts the contents of the Clipboard.',
-      instance: new PasteAction(),
-    },
-    {
-      caption: 'Clear Selection',
-      mnemonic: 'l',
-      shortcut: 'Del',
-      helpText: 'Deletes the selection.',
-      instance: new ClearSelectionAction(),
-    },
-    {
-      caption: 'Select All',
-      mnemonic: 'A',
-      shortcut: 'Ctrl+L',
-      helpText: 'Selects everything.',
-      instance: new SelectAllAction(),
-    },
+    cutEntry,
+    copyEntry,
+    pasteEntry,
+    clearSelectionEntry,
+    selectAllEntry,
     {
       separator: true,
     },
-    {
-      caption: 'Copy To…',
-      mnemonic: 'o',
-      helpText: 'Copies the selection to a file.',
-      instance: new CopyToAction(),
-    },
-    {
-      caption: 'Paste From…',
-      mnemonic: 'F',
-      helpText: 'Pastes a file into the selection.',
-      instance: new PasteFromAction(),
-    },
+    copyToEntry,
+    pasteFromEntry,
   ],
 };

@@ -4,31 +4,38 @@ import { ClearImageAction } from './clear-image';
 import { FlipRotateAction } from './flip-rotate';
 import type { MenuEntry } from '../../models/menu';
 
+// The entries that the menu of a selection shows as well.
+export const flipRotateEntry: MenuEntry = {
+  caption: 'Flip/Rotate…',
+  mnemonic: 'F',
+  // shortcut: 'Ctrl+R', <- prevents reloading
+  helpText: 'Flips or rotates the picture or a selection.',
+  instance: new FlipRotateAction(),
+};
+
+export const stretchSkewEntry: MenuEntry = {
+  caption: 'Stretch/Skew…',
+  mnemonic: 'S',
+  shortcut: 'Ctrl+W',
+  helpText: 'Stretches or skews the picture or a selection.',
+};
+
+export const invertColorsEntry: MenuEntry = {
+  caption: 'Invert Colors',
+  mnemonic: 'I',
+  shortcut: 'Ctrl+I',
+  helpText: 'Inverts the colors of the picture or a selection.',
+  instance: new InvertColorsAction(),
+};
+
 export const imageMenu: MenuEntry = {
   caption: 'Image',
   mnemonic: 'I',
   helpText: '',
   entries: [
-    {
-      caption: 'Flip/Rotate…',
-      mnemonic: 'F',
-      // shortcut: 'Ctrl+R', <- prevents reloading
-      helpText: 'Flips or rotates the picture or a selection.',
-      instance: new FlipRotateAction(),
-    },
-    {
-      caption: 'Stretch/Skew…',
-      mnemonic: 'S',
-      shortcut: 'Ctrl+W',
-      helpText: 'Stretches or skews the picture or a selection.',
-    },
-    {
-      caption: 'Invert Colors',
-      mnemonic: 'I',
-      shortcut: 'Ctrl+I',
-      helpText: 'Inverts the colors of the picture or a selection.',
-      instance: new InvertColorsAction(),
-    },
+    flipRotateEntry,
+    stretchSkewEntry,
+    invertColorsEntry,
     {
       caption: 'Attributes…',
       mnemonic: 'A',
