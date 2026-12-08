@@ -501,6 +501,11 @@ export class StretchSkew extends LitElement {
   }
 
   async onOk(): Promise<void> {
+    // A message box of the dialog is in front of it and is answered first.
+    if (this.showsMessage) {
+      return;
+    }
+
     for (const field of STRETCH_SKEW_FIELDS) {
       const message = checkStretchSkewField(field, this.values[field.name]);
       if (message) {

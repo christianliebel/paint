@@ -26,6 +26,19 @@ export class MessageBox extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      /*
+       * The message box lies in front of everything else, the window of a
+       * dialog included: nothing behind it can be pressed while it shows.
+       */
+      :host {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        top: 0;
+        right: 0;
+        z-index: var(--z-index-dialog);
+      }
+
       paint-window {
         position: absolute;
         top: 0;
