@@ -84,6 +84,16 @@ export class SelectTool implements Tool {
    */
   private grip?: Point;
   /**
+   * While the selected box is held to be dragged: whether the plus or the
+   * minus key of the numeric keypad has made it larger or smaller since the
+   * button was pressed, see onScaleWhileHeld().
+   */
+  private scaledInDrag = false;
+  /**
+   * Whether the pointer has not moved the box since such a key was pressed.
+   */
+  private restsAfterScale = false;
+  /**
    * While a handle of the frame is dragged: that handle.
    */
   private handle?: FrameHandle;
@@ -130,6 +140,8 @@ export class SelectTool implements Tool {
     if (selection && hit) {
       if (movesBox(hit)) {
         this.grip = { x: x - selection.x, y: y - selection.y };
+        this.scaledInDrag = false;
+        this.restsAfterScale = false;
       } else {
         this.handle = hit;
       }
@@ -418,8 +430,10 @@ export class SelectTool implements Tool {
       updateContext(element);
     }
 
-    selection.x = x - this.grip.x;
-    selection.y = y - this.grip.y;
+    const shift = this.getScaleShift(selection);
+    selection.x = x - this.grip.x - shift.x;
+    selection.y = y - this.grip.y - shift.y;
+    this.restsAfterScale = false;
     if (shiftKey) {
       stampSelection(drawingContext);
     }
@@ -450,12 +464,58 @@ export class SelectTool implements Tool {
       y - grip.y !== selection.y ||
       !this.isAtPress(screenPosition);
     if (hasMoved) {
-      this.moveSelection(x, y, drawingContext);
+      // A box that the keypad has made larger or smaller while it was held
+      // only follows moves of the pointer, see getScaleShift(). Measured in
+      // Windows 95 Paint: released without another move, it stays where the
+      // key has put it.
+      if (!this.restsAfterScale) {
+        this.moveSelection(x, y, drawingContext);
+      }
       selection.moving = false;
       // The frame shows again.
       updateContext(element);
     }
     this.grip = undefined;
+  }
+
+  /**
+   * Tells the tool that the plus or the minus key of the numeric keypad is
+   * about to make the selected box larger or smaller while a mouse button
+   * is held. Returns whether the keys count: only while the box itself is
+   * held, to be moved.
+   *
+   * Measured in Windows 95 Paint: the keys scale a box that is being
+   * dragged, and one that is held and has not been moved yet, around its
+   * middle. While a new box is dragged out or a handle of the frame is
+   * dragged, they change nothing.
+   */
+  onScaleWhileHeld(): boolean {
+    if (!this.grip) {
+      return false;
+    }
+
+    this.scaledInDrag = true;
+    this.restsAfterScale = true;
+    return true;
+  }
+
+  /**
+   * Returns by how much the box lies further up and to the left of the
+   * pointer than the pixel it was taken hold of.
+   *
+   * Measured in Windows 95 Paint: once the plus or the minus key of the
+   * numeric keypad was pressed while the box was held, the next moves put
+   * the box by half of its size, rounded down, further up and to the left.
+   * A box of 30 by 30 pixels held at its pixel (10, 10) and made 60 by 60
+   * pixels lies at the pointer minus (40, 40), one made 15 by 15 pixels at
+   * the pointer minus (17, 17). Two presses count with the size after them,
+   * also plus and then minus, which give the box its size back: a box of 41
+   * by 41 pixels then lies 20 pixels further up and to the left.
+   */
+  private getScaleShift({ width, height }: Box): Point {
+    return this.scaledInDrag
+      ? { x: Math.floor(width / 2), y: Math.floor(height / 2) }
+      : { x: 0, y: 0 };
   }
 
   /**

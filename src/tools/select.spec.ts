@@ -3,6 +3,7 @@ import type { Selection } from '../models/selection';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
 import { rightButtonColor, ToolStage } from '../testing/win95-shapes';
+import { scaleSelection } from '../helpers/scale-selection';
 import { SelectTool } from './select';
 
 /**
@@ -623,6 +624,82 @@ describe('SelectTool with a selected box', () => {
     const { tool, drawingContext } = createSelectedStage();
 
     expect(tool.getCursor(...position, drawingContext)).toBe(cursor);
+  });
+});
+
+describe('SelectTool with the keypad keys during a drag of the box', () => {
+  // Measured in Windows 95 Paint. A case lists the box, the pixel it is
+  // taken hold of, where the pointer goes before the keys, the keys, where
+  // it goes after them (each "-" for nowhere) and the box after the release.
+  // Boxes are <x>,<y>,<width>,<height>.
+  test.each([
+    [
+      'plus, then a move',
+      '100,100,30,30 110,110 130,110 + 135,110 95,70,60,60',
+    ],
+    [
+      'plus, then a move down',
+      '100,100,30,30 120,105 120,125 + 120,130 70,95,60,60',
+    ],
+    [
+      'minus, then a move',
+      '100,100,30,30 110,110 130,110 - 135,110 118,93,15,15',
+    ],
+    ['plus, then no move', '100,100,30,30 110,110 130,110 + - 105,85,60,60'],
+    [
+      'plus with an odd size',
+      '100,100,31,31 105,120 125,120 + 130,123 94,72,62,62',
+    ],
+    [
+      'minus with a wide box',
+      '100,100,20,10 110,102 110,132 - 114,132 99,128,10,5',
+    ],
+    ['plus twice', '100,100,30,30 110,110 130,110 ++ 135,110 65,40,120,120'],
+    [
+      'plus before the first move, then a move',
+      '95,95,41,41 110,110 - + 130,110 74,54,82,82',
+    ],
+    ['plus without any move', '95,95,41,41 110,110 - + - 75,75,82,82'],
+    [
+      'plus and minus, then a move',
+      '95,95,41,41 110,110 130,110 +- 140,110 105,75,41,41',
+    ],
+  ])('%s: %s', (_name, scene) => {
+    const [box, grip, before, keys, after, result] = scene.split(' ');
+    const point = (text: string): [number, number] => {
+      const [x, y] = text.split(',').map(Number);
+      return [x, y];
+    };
+    const [x, y, width, height] = box.split(',').map(Number);
+    const stage = createMoveStage(
+      Array.from({ length: 200 }, () => '.'.repeat(200)),
+    );
+    const { tool, drawingContext } = stage;
+    dragAlong(stage, [
+      [x, y],
+      [x + width - 1, y + height - 1],
+    ]);
+
+    // The canvas says that a button is held, and the tool is the chosen one.
+    Object.assign(drawingContext, { tool: { instance: tool } });
+    Object.assign(drawingContext.element ?? {}, { isPointerHeld: true });
+    const moves = [before, after].filter((position) => position !== '-');
+    tool.onPointerDown(...point(grip), drawingContext);
+    if (before !== '-') {
+      tool.onPointerMove(...point(before), drawingContext);
+    }
+    [...keys].forEach((key) =>
+      scaleSelection(drawingContext, key === '+' ? 1 : -1),
+    );
+    if (after !== '-') {
+      tool.onPointerMove(...point(after), drawingContext);
+    }
+    tool.onPointerUp(...point(moves[moves.length - 1] ?? grip), drawingContext);
+
+    const { selection } = drawingContext;
+    expect(
+      [selection?.x, selection?.y, selection?.width, selection?.height].join(),
+    ).toBe(result);
   });
 });
 
