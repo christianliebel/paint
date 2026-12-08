@@ -47,7 +47,8 @@ type Part = 'start' | 'end' | 'track-before' | 'track-after' | 'thumb';
 
 /**
  * A thumb that is being dragged: where the pointer and the thumb were when
- * the drag began, and where the picture was.
+ * the drag began, and where the picture was. The picture may have been
+ * between two positions the bar can ask for, scrolled there by other means.
  */
 interface ThumbDrag {
   pointer: number;
@@ -467,7 +468,7 @@ export class ScrollBar extends LitElement {
       this.drag = {
         pointer: this.pointer.along,
         offset: thumb?.offset ?? 0,
-        position: clampPosition(this.position, this.metrics),
+        position: this.position,
       };
       return;
     }
@@ -542,7 +543,7 @@ export class ScrollBar extends LitElement {
       pointer.along < this.length + reachAlong;
     if (!isNear) {
       this.dragOffset = drag.offset;
-      this.requestPosition(drag.position);
+      this.restorePosition(drag.position);
       return;
     }
 
@@ -552,15 +553,18 @@ export class ScrollBar extends LitElement {
     // Several positions share a pixel of the track. A thumb that lies where
     // it lay when the drag began has not scrolled the picture: the pointer
     // may have moved across the bar only.
+    if (this.dragOffset === drag.offset) {
+      this.restorePosition(drag.position);
+      return;
+    }
+
     this.requestPosition(
-      this.dragOffset === drag.offset
-        ? drag.position
-        : getPositionFromThumbOffset(
-            this.dragOffset,
-            this.trackLength,
-            thumb.length,
-            this.metrics,
-          ),
+      getPositionFromThumbOffset(
+        this.dragOffset,
+        this.trackLength,
+        thumb.length,
+        this.metrics,
+      ),
     );
   }
 
@@ -611,10 +615,18 @@ export class ScrollBar extends LitElement {
   };
 
   /**
-   * Asks for the picture to be scrolled to the given position.
+   * Asks for the picture to be scrolled to the given position, or to the
+   * nearest one it can be scrolled to.
    */
   private requestPosition(position: number): void {
-    const detail = clampPosition(position, this.metrics);
+    this.restorePosition(clampPosition(position, this.metrics));
+  }
+
+  /**
+   * Asks for the picture to be scrolled to exactly the given position: the
+   * one it was at when a drag began, which need not be a whole number.
+   */
+  private restorePosition(detail: number): void {
     if (detail !== this.position) {
       this.dispatchEvent(new CustomEvent('scroll-position', { detail }));
     }
