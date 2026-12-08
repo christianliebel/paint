@@ -2,6 +2,7 @@ import { AttributesAction } from './attributes';
 import { InvertColorsAction } from './invert-image';
 import { ClearImageAction } from './clear-image';
 import { FlipRotateAction } from './flip-rotate';
+import { StretchSkewAction } from './stretch-skew';
 import type { MenuEntry } from '../../models/menu';
 
 // The entries that the menu of a selection shows as well.
@@ -16,8 +17,10 @@ export const flipRotateEntry: MenuEntry = {
 export const stretchSkewEntry: MenuEntry = {
   caption: 'Stretch/Skew…',
   mnemonic: 'S',
+  // The browser closes the tab with Ctrl+W before the page sees the key.
   shortcut: 'Ctrl+W',
   helpText: 'Stretches or skews the picture or a selection.',
+  instance: new StretchSkewAction(),
 };
 
 export const invertColorsEntry: MenuEntry = {
