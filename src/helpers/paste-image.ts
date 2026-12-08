@@ -1,12 +1,12 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { isSupportedCanvasSize, showCanvasSizeError } from './canvas-size';
 import { chooseSelectTool } from './choose-select-tool';
-import { clearCanvas } from './clear-canvas';
 import { getCurrentContext } from './current-context';
 import { finishDrawing } from './finish-drawing';
 import { getImagePixels } from './get-image-pixels';
 import { getScrollPosition } from './get-scroll-position';
 import { showMessageBox } from './message-box';
+import { resizePicture } from './resize-picture';
 import { updateContext } from './update-context';
 
 /**
@@ -98,13 +98,7 @@ export async function pasteImage(
   // The text is a step that comes before the larger picture.
   current.element?.endText?.();
   if (enlarged) {
-    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-
-    canvas.width = previewCanvas.width = enlarged.width;
-    canvas.height = previewCanvas.height = enlarged.height;
-
-    clearCanvas(current, false);
-    context.putImageData(imageData, 0, 0);
+    resizePicture(current, enlarged.width, enlarged.height);
     // The larger picture is a step of its own.
     current.history?.commit();
   }
