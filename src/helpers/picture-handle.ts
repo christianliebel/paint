@@ -32,6 +32,19 @@ export function toPictureHandle(
 }
 
 /**
+ * Returns where a handle in the middle of a side begins, counted in pixels
+ * of the screen from the start of a side of the given length.
+ *
+ * Measured in Windows 95 Paint: a handle is three pixels long, and the one
+ * in the middle begins half a pixel or a whole pixel after the place that
+ * would center it (at 149 of 300 pixels, at 125 of 251, at 99 of 200 and at
+ * 75 of 151; at 199 and 119 next to a picture of 100 by 60 pixels at 400 %).
+ */
+export function getMiddleHandleOffset(length: number): number {
+  return Math.floor((length - 1) / 2);
+}
+
+/**
  * Returns whether a drag of a handle has begun: the pointer has left the
  * pixel of the screen it was pressed in.
  *
