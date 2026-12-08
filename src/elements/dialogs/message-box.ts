@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
+import { getFocusedElement } from '../../helpers/get-focused-element';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import { Window } from '../window/window';
 
@@ -73,9 +74,49 @@ export class MessageBox extends LitElement {
     `;
   }
 
+  /**
+   * What had the focus before the message box took it.
+   */
+  private previousFocus: Element | null = null;
+
+  private readonly keyDownListener = (event: KeyboardEvent): void =>
+    this.onKeyDown(event);
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    this.previousFocus = getFocusedElement();
+    // The message box lies in front of everything else and takes Esc before
+    // a dialog or the application behind it hears of the key.
+    window.addEventListener('keydown', this.keyDownListener, true);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener('keydown', this.keyDownListener, true);
+  }
+
   protected firstUpdated(_changedProperties: PropertyValues): void {
     super.firstUpdated(_changedProperties);
-    requestAnimationFrame(() => this.window?.center());
+    // The window shows its content once it has rendered itself, and a
+    // button can take the focus only then. The first button is the one that
+    // Enter presses.
+    requestAnimationFrame(() => {
+      this.window?.center();
+      this.shadowRoot?.querySelector<HTMLElement>('paint-button')?.focus();
+    });
+  }
+
+  /**
+   * Lets Esc close the message box: as Cancel where it has that button, and
+   * as its only button otherwise. Enter and the space bar press the button
+   * that has the focus.
+   */
+  private onKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.onClose(this.layout === 'ok' ? 'ok' : 'cancel');
+    }
   }
 
   render(): TemplateResult {
@@ -145,6 +186,12 @@ export class MessageBox extends LitElement {
   }
 
   onClose(detail: MessageBoxResult): void {
+    const previous = this.previousFocus;
     this.dispatchEvent(new CustomEvent('close', { detail }));
+    // The focus goes back to where it was. Whoever asked may put it
+    // somewhere else afterwards.
+    if (previous instanceof HTMLElement && previous.isConnected) {
+      previous.focus();
+    }
   }
 }
