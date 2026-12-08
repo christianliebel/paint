@@ -60,9 +60,9 @@ export class StretchSkew extends LitElement {
     skewVertical: '0',
   };
 
-  @query('paint-window') private window?: Window;
+  @query('paint-window') private readonly window?: Window;
   @queryAll('input[type="radio"]')
-  private radios?: NodeListOf<HTMLInputElement>;
+  private readonly radios?: NodeListOf<HTMLInputElement>;
 
   static get styles(): CSSResultGroup {
     return css`
