@@ -188,7 +188,9 @@ export class Menu extends LitElement {
         aria-label="${entry.entries ? entry.caption : nothing}"
         @click="${() => this.execute(entry)}"
         @pointerup="${(event: PointerEvent) => this.onPointerUp(event, entry)}"
-        @pointerenter="${() => this.highlight(index)}"
+        @pointerenter="${() => this.highlightUnderPointer(index)}"
+        @pointermove="${() => this.highlightUnderPointer(index)}"
+        @pointerdown="${() => this.highlightUnderPointer(index)}"
         @pointerleave="${() => this.highlight(-1)}"
       >
         <span class="selection">
@@ -280,6 +282,19 @@ export class Menu extends LitElement {
     this.highlighted = index;
     const entry = this.entries[index];
     this.setHelpText(entry && 'helpText' in entry ? entry.helpText : undefined);
+  }
+
+  /**
+   * Highlights the entry under the pointer, if it is not highlighted yet.
+   * Measured in Windows 95 Paint: after a key has moved the highlight away
+   * from the entry the pointer rests on, a move of the pointer inside of
+   * that entry and a press on it take the highlight back, and the click
+   * chooses that entry.
+   */
+  private highlightUnderPointer(index: number): void {
+    if (this.highlighted !== index) {
+      this.highlight(index);
+    }
   }
 
   /**
