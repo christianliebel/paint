@@ -33,7 +33,8 @@ import { updateContext } from './update-context';
  * the box is let go. The tool changes after the question is answered.
  *
  * An image may be transparent here, which Windows 95 does not know: the box
- * is white there.
+ * is white there. An image that is larger than a picture can be is not
+ * pasted, since its pixels alone may take more memory than there is.
  */
 export async function pasteImage(
   image: HTMLImageElement | ImageBitmap,
@@ -47,6 +48,13 @@ export async function pasteImage(
   // A shape that is still being drawn, like an open polygon, becomes part of
   // the picture before the image is pasted. So does a box that floats.
   finishDrawing(drawingContext);
+
+  // The pixels of the image are read into memory, however little of them
+  // the picture is going to keep.
+  if (!isSupportedCanvasSize(image.width, image.height)) {
+    await showCanvasSizeError();
+    return;
+  }
 
   const pixels = getImagePixels(image, drawingContext);
   if (!pixels) {

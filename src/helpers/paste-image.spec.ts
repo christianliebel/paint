@@ -196,6 +196,27 @@ describe('pasteImage', () => {
     },
   );
 
+  // The pixels of an image of 16384 by 16384 take a gigabyte.
+  test.each([
+    [16385, 10],
+    [8193, 8192],
+  ])(
+    'does not read an image that is larger than a picture can be (%i by %i)',
+    async (width, height) => {
+      await pasteImage(createImage(width, height), drawingContext);
+
+      expect(getImagePixelsMock).not.toHaveBeenCalled();
+      expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
+      expect(showMessageBoxMock).toHaveBeenCalledWith(
+        expect.stringContaining('not enough memory'),
+        'error',
+        'Paint',
+      );
+      expect(drawingContext.selection).toBeNull();
+      expect(calls).toEqual([]);
+    },
+  );
+
   test('pastes nothing if the pixels of the image cannot be read', async () => {
     getImagePixelsMock.mockReturnValue(undefined);
 
