@@ -100,6 +100,44 @@ describe('getFreeFormSelection', () => {
 
     expect(mask?.every((isSelected) => !isSelected)).toBe(true);
   });
+
+  // Measured in Windows 95: the corners enclose nothing, but every side is
+  // rounded to whole pixels by itself. The two sides that meet at the
+  // corner in the middle do not lie everywhere where the side lies that
+  // closes the path, and the pixels between them are selected.
+  test.each<[string, Point[], string[]]>([
+    [
+      'falls by 2 pixels over 6',
+      toPoints([0, 0], [6, 2], [12, 4]),
+      ['.......#.......'],
+    ],
+    [
+      'falls by 1 pixel over 6',
+      toPoints([0, 0], [6, 1], [12, 2]),
+      ['.......##......'],
+    ],
+    [
+      'falls by 2 pixels over 6 to the left',
+      toPoints([0, 0], [-6, 2], [-12, 4]),
+      ['......#........'],
+    ],
+  ])(
+    'selects pixels with three corners on a line that %s',
+    (_line, corners, rows) => {
+      const selected = getAreaRows(corners).filter((row) => row.includes('#'));
+
+      expect(selected).toEqual(rows);
+    },
+  );
+
+  // Measured in Windows 95: here, the sides lie where the closing side lies.
+  test.each<[string, Point[]]>([
+    ['falls by 1 pixel over 2', toPoints([0, 0], [2, 1], [4, 2])],
+    ['falls by 6 pixels over 8', toPoints([0, 0], [8, 6], [16, 12])],
+    ['falls by 6 pixels over 2', toPoints([0, 0], [2, 6], [4, 12])],
+  ])('selects no pixel with three corners on a line that %s', (_, corners) => {
+    expect(getAreaRows(corners).join('')).not.toContain('#');
+  });
 });
 
 describe('getPathLine', () => {
