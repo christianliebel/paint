@@ -1,13 +1,28 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import {
+  getMenuKeyResult,
+  isMenuEntryEnabled,
+  MenuKey,
+} from '../helpers/menu-keys';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
 
 @customElement('paint-menu')
 export class Menu extends LitElement {
-  @property() entries: MenuEntry[] = [];
+  @property() entries: (MenuEntry | MenuSeparator)[] = [];
   @property() drawingContext = DRAWING_CONTEXT;
+  /**
+   * Whether the shortcuts of the entries are left out, as in the menu of a
+   * selection.
+   */
+  @property({ type: Boolean }) hideShortcuts = false;
+  /**
+   * The index of the entry that is highlighted, by the pointer or by the
+   * keyboard, or -1.
+   */
+  @state() highlighted = -1;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -59,7 +74,7 @@ export class Menu extends LitElement {
         text-decoration: underline;
       }
 
-      .menu-entry:not(:hover) paint-menu {
+      .menu-entry:not(.highlighted) paint-menu {
         display: none;
       }
 
@@ -83,19 +98,19 @@ export class Menu extends LitElement {
         fill: var(--button-text);
       }
 
-      .menu-entry:hover span {
+      .menu-entry.highlighted span {
         background-color: var(--highlight);
         color: var(--highlight-text);
         fill: var(--highlight-text);
       }
 
-      .menu-entry.disabled:hover span {
+      .menu-entry.disabled.highlighted span {
         color: var(--highlight-disabled-text);
         fill: var(--highlight-disabled-text);
         text-shadow: none;
       }
 
-      .menu-entry.disabled:hover svg .shadow {
+      .menu-entry.disabled.highlighted svg .shadow {
         fill: transparent;
       }
 
@@ -114,25 +129,32 @@ export class Menu extends LitElement {
   constructor() {
     super();
     this.addEventListener('click', (event) => event.stopPropagation());
+    // The menu closes when an entry is chosen, here or in a menu it opens,
+    // and the pointer has not left the entry. It opens without a highlight.
+    this.addEventListener('action-executed', () => (this.highlighted = -1));
   }
 
   render(): TemplateResult {
     return html` <div class="frame">
-      ${this.entries.map((entry) => this.getMenuEntry(entry))}
+      ${this.entries.map((entry, index) => this.getMenuEntry(entry, index))}
     </div>`;
   }
 
-  getMenuEntry(entry: MenuEntry | MenuSeparator): TemplateResult {
+  getMenuEntry(
+    entry: MenuEntry | MenuSeparator,
+    index: number,
+  ): TemplateResult {
     if ('separator' in entry) {
       return html` <paint-ruler></paint-ruler>`;
     }
 
     return html`
       <div
-        class="menu-entry ${this.isDisabled(entry) ? 'disabled' : ''}"
+        class="${this.getEntryClass(entry, index)}"
         @click="${() => this.execute(entry)}"
-        @pointerenter="${() => this.setHelpText(entry.helpText)}"
-        @pointerleave="${() => this.setHelpText()}"
+        @pointerup="${(event: PointerEvent) => this.onPointerUp(event, entry)}"
+        @pointerenter="${() => this.highlight(index)}"
+        @pointerleave="${() => this.highlight(-1)}"
       >
         <span class="selection">
           ${this.isChecked(entry)
@@ -149,9 +171,7 @@ export class Menu extends LitElement {
             : ''}
         </span>
         <span>${renderMnemonic(entry.caption, entry.mnemonic)}</span>
-        <span class="${entry.shortcut ? 'shortcut' : ''}"
-          >${entry.shortcut}</span
-        >
+        ${this.renderShortcut(entry)}
         <span class="opener">
           ${entry.entries
             ? html` <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 7">
@@ -174,12 +194,64 @@ export class Menu extends LitElement {
     );
   }
 
-  isDisabled({ instance, entries }: MenuEntry): boolean {
-    return !(
-      entries ||
-      (instance &&
-        (!instance.canExecute || instance.canExecute(this.drawingContext)))
+  isDisabled(entry: MenuEntry): boolean {
+    return !isMenuEntryEnabled(entry, this.drawingContext);
+  }
+
+  /**
+   * Carries out what the given key does in this menu: highlights an entry or
+   * chooses one, see getMenuKeyResult(). Returns whether the menu is to be
+   * closed. Choosing an entry closes it as well, see execute().
+   */
+  handleKey(key: MenuKey): boolean {
+    const result = getMenuKeyResult(
+      this.entries,
+      this.highlighted,
+      key,
+      (entry) => isMenuEntryEnabled(entry, this.drawingContext),
     );
+    if (result.type === 'highlight') {
+      this.highlight(result.index);
+    } else if (result.type === 'choose') {
+      this.execute(this.entries[result.index] as MenuEntry);
+    }
+    return result.type === 'close';
+  }
+
+  private getEntryClass(entry: MenuEntry, index: number): string {
+    return [
+      'menu-entry',
+      this.isDisabled(entry) ? 'disabled' : '',
+      index === this.highlighted ? 'highlighted' : '',
+    ].join(' ');
+  }
+
+  /**
+   * Highlights the entry with the given index (-1 for none) and shows its
+   * help text in the status bar.
+   */
+  private highlight(index: number): void {
+    this.highlighted = index;
+    const entry = this.entries[index];
+    this.setHelpText(entry && 'helpText' in entry ? entry.helpText : undefined);
+  }
+
+  /**
+   * Chooses the entry on which the right mouse button is released, as the
+   * left button does with a click. Measured in Windows 95 Paint: a menu that
+   * opens with the press of the right button inside of a selection chooses
+   * the entry the button is released on.
+   */
+  private onPointerUp(event: PointerEvent, entry: MenuEntry): void {
+    if (event.button === 2) {
+      this.execute(entry);
+    }
+  }
+
+  private renderShortcut({ shortcut }: MenuEntry): TemplateResult {
+    return this.hideShortcuts || !shortcut
+      ? html`<span></span>`
+      : html`<span class="shortcut">${shortcut}</span>`;
   }
 
   execute(entry: MenuEntry): void {

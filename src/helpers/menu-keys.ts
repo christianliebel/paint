@@ -1,0 +1,114 @@
+import type { DrawingContext } from '../models/drawing-context';
+import type { MenuEntry, MenuSeparator } from '../models/menu';
+
+/**
+ * What a key does in an open menu: highlight an entry, choose one, close the
+ * menu without choosing anything, or nothing at all.
+ */
+export type MenuKeyResult =
+  | { type: 'highlight'; index: number }
+  | { type: 'choose'; index: number }
+  | { type: 'close' }
+  | { type: 'none' };
+
+/**
+ * The parts of a key press that decide what it does in a menu.
+ */
+export type MenuKey = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey'>;
+
+/**
+ * Returns whether an entry of a menu can be chosen: an entry that opens
+ * another menu, or one whose command can be carried out. An entry without a
+ * command is grey.
+ */
+export function isMenuEntryEnabled(
+  { instance, entries }: MenuEntry,
+  drawingContext: DrawingContext,
+): boolean {
+  return !!(
+    entries ||
+    (instance && (!instance.canExecute || instance.canExecute(drawingContext)))
+  );
+}
+
+/**
+ * Returns what the given key does in a menu with the given entries while the
+ * entry with the given index is highlighted (-1 for none).
+ *
+ * Measured in Windows 95 Paint, in the menu of a selection: when the menu
+ * opens, nothing is highlighted. Down highlights the first entry, then the
+ * next one, and Up the last entry, then the one before; both pass over the
+ * lines between the entries, highlight grey entries like the others and go
+ * on at the other end of the menu. Enter chooses the highlighted entry and
+ * closes the menu without choosing anything if none is highlighted or if
+ * the highlighted entry is grey. The mnemonic of an entry chooses it at
+ * once; the mnemonic of a grey entry closes the menu. Esc, Alt and F10 close
+ * it. Every other key does nothing, letters that are no mnemonic, Left,
+ * Right, Home and End as well as the shortcuts of the menus (Ctrl+L): the
+ * menu stays open.
+ */
+export function getMenuKeyResult(
+  entries: (MenuEntry | MenuSeparator)[],
+  highlighted: number,
+  { key, ctrlKey, metaKey }: MenuKey,
+  isEnabled: (entry: MenuEntry) => boolean,
+): MenuKeyResult {
+  switch (key) {
+    case 'ArrowDown':
+      return highlightNext(entries, highlighted, 1);
+    case 'ArrowUp':
+      return highlightNext(entries, highlighted, -1);
+    case 'Enter':
+      return choose(entries[highlighted], highlighted, isEnabled);
+    case 'Escape':
+    case 'Alt':
+    case 'F10':
+      return { type: 'close' };
+  }
+
+  if (key.length !== 1 || ctrlKey || metaKey) {
+    return { type: 'none' };
+  }
+
+  const index = entries.findIndex(
+    (entry) =>
+      !('separator' in entry) &&
+      entry.mnemonic?.toLowerCase() === key.toLowerCase(),
+  );
+  return index < 0
+    ? { type: 'none' }
+    : choose(entries[index], index, isEnabled);
+}
+
+/**
+ * Highlights the next entry in the given direction, skipping separators and
+ * going on at the other end of the menu.
+ */
+function highlightNext(
+  entries: (MenuEntry | MenuSeparator)[],
+  highlighted: number,
+  direction: 1 | -1,
+): MenuKeyResult {
+  const count = entries.length;
+  let index = highlighted < 0 && direction < 0 ? count : highlighted;
+  for (let step = 0; step < count; step++) {
+    index = (index + direction + count) % count;
+    if (!('separator' in entries[index])) {
+      return { type: 'highlight', index };
+    }
+  }
+  return { type: 'none' };
+}
+
+/**
+ * Chooses the given entry if it can be chosen, and closes the menu if not.
+ */
+function choose(
+  entry: MenuEntry | MenuSeparator | undefined,
+  index: number,
+  isEnabled: (entry: MenuEntry) => boolean,
+): MenuKeyResult {
+  return entry && !('separator' in entry) && isEnabled(entry)
+    ? { type: 'choose', index }
+    : { type: 'close' };
+}
