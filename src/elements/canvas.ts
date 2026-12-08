@@ -123,6 +123,11 @@ export class Canvas extends LitElement {
     size?: Size;
   };
   private magnifierSize?: number;
+  /**
+   * Where the picture is to be scrolled once it shows in its new size, in
+   * pixels of the picture.
+   */
+  private pendingScroll?: Point;
   @query('paint-text-area') private readonly textArea?: TextArea;
   /**
    * The box that the tool shows under the pointer, if it shows one.
@@ -426,6 +431,9 @@ export class Canvas extends LitElement {
     const { magnifierSize, selection } = this.drawingContext;
     const hasNewMagnifierSize =
       this.magnifierSize !== undefined && magnifierSize !== this.magnifierSize;
+    if (hasNewMagnifierSize) {
+      this.keepScrollPosition(this.magnifierSize ?? 1);
+    }
     this.magnifierSize = magnifierSize;
     if (hasNewMagnifierSize && selection) {
       // Measured in Windows 95 Paint: a selected box is let go when the
@@ -456,6 +464,44 @@ export class Canvas extends LitElement {
     // the next tool may never draw a preview that would replace it.
     clearContext(this.drawingContext.previewContext);
     this.tool = tool;
+  }
+
+  /**
+   * Keeps the pixel of the picture in the upper left corner of the window
+   * when the picture shows in another size. Measured in Windows 95 Paint:
+   * Normal Size, Large Size, Custom Zoom, the entries of the options box of
+   * the Magnifier and a press of the Magnifier on the enlarged picture leave
+   * the picture scrolled to the same pixel (178, 108 at 100 %, 200 %, 400 %,
+   * 600 % and 800 %), or as far as it can be scrolled in the new size.
+   */
+  private keepScrollPosition(previousMagnifierSize: number): void {
+    const container = this.scrollContainer;
+    if (!this.pendingScroll && container) {
+      this.pendingScroll = {
+        x: Math.floor(container.scrollLeft / previousMagnifierSize),
+        y: Math.floor(container.scrollTop / previousMagnifierSize),
+      };
+    }
+  }
+
+  /**
+   * Scrolls the picture where it is to be once it shows in its new size,
+   * see keepScrollPosition(). The browser keeps the position within the
+   * picture. Which scroll bars the new size needs, and so how far the
+   * picture can be scrolled, is only known once the picture is laid out: the
+   * position is set again when they change.
+   */
+  private scrollToPendingPosition(isFinal: boolean): void {
+    const container = this.scrollContainer;
+    if (this.pendingScroll && container) {
+      const { magnifierSize } = this.drawingContext;
+      container.scrollLeft = this.pendingScroll.x * magnifierSize;
+      container.scrollTop = this.pendingScroll.y * magnifierSize;
+      this.syncScrollBars();
+    }
+    if (isFinal) {
+      this.pendingScroll = undefined;
+    }
   }
 
   /**
@@ -637,6 +683,8 @@ export class Canvas extends LitElement {
       vertical !== this.scrollBars.vertical
     ) {
       this.scrollBars = { horizontal, vertical };
+    } else {
+      this.scrollToPendingPosition(true);
     }
     this.syncScrollBars();
   }
@@ -871,6 +919,7 @@ export class Canvas extends LitElement {
     if (changedProperties.has('scrollBars')) {
       this.syncScrollBars();
     }
+    this.scrollToPendingPosition(changedProperties.has('scrollBars'));
   }
 
   firstUpdated(): void {
