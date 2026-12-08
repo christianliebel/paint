@@ -103,8 +103,11 @@ export class Canvas extends LitElement {
   private toolSize = '';
   /**
    * While a handle of the picture is held: the handle, the pointer that
-   * holds it, where on the screen it was pressed, and, once the drag has
-   * begun, the size the picture gets when the handle is released.
+   * holds it, where it was pressed, and, once the drag has begun, the size
+   * the picture gets when the handle is released. The place of the press is
+   * counted in the window, not from the corner of the picture: the picture
+   * may be scrolled while the handle is held, and that is no move of the
+   * pointer.
    */
   private pictureDrag?: {
     handle: PictureHandle;
@@ -1143,7 +1146,7 @@ export class Canvas extends LitElement {
     this.pictureDrag = {
       handle,
       pointerId: event.pointerId,
-      press: this.getScreenPosition(event),
+      press: { x: event.clientX, y: event.clientY },
     };
     this.previewColor = 'primary';
     this.setLastPointerPosition(event);
@@ -1161,9 +1164,9 @@ export class Canvas extends LitElement {
   private movePictureHandle(event: PointerEvent): void {
     this.setLastPointerPosition(event);
     const drag = this.pictureDrag;
-    const position = this.getScreenPosition(event);
-    if (drag && (drag.size || hasLeftPressedPixel(drag.press, position))) {
-      this.showPictureSize(position);
+    const pointer = { x: event.clientX, y: event.clientY };
+    if (drag && (drag.size || hasLeftPressedPixel(drag.press, pointer))) {
+      this.showPictureSize(this.getScreenPosition(event));
     }
   }
 
