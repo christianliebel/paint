@@ -1,5 +1,6 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { inlineStyle } from '../helpers/inline-style';
 import { keepMenuOnScreen } from '../helpers/selection-menu';
@@ -82,7 +83,12 @@ export class ContextMenu extends LitElement {
       return html``;
     }
 
-    return html`<paint-menu
+    // Every place the menu is opened at gets a menu of its own. A press of
+    // the right button that closes the menu and opens it again elsewhere
+    // would find the entry still highlighted that a key had highlighted
+    // before, and Enter would choose it. Measured in Windows 95 Paint: the
+    // menu opens without a highlighted entry.
+    const menu = html`<paint-menu
       hideShortcuts
       .entries="${this.entries}"
       .drawingContext="${this.drawingContext}"
@@ -92,6 +98,7 @@ export class ContextMenu extends LitElement {
         top: `${place.y}px`,
       })}"
     ></paint-menu>`;
+    return html`${keyed(this.position, menu)}`;
   }
 
   updated(): void {
