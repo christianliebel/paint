@@ -455,6 +455,8 @@ export class Canvas extends LitElement {
 
   /**
    * Draws the scroll bars that are needed, and the square where they meet.
+   * A bar can be reached with the keyboard, so it has a name that says what
+   * it scrolls.
    */
   private renderScrollBars(): TemplateResult {
     const { horizontal, vertical } = this.scrollBars;
@@ -462,6 +464,7 @@ export class Canvas extends LitElement {
       ${horizontal
         ? html`<paint-scroll-bar
             orientation="horizontal"
+            aria-label="Scroll the picture horizontally"
             aria-controls="picture-area"
             @scroll-position="${this.onHorizontalScrollPosition}"
           ></paint-scroll-bar>`
@@ -469,6 +472,7 @@ export class Canvas extends LitElement {
       ${vertical
         ? html`<paint-scroll-bar
             orientation="vertical"
+            aria-label="Scroll the picture vertically"
             aria-controls="picture-area"
             @scroll-position="${this.onVerticalScrollPosition}"
           ></paint-scroll-bar>`
