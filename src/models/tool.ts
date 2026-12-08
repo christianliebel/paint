@@ -85,6 +85,13 @@ export interface Tool {
    */
   onDragCancel?(drawingContext: DrawingContext): boolean;
   /**
+   * Called when the plus or the minus key of the numeric keypad is about to
+   * make the selected box larger or smaller while a mouse button is held.
+   * Returns whether the keys count then: only for a tool that holds the box
+   * itself.
+   */
+  onScaleWhileHeld?(): boolean;
+  /**
    * Returns the pointer to show at the given pixel of the picture, as a CSS
    * cursor, if it is not the usual pointer of the tool there. The last
    * argument is where the pointer is on the screen, as for a press.
