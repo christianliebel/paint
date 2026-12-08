@@ -1,4 +1,11 @@
-import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  PropertyValues,
+  TemplateResult,
+} from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { Point } from '../../models/point';
 import type { PointerPosition } from '../../models/pointer-position';
@@ -99,6 +106,31 @@ export class Window extends LitElement {
         </div>
       </div>
     `;
+  }
+
+  /**
+   * Tells assistive technology what the window is: a dialog that lies in
+   * front of everything else until it is closed, with the caption as its
+   * name. The window of a toolbar is none, and a window that says itself
+   * what it is, like that of a message box, keeps that.
+   */
+  connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasAttribute('tool')) {
+      return;
+    }
+
+    if (!this.hasAttribute('role')) {
+      this.setAttribute('role', 'dialog');
+    }
+    this.setAttribute('aria-modal', 'true');
+  }
+
+  protected updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    if (changedProperties.has('caption') && this.hasAttribute('role')) {
+      this.setAttribute('aria-label', this.caption);
+    }
   }
 
   disconnectedCallback(): void {

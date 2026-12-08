@@ -163,11 +163,13 @@ export class MessageBox extends LitElement {
       <paint-window
         caption="${this.title}"
         close
+        role="alertdialog"
+        aria-describedby="prompt"
         @close="${this.onWindowClose}"
       >
         <div class="content">
           ${this.getIcon()}
-          <div class="prompt">${this.prompt}</div>
+          <div class="prompt" id="prompt">${this.prompt}</div>
           <div class="buttons">${this.getDialogLayout()}</div>
         </div>
       </paint-window>
