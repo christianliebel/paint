@@ -102,11 +102,16 @@ export class Canvas extends LitElement {
   private lastPointerPosition?: PointerPosition;
   private toolSize = '';
   /**
-   * While a handle of the picture is held: the handle, where on the screen
-   * it was pressed, and, once the drag has begun, the size the picture gets
-   * when the handle is released.
+   * While a handle of the picture is held: the handle, the pointer that
+   * holds it, where on the screen it was pressed, and, once the drag has
+   * begun, the size the picture gets when the handle is released.
    */
-  private pictureDrag?: { handle: PictureHandle; press: Point; size?: Size };
+  private pictureDrag?: {
+    handle: PictureHandle;
+    pointerId: number;
+    press: Point;
+    size?: Size;
+  };
   private magnifierSize?: number;
   @query('paint-text-area') private readonly textArea?: TextArea;
   /**
@@ -897,6 +902,12 @@ export class Canvas extends LitElement {
   }
 
   throttledPointerMove(event: PointerEvent): void {
+    // While a handle of the picture is held, only the pointer that holds it
+    // counts: not a second finger, for example.
+    if (this.pictureDrag && event.pointerId !== this.pictureDrag.pointerId) {
+      return;
+    }
+
     // A button that is pressed while another one is held arrives as a move of
     // the pointer, not as a press. It must not get lost in the throttling.
     if (
@@ -1004,7 +1015,10 @@ export class Canvas extends LitElement {
 
   onPointerUp(event: PointerEvent): void {
     if (this.pictureDrag) {
-      this.releasePictureHandle(event);
+      // The release of another pointer is not the release of the handle.
+      if (event.pointerId === this.pictureDrag.pointerId) {
+        this.releasePictureHandle(event);
+      }
       return;
     }
 
@@ -1110,7 +1124,11 @@ export class Canvas extends LitElement {
    */
   private pressPictureHandle(handle: PictureHandle, event: PointerEvent): void {
     this.endCancel();
-    this.pictureDrag = { handle, press: this.getScreenPosition(event) };
+    this.pictureDrag = {
+      handle,
+      pointerId: event.pointerId,
+      press: this.getScreenPosition(event),
+    };
     this.previewColor = 'primary';
     this.setLastPointerPosition(event);
     // The pointer stays the double arrow of the handle wherever it goes,
