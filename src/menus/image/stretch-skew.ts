@@ -1,0 +1,198 @@
+import {
+  isSupportedCanvasSize,
+  showCanvasSizeError,
+} from '../../helpers/canvas-size';
+import { colorToRgb } from '../../helpers/color-to-rgb';
+import { getCurrentContext } from '../../helpers/current-context';
+import { showDialog } from '../../helpers/dialog';
+import { finishDrawing } from '../../helpers/finish-drawing';
+import { resizePicture } from '../../helpers/resize-picture';
+import { liftSelection, stretchSelection } from '../../helpers/selection';
+import { stretchPixels } from '../../helpers/stretch';
+import {
+  getSkewedBox,
+  getSkewGrowth,
+  getStretchedSize,
+  skewMask,
+  skewPixels,
+  type StretchSkew,
+} from '../../helpers/stretch-skew';
+import { updateContext } from '../../helpers/update-context';
+import type { DrawingContext } from '../../models/drawing-context';
+import type { MenuAction } from '../../models/menu-action';
+
+/**
+ * Image > Stretch/Skew: stretches and skews the picture, or the selected box
+ * if there is one.
+ *
+ * Measured in Windows 95 Paint: the stretch comes first, then the skew; both
+ * at once give the same picture as the two one after the other. For the
+ * picture they are a step each, so Undo takes back the skew first and the
+ * stretch with the next Undo. A stretch that leaves the size as it is (30
+ * pixels at 97 or 103 %) changes nothing and is no step. A skew is a step
+ * even if it moves no row: after 1 degree on a picture of 20 rows, the
+ * first Undo changes nothing, and the next one takes back the step before.
+ */
+export class StretchSkewAction implements MenuAction {
+  async execute(drawingContext: DrawingContext): Promise<void> {
+    // The command works on the selected box if there is one, which stays
+    // selected. Otherwise the tool first finishes what it is drawing.
+    // Measured in Windows 95 Paint: an open polygon becomes part of the
+    // picture as it is, and a text that is being typed as a step of its own,
+    // as soon as the command is chosen, also if the dialog is cancelled.
+    if (!drawingContext.selection) {
+      drawingContext.element?.endText?.();
+      finishDrawing(drawingContext);
+    }
+
+    const result = await showDialog('paint-dialog-stretch-skew');
+    if (!result) {
+      return;
+    }
+
+    // Every change replaces the drawing context by a copy: the one of now
+    // counts after the dialog.
+    const current = getCurrentContext(drawingContext);
+    if (current.selection) {
+      StretchSkewAction.changeSelection(current, result);
+    } else {
+      await StretchSkewAction.changePicture(current, result);
+    }
+    updateContext(current.element);
+  }
+
+  /**
+   * Measured in Windows 95 Paint: the box is stretched and skewed by the
+   * rules for the picture, with the secondary color where no row (column)
+   * of a skewed box lies. The stretched box keeps its upper left corner, as
+   * when its handles are dragged; the skewed box keeps its middle, as with
+   * the plus and the minus key: each side moves by half of what the size
+   * changes by, rounded towards 0. The box is lifted off the picture, which
+   * shows the secondary color where it was, and it floats like a box that
+   * has been moved: Undo takes back everything that was done with it.
+   */
+  private static changeSelection(
+    drawingContext: DrawingContext,
+    values: StretchSkew,
+  ): void {
+    const { colors, context, selection } = drawingContext;
+    if (!selection || !context) {
+      return;
+    }
+
+    const width = values.stretchHorizontal
+      ? getStretchedSize(selection.width, values.percent)
+      : selection.width;
+    const height = values.stretchHorizontal
+      ? selection.height
+      : getStretchedSize(selection.height, values.percent);
+    if (width !== selection.width || height !== selection.height) {
+      stretchSelection(drawingContext, { ...selection, width, height });
+    }
+
+    if (values.degrees === 0) {
+      return;
+    }
+
+    liftSelection(drawingContext, false);
+    if (!selection.pixels) {
+      return;
+    }
+
+    const { skewHorizontal, degrees } = values;
+    if (selection.mask) {
+      selection.mask = skewMask(
+        selection.mask,
+        selection,
+        skewHorizontal,
+        degrees,
+      );
+    }
+    selection.pixels = skewPixels(
+      context,
+      selection.pixels,
+      skewHorizontal,
+      degrees,
+      colorToRgb(colors.secondary),
+    );
+    Object.assign(
+      selection,
+      getSkewedBox(selection, selection.pixels.width, selection.pixels.height),
+    );
+  }
+
+  private static async changePicture(
+    drawingContext: DrawingContext,
+    values: StretchSkew,
+  ): Promise<void> {
+    const { canvas, colors, context } = drawingContext;
+    if (!canvas || !context) {
+      return;
+    }
+
+    const width = values.stretchHorizontal
+      ? getStretchedSize(canvas.width, values.percent)
+      : canvas.width;
+    const height = values.stretchHorizontal
+      ? canvas.height
+      : getStretchedSize(canvas.height, values.percent);
+    if (
+      (width !== canvas.width || height !== canvas.height) &&
+      !(await StretchSkewAction.replacePicture(
+        drawingContext,
+        width,
+        height,
+        (pixels) => stretchPixels(context, pixels, width, height),
+      ))
+    ) {
+      return;
+    }
+
+    if (values.degrees > 0) {
+      const { skewHorizontal, degrees } = values;
+      const { r, g, b } = colorToRgb(colors.secondary);
+      const growth = getSkewGrowth(
+        skewHorizontal ? canvas.height : canvas.width,
+        degrees,
+      );
+      await StretchSkewAction.replacePicture(
+        drawingContext,
+        canvas.width + (skewHorizontal ? growth : 0),
+        canvas.height + (skewHorizontal ? 0 : growth),
+        (pixels) =>
+          skewPixels(context, pixels, skewHorizontal, degrees, { r, g, b }),
+      );
+    }
+  }
+
+  /**
+   * Replaces the picture by what the given function makes of its pixels, a
+   * picture of the given size, and records that as a step. Returns whether
+   * the picture could get that size: a browser cannot hold every size that
+   * Windows 95 can.
+   */
+  private static async replacePicture(
+    drawingContext: DrawingContext,
+    width: number,
+    height: number,
+    change: (pixels: ImageData) => ImageData,
+  ): Promise<boolean> {
+    const { canvas, context, history } = drawingContext;
+    if (!canvas || !context) {
+      return false;
+    }
+
+    if (!isSupportedCanvasSize(width, height)) {
+      await showCanvasSizeError();
+      return false;
+    }
+
+    const pixels = change(
+      context.getImageData(0, 0, canvas.width, canvas.height),
+    );
+    resizePicture(drawingContext, pixels.width, pixels.height);
+    context.putImageData(pixels, 0, 0);
+    history?.commit();
+    return true;
+  }
+}
