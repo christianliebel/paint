@@ -261,5 +261,25 @@ describe('StretchSkewAction', () => {
         expect(picture.rows[1]).toBe(width === 4 ? '.#.##...' : '.rrrr...');
       },
     );
+
+    // The rows of a skewed area are shifted against each other. Where none
+    // of them lies, nothing is selected, and nothing must show.
+    test('shows nothing where no row of a skewed area lies', async () => {
+      const { drawingContext } = createSelection();
+      Object.assign(drawingContext.selection ?? {}, {
+        mask: new Uint8Array(8).fill(1),
+      });
+      showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
+
+      await action.execute(drawingContext);
+
+      const { selection } = drawingContext;
+      expect(selection).toMatchObject({ width: 6, height: 2 });
+      expect([...(selection?.mask ?? [])].join('')).toBe('011110111100');
+      const opaque = [...(selection?.pixels?.data ?? [])]
+        .filter((_value, index) => index % 4 === 3)
+        .map((alpha) => (alpha ? 1 : 0));
+      expect(opaque.join('')).toBe('011110111100');
+    });
   });
 });

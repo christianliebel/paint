@@ -7,7 +7,11 @@ import { getCurrentContext } from '../../helpers/current-context';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { resizePicture } from '../../helpers/resize-picture';
-import { liftSelection, stretchSelection } from '../../helpers/selection';
+import {
+  hideUnselectedPixels,
+  liftSelection,
+  stretchSelection,
+} from '../../helpers/selection';
 import { stretchPixels } from '../../helpers/stretch';
 import {
   getSkewedBox,
@@ -132,6 +136,8 @@ export class StretchSkewAction implements MenuAction {
       degrees,
       colorToRgb(colors.secondary),
     );
+    // Where no row (column) of a skewed area lies, nothing is selected.
+    hideUnselectedPixels(selection.pixels, selection.mask);
     Object.assign(
       selection,
       getSkewedBox(selection, selection.pixels.width, selection.pixels.height),
