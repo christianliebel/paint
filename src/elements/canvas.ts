@@ -1241,6 +1241,10 @@ export class Canvas extends LitElement {
     if (!drag.size) {
       this.endText();
       finishDrawing(this.drawingContext);
+      // The tool has finished, and the pointer is not the tool's while the
+      // handle is held: what the tool shows under the pointer, like the
+      // shape of the brush, goes.
+      clearContext(this.drawingContext.previewContext);
     }
     drag.size = getResizedPictureSize(
       drag.handle,
