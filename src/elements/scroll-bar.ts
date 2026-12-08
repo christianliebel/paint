@@ -549,13 +549,18 @@ export class ScrollBar extends LitElement {
     const room = this.trackLength - thumb.length;
     const offset = drag.offset + pointer.along - drag.pointer;
     this.dragOffset = Math.min(room, Math.max(0, Math.round(offset)));
+    // Several positions share a pixel of the track. A thumb that lies where
+    // it lay when the drag began has not scrolled the picture: the pointer
+    // may have moved across the bar only.
     this.requestPosition(
-      getPositionFromThumbOffset(
-        this.dragOffset,
-        this.trackLength,
-        thumb.length,
-        this.metrics,
-      ),
+      this.dragOffset === drag.offset
+        ? drag.position
+        : getPositionFromThumbOffset(
+            this.dragOffset,
+            this.trackLength,
+            thumb.length,
+            this.metrics,
+          ),
     );
   }
 
