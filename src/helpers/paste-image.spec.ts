@@ -258,17 +258,25 @@ describe('pasteImage', () => {
     expect(drawingContext.tool).toBe(PENCIL);
   });
 
-  // Every change replaces the drawing context by a copy, and the prompt
-  // waits for an answer meanwhile.
-  test('selects the box in the drawing context of the moment', async () => {
-    const current = createContext();
-    Object.assign(drawingContext.element ?? {}, { drawingContext: current });
-    showMessageBoxMock.mockResolvedValue('no');
+  // Every change replaces the drawing context by a copy. The image was read
+  // from the clipboard or from a file meanwhile, and the prompt has waited
+  // for an answer.
+  test.each([
+    ['that fits', 60],
+    ['that is larger than the picture', 300],
+  ])(
+    'selects the box of an image %s in the drawing context of the moment',
+    async (_case, width) => {
+      const current = createContext();
+      Object.assign(drawingContext.element ?? {}, { drawingContext: current });
+      showMessageBoxMock.mockResolvedValue('no');
 
-    await pasteImage(createImage(300, 200), drawingContext);
+      await pasteImage(createImage(width, 40), drawingContext);
 
-    expect(current.selection).toMatchObject({ width: 300, pixels });
-    expect(current.tool).toBe(SELECT);
-    expect(drawingContext.selection).toBeNull();
-  });
+      expect(current.selection).toMatchObject({ width, pixels });
+      expect(current.tool).toBe(SELECT);
+      expect(drawingContext.selection).toBeNull();
+      expect(drawingContext.tool).toBe(PENCIL);
+    },
+  );
 });
