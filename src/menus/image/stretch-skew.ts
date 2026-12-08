@@ -7,11 +7,7 @@ import { getCurrentContext } from '../../helpers/current-context';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { resizePicture } from '../../helpers/resize-picture';
-import {
-  hideUnselectedPixels,
-  liftSelection,
-  stretchSelection,
-} from '../../helpers/selection';
+import { liftSelection, stretchSelection } from '../../helpers/selection';
 import { stretchPixels } from '../../helpers/stretch';
 import {
   getSkewedBox,
@@ -75,6 +71,11 @@ export class StretchSkewAction implements MenuAction {
    * shows the secondary color where it was, and it floats like a box that
    * has been moved: Undo takes back everything that was done with it.
    *
+   * Measured in Windows 95 Paint: an area of the Free-Form Select tool is
+   * stretched as its handles stretch it, see stretchSelection(). Skewed, the
+   * pixels of its box are skewed, but the area is drawn where it was, see
+   * skewMask().
+   *
    * A box that would get larger than a picture can be stays as it is, with
    * the message that a picture of that size brings up: a browser cannot
    * hold its pixels.
@@ -136,8 +137,9 @@ export class StretchSkewAction implements MenuAction {
       degrees,
       colorToRgb(colors.secondary),
     );
-    // Where no row (column) of a skewed area lies, nothing is selected.
-    hideUnselectedPixels(selection.pixels, selection.mask);
+    // Measured in Windows 95 Paint: an area that was stretched before draws
+    // its white pixels again once it is skewed.
+    selection.stretched = false;
     Object.assign(
       selection,
       getSkewedBox(selection, selection.pixels.width, selection.pixels.height),

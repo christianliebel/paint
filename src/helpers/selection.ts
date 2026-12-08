@@ -255,21 +255,6 @@ function takePixels(
 }
 
 /**
- * Makes those of the given pixels of a box transparent that are not
- * selected: a box that floats shows its selected pixels only.
- */
-export function hideUnselectedPixels(
-  pixels: ImageData,
-  mask?: Uint8Array,
-): void {
-  mask?.forEach((isSelected, index) => {
-    if (!isSelected) {
-      pixels.data.fill(0, 4 * index, 4 * index + 4);
-    }
-  });
-}
-
-/**
  * Fills the selected pixels of the box with the given color.
  */
 function fillSelection(
