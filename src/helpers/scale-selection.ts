@@ -1,0 +1,92 @@
+import type { DrawingContext } from '../models/drawing-context';
+import type { Box } from '../models/selection';
+import { getToolSizeStep } from './change-tool-size';
+import { isPointerHeld } from './is-pointer-held';
+import { liftSelection, stretchSelection } from './selection';
+
+/**
+ * The largest width or height a box gets with the plus key.
+ *
+ * Not measured as a limit: Windows 95 Paint doubled a box up to 8192 pixels
+ * and back again exactly. At 16384 pixels its frame was drawn in the wrong
+ * place and the box was lost. A larger box would need more memory than a
+ * browser gives a picture, so the key does nothing then.
+ */
+const LARGEST_SIZE = 8192;
+
+/**
+ * Returns whether a key press makes the selected box larger (1) or smaller
+ * (-1), or 0 if it is not a key for that.
+ *
+ * Measured in Windows 95 Paint: the plus and the minus key of the numeric
+ * keypad, without Ctrl, Shift or Alt. Together with Ctrl, Shift or Alt they
+ * do nothing to the box, and neither do the plus and the minus of the main
+ * block of the keyboard, with or without Ctrl. A key that is held scales
+ * the box again with every repeat of the keyboard.
+ */
+export function getSelectionScaleStep(event: KeyboardEvent): number {
+  return event.code.startsWith('Numpad') ? getToolSizeStep(event) : 0;
+}
+
+/**
+ * Returns the box after a press of the plus key (step 1) or of the minus key
+ * (step -1).
+ *
+ * Measured in Windows 95 Paint: plus doubles the width and the height, minus
+ * halves them, a half pixel rounded up, so a box never gets smaller than one
+ * pixel. The box keeps its middle: each side moves by half of what the size
+ * changes by, rounded towards 0. So a box of 31 pixels gets 16 at 7 pixels
+ * further in, one of 15 gets 30 at 7 pixels further out, and one of 1 gets 2
+ * at the same place.
+ */
+export function getScaledBox(box: Box, step: number): Box {
+  const scale = (size: number): number =>
+    step > 0 ? size * 2 : Math.ceil(size / 2);
+  const width = scale(box.width);
+  const height = scale(box.height);
+  return {
+    x: box.x + Math.trunc((box.width - width) / 2),
+    y: box.y + Math.trunc((box.height - height) / 2),
+    width,
+    height,
+  };
+}
+
+/**
+ * Makes the selected box larger or smaller, see getScaledBox(), and returns
+ * whether there was a box for that.
+ *
+ * Measured in Windows 95 Paint: every press stretches the box as it is then,
+ * by the rule of the frame's handles, see stretchSelection(). A box that has
+ * not been moved leaves the picture as it is: its pixels stay there, as for a
+ * copy, and the box floats above them. A box that was moved before keeps the
+ * hole it left. The frame goes around the new box.
+ *
+ * Measured in Windows 95 Paint: while the box is held by a mouse button, the
+ * keys make it larger or smaller around its middle as well, whether the
+ * pointer has moved it yet or not, see SelectTool. While a new box is
+ * dragged out or a handle of the frame is dragged, they change nothing.
+ */
+export function scaleSelection(
+  drawingContext: DrawingContext,
+  step: number,
+): boolean {
+  const { selection, tool } = drawingContext;
+  if (!selection) {
+    return false;
+  }
+
+  const box = getScaledBox(selection, step);
+  if (Math.max(box.width, box.height) > LARGEST_SIZE) {
+    return true;
+  }
+
+  // While a button is held, the tool says whether it holds the box itself.
+  if (isPointerHeld(drawingContext) && !tool.instance?.onScaleWhileHeld?.()) {
+    return false;
+  }
+
+  liftSelection(drawingContext, true);
+  stretchSelection(drawingContext, box);
+  return true;
+}

@@ -13,6 +13,10 @@ import { History } from '../helpers/history';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
 import { registerDragDrop } from '../helpers/register-drag-drop';
+import {
+  getSelectionScaleStep,
+  scaleSelection,
+} from '../helpers/scale-selection';
 import { updateContext } from '../helpers/update-context';
 import { menus } from '../menus/all';
 import { SELECTION_MENU_ENTRIES } from '../menus/selection';
@@ -321,10 +325,18 @@ export class App extends LitElement {
   }
 
   /**
-   * Lets the plus and the minus key of the numeric keypad change the size of
-   * the selected tool, as in Windows 95 Paint.
+   * Lets the plus and the minus key of the numeric keypad make the selected
+   * box larger or smaller, or else change the size of the selected tool, as
+   * in Windows 95 Paint.
    */
   onKeyDown(event: KeyboardEvent): void {
+    const scaleStep = getSelectionScaleStep(event);
+    if (scaleStep !== 0 && scaleSelection(this.drawingContext, scaleStep)) {
+      event.preventDefault();
+      updateContext(this);
+      return;
+    }
+
     const step = getToolSizeStep(event);
     if (step !== 0 && changeToolSize(this.drawingContext, step)) {
       event.preventDefault();
