@@ -35,6 +35,9 @@ import { updateContext } from './update-context';
  * An image may be transparent here, which Windows 95 does not know: the box
  * is white there. An image that is larger than a picture can be is not
  * pasted, since its pixels alone may take more memory than there is.
+ *
+ * A text that is being typed becomes part of the picture before the image
+ * is pasted, as a step of its own that comes before the larger picture.
  */
 export async function pasteImage(
   image: HTMLImageElement | ImageBitmap,
@@ -61,6 +64,10 @@ export async function pasteImage(
     return;
   }
 
+  // Asking may take a while, and every change replaces the drawing context
+  // by a copy: afterwards, the one of that moment counts.
+  let current = drawingContext;
+  let enlarged: { width: number; height: number } | undefined;
   if (image.width > canvas.width || image.height > canvas.height) {
     // TODO: Windows flag in title bar
     const result = await showMessageBox(
@@ -76,29 +83,33 @@ export async function pasteImage(
       return;
     }
 
+    current = getCurrentContext(drawingContext);
     if (result === 'yes') {
-      const newWidth = Math.max(image.width, canvas.width);
-      const newHeight = Math.max(image.height, canvas.height);
-      if (!isSupportedCanvasSize(newWidth, newHeight)) {
+      enlarged = {
+        width: Math.max(image.width, canvas.width),
+        height: Math.max(image.height, canvas.height),
+      };
+      if (!isSupportedCanvasSize(enlarged.width, enlarged.height)) {
         await showCanvasSizeError();
         return;
       }
-
-      const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-
-      canvas.width = previewCanvas.width = newWidth;
-      canvas.height = previewCanvas.height = newHeight;
-
-      clearCanvas(drawingContext, false);
-      context.putImageData(imageData, 0, 0);
-      // The larger picture is a step of its own.
-      drawingContext.history?.commit();
     }
   }
 
-  // The prompt has waited for an answer, and every change replaces the
-  // drawing context by a copy: the box is selected in the one of now.
-  const current = getCurrentContext(drawingContext);
+  // The text is a step that comes before the larger picture.
+  current.element?.endText?.();
+  if (enlarged) {
+    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+
+    canvas.width = previewCanvas.width = enlarged.width;
+    canvas.height = previewCanvas.height = enlarged.height;
+
+    clearCanvas(current, false);
+    context.putImageData(imageData, 0, 0);
+    // The larger picture is a step of its own.
+    current.history?.commit();
+  }
+
   chooseSelectTool(current);
   current.selection = {
     ...getScrollPosition(current),

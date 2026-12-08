@@ -217,6 +217,37 @@ describe('pasteImage', () => {
     },
   );
 
+  describe('while a text is being typed', () => {
+    beforeEach(() => {
+      Object.assign(drawingContext.element ?? {}, {
+        endText: () => calls.push('text'),
+      });
+    });
+
+    test('ends the text before the image is pasted', async () => {
+      await pasteImage(createImage(60, 40), drawingContext);
+
+      expect(calls).toEqual(['text', 'update']);
+    });
+
+    // Undo takes back the larger picture before the text.
+    test('ends the text before the picture is enlarged', async () => {
+      showMessageBoxMock.mockResolvedValue('yes');
+
+      await pasteImage(createImage(300, 50), drawingContext);
+
+      expect(calls).toEqual(['text', 'commit', 'update']);
+    });
+
+    test('goes on with the text if the paste is cancelled', async () => {
+      showMessageBoxMock.mockResolvedValue('cancel');
+
+      await pasteImage(createImage(300, 50), drawingContext);
+
+      expect(calls).toEqual([]);
+    });
+  });
+
   test('pastes nothing if the pixels of the image cannot be read', async () => {
     getImagePixelsMock.mockReturnValue(undefined);
 
