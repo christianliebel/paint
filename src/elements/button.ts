@@ -97,8 +97,9 @@ export class Button extends LitElement {
 
   constructor() {
     super();
+    // The space bar and both Enter keys press the button that has the focus.
     this.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (['Space', 'Enter'].includes(e.code)) {
+      if (['Space', 'Enter', 'NumpadEnter'].includes(e.code)) {
         this.dispatchEvent(new MouseEvent('click'));
       }
     });
