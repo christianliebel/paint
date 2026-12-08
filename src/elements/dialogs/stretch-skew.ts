@@ -301,8 +301,8 @@ export class StretchSkew extends LitElement {
   render(): TemplateResult {
     return html`<paint-window caption="Stretch and Skew" help close>
       <div class="content">
-        <div class="group stretch" role="group" aria-labelledby="stretch"></div>
-        <span class="caption stretch" id="stretch">Stretch</span>
+        <div class="group stretch"></div>
+        <span class="caption stretch">Stretch</span>
         <svg class="stretch-horizontal" viewBox="0 0 32 32" aria-hidden="true">
           <path fill="#000000" d="M31,10h1v19H31zM0,29h32v1H0z" />
           <path fill="#c0c0c0" d="M30,11h1v17H30zM1,28h30v1H1z" />
@@ -324,8 +324,8 @@ export class StretchSkew extends LitElement {
           <path fill="#ffffff" d="M2,1h17v29H2z" />
         </svg>
         ${this.renderRow('stretch', true)} ${this.renderRow('stretch', false)}
-        <div class="group skew" role="group" aria-labelledby="skew"></div>
-        <span class="caption skew" id="skew">Skew</span>
+        <div class="group skew"></div>
+        <span class="caption skew">Skew</span>
         <svg class="skew-horizontal" viewBox="0 0 32 32" aria-hidden="true">
           <path
             fill="#000000"
@@ -395,6 +395,7 @@ export class StretchSkew extends LitElement {
         <input
           type="radio"
           name="${group}"
+          aria-label="${field.choice}"
           .checked="${chosen}"
           @change="${() => this.choose(group, horizontal)}"
         />${renderMnemonic(field.caption, field.mnemonic)}
