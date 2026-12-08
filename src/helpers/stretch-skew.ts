@@ -93,11 +93,13 @@ export function skewPixels(
 /**
  * Returns which pixels of a skewed box are selected, given which pixels of
  * the box of the given size were selected (one value per pixel, row by
- * row). Where no row (column) lies, no pixel is selected.
+ * row).
  *
- * Not measured: Windows 95 Paint skews the shape of an area of the
- * Free-Form Select tool by a rule that is not known, as it stretches it.
- * Here a pixel of the skewed box is selected if the pixel it shows was.
+ * Measured in Windows 95 Paint: the pixels of the box of an area of the
+ * Free-Form Select tool are skewed, but the area is not. It is drawn where
+ * it was, counted from the upper left corner of the box, which gets wider
+ * (higher): it shows what the skew has moved there, also pixels that were
+ * not selected and the secondary color of the wedges.
  */
 export function skewMask(
   mask: Uint8Array,
@@ -107,7 +109,10 @@ export function skewMask(
 ): Uint8Array {
   const { width, height } = getSkewedSize(size, horizontal, degrees);
   const skewed = new Uint8Array(width * height);
-  skewValues(mask, size.width, skewed, width, horizontal, degrees);
+  for (let row = 0; row < size.height; row++) {
+    const start = row * size.width;
+    skewed.set(mask.subarray(start, start + size.width), row * width);
+  }
   return skewed;
 }
 

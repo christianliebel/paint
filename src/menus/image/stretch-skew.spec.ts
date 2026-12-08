@@ -5,8 +5,16 @@ import {
 } from '../../helpers/canvas-size';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
+import { getFreeFormSelection } from '../../helpers/free-form';
 import { resizePicture } from '../../helpers/resize-picture';
+import {
+  letGoOfSelection,
+  liftSelection,
+  stretchSelection,
+} from '../../helpers/selection';
 import type { DrawingContext } from '../../models/drawing-context';
+import type { Selection } from '../../models/selection';
+import { parseRows, readFixture } from '../../testing/fixtures';
 import { Picture } from '../../testing/picture';
 import { StretchSkewAction } from './stretch-skew';
 
@@ -262,12 +270,14 @@ describe('StretchSkewAction', () => {
       },
     );
 
-    // The rows of a skewed area are shifted against each other. Where none
-    // of them lies, nothing is selected, and nothing must show.
-    test('shows nothing where no row of a skewed area lies', async () => {
+    // Measured in Windows 95 Paint: the pixels of the box of an area of the
+    // Free-Form Select tool are skewed, the area is not, and an area that
+    // was stretched before draws its white pixels again.
+    test('leaves the selected pixels of a skewed area where they were', async () => {
       const { drawingContext } = createSelection();
       Object.assign(drawingContext.selection ?? {}, {
-        mask: new Uint8Array(8).fill(1),
+        mask: Uint8Array.from([1, 1, 1, 0, 1, 1, 0, 0]),
+        stretched: true,
       });
       showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
 
@@ -275,11 +285,88 @@ describe('StretchSkewAction', () => {
 
       const { selection } = drawingContext;
       expect(selection).toMatchObject({ width: 6, height: 2 });
-      expect([...(selection?.mask ?? [])].join('')).toBe('011110111100');
-      const opaque = [...(selection?.pixels?.data ?? [])]
-        .filter((_value, index) => index % 4 === 3)
-        .map((alpha) => (alpha ? 1 : 0));
-      expect(opaque.join('')).toBe('011110111100');
+      expect(selection?.stretched).toBe(false);
+      expect([...(selection?.mask ?? [])].join('')).toBe('111000110000');
     });
+  });
+
+  describe('with an area of the Free-Form Select tool', () => {
+    /**
+     * The picture of win95-stretch-skew-free-form.txt with its triangle
+     * selected: two diagonals in the box of 30 by 30 pixels at (100, 100).
+     */
+    function createArea() {
+      const rows = Array.from({ length: 190 }, (_row, y) =>
+        Array.from({ length: 240 }, (_column, x) => {
+          const isInBox = x >= 100 && x < 130 && y >= 100 && y < 130;
+          return isInBox && (x === y || x + y === 229) ? '#' : '.';
+        }).join(''),
+      );
+      const context = createContext(rows);
+      context.drawingContext.selection = getFreeFormSelection([
+        { x: 100, y: 100 },
+        { x: 140, y: 100 },
+        { x: 140, y: 140 },
+      ]);
+      return context;
+    }
+
+    /**
+     * The values of the dialog as the fixture names them: sh and sv stretch
+     * horizontally and vertically, kh and kv skew.
+     */
+    function toResult(values: string): StretchSkewResult {
+      const result = { ...RESULT };
+      values.split(',').forEach((pair) => {
+        const [name, value] = pair.split('=');
+        if (name.startsWith('s')) {
+          result.stretchHorizontal = name === 'sh';
+          result.percent = Number(value);
+        } else {
+          result.skewHorizontal = name === 'kh';
+          result.degrees = Number(value);
+        }
+      });
+      return result;
+    }
+
+    async function runStep(
+      drawingContext: DrawingContext,
+      step: string,
+    ): Promise<void> {
+      const selection = drawingContext.selection as Selection;
+      const [kind, value] = step.split(':');
+      const numbers = value.split(',').map(Number);
+      if (kind === 'move') {
+        liftSelection(drawingContext, false);
+        selection.x += numbers[0];
+        selection.y += numbers[1];
+      } else if (kind === 'stretch') {
+        const [x, y, width, height] = numbers;
+        stretchSelection(drawingContext, { x, y, width, height });
+      } else {
+        showDialogMock.mockResolvedValue(toResult(value));
+        await action.execute(drawingContext);
+      }
+    }
+
+    test.each(readFixture('win95-stretch-skew-free-form.txt'))(
+      'changes it like Windows 95: %s',
+      async (_name, steps, rows) => {
+        const { drawingContext, picture } = createArea();
+
+        await steps
+          .split('|')
+          .reduce(
+            (done, step) => done.then(() => runStep(drawingContext, step)),
+            Promise.resolve(),
+          );
+        letGoOfSelection(drawingContext);
+
+        expect(
+          picture.rows.slice(80, 190).map((row) => row.slice(80, 240)),
+        ).toEqual(parseRows(rows));
+      },
+    );
   });
 });
