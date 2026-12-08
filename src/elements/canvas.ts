@@ -12,8 +12,21 @@ import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
 import { clearContext } from '../helpers/clear-context';
+import {
+  dispatchAreaEndEvent,
+  dispatchAreaSizeEvent,
+} from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
+import { finishDrawing } from '../helpers/finish-drawing';
 import { inlineStyle } from '../helpers/inline-style';
+import {
+  getResizedPictureSize,
+  hasLeftPressedPixel,
+  PICTURE_HANDLE_CURSORS,
+  PictureHandle,
+  toPictureHandle,
+} from '../helpers/picture-handle';
+import { resizePicture } from '../helpers/resize-picture';
 import {
   getScrollMetrics,
   getVisibleBars,
@@ -29,6 +42,8 @@ import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { PointerPosition } from '../models/pointer-position';
+import type { Box } from '../models/selection';
+import type { Size } from '../models/size';
 import type { Tool, ToolColor } from '../models/tool';
 import type { ToolCursor } from '../models/tool-cursor';
 import type { ScrollBar } from './scroll-bar';
@@ -46,11 +61,12 @@ export class Canvas extends LitElement {
   @property({ attribute: false }) canvasHeight = screen.height;
 
   /**
-   * Whether a mouse button is held in the picture: a tool is being dragged,
-   * or a drag was cancelled and the button has not been released yet.
+   * Whether a mouse button is held in the picture: a tool or a handle of the
+   * picture is being dragged, or a drag was cancelled and the button has not
+   * been released yet.
    */
   get isPointerHeld(): boolean {
-    return this.pointerDown || this.cancelled;
+    return this.pointerDown || this.cancelled || !!this.pictureDrag;
   }
 
   /**
@@ -75,6 +91,12 @@ export class Canvas extends LitElement {
   private lastPointerEventTime = 0;
   private lastPointerPosition?: PointerPosition;
   private toolSize = '';
+  /**
+   * While a handle of the picture is held: the handle, where on the screen
+   * it was pressed, and, once the drag has begun, the size the picture gets
+   * when the handle is released.
+   */
+  private pictureDrag?: { handle: PictureHandle; press: Point; size?: Size };
   private magnifierSize?: number;
   @query('paint-text-area') private readonly textArea?: TextArea;
   /**
@@ -174,6 +196,15 @@ export class Canvas extends LitElement {
         place-self: center;
       }
 
+      /*
+       * The handles that give the picture another size show what they do,
+       * unless the pointer is the one of the frame of a selected box that
+       * lies above them, or the one of a drag.
+       */
+      div.document:not(.fixed-cursor) paint-handle[data-handle] {
+        cursor: var(--handle-cursor);
+      }
+
       canvas,
       paint-text-area,
       paint-grid {
@@ -200,7 +231,8 @@ export class Canvas extends LitElement {
        * beyond the picture if the box lies at its edge.
        */
       div.tool-cursor-anchor,
-      div.selection-frame {
+      div.selection-frame,
+      div.picture-outline {
         grid-row: 2;
         grid-column: 2;
         place-self: start;
@@ -243,7 +275,8 @@ export class Canvas extends LitElement {
        * pixel of what lies under it: white takes a color away from white,
        * and nothing is painted in between.
        */
-      div.selection-frame div.outline {
+      div.outline {
+        position: absolute;
         background-image: conic-gradient(
           white 25%,
           transparent 0 50%,
@@ -255,7 +288,7 @@ export class Canvas extends LitElement {
       }
 
       div.selection-frame div.line,
-      div.selection-frame div.outline {
+      div.outline {
         clip-path: polygon(
           evenodd,
           0 0,
@@ -300,6 +333,7 @@ export class Canvas extends LitElement {
 
         div.tool-cursor-anchor,
         div.selection-frame,
+        div.picture-outline,
         paint-scroll-bar,
         div.scroll-bar-corner {
           display: none;
@@ -451,13 +485,14 @@ export class Canvas extends LitElement {
               ? html`<paint-grid style="${gridStyle}"></paint-grid>`
               : ''}
             ${this.renderSelectionFrame()} ${this.renderToolCursor()}
+            ${this.renderPictureOutline()}
             <paint-text-area
               .drawingContext="${this.drawingContext}"
             ></paint-text-area>
-            <paint-handle></paint-handle>
+            ${this.renderPictureHandle('right')}
             <paint-handle disabled></paint-handle>
-            <paint-handle></paint-handle>
-            <paint-handle></paint-handle>
+            ${this.renderPictureHandle('bottom')}
+            ${this.renderPictureHandle('corner')}
           </div>
         </div>
         ${this.renderScrollBars()}
@@ -625,12 +660,35 @@ export class Canvas extends LitElement {
    * corner of the picture, add up to an odd number.
    */
   private renderSelectionOutline(margin: number): TemplateResult {
-    const { magnifierSize, selection } = this.drawingContext;
-    if (!selection?.outline) {
+    const { outline } = this.drawingContext.selection ?? {};
+    return outline ? this.renderOutline(outline, margin) : html``;
+  }
+
+  /**
+   * Draws the outline of the picture as it will be while one of its handles
+   * is dragged. Measured in Windows 95 Paint: it looks like the outline of a
+   * selected box whose handle is dragged, see renderSelectionOutline(), and
+   * lies on the outermost pixels of the size the picture gets.
+   */
+  private renderPictureOutline(): TemplateResult {
+    const size = this.pictureDrag?.size;
+    if (!size) {
       return html``;
     }
 
-    const { x, y, width, height } = selection.outline;
+    return html`<div class="picture-outline">
+      ${this.renderOutline({ x: 0, y: 0, ...size }, 0)}
+    </div>`;
+  }
+
+  /**
+   * Draws the outline of the given box of the picture, which lies the given
+   * number of pixels of the screen after the upper left corner of the area
+   * the outline is drawn in.
+   */
+  private renderOutline(box: Box, margin: number): TemplateResult {
+    const { magnifierSize } = this.drawingContext;
+    const { x, y, width, height } = box;
     // Measured in Windows 95 Paint: the outline of a box of one column
     // does not show. Its two sides lie on the same pixels and invert them
     // twice.
@@ -649,6 +707,19 @@ export class Canvas extends LitElement {
       'background-position': `${-(Math.abs(left) % 2)}px ${-(Math.abs(top) % 2)}px`,
     });
     return html`<div class="outline" style="${style}"></div>`;
+  }
+
+  /**
+   * Draws a handle that gives the picture another size when it is dragged.
+   */
+  private renderPictureHandle(handle: PictureHandle): TemplateResult {
+    const style = inlineStyle({
+      '--handle-cursor': PICTURE_HANDLE_CURSORS[handle],
+    });
+    return html`<paint-handle
+      data-handle="${handle}"
+      style="${style}"
+    ></paint-handle>`;
   }
 
   /**
@@ -779,8 +850,16 @@ export class Canvas extends LitElement {
   throttledPointerMove(event: PointerEvent): void {
     // A button that is pressed while another one is held arrives as a move of
     // the pointer, not as a press. It must not get lost in the throttling.
-    if (this.pointerDown && this.isOtherButtonPressed(event)) {
+    if (
+      (this.pointerDown || this.pictureDrag) &&
+      this.isOtherButtonPressed(event)
+    ) {
       this.cancel();
+      return;
+    }
+
+    if (this.pictureDrag) {
+      this.movePictureHandle(event);
       return;
     }
 
@@ -875,6 +954,11 @@ export class Canvas extends LitElement {
   }
 
   onPointerUp(event: PointerEvent): void {
+    if (this.pictureDrag) {
+      this.releasePictureHandle(event);
+      return;
+    }
+
     if (!this.pointerDown) {
       if (this.cancelled) {
         this.setLastPointerPosition(event);
@@ -932,6 +1016,11 @@ export class Canvas extends LitElement {
    * curve and lets go of a selected box.
    */
   cancel(): void {
+    if (this.pictureDrag) {
+      this.cancelPictureDrag();
+      return;
+    }
+
     const { history, previewContext, selection } = this.drawingContext;
     const wasPointerDown = this.pointerDown;
     this.pointerDown = false;
@@ -963,6 +1052,110 @@ export class Canvas extends LitElement {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
       this.dispatchCoordinates(x, y);
     }
+  }
+
+  /**
+   * Begins the drag of a handle that gives the picture another size. Nothing
+   * changes until the pointer has left the pixel of the screen it was
+   * pressed in.
+   */
+  private pressPictureHandle(handle: PictureHandle, event: PointerEvent): void {
+    this.endCancel();
+    this.pictureDrag = { handle, press: this.getScreenPosition(event) };
+    this.previewColor = 'primary';
+    this.setLastPointerPosition(event);
+    // The pointer stays the double arrow of the handle wherever it goes,
+    // also outside of the picture.
+    try {
+      (event.target as Element).setPointerCapture(event.pointerId);
+    } catch {
+      // A pointer that is no longer active cannot be captured.
+    }
+    this.updateCursor();
+    event.preventDefault();
+  }
+
+  private movePictureHandle(event: PointerEvent): void {
+    this.setLastPointerPosition(event);
+    const drag = this.pictureDrag;
+    const position = this.getScreenPosition(event);
+    if (drag && (drag.size || hasLeftPressedPixel(drag.press, position))) {
+      this.showPictureSize(position);
+    }
+  }
+
+  /**
+   * Gives the picture the size that the handle shows, as one step for Undo.
+   * A release without a move, or at the size the picture has, changes
+   * nothing.
+   */
+  private releasePictureHandle(event: PointerEvent): void {
+    // The moves on the way may not have arrived.
+    this.movePictureHandle(event);
+    const size = this.pictureDrag?.size;
+    this.pictureDrag = undefined;
+    dispatchAreaEndEvent(this);
+    const { canvas, history } = this.drawingContext;
+    const hasNewSize =
+      size && (size.width !== canvas?.width || size.height !== canvas.height);
+    if (hasNewSize) {
+      resizePicture(this.drawingContext, size.width, size.height);
+      history?.commit();
+    }
+    this.requestUpdate();
+    this.updateCursor();
+  }
+
+  /**
+   * Takes back the drag of a handle of the picture. Measured in Windows 95
+   * Paint: with Esc, the outline goes, the picture stays as it was, and the
+   * pointer is the arrow until the button is released. A shape that the tool
+   * has finished when the drag began stays finished.
+   *
+   * The other mouse button takes back the drag here as well. In Windows 95
+   * it also takes back the last step of the picture, for good: Undo does
+   * not bring it back. That loss is not copied.
+   */
+  private cancelPictureDrag(): void {
+    this.pictureDrag = undefined;
+    this.cancelled = true;
+    dispatchAreaEndEvent(this);
+    this.requestUpdate();
+    this.updateCursor();
+  }
+
+  /**
+   * Shows the size the picture gets if the handle is released at the given
+   * position: its outline, and its size in the status bar, which shows no
+   * position meanwhile. Measured in Windows 95 Paint, where the picture
+   * itself and its handles stay as they are until the release.
+   *
+   * When the drag begins, the tool finishes what it is drawing, as it does
+   * for the commands of the Image menu, and a selected box is let go. That
+   * is not measured, nor what the Shift and the Ctrl key do: nothing, here.
+   */
+  private showPictureSize(position: Point): void {
+    const drag = this.pictureDrag;
+    const { canvas, magnifierSize } = this.drawingContext;
+    if (!drag || !canvas) {
+      return;
+    }
+
+    if (!drag.size) {
+      this.endText();
+      finishDrawing(this.drawingContext);
+    }
+    drag.size = getResizedPictureSize(
+      drag.handle,
+      { width: canvas.width, height: canvas.height },
+      position,
+      magnifierSize,
+    );
+    this.dispatchEvent(
+      new CustomEvent('coordinate', { bubbles: true, composed: true }),
+    );
+    dispatchAreaSizeEvent(drag.size.width, drag.size.height, this);
+    this.requestUpdate();
   }
 
   private endCancel(): void {
@@ -1056,7 +1249,12 @@ export class Canvas extends LitElement {
 
     let cursor = tool.cursor ?? 'default';
     let toolCursor: string | undefined;
-    if (this.cancelled) {
+    if (this.pictureDrag) {
+      // While a handle of the picture is held, its double arrow shows
+      // wherever the pointer is.
+      toolCursor = PICTURE_HANDLE_CURSORS[this.pictureDrag.handle];
+      cursor = toolCursor;
+    } else if (this.cancelled) {
       cursor = 'default';
     } else if (this.lastPointerPosition && this.tool?.getCursor) {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
@@ -1074,6 +1272,12 @@ export class Canvas extends LitElement {
     // picture. The pointer shows there as well what a press does.
     if (canvas.parentElement) {
       canvas.parentElement.style.cursor = toolCursor ?? '';
+      // The handles of the picture show their own pointer only if nothing
+      // else decides it.
+      canvas.parentElement.classList.toggle(
+        'fixed-cursor',
+        !!toolCursor || this.cancelled,
+      );
     }
   }
 
@@ -1084,19 +1288,36 @@ export class Canvas extends LitElement {
    * at its edge, and all of it after Select All.
    */
   private onMarginPointerDown(event: PointerEvent): void {
+    const handle = this.getPictureHandle(event);
     if (this.isOnFrameInMargin(event)) {
       this.onPointerDown(event);
+    } else if (handle && event.button === 0 && !this.pointerDown) {
+      // Measured in Windows 95 Paint: a handle takes hold in its three by
+      // three pixels. Not measured: the right button on a handle, which does
+      // nothing here.
+      this.pressPictureHandle(handle, event);
     }
   }
 
   /**
    * Keeps the browser from showing its menu for a press of the right button
-   * that belongs to the selected box, as it does on the picture.
+   * that belongs to the selected box, as it does on the picture, or that
+   * hits a handle of the picture.
    */
   private onMarginContextMenu(event: MouseEvent): void {
-    if (this.isOnFrameInMargin(event)) {
+    if (this.isOnFrameInMargin(event) || this.getPictureHandle(event)) {
       event.preventDefault();
     }
+  }
+
+  /**
+   * Returns the handle of the picture that the pointer is on, if it is on
+   * one of those that can be dragged: the element of the handle takes hold.
+   */
+  private getPictureHandle({ target }: Event): PictureHandle | undefined {
+    return target instanceof HTMLElement
+      ? toPictureHandle(target.dataset.handle)
+      : undefined;
   }
 
   /**
