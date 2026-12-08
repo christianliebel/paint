@@ -458,6 +458,17 @@ export class Canvas extends LitElement {
   }
 
   /**
+   * Forgets the tool that was chosen. A command that chooses a tool itself
+   * calls this once the tool has finished what it was drawing. Otherwise the
+   * tool would be told to finish once more as soon as the canvas notices the
+   * new tool, and a tool that selects would let go of what the command has
+   * selected by then.
+   */
+  forgetTool(): void {
+    this.tool = undefined;
+  }
+
+  /**
    * Lets the tool finish what it is drawing or has selected, and records a
    * step if that has changed the picture.
    */
