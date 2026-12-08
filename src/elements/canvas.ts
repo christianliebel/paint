@@ -20,6 +20,7 @@ import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-
 import { finishDrawing } from '../helpers/finish-drawing';
 import { inlineStyle } from '../helpers/inline-style';
 import {
+  getMiddleHandleOffset,
   getResizedPictureSize,
   hasLeftPressedPixel,
   PICTURE_HANDLE_CURSORS,
@@ -194,6 +195,15 @@ export class Canvas extends LitElement {
 
       paint-handle {
         place-self: center;
+      }
+
+      /* The handles in the middle of a side are given their place. */
+      paint-handle.row-middle {
+        align-self: start;
+      }
+
+      paint-handle.column-middle {
+        justify-self: start;
       }
 
       /*
@@ -459,9 +469,17 @@ export class Canvas extends LitElement {
             @contextmenu="${this.onMarginContextMenu}"
           >
             <paint-handle disabled></paint-handle>
+            <paint-handle
+              disabled
+              class="column-middle"
+              style="${inlineStyle(this.getMiddleHandleStyle('column'))}"
+            ></paint-handle>
             <paint-handle disabled></paint-handle>
-            <paint-handle disabled></paint-handle>
-            <paint-handle disabled></paint-handle>
+            <paint-handle
+              disabled
+              class="row-middle"
+              style="${inlineStyle(this.getMiddleHandleStyle('row'))}"
+            ></paint-handle>
             <!-- contains the actual drawing -->
             <canvas
               class="main"
@@ -713,13 +731,35 @@ export class Canvas extends LitElement {
    * Draws a handle that gives the picture another size when it is dragged.
    */
   private renderPictureHandle(handle: PictureHandle): TemplateResult {
+    // The handle at the corner lies where its cell is. The other two lie
+    // in the middle of a side.
+    const middles = { right: 'row', bottom: 'column' } as const;
+    const middle = handle === 'corner' ? undefined : middles[handle];
     const style = inlineStyle({
       '--handle-cursor': PICTURE_HANDLE_CURSORS[handle],
+      ...(middle ? this.getMiddleHandleStyle(middle) : {}),
     });
     return html`<paint-handle
       data-handle="${handle}"
+      class="${middle ? `${middle}-middle` : ''}"
       style="${style}"
     ></paint-handle>`;
+  }
+
+  /**
+   * Returns the style that puts a handle into the middle of a side of the
+   * picture: of its left or right side ("row") or of its top or bottom
+   * ("column"), see getMiddleHandleOffset().
+   */
+  private getMiddleHandleStyle(
+    direction: 'row' | 'column',
+  ): Record<string, string> {
+    const { canvas, magnifierSize } = this.drawingContext;
+    const width = (canvas?.width ?? this.canvasWidth) * magnifierSize;
+    const height = (canvas?.height ?? this.canvasHeight) * magnifierSize;
+    return direction === 'row'
+      ? { 'margin-top': `${getMiddleHandleOffset(height)}px` }
+      : { 'margin-left': `${getMiddleHandleOffset(width)}px` };
   }
 
   /**

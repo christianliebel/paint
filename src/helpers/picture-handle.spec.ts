@@ -1,6 +1,7 @@
 import { isSupportedCanvasSize, MAX_CANVAS_SIDE } from './canvas-size';
 import {
   clampPictureSize,
+  getMiddleHandleOffset,
   getResizedPictureSize,
   hasLeftPressedPixel,
   PictureHandle,
@@ -10,6 +11,22 @@ import type { Point } from '../models/point';
 import type { Size } from '../models/size';
 
 const SIZE = { width: 30, height: 20 };
+
+describe('getMiddleHandleOffset', () => {
+  // Measured in Windows 95: next to pictures of 300 by 200 and of 251 by
+  // 151 pixels, and of 100 by 60 pixels at 400 %.
+  test.each([
+    [300, 149],
+    [200, 99],
+    [251, 125],
+    [151, 75],
+    [400, 199],
+    [240, 119],
+    [1, 0],
+  ])('puts the handle of a side of %i pixels at %i', (length, offset) => {
+    expect(getMiddleHandleOffset(length)).toBe(offset);
+  });
+});
 
 describe('getResizedPictureSize like Windows 95 Paint', () => {
   const size = { width: 300, height: 200 };
