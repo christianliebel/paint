@@ -7,6 +7,7 @@ import type {
   CustomZoomResult,
 } from '../elements/dialogs/custom-zoom';
 import type { FlipRotateResult } from '../elements/dialogs/flip-and-rotate';
+import type { StretchSkewResult } from '../elements/dialogs/stretch-skew';
 import type {
   MessageBox,
   MessageBoxResult,
@@ -41,6 +42,9 @@ export function showDialog(
 export function showDialog(
   selector: 'paint-dialog-flip-and-rotate',
 ): Promise<FlipRotateResult | undefined>;
+export function showDialog(
+  selector: 'paint-dialog-stretch-skew',
+): Promise<StretchSkewResult | undefined>;
 export function showDialog(
   selector: string,
   propertyBag: Record<string, unknown> = {},
