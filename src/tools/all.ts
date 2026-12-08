@@ -10,6 +10,7 @@ import { RectangleTool } from './rectangle';
 import { RoundedRectangleTool } from './rounded-rectangle';
 import { LineTool } from './line';
 import { SelectTool } from './select';
+import { FreeFormSelectTool } from './free-form-select';
 import { EraserTool } from './eraser';
 import { EllipseTool } from './ellipse';
 import { TextTool } from './text';
@@ -19,6 +20,8 @@ export const FREE_FORM_SELECT: ToolDefinition = {
   tooltip: 'Free-Form Select',
   helpText: 'Selects a free-form part of the picture to move, copy, or edit.',
   imagePosition: '0 0',
+  instance: new FreeFormSelectTool(),
+  cursor: 'crosshair',
 };
 
 export const SELECT: ToolDefinition = {

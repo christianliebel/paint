@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Selection } from '../models/selection';
+import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
 import { ToolStage } from '../testing/win95-shapes';
 import { SelectTool } from './select';
@@ -257,34 +256,6 @@ type Win95Move = [
   before: string[],
   after: string[],
 ];
-
-/**
- * Returns the rows of a picture of a fixture. They are separated by "/"; a
- * row lists its runs of pixels as "<count><symbol>", without the count for a
- * single pixel.
- */
-function parseRows(rows: string): string[] {
-  return rows.split('/').map((row) => {
-    let pixels = '';
-    let count = '';
-    for (const character of row) {
-      if (character >= '0' && character <= '9') {
-        count += character;
-      } else {
-        pixels += character.repeat(Number(count || 1));
-        count = '';
-      }
-    }
-    return pixels;
-  });
-}
-
-function readFixture(fileName: string): string[][] {
-  return readFileSync(join(__dirname, '__fixtures__', fileName), 'utf8')
-    .split('\n')
-    .filter((line) => line && !line.startsWith('#'))
-    .map((line) => line.split(' '));
-}
 
 /**
  * Reads the moves of the fixture.

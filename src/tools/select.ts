@@ -22,7 +22,7 @@ import {
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
-import type { Box } from '../models/selection';
+import type { Box, Selection } from '../models/selection';
 import type { Tool, ToolColor } from '../models/tool';
 
 /**
@@ -107,7 +107,7 @@ export class SelectTool implements Tool {
       return;
     }
 
-    this.startPosition = { x, y };
+    this.beginArea(x, y);
 
     // Letting go of a floating box is a step that is recorded right away:
     // if the drag that begins now is cancelled, the picture goes back to
@@ -144,10 +144,7 @@ export class SelectTool implements Tool {
       return;
     }
 
-    const { element, previewContext } = drawingContext;
-    const endPosition = this.getEndPosition(x, y, drawingContext);
-    drawAreaRectangle(this.startPosition, endPosition, previewContext);
-    dispatchAreaEvent(this.startPosition, endPosition, element);
+    this.dragArea(x, y, drawingContext);
   }
 
   /**
@@ -178,19 +175,11 @@ export class SelectTool implements Tool {
 
     dispatchAreaEndEvent(element);
 
-    const start = this.startPosition;
-    const end = this.getEndPosition(x, y, drawingContext);
-    if (end.x === start.x || end.y === start.y) {
-      return;
+    const selection = this.endArea(x, y, drawingContext);
+    if (selection) {
+      drawingContext.selection = selection;
+      updateContext(element);
     }
-
-    drawingContext.selection = {
-      x: Math.min(start.x, end.x),
-      y: Math.min(start.y, end.y),
-      width: Math.abs(end.x - start.x) + 1,
-      height: Math.abs(end.y - start.y) + 1,
-    };
-    updateContext(element);
   }
 
   /**
@@ -272,6 +261,52 @@ export class SelectTool implements Tool {
     const position = this.onScreen(x, y, drawingContext, screenPosition);
     const hit = held ?? this.hit(drawingContext, position);
     return hit && getHandleCursor(hit);
+  }
+
+  /**
+   * Begins to select an area with a press at the given pixel, outside of
+   * the selected box and its frame.
+   */
+  protected beginArea(x: number, y: number): void {
+    this.startPosition = { x, y };
+  }
+
+  /**
+   * Shows the area that is being selected while the pointer is at the given
+   * pixel.
+   */
+  protected dragArea(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): void {
+    const { element, previewContext } = drawingContext;
+    const endPosition = this.getEndPosition(x, y, drawingContext);
+    drawAreaRectangle(this.startPosition, endPosition, previewContext);
+    dispatchAreaEvent(this.startPosition, endPosition, element);
+  }
+
+  /**
+   * Returns the area that is selected when the button is released at the
+   * given pixel, if any. The preview no longer shows it then.
+   */
+  protected endArea(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): Selection | undefined {
+    const start = this.startPosition;
+    const end = this.getEndPosition(x, y, drawingContext);
+    if (end.x === start.x || end.y === start.y) {
+      return undefined;
+    }
+
+    return {
+      x: Math.min(start.x, end.x),
+      y: Math.min(start.y, end.y),
+      width: Math.abs(end.x - start.x) + 1,
+      height: Math.abs(end.y - start.y) + 1,
+    };
   }
 
   /**
