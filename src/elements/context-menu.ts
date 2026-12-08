@@ -1,0 +1,159 @@
+import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
+import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { inlineStyle } from '../helpers/inline-style';
+import { keepMenuOnScreen } from '../helpers/selection-menu';
+import type { MenuEntry, MenuSeparator } from '../models/menu';
+import type { Point } from '../models/point';
+import type { Menu } from './menu';
+
+/**
+ * A menu that opens at a place of the window instead of below the menu bar,
+ * like the menu of a selection. It is the menu of the menu bar, see
+ * paint-menu, with its look, its entries and its keys, and it shows no
+ * shortcuts. The application opens it at a place of the window and learns
+ * from the event "close-context-menu" that it has closed.
+ *
+ * Measured in Windows 95 Paint, for the menu of a selection: while it is
+ * open, the keys belong to it, see getMenuKeyResult(); the shortcuts of the
+ * menus do nothing. A press of either mouse button outside of it closes it,
+ * and the press does what it does anyway: a left click next to a selected
+ * box lets go of it, a left drag selects a new box, the right button opens
+ * the menu again. Choosing an entry closes it.
+ */
+@customElement('paint-context-menu')
+export class ContextMenu extends LitElement {
+  @property({ attribute: false }) entries: (MenuEntry | MenuSeparator)[] = [];
+  @property({ attribute: false }) drawingContext = DRAWING_CONTEXT;
+  /**
+   * Where the menu is meant to open, in pixels of the window, or nothing
+   * while it is closed.
+   */
+  @property({ attribute: false }) position?: Point;
+  /**
+   * Where the menu lies, once it is known whether it fits there.
+   */
+  @state() private place?: Point;
+  @query('paint-menu') private readonly menu?: Menu;
+
+  private readonly keyDownListener = (event: KeyboardEvent): void =>
+    this.onKeyDown(event);
+  private readonly pointerDownListener = (event: PointerEvent): void =>
+    this.onPointerDown(event);
+
+  static get styles(): CSSResultGroup {
+    return css`
+      :host {
+        display: contents;
+      }
+    `;
+  }
+
+  constructor() {
+    super();
+    this.addEventListener('action-executed', () => this.close());
+    // The browser's own menu does not show over this one, for example when
+    // the right button that opened it is released on it.
+    this.addEventListener('contextmenu', (event) => event.preventDefault());
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // Before anything else of the application hears of a key or a press.
+    window.addEventListener('keydown', this.keyDownListener, true);
+    window.addEventListener('pointerdown', this.pointerDownListener, true);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener('keydown', this.keyDownListener, true);
+    window.removeEventListener('pointerdown', this.pointerDownListener, true);
+  }
+
+  willUpdate(changedProperties: Map<string, unknown>): void {
+    if (changedProperties.has('position')) {
+      this.place = this.position;
+    }
+  }
+
+  render(): TemplateResult {
+    const place = this.place;
+    if (!place) {
+      return html``;
+    }
+
+    return html`<paint-menu
+      hideShortcuts
+      .entries="${this.entries}"
+      .drawingContext="${this.drawingContext}"
+      style="${inlineStyle({
+        position: 'fixed',
+        left: `${place.x}px`,
+        top: `${place.y}px`,
+      })}"
+    ></paint-menu>`;
+  }
+
+  updated(): void {
+    void this.keepOnScreen();
+  }
+
+  /**
+   * Moves the menu where it can be seen as a whole, see keepMenuOnScreen().
+   * Its size is known once its entries are drawn, which happens after this
+   * element is drawn, and still before the menu shows.
+   */
+  private async keepOnScreen(): Promise<void> {
+    const { menu } = this;
+    await menu?.updateComplete;
+    const { position, place } = this;
+    if (!menu?.isConnected || !position || !place) {
+      return;
+    }
+
+    const { width, height } = menu.getBoundingClientRect();
+    const newPlace = keepMenuOnScreen(
+      position,
+      { width, height },
+      { width: window.innerWidth, height: window.innerHeight },
+    );
+    if (newPlace.x !== place.x || newPlace.y !== place.y) {
+      this.place = newPlace;
+    }
+  }
+
+  private onKeyDown(event: KeyboardEvent): void {
+    if (!this.position || !this.menu) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (this.menu.handleKey(event)) {
+      this.close();
+    }
+  }
+
+  private onPointerDown(event: PointerEvent): void {
+    if (
+      this.position &&
+      this.menu &&
+      !event.composedPath().includes(this.menu)
+    ) {
+      this.close();
+    }
+  }
+
+  private close(): void {
+    if (!this.position) {
+      return;
+    }
+
+    this.dispatchEvent(
+      new CustomEvent('set-help-text', { bubbles: true, composed: true }),
+    );
+    this.dispatchEvent(
+      new CustomEvent('close-context-menu', { bubbles: true, composed: true }),
+    );
+  }
+}

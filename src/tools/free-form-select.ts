@@ -1,5 +1,6 @@
 import { dispatchAreaEvent } from '../helpers/dispatch-area-event';
 import { drawPathLine, getFreeFormSelection } from '../helpers/free-form';
+import { getAreaMenuPoint } from '../helpers/selection-menu';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Selection } from '../models/selection';
@@ -24,6 +25,12 @@ import { SelectTool } from './select';
  * frame, also where no pixel of it is selected. Unlike with the Select tool,
  * the click that lets go of an area is a path of one corner itself and
  * leaves a small frame.
+ *
+ * Measured in Windows 95 Paint: the right button draws a path like the left
+ * one, and with its release the menu of a selection opens, not where the
+ * pointer is but at the lower right corner of the box of the frame, see
+ * getAreaMenuPoint(). Inside of the box of the frame, the right button opens
+ * the menu with the press, as with the Select tool.
  *
  * Where Windows 95 Paint differs from this, it does so by mistake. After
  * Clear Image while this tool is chosen, the next path brings up a message
@@ -94,6 +101,16 @@ export class FreeFormSelectTool extends SelectTool {
 
     addCorner(corners, this.getCorner(x, y, drawingContext));
     return getFreeFormSelection(corners);
+  }
+
+  /**
+   * Returns the last pixel of the box of the frame, see getAreaMenuPoint(),
+   * or nothing if the path has selected nothing.
+   */
+  protected override getMenuPointAfterArea({
+    selection,
+  }: DrawingContext): Point | undefined {
+    return selection ? getAreaMenuPoint(selection) : undefined;
   }
 
   /**

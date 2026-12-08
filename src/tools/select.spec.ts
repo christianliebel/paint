@@ -2,7 +2,7 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Selection } from '../models/selection';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
-import { ToolStage } from '../testing/win95-shapes';
+import { rightButtonColor, ToolStage } from '../testing/win95-shapes';
 import { SelectTool } from './select';
 
 /**
@@ -897,5 +897,96 @@ describe('SelectTool with a handle of the frame', () => {
 
     expect(stage.calls).toEqual([]);
     expect(stage.drawingContext.selection?.pixels).toBeTruthy();
+  });
+});
+
+describe('SelectTool with the right button', () => {
+  // Measured in Windows 95: outside of a box the right button selects like
+  // the left one, and the menu opens with the release where the pointer is,
+  // also after a click without a move, which selects nothing.
+  test.each<[string, [number, number], [number, number], Selection | null]>([
+    ['a drag', [4, 0], [6, 3], { x: 4, y: 0, width: 3, height: 4 }],
+    ['a click', [6, 3], [6, 3], null],
+  ])(
+    'selects with %s and opens the menu with the release',
+    (_drag, from, to, box) => {
+      const { tool, events, drawingContext } = createMoveStage(
+        new Array<string>(5).fill('........'),
+      );
+
+      tool.onPointerDown(...from, drawingContext, rightButtonColor);
+      tool.onPointerMove(...to, drawingContext);
+      expect(events['selection-menu']).toBeUndefined();
+      tool.onPointerUp(...to, drawingContext);
+
+      expect(drawingContext.selection).toEqual(box);
+      expect(events['selection-menu']).toEqual({
+        point: { x: to[0], y: to[1] },
+        onPress: false,
+      });
+    },
+  );
+
+  // Measured in Windows 95: inside of the box the menu opens with the press,
+  // and the right button does not move the box.
+  test('opens the menu with a press inside of the box and does not move it', () => {
+    const { tool, picture, events, calls, drawingContext } =
+      createSelectedStage();
+
+    tool.onPointerDown(2, 1, drawingContext, rightButtonColor);
+    expect(events['selection-menu']).toEqual({
+      point: { x: 2, y: 1 },
+      onPress: true,
+    });
+    tool.onPointerMove(6, 3, drawingContext);
+    expect(tool.onPointerUp(6, 3, drawingContext)).toBe(false);
+
+    expect(drawingContext.selection).toEqual({
+      x: 1,
+      y: 1,
+      width: 3,
+      height: 2,
+    });
+    expect(picture.rows[1]).toBe('.rg.....');
+    expect(calls).toEqual([]);
+  });
+
+  // Measured in Windows 95: on a handle of the frame the right button
+  // stretches nothing and opens no menu.
+  test('does nothing on a handle of the frame', () => {
+    const { tool, events, drawingContext } = createSelectedStage();
+
+    tool.onPointerDown(5, 2, drawingContext, rightButtonColor);
+    tool.onPointerMove(7, 4, drawingContext);
+    tool.onPointerUp(7, 4, drawingContext);
+
+    expect(drawingContext.selection).toEqual({
+      x: 1,
+      y: 1,
+      width: 3,
+      height: 2,
+    });
+    expect(events['selection-menu']).toBeUndefined();
+  });
+
+  // Measured in Windows 95: the other button pressed while the menu is open
+  // changes nothing. The canvas asks the tool to take the drag back.
+  test('leaves the box alone when the press that opened the menu is cancelled', () => {
+    const { tool, drawingContext } = createSelectedStage();
+    tool.onPointerDown(2, 1, drawingContext, rightButtonColor);
+
+    expect(tool.onDragCancel(drawingContext)).toBe(true);
+    expect(drawingContext.selection).toEqual({
+      x: 1,
+      y: 1,
+      width: 3,
+      height: 2,
+    });
+  });
+
+  test('opens no menu after a drag of the left button', () => {
+    const { events } = createSelectedStage();
+
+    expect(events['selection-menu']).toBeUndefined();
   });
 });

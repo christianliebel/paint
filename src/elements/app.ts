@@ -15,8 +15,12 @@ import { normalizeHotkey } from '../helpers/normalize-hotkey';
 import { registerDragDrop } from '../helpers/register-drag-drop';
 import { updateContext } from '../helpers/update-context';
 import { menus } from '../menus/all';
+import { SELECTION_MENU_ENTRIES } from '../menus/selection';
 import type { DrawingContext } from '../models/drawing-context';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
+import type { Point } from '../models/point';
+// The menu of a selection, which only the application shows.
+import './context-menu';
 
 const defaultHelpText = 'For Help, click Help Topics on the Help Menu.';
 
@@ -26,6 +30,10 @@ export class App extends LitElement {
   @state() coordinateText = '';
   @state() helpText = defaultHelpText;
   @state() drawingContext = DRAWING_CONTEXT;
+  /**
+   * Where the menu of a selection is open, in pixels of the window.
+   */
+  @state() selectionMenuPosition?: Point;
 
   private readonly beforeUnloadListener?: (event: BeforeUnloadEvent) => void;
   private readonly keyDownListener?: (event: KeyboardEvent) => void;
@@ -171,6 +179,12 @@ export class App extends LitElement {
     this.addEventListener('invoke-action', ((event: CustomEvent) => {
       event.detail(this.drawingContext);
     }) as EventListener);
+    this.addEventListener('open-context-menu', ((event: CustomEvent<Point>) => {
+      this.selectionMenuPosition = event.detail;
+    }) as EventListener);
+    this.addEventListener('close-context-menu', () => {
+      this.selectionMenuPosition = undefined;
+    });
     this.addEventListener('canvas-ready', () =>
       getLaunchImage(this.drawingContext),
     );
@@ -270,6 +284,11 @@ export class App extends LitElement {
             .drawingContext="${this.drawingContext}"
           ></paint-dialog-text-toolbar>`
         : ''}
+      <paint-context-menu
+        .entries="${SELECTION_MENU_ENTRIES}"
+        .drawingContext="${this.drawingContext}"
+        .position="${this.selectionMenuPosition}"
+      ></paint-context-menu>
     `;
   }
 

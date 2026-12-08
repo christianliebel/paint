@@ -19,6 +19,7 @@ import {
   hitSelectionFrame,
   movesBox,
 } from '../helpers/selection-frame';
+import type { SelectionMenuRequest } from '../helpers/selection-menu';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -64,6 +65,13 @@ const BOX: FrameHandle = { horizontal: 'middle', vertical: 'middle' };
  * the other mouse button or Esc while it is dragged, take all of it back
  * and leave nothing selected. Undo with a box that has not been moved lets
  * go of it and takes back the last step as well.
+ *
+ * The right button opens the menu of a selection, see requestMenu().
+ * Measured in Windows 95 Paint: outside of the box it selects like the left
+ * button, and the menu opens with the release where the pointer is, also
+ * after a click without a move. Inside of the box the menu opens with the
+ * press, and the box does not move. On a handle of the frame the right
+ * button does nothing at all: the box is not stretched, and no menu opens.
  */
 export class SelectTool implements Tool {
   /**
@@ -83,21 +91,42 @@ export class SelectTool implements Tool {
    * Where on the screen the button was pressed.
    */
   private pressPosition?: Point;
+  /**
+   * Whether the button that is held is the right one, which opens the menu
+   * of a selection when it is released.
+   */
+  private opensMenu = false;
+  /**
+   * Whether the press of the right button has done all it does: it has
+   * opened the menu, or it hit a handle of the frame. The tool ignores the
+   * rest of the drag.
+   */
+  private ignoresDrag = false;
 
   onPointerDown(
     x: number,
     y: number,
     drawingContext: DrawingContext,
-    _color?: ToolColor,
+    color?: ToolColor,
     screenPosition?: Point,
   ): void {
     const position = this.onScreen(x, y, drawingContext, screenPosition);
     this.pressPosition = position;
     this.grip = undefined;
     this.handle = undefined;
+    this.opensMenu = color?.stroke.key === 'secondary';
+    this.ignoresDrag = false;
 
     const { selection } = drawingContext;
     const hit = this.hit(drawingContext, position);
+    if (selection && hit && this.opensMenu) {
+      this.ignoresDrag = true;
+      if (movesBox(hit)) {
+        this.requestMenu({ x, y }, true, drawingContext);
+      }
+      return;
+    }
+
     if (selection && hit) {
       if (movesBox(hit)) {
         this.grip = { x: x - selection.x, y: y - selection.y };
@@ -130,6 +159,10 @@ export class SelectTool implements Tool {
     // has not moved, so the box stays as it is and is not lifted.
     const { selection } = drawingContext;
     const position = this.onScreen(x, y, drawingContext, screenPosition);
+    if (this.ignoresDrag) {
+      return;
+    }
+
     if (this.grip) {
       if (selection?.moving || !this.isAtPress(position)) {
         this.moveSelection(x, y, drawingContext);
@@ -160,6 +193,11 @@ export class SelectTool implements Tool {
     screenPosition?: Point,
   ): boolean | void {
     const position = this.onScreen(x, y, drawingContext, screenPosition);
+    if (this.ignoresDrag) {
+      this.ignoresDrag = false;
+      return false;
+    }
+
     if (this.grip) {
       this.endMove(x, y, drawingContext, position);
       return false;
@@ -179,6 +217,12 @@ export class SelectTool implements Tool {
     if (selection) {
       drawingContext.selection = selection;
       updateContext(element);
+    }
+
+    const menuPoint =
+      this.opensMenu && this.getMenuPointAfterArea(drawingContext, x, y);
+    if (menuPoint) {
+      this.requestMenu(menuPoint, false, drawingContext);
     }
   }
 
@@ -230,6 +274,12 @@ export class SelectTool implements Tool {
    */
   onDragCancel(drawingContext: DrawingContext): boolean {
     const { element, selection } = drawingContext;
+    if (this.ignoresDrag) {
+      // The press of the right button has changed nothing.
+      this.ignoresDrag = false;
+      return true;
+    }
+
     if (!this.handle || !selection) {
       return false;
     }
@@ -261,6 +311,39 @@ export class SelectTool implements Tool {
     const position = this.onScreen(x, y, drawingContext, screenPosition);
     const hit = held ?? this.hit(drawingContext, position);
     return hit && getHandleCursor(hit);
+  }
+
+  /**
+   * Returns the pixel of the picture where the menu of a selection opens
+   * when the right button that has selected an area is released at the given
+   * pixel. Measured in Windows 95 Paint: the menu of the Select tool opens
+   * where the pointer is, with its corner on the first pixel of the screen
+   * of the pointer's pixel of the picture.
+   */
+  protected getMenuPointAfterArea(
+    _drawingContext: DrawingContext,
+    x: number,
+    y: number,
+  ): Point | undefined {
+    return { x, y };
+  }
+
+  /**
+   * Asks the canvas to open the menu of a selection at the given pixel of
+   * the picture, see SelectionMenuRequest. A menu that opens with the press
+   * takes the rest of the drag: the tool does not hear of it.
+   */
+  private requestMenu(
+    point: Point,
+    onPress: boolean,
+    { element }: DrawingContext,
+  ): void {
+    this.opensMenu = false;
+    element?.dispatchEvent(
+      new CustomEvent<SelectionMenuRequest>('selection-menu', {
+        detail: { point, onPress },
+      }),
+    );
   }
 
   /**
