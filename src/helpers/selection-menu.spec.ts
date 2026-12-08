@@ -47,4 +47,20 @@ describe('keepMenuOnScreen', () => {
       ),
     ).toEqual({ x: 0, y: 0 });
   });
+
+  // Not measured: the pointer cannot leave the screen in Windows 95, but it
+  // can leave the window of a browser while a button is held.
+  test.each<[string, [number, number], [number, number]]>([
+    ['right of the screen', [900, 100], [677, 100]],
+    ['below the screen', [100, 700], [100, 406]],
+    ['left of and above the screen', [-40, -20], [0, 0]],
+  ])('pushes the menu back from a place %s', (_case, [x, y], [left, top]) => {
+    expect(
+      keepMenuOnScreen(
+        { x, y },
+        { width: 123, height: 194 },
+        { width: 800, height: 600 },
+      ),
+    ).toEqual({ x: left, y: top });
+  });
 });
