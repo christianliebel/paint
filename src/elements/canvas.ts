@@ -1388,10 +1388,16 @@ export class Canvas extends LitElement {
     const handle = this.getPictureHandle(event);
     if (this.isOnFrameInMargin(event)) {
       this.onPointerDown(event);
-    } else if (handle && event.button === 0 && !this.pointerDown) {
+    } else if (
+      handle &&
+      event.button === 0 &&
+      !this.pointerDown &&
+      !this.pictureDrag
+    ) {
       // Measured in Windows 95 Paint: a handle takes hold in its three by
       // three pixels. Not measured: the right button on a handle, which does
-      // nothing here.
+      // nothing here. A handle that is held already stays with the pointer
+      // that holds it.
       this.pressPictureHandle(handle, event);
     }
   }
