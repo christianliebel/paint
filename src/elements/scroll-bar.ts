@@ -507,6 +507,13 @@ export class ScrollBar extends LitElement {
 
     // The drawing tools do not follow a pointer that holds the bar.
     event.stopPropagation();
+    // A mouse button that is released while another one is still held
+    // arrives as a move. The press ends with its own button.
+    if ((event.buttons & 1) === 0) {
+      this.endPress();
+      return;
+    }
+
     this.pointer = this.getPointer(event);
     if (this.drag) {
       this.moveThumb(this.drag, this.pointer);
