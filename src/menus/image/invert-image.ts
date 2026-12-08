@@ -33,6 +33,11 @@ export class InvertColorsAction implements MenuAction {
       context.fillStyle = 'white';
 
       if (selection) {
+        // Measured in Windows 95 Paint: of an area of the Free-Form Select
+        // tool that has not been moved, the whole box of the frame is
+        // inverted, also its pixels that are not selected. Once the area
+        // has been moved, only its own pixels are, see above: the others
+        // are not among those it carries along.
         context.fillRect(
           selection.x,
           selection.y,

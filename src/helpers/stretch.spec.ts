@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Picture } from '../testing/picture';
-import { getStretchSources, stretchPixels } from './stretch';
+import { getStretchSources, stretchMask, stretchPixels } from './stretch';
 
 /**
  * A stretch measured in Windows 95 Paint: the axis, the size of the box, the
@@ -89,4 +89,12 @@ describe('stretchPixels', () => {
       expect(stretched.rows).toEqual(rows);
     },
   );
+});
+
+describe('stretchMask', () => {
+  test('selects the pixels that show selected pixels', () => {
+    const mask = Uint8Array.from([1, 0, 0, 1]);
+
+    expect(stretchMask(mask, 2, 4, 1)).toEqual(Uint8Array.from([1, 1, 0, 0]));
+  });
 });

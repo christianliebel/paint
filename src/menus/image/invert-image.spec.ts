@@ -58,8 +58,14 @@ describe('InvertColorsAction', () => {
   });
 
   // The Select tool would let go of the box if it were told to finish.
-  test('inverts only the selected box and leaves it selected', () => {
-    const selection = { x: 10, y: 5, width: 7, height: 5 };
+  // Measured in Windows 95 Paint: of an area of the Free-Form Select tool,
+  // the whole box of the frame is inverted, also its pixels that are not
+  // selected.
+  test.each([
+    ['box', undefined],
+    ['box around an area', new Uint8Array(35)],
+  ])('inverts only the selected %s and leaves it selected', (_name, mask) => {
+    const selection = { x: 10, y: 5, width: 7, height: 5, mask };
     const { fillRect, onFinish, drawingContext } = createContext(selection);
 
     action.execute(drawingContext);

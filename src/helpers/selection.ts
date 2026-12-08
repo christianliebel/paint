@@ -1,8 +1,8 @@
 import type { DrawingContext } from '../models/drawing-context';
-import type { Box } from '../models/selection';
+import type { Box, Selection } from '../models/selection';
 import { clearContext } from './clear-context';
 import { colorToRgb } from './color-to-rgb';
-import { stretchPixels } from './stretch';
+import { stretchMask, stretchPixels } from './stretch';
 
 /**
  * What can be done with the selected box of the drawing context.
@@ -18,6 +18,11 @@ import { stretchPixels } from './stretch';
  * The picture is not recorded as a step while the box floats. So the last
  * step is the picture before the box was lifted, and going back to it takes
  * back everything that was done with the box.
+ *
+ * Measured in Windows 95 Paint: an area selected with the Free-Form Select
+ * tool is treated the same way, with its selected pixels in place of the
+ * box, see the mask of the selection. Only they give way to the secondary
+ * color, and only they are drawn where the area is let go.
  */
 
 /**
@@ -34,11 +39,9 @@ export function liftSelection(
     return;
   }
 
-  const { x, y, width, height } = selection;
-  selection.pixels = context.getImageData(x, y, width, height);
+  selection.pixels = takePixels(context, selection);
   if (!keepsPixels) {
-    context.fillStyle = colors.secondary;
-    context.fillRect(x, y, width, height);
+    fillSelection(context, selection, colors.secondary);
   }
 }
 
@@ -50,6 +53,12 @@ export function liftSelection(
  * Measured in Windows 95 Paint: the picture shows the secondary color where
  * the box was, as if it had been moved. A box that is stretched again is
  * stretched as it is then, not from the pixels that were selected.
+ *
+ * Not measured exactly: the shape of a stretched area of the Free-Form
+ * Select tool. Its pixels are selected here if the pixels they show were.
+ * That gives the colors that Windows 95 shows, but in about half of the
+ * measured cases Windows 95 leaves out a few pixels more along the edge of
+ * the shape, by a rule that is not known.
  */
 export function stretchSelection(
   drawingContext: DrawingContext,
@@ -62,6 +71,14 @@ export function stretchSelection(
 
   liftSelection(drawingContext, false);
   if (selection.pixels) {
+    if (selection.mask) {
+      selection.mask = stretchMask(
+        selection.mask,
+        selection.width,
+        width,
+        height,
+      );
+    }
     selection.pixels = stretchPixels(context, selection.pixels, width, height);
     Object.assign(selection, { x, y, width, height });
   }
@@ -149,19 +166,18 @@ export function clearSelection(drawingContext: DrawingContext): void {
   if (selection.pixels) {
     clearContext(previewContext);
   } else {
-    context.fillStyle = colors.secondary;
-    context.fillRect(
-      selection.x,
-      selection.y,
-      selection.width,
-      selection.height,
-    );
+    // Windows 95 Paint fills the wrong pixels for an area of the Free-Form
+    // Select tool while the picture is enlarged: the area with every
+    // position multiplied by the magnification. The app fills the selected
+    // pixels at every size.
+    fillSelection(context, selection, colors.secondary);
   }
   drawingContext.selection = null;
 }
 
 /**
- * Returns the pixels of the selected box, whether it floats or not.
+ * Returns the pixels of the selected box, whether it floats or not. Those
+ * that are not selected are transparent.
  */
 export function getSelectionPixels({
   context,
@@ -171,8 +187,54 @@ export function getSelectionPixels({
     return undefined;
   }
 
-  const { x, y, width, height } = selection;
-  return selection.pixels ?? context.getImageData(x, y, width, height);
+  return selection.pixels ?? takePixels(context, selection);
+}
+
+/**
+ * Returns the pixels of the picture in the selected box. Those that are not
+ * selected are transparent.
+ */
+function takePixels(
+  context: CanvasRenderingContext2D,
+  { x, y, width, height, mask }: Selection,
+): ImageData {
+  const pixels = context.getImageData(x, y, width, height);
+  mask?.forEach((isSelected, index) => {
+    if (!isSelected) {
+      pixels.data.fill(0, 4 * index, 4 * index + 4);
+    }
+  });
+  return pixels;
+}
+
+/**
+ * Fills the selected pixels of the box with the given color.
+ */
+function fillSelection(
+  context: CanvasRenderingContext2D,
+  { x, y, width, height, mask }: Selection,
+  color: string,
+): void {
+  context.fillStyle = color;
+  if (!mask) {
+    context.fillRect(x, y, width, height);
+    return;
+  }
+
+  // Row by row, a run of selected pixels at a time.
+  for (let row = 0; row < height; row++) {
+    let column = 0;
+    while (column < width) {
+      const start = column;
+      while (column < width && mask[row * width + column]) {
+        column++;
+      }
+      if (column > start) {
+        context.fillRect(x + start, y + row, column - start, 1);
+      }
+      column++;
+    }
+  }
 }
 
 /**
@@ -189,8 +251,8 @@ function drawSelection({
     return;
   }
 
-  const { x, y, pixels } = selection;
-  if (drawOpaque) {
+  const { x, y, pixels, mask } = selection;
+  if (drawOpaque && !mask) {
     target.putImageData(pixels, x, y);
     return;
   }
@@ -203,13 +265,17 @@ function drawSelection({
     return;
   }
 
-  // The pixels that are left out keep what the target shows there.
-  const isLeftOut = getColorTest(pixels, colors.secondary);
+  // The pixels that are left out keep what the target shows there, and so
+  // do those that are not selected.
+  const hasColor = getColorTest(pixels, colors.secondary);
+  const isLeftOut = (index: number): boolean =>
+    (!!mask && !mask[index]) || (!drawOpaque && hasColor(4 * index));
   const imageData = target.getImageData(left, top, width, height);
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
-      const source = 4 * ((top + row - y) * pixels.width + left + column - x);
-      if (!isLeftOut(source)) {
+      const index = (top + row - y) * pixels.width + left + column - x;
+      const source = 4 * index;
+      if (!isLeftOut(index)) {
         imageData.data.set(
           pixels.data.subarray(source, source + 4),
           4 * (row * width + column),

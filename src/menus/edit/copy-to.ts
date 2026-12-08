@@ -8,9 +8,13 @@ export class CopyToAction implements MenuAction {
     return !!selection;
   }
 
-  async execute({ context, selection }: DrawingContext): Promise<void> {
+  async execute({ colors, context, selection }: DrawingContext): Promise<void> {
     if (context && selection) {
-      const blob = await getBlobFromSelection(context, selection);
+      const blob = await getBlobFromSelection(
+        context,
+        selection,
+        colors.secondary,
+      );
       await fileSave(blob);
     }
   }
