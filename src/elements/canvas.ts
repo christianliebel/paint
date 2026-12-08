@@ -481,6 +481,7 @@ export class Canvas extends LitElement {
             style="${documentStyle}"
             @pointerdown="${this.onMarginPointerDown}"
             @contextmenu="${this.onMarginContextMenu}"
+            @lostpointercapture="${this.onLostPointerCapture}"
           >
             <paint-handle disabled></paint-handle>
             <paint-handle
@@ -1186,11 +1187,30 @@ export class Canvas extends LitElement {
    * not bring it back. That loss is not copied.
    */
   private cancelPictureDrag(): void {
-    this.pictureDrag = undefined;
     this.cancelled = true;
+    this.discardPictureDrag();
+  }
+
+  /**
+   * Ends the drag of a handle of the picture without giving the picture
+   * another size: the outline and the size in the status bar go.
+   */
+  private discardPictureDrag(): void {
+    this.pictureDrag = undefined;
     dispatchAreaEndEvent(this);
     this.requestUpdate();
     this.updateCursor();
+  }
+
+  /**
+   * Ends the drag of a handle of the picture whose pointer is gone without
+   * a release: the browser may take a pointer away, for a gesture of its own
+   * for example. After a release, the drag has ended already.
+   */
+  private onLostPointerCapture(event: PointerEvent): void {
+    if (event.pointerId === this.pictureDrag?.pointerId) {
+      this.discardPictureDrag();
+    }
   }
 
   /**
