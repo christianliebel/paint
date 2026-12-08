@@ -12,6 +12,19 @@ import type {
   MessageBoxResult,
 } from '../elements/dialogs/message-box';
 
+/**
+ * How many dialogs are shown at the moment: a dialog can show a message box.
+ */
+let openDialogs = 0;
+
+/**
+ * Returns whether a dialog is shown. It lies in front of the application
+ * then, and what is done in it must not change the picture behind it.
+ */
+export function isDialogOpen(): boolean {
+  return openDialogs > 0;
+}
+
 export function showDialog(selector: 'paint-dialog-about'): Promise<void>;
 export function showDialog(
   selector: 'paint-dialog-attributes',
@@ -35,6 +48,7 @@ export function showDialog(
   return new Promise((res) => {
     const app = document.querySelector('paint-app')?.shadowRoot;
     const dialog = document.createElement(selector);
+    openDialogs++;
 
     Object.entries(propertyBag).forEach(
       ([key, value]) =>
@@ -42,6 +56,7 @@ export function showDialog(
     );
 
     dialog.addEventListener('close', (event: unknown) => {
+      openDialogs--;
       app?.removeChild(dialog);
       res((event as CustomEvent).detail);
     });

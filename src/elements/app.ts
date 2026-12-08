@@ -9,6 +9,7 @@ import {
 import { deselectTextToolWhenZoomedIn } from '../helpers/deselect-text-tool-when-zoomed-in';
 import { getLaunchImage } from '../helpers/file-handling-api';
 import { hasUnsavedChanges } from '../helpers/handle-unsaved-changes';
+import { isDialogOpen } from '../helpers/dialog';
 import { History } from '../helpers/history';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
@@ -330,6 +331,12 @@ export class App extends LitElement {
    * in Windows 95 Paint.
    */
   onKeyDown(event: KeyboardEvent): void {
+    // A dialog takes the keys: with a link or a button of it in focus, they
+    // would make the box behind it larger or change the size of a tool.
+    if (isDialogOpen()) {
+      return;
+    }
+
     const scaleStep = getSelectionScaleStep(event);
     if (scaleStep !== 0 && scaleSelection(this.drawingContext, scaleStep)) {
       event.preventDefault();
