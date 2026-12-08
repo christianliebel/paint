@@ -827,14 +827,9 @@ export class Canvas extends LitElement {
     this.endCancel();
     this.setLastPointerPosition(event);
     this.previewColor = event.button !== 2 ? 'primary' : 'secondary';
-
-    this.drawingContext.text.active = false;
-    evaluateTextToolbarVisibility(this.drawingContext);
-    // The press ends a text that is being typed. It becomes part of the
-    // picture, and a step of its own, before the tool starts: what the tool
-    // does can be cancelled, and that must not take the text with it.
-    this.textArea?.commitTextBox();
-    updateContext(this);
+    // What the tool does can be cancelled, and that must not take the text
+    // with it.
+    this.endText();
 
     if (this.tool?.onPointerDown) {
       const { x, y } = this.getCoordinates(event);
@@ -845,6 +840,17 @@ export class Canvas extends LitElement {
     }
 
     event.preventDefault();
+  }
+
+  /**
+   * Ends a text that is being typed: it becomes part of the picture, and a
+   * step of its own.
+   */
+  endText(): void {
+    this.drawingContext.text.active = false;
+    evaluateTextToolbarVisibility(this.drawingContext);
+    this.textArea?.commitTextBox();
+    updateContext(this);
   }
 
   onPointerMove(position: PointerPosition): void {

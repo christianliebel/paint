@@ -184,13 +184,15 @@ export interface DrawingContext {
    * changes and there's no direct reference to another element
    * {@see updateContext}. It is the canvas, which also tells whether a mouse
    * button is held in the picture {@see isPointerHeld} and how far the
-   * picture is scrolled {@see getScrollPosition}.
+   * picture is scrolled {@see getScrollPosition}, and which ends a text that
+   * is being typed.
    */
   element:
     | (HTMLElement & {
         drawingContext: DrawingContext;
         isPointerHeld?: boolean;
         scrollPosition?: Point;
+        endText?: () => void;
       })
     | null;
 
