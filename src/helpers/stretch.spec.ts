@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Point } from '../models/point';
+import type { Size } from '../models/size';
 import { Picture } from '../testing/picture';
-import { getStretchSources, stretchMask, stretchPixels } from './stretch';
+import {
+  getStretchSources,
+  stretchFreeFormPath,
+  stretchMask,
+  stretchPixels,
+} from './stretch';
 
 /**
  * A stretch measured in Windows 95 Paint: the axis, the size of the box, the
@@ -89,6 +96,70 @@ describe('stretchPixels', () => {
       expect(stretched.rows).toEqual(rows);
     },
   );
+});
+
+/**
+ * The corners of a path as "<x>,<y>" joined by ";".
+ */
+function toPath(text: string): Point[] {
+  return text.split(';').map((pair) => {
+    const [x, y] = pair.split(',').map(Number);
+    return { x, y };
+  });
+}
+
+// Measured in Windows 95: paths of the measured scenes, in pixels of the
+// picture where they were drawn.
+const TRIANGLE = '54,10;80,10;54,36';
+const QUAD = '574,114;596,108;604,130;580,136';
+
+/**
+ * The size of a box as "<width>x<height>".
+ */
+function toSize(text: string): Size {
+  const [width, height] = text.split('x').map(Number);
+  return { width, height };
+}
+
+describe('stretchFreeFormPath', () => {
+  // The path, the size of the box after the stretch, the path after it.
+  test.each<[string, string, string, string]>([
+    [
+      'rounds the factor down to tenths for a larger box',
+      TRIANGLE,
+      '40x29',
+      '70,10;104,10;70,36',
+    ],
+    [
+      'rounds the factor up to tenths for a smaller box',
+      TRIANGLE,
+      '26x29',
+      '49,10;72,10;49,36',
+    ],
+    [
+      'leaves the path as it is for a box one pixel wider',
+      TRIANGLE,
+      '30x29',
+      TRIANGLE,
+    ],
+    [
+      'multiplies every corner from the corner of the picture',
+      QUAD,
+      '39x31',
+      '631,114;656,108;664,130;638,136',
+    ],
+    ['rounds a half pixel upward', '5,0;25,0;5,20', '30x23', '7,0;33,0;7,20'],
+    [
+      'scales a side whose size stays if the box of the path lags',
+      '355,210;376,210;355,236',
+      '21x37',
+      '320,252;338,252;320,283',
+    ],
+  ])('%s', (_description, path, size, expected) => {
+    expect(stretchFreeFormPath(toPath(path), toSize(size))).toEqual(
+      toPath(expected),
+    );
+  });
 });
 
 describe('stretchMask', () => {

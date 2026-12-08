@@ -35,11 +35,33 @@ export interface Selection extends Box {
    * Which pixels of the box are selected, if not all of them: one value per
    * pixel, row by row, 1 for a selected pixel and 0 for one that is not. The
    * Free-Form Select tool selects an area of any shape and puts a box around
-   * it. Only the selected pixels are lifted, drawn and cleared; the others
-   * are transparent in the pixels of a lifted box and never reach the
-   * picture.
+   * it. Only the selected pixels are lifted, drawn and cleared. In the
+   * pixels of a lifted box, the others have the secondary color of the
+   * moment the box was lifted.
    */
   mask?: Uint8Array;
+
+  /**
+   * The corners of the path of an area of the Free-Form Select tool, in
+   * pixels of the picture where the path was drawn: moving the area does not
+   * change them. They are scaled whenever the area is stretched, see
+   * stretchFreeFormPath().
+   */
+  path?: Point[];
+
+  /**
+   * Whether an area of the Free-Form Select tool has been stretched. Its
+   * mask says which pixels of the box its scaled path selects then, and its
+   * white pixels are left out, see stretchSelection().
+   */
+  stretched?: boolean;
+
+  /**
+   * Where an area of the Free-Form Select tool was when a handle lifted it
+   * off the picture: its box and its selected pixels. They get the secondary
+   * color once more when the area is let go.
+   */
+  hole?: Box & { mask?: Uint8Array };
 
   /**
    * Whether the box is being dragged. It shows without its frame then.

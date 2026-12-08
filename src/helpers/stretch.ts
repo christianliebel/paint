@@ -1,3 +1,6 @@
+import type { Point } from '../models/point';
+import type { Size } from '../models/size';
+
 /**
  * Returns which column or row of a selected box every column or row of the
  * stretched box shows: for each of the `target` columns (rows) the number of
@@ -42,6 +45,52 @@ export function getStretchSources(
       value % target === 0 && (axis === 'rows' || index === 0);
     return takesOneBefore ? source - 1 : source;
   });
+}
+
+/**
+ * Returns the corners of the path of an area of the Free-Form Select tool
+ * after its box was stretched to the given size. The corners are pixels of
+ * the picture where the path was drawn; moving the area does not change
+ * them.
+ *
+ * Measured in Windows 95 Paint (266 scenes with triangles, L shapes drawn in
+ * several orders, a square with a hole, two squares and a slanted
+ * quadrilateral, stretched by every handle, once and in several drags, at
+ * several places of the picture): the area keeps its path, and every release of a handle that changes the box
+ * multiplies every x of its corners by one factor and every y by another,
+ * and rounds them to whole pixels, a half upward. The factor is the new size
+ * of the box divided by the size of the box of the path itself, from its
+ * smallest to its largest corner and one pixel more on either side, cut to
+ * tenths toward one: a larger box rounds it down, a smaller one up. This
+ * holds for a side whose size stays as well: the box of the path lags behind
+ * the box of the frame after a stretch, so its factor need not be one. So
+ * where the path was drawn decides how its corners round, and a stretch in
+ * two drags can end with another path than one drag to the same size.
+ */
+export function stretchFreeFormPath(
+  path: Point[],
+  { width, height }: Size,
+): Point[] {
+  const xs = scaleCoordinates(
+    path.map(({ x }) => x),
+    width,
+  );
+  const ys = scaleCoordinates(
+    path.map(({ y }) => y),
+    height,
+  );
+  return xs.map((x, index) => ({ x, y: ys[index] }));
+}
+
+/**
+ * Returns the coordinates of the corners of a path along one side, scaled
+ * for a box of the given size, see stretchFreeFormPath().
+ */
+function scaleCoordinates(values: number[], size: number): number[] {
+  const ownSize = Math.max(...values) - Math.min(...values) + 3;
+  const ratio = (10 * size) / ownSize;
+  const tenths = ratio >= 10 ? Math.floor(ratio) : Math.ceil(ratio);
+  return values.map((value) => Math.floor((value * tenths + 5) / 10));
 }
 
 /**

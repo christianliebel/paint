@@ -1,5 +1,6 @@
 import { clearContext } from '../helpers/clear-context';
 import { History } from '../helpers/history';
+import { scaleSelection } from '../helpers/scale-selection';
 import { clearSelection, stampSelection } from '../helpers/selection';
 import { getSelectionFrame } from '../helpers/selection-frame';
 import { ClearSelectionAction } from '../menus/edit/clear-selection';
@@ -492,6 +493,7 @@ describe('FreeFormSelectTool with a selected area', () => {
       width: 3,
       height: 3,
       mask: new Uint8Array(9),
+      path: [{ x: 25, y: 2 }],
     });
   });
 
@@ -556,7 +558,11 @@ function readScenes(): Win95Scene[] {
 /**
  * Carries out a step of a scene, see win95-free-form-scenes.txt.
  */
-function runSceneStep(stage: Stage, step: string): void {
+function runSceneStep(
+  stage: Stage,
+  step: string,
+  { x: dx, y: dy }: Point = { x: 0, y: 0 },
+): void {
   const { drawingContext } = stage;
   const [action, cancel] = step.split('!');
   const [kind, value = '', key] = action.split(':');
@@ -566,10 +572,10 @@ function runSceneStep(stage: Stage, step: string): void {
       drawingContext.ctrlKey = key === 'ctrl';
       drawingContext.shiftKey = key === 'shift';
       if (cancel) {
-        pressAndMove(stage, toPoints(value));
+        pressAndMove(stage, toPoints(value, dx, dy));
         cancelDrag(stage);
       } else {
-        dragAlong(stage, toPoints(value));
+        dragAlong(stage, toPoints(value, dx, dy));
       }
       drawingContext.ctrlKey = drawingContext.shiftKey = false;
       break;
@@ -587,6 +593,10 @@ function runSceneStep(stage: Stage, step: string): void {
       break;
     case 'undo':
       new UndoAction().execute(drawingContext);
+      break;
+    case 'plus':
+    case 'minus':
+      scaleSelection(drawingContext, kind === 'plus' ? 1 : -1);
       break;
     default:
       finish(stage);
@@ -607,6 +617,79 @@ describe('FreeFormSelectTool in scenes', () => {
       }
 
       expect(hide(stage.picture.rows, after)).toEqual(after);
+    },
+  );
+});
+
+/**
+ * An area stretched on white as measured in Windows 95 Paint: the name of
+ * the scene, where its cell lay in the picture, its steps in the cell, and
+ * the first pixel and the rows of the box of the frame at its end, see
+ * win95-free-form-stretch.txt.
+ */
+type Win95Stretch = [
+  name: string,
+  cell: Point,
+  steps: string,
+  at: Point,
+  rows: string[],
+];
+
+/**
+ * Every area of win95-free-form-stretch.txt is moved right of this column
+ * of its cell before it is stretched.
+ */
+const STRETCH_AREA_LEFT = 50;
+
+function readStretches(): { cell: string[]; stretches: Win95Stretch[] } {
+  const [[, cell], ...lines] = readFixture('win95-free-form-stretch.txt');
+  const stretches = lines.map(([name, place, steps, area]): Win95Stretch => {
+    const { at, rows } = parseArea(area);
+    return [name.replace(/_/g, ' '), toPoints(place)[0], steps, at, rows];
+  });
+  return { cell: parseRows(cell), stretches };
+}
+
+/**
+ * Returns the rows of a white picture that holds the given rows at the given
+ * pixel and ends with them.
+ */
+function placeCell(rows: string[], { x, y }: Point): string[] {
+  const width = x + rows[0].length;
+  return [
+    ...createWhiteRows(width, y),
+    ...rows.map((row) => '.'.repeat(x) + row),
+  ];
+}
+
+describe('FreeFormSelectTool with a stretched area', () => {
+  const { cell, stretches } = readStretches();
+
+  // Measured in Windows 95: the corners of a stretched path are multiplied
+  // from the upper left corner of the picture, so every cell lies where it
+  // lay there.
+  test.each(stretches)(
+    'draws the shape that Windows 95 draws: %s',
+    (_name, place, steps, at, rows) => {
+      const stage = createStage(placeCell(cell, place));
+
+      steps.split('|').forEach((step) => runSceneStep(stage, step, place));
+
+      const expected = placeCell(
+        placeRows(
+          rows.map((row) => row.replace(/b/g, '#')),
+          at,
+          cell[0].length,
+          cell.length,
+          'b',
+        ),
+        place,
+      );
+      const rightOf = (picture: string[]): string[] =>
+        picture
+          .slice(place.y)
+          .map((row) => row.slice(place.x + STRETCH_AREA_LEFT));
+      expect(rightOf(stage.picture.rows)).toEqual(rightOf(expected));
     },
   );
 });
