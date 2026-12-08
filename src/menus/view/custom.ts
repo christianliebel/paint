@@ -1,4 +1,5 @@
 import { showDialog } from '../../helpers/dialog';
+import { setMagnifierSize } from '../../helpers/magnifier';
 import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
@@ -9,7 +10,7 @@ export class CustomAction implements MenuAction {
       currentMagnifierSize: drawingContext.magnifierSize,
     });
     if (result?.magnifierSize) {
-      drawingContext.magnifierSize = result.magnifierSize;
+      setMagnifierSize(drawingContext, result.magnifierSize);
       updateContext(drawingContext.element);
     }
   }

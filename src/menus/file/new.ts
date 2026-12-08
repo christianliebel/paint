@@ -1,6 +1,7 @@
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from '../../data/colors';
 import { cancelDrawing, finishDrawing } from '../../helpers/finish-drawing';
 import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
+import { resetMagnifierSize } from '../../helpers/magnifier';
 import { updateDocumentContext } from '../../helpers/update-document-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
@@ -18,6 +19,7 @@ export class NewAction implements MenuAction {
       updateDocumentContext(undefined, 'untitled', drawingContext);
       drawingContext.palette = [...DEFAULT_PALETTE];
       drawingContext.colors = { ...DEFAULT_COLORS };
+      resetMagnifierSize(drawingContext);
       drawingContext.history?.clear();
       new ClearImageAction().execute(drawingContext);
       drawingContext.document.dirty = false;
