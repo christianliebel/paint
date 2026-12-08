@@ -21,6 +21,7 @@ import type { MenuEntry, MenuSeparator } from '../models/menu';
 import type { Point } from '../models/point';
 // The menu of a selection, which only the application shows.
 import './context-menu';
+import type { MenuBar } from './menu-bar';
 
 const defaultHelpText = 'For Help, click Help Topics on the Help Menu.';
 
@@ -180,6 +181,12 @@ export class App extends LitElement {
       event.detail(this.drawingContext);
     }) as EventListener);
     this.addEventListener('open-context-menu', ((event: CustomEvent<Point>) => {
+      // A menu of the menu bar that is still open closes. A click next to
+      // it does that otherwise, but the right button does not click.
+      const menuBar = this.shadowRoot?.querySelector<MenuBar>('paint-menu-bar');
+      if (menuBar) {
+        menuBar.activeMenu = null;
+      }
       this.selectionMenuPosition = event.detail;
     }) as EventListener);
     this.addEventListener('close-context-menu', () => {

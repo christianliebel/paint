@@ -50,6 +50,7 @@ export class ContextMenu extends LitElement {
     this.onKeyDown(event);
   private readonly pointerDownListener = (event: PointerEvent): void =>
     this.onPointerDown(event);
+  private readonly resizeListener = (): void => this.close();
 
   static get styles(): CSSResultGroup {
     return css`
@@ -72,12 +73,18 @@ export class ContextMenu extends LitElement {
     // Before anything else of the application hears of a key or a press.
     window.addEventListener('keydown', this.keyDownListener, true);
     window.addEventListener('pointerdown', this.pointerDownListener, true);
+    // The window of a browser can change its size while the menu is open,
+    // and the menu might no longer lie where it can be seen as a whole. It
+    // closes then, as the menus of the system do. Not measured: the screen
+    // of Windows 95 keeps its size.
+    window.addEventListener('resize', this.resizeListener);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener('keydown', this.keyDownListener, true);
     window.removeEventListener('pointerdown', this.pointerDownListener, true);
+    window.removeEventListener('resize', this.resizeListener);
   }
 
   willUpdate(changedProperties: Map<string, unknown>): void {
