@@ -64,9 +64,6 @@ export async function pasteImage(
     return;
   }
 
-  // Asking may take a while, and every change replaces the drawing context
-  // by a copy: afterwards, the one of that moment counts.
-  let current = drawingContext;
   let enlarged: { width: number; height: number } | undefined;
   if (image.width > canvas.width || image.height > canvas.height) {
     // TODO: Windows flag in title bar
@@ -83,7 +80,6 @@ export async function pasteImage(
       return;
     }
 
-    current = getCurrentContext(drawingContext);
     if (result === 'yes') {
       enlarged = {
         width: Math.max(image.width, canvas.width),
@@ -96,6 +92,9 @@ export async function pasteImage(
     }
   }
 
+  // Reading the image and asking have taken a while, and every change
+  // replaces the drawing context by a copy: the one of now counts.
+  const current = getCurrentContext(drawingContext);
   // The text is a step that comes before the larger picture.
   current.element?.endText?.();
   if (enlarged) {
