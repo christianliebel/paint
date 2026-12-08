@@ -1,9 +1,4 @@
-import './dialogs/about';
-import './dialogs/attributes';
-import './dialogs/custom-zoom';
-import './dialogs/flip-and-rotate';
-import './dialogs/text-toolbar';
-import './dialogs/message-box';
+import './dialogs';
 import './window/window';
 import './window/title-bar-button';
 import './app';
