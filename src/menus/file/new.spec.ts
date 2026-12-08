@@ -64,13 +64,15 @@ describe('NewAction', () => {
     expect(drawingContext.document.dirty).toBe(false);
   });
 
-  // Measured in Windows 95 Paint: after File > New, the frame of the
-  // Magnifier has the size of 400 % again.
-  test('gives the Magnifier its first size again', async () => {
+  // Measured in Windows 95 Paint: after File > New, the picture shows at its
+  // normal size, and the frame of the Magnifier has the size of 400 % again.
+  test('shows the new picture at its normal size', async () => {
+    drawingContext.magnifierSize = 8;
     drawingContext.previousMagnifierSize = 2;
 
     await new NewAction().execute(drawingContext);
 
+    expect(drawingContext.magnifierSize).toBe(1);
     expect(drawingContext.previousMagnifierSize).toBe(4);
   });
 

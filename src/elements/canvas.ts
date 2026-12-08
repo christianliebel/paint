@@ -137,6 +137,11 @@ export class Canvas extends LitElement {
    * pixels of the picture.
    */
   private pendingScroll?: Point;
+  /**
+   * Whether the picture is about to show in another size: how far it can
+   * be scrolled is only known once that size is laid out.
+   */
+  private awaitsLayout = false;
   @query('paint-text-area') private readonly textArea?: TextArea;
   /**
    * The box that the tool shows under the pointer, if it shows one.
@@ -458,6 +463,7 @@ export class Canvas extends LitElement {
       this.magnifierSize !== undefined && magnifierSize !== this.magnifierSize;
     if (hasNewMagnifierSize) {
       this.keepScrollPosition(this.magnifierSize ?? 1);
+      this.awaitsLayout = true;
       this.magnifierFrame = undefined;
     }
     this.magnifierSize = magnifierSize;
@@ -495,8 +501,8 @@ export class Canvas extends LitElement {
 
   /**
    * Keeps the pixel of the picture in the upper left corner of the window
-   * when the picture shows in another size, unless the Magnifier has asked
-   * for another one. Measured in Windows 95 Paint: Normal Size, Large Size,
+   * when the picture shows in another size, unless another one was asked
+   * for, see scrollPictureTo(). Measured in Windows 95 Paint: Normal Size, Large Size,
    * Custom Zoom, the entries of the options box of the Magnifier and a press
    * of the Magnifier on the enlarged picture leave the picture scrolled to
    * the same pixel (178, 108 at 100 %, 200 %, 400 %, 600 % and 800 %), or as
@@ -707,6 +713,7 @@ export class Canvas extends LitElement {
       this.documentArea.offsetWidth,
       this.documentArea.offsetHeight,
     );
+    this.awaitsLayout = false;
     if (
       horizontal !== this.scrollBars.horizontal ||
       vertical !== this.scrollBars.vertical
@@ -975,7 +982,10 @@ export class Canvas extends LitElement {
     if (changedProperties.has('scrollBars')) {
       this.syncScrollBars();
     }
-    this.scrollToPendingPosition(changedProperties.has('scrollBars'));
+    // A picture that keeps its size is scrolled for good at once.
+    this.scrollToPendingPosition(
+      changedProperties.has('scrollBars') || !this.awaitsLayout,
+    );
   }
 
   firstUpdated(): void {
@@ -999,6 +1009,9 @@ export class Canvas extends LitElement {
 
     this.addEventListener('scroll-picture', (event) => {
       this.pendingScroll = (event as CustomEvent<Point>).detail;
+      // The picture is scrolled once it has been drawn, in the size it has
+      // then.
+      this.requestUpdate();
     });
 
     // The selected box follows the pointer without the whole application
