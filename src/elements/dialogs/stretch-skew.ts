@@ -68,12 +68,18 @@ export class StretchSkew extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      /*
+       * The dialog covers the whole application, also the parts of it that
+       * lie above their surroundings, so that nothing behind it can be
+       * pressed.
+       */
       :host {
         position: absolute;
         left: 0;
         bottom: 0;
         top: 0;
         right: 0;
+        z-index: var(--z-index-dialog);
       }
 
       /* Measured in Windows 95 Paint: the dialog's font is 8 points high. */
