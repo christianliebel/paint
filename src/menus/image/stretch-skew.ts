@@ -54,7 +54,7 @@ export class StretchSkewAction implements MenuAction {
     // counts after the dialog.
     const current = getCurrentContext(drawingContext);
     if (current.selection) {
-      StretchSkewAction.changeSelection(current, result);
+      await StretchSkewAction.changeSelection(current, result);
     } else {
       await StretchSkewAction.changePicture(current, result);
     }
@@ -70,11 +70,15 @@ export class StretchSkewAction implements MenuAction {
    * changes by, rounded towards 0. The box is lifted off the picture, which
    * shows the secondary color where it was, and it floats like a box that
    * has been moved: Undo takes back everything that was done with it.
+   *
+   * A box that would get larger than a picture can be stays as it is, with
+   * the message that a picture of that size brings up: a browser cannot
+   * hold its pixels.
    */
-  private static changeSelection(
+  private static async changeSelection(
     drawingContext: DrawingContext,
     values: StretchSkew,
-  ): void {
+  ): Promise<void> {
     const { colors, context, selection } = drawingContext;
     if (!selection || !context) {
       return;
@@ -87,10 +91,24 @@ export class StretchSkewAction implements MenuAction {
       ? selection.height
       : getStretchedSize(selection.height, values.percent);
     if (width !== selection.width || height !== selection.height) {
+      if (!(await StretchSkewAction.fits(width, height))) {
+        return;
+      }
       stretchSelection(drawingContext, { ...selection, width, height });
     }
 
-    if (values.degrees === 0) {
+    const { skewHorizontal, degrees } = values;
+    const growth = getSkewGrowth(
+      skewHorizontal ? selection.height : selection.width,
+      degrees,
+    );
+    const fitsSkewed =
+      degrees > 0 &&
+      (await StretchSkewAction.fits(
+        selection.width + (skewHorizontal ? growth : 0),
+        selection.height + (skewHorizontal ? 0 : growth),
+      ));
+    if (!fitsSkewed) {
       return;
     }
 
@@ -99,7 +117,6 @@ export class StretchSkewAction implements MenuAction {
       return;
     }
 
-    const { skewHorizontal, degrees } = values;
     if (selection.mask) {
       selection.mask = skewMask(
         selection.mask,
@@ -166,6 +183,19 @@ export class StretchSkewAction implements MenuAction {
   }
 
   /**
+   * Returns whether a picture or a box can get the given size, and brings
+   * up the message for a picture that is too large if not.
+   */
+  private static async fits(width: number, height: number): Promise<boolean> {
+    if (isSupportedCanvasSize(width, height)) {
+      return true;
+    }
+
+    await showCanvasSizeError();
+    return false;
+  }
+
+  /**
    * Replaces the picture by what the given function makes of its pixels, a
    * picture of the given size, and records that as a step. Returns whether
    * the picture could get that size: a browser cannot hold every size that
@@ -182,8 +212,7 @@ export class StretchSkewAction implements MenuAction {
       return false;
     }
 
-    if (!isSupportedCanvasSize(width, height)) {
-      await showCanvasSizeError();
+    if (!(await StretchSkewAction.fits(width, height))) {
       return false;
     }
 

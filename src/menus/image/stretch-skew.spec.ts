@@ -1,4 +1,8 @@
 import type { StretchSkewResult } from '../../elements/dialogs/stretch-skew';
+import {
+  isSupportedCanvasSize,
+  showCanvasSizeError,
+} from '../../helpers/canvas-size';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { resizePicture } from '../../helpers/resize-picture';
@@ -6,10 +10,16 @@ import type { DrawingContext } from '../../models/drawing-context';
 import { Picture } from '../../testing/picture';
 import { StretchSkewAction } from './stretch-skew';
 
+jest.mock('../../helpers/canvas-size', () => ({
+  isSupportedCanvasSize: jest.fn(() => true),
+  showCanvasSizeError: jest.fn(),
+}));
 jest.mock('../../helpers/dialog', () => ({ showDialog: jest.fn() }));
 jest.mock('../../helpers/finish-drawing', () => ({ finishDrawing: jest.fn() }));
 jest.mock('../../helpers/resize-picture', () => ({ resizePicture: jest.fn() }));
 
+const isSupportedCanvasSizeMock = jest.mocked(isSupportedCanvasSize);
+const showCanvasSizeErrorMock = jest.mocked(showCanvasSizeError);
 const showDialogMock = jest.mocked(showDialog);
 const finishDrawingMock = jest.mocked(finishDrawing);
 const resizePictureMock = jest.mocked(resizePicture);
@@ -100,6 +110,8 @@ describe('StretchSkewAction', () => {
   const action = new StretchSkewAction();
 
   beforeEach(() => {
+    isSupportedCanvasSizeMock.mockReset().mockReturnValue(true);
+    showCanvasSizeErrorMock.mockReset();
     showDialogMock.mockReset();
     finishDrawingMock.mockReset();
     resizePictureMock
@@ -222,5 +234,32 @@ describe('StretchSkewAction', () => {
         height: 6,
       });
     });
+
+    // A browser cannot hold the pixels of every box: 89 degrees make a box
+    // of 8192 by 8192 pixels larger than any picture can be.
+    test.each<[string, boolean[], number]>([
+      ['stretched', [false], 4],
+      ['skewed, but stretches it', [true, false], 8],
+    ])(
+      'leaves a box as it is that would get too large %s',
+      async (_case, fits, width) => {
+        const { drawingContext, picture } = createSelection();
+        fits.forEach((value) =>
+          isSupportedCanvasSizeMock.mockReturnValueOnce(value),
+        );
+        showDialogMock.mockResolvedValue({
+          ...RESULT,
+          percent: 200,
+          degrees: 45,
+        });
+
+        await action.execute(drawingContext);
+
+        expect(showCanvasSizeErrorMock).toHaveBeenCalledTimes(1);
+        expect(drawingContext.selection).toMatchObject({ width, height: 2 });
+        // Only a box that was stretched has been lifted.
+        expect(picture.rows[1]).toBe(width === 4 ? '.#.##...' : '.rrrr...');
+      },
+    );
   });
 });
