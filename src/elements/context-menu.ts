@@ -2,6 +2,7 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { getFocusedElement } from '../helpers/get-focused-element';
 import { inlineStyle } from '../helpers/inline-style';
 import { keepMenuOnScreen } from '../helpers/selection-menu';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
@@ -27,6 +28,10 @@ export class ContextMenu extends LitElement {
   @property({ attribute: false }) entries: (MenuEntry | MenuSeparator)[] = [];
   @property({ attribute: false }) drawingContext = DRAWING_CONTEXT;
   /**
+   * What the menu is called for those who cannot see it.
+   */
+  @property() label?: string;
+  /**
    * Where the menu is meant to open, in pixels of the window, or nothing
    * while it is closed.
    */
@@ -36,6 +41,10 @@ export class ContextMenu extends LitElement {
    */
   @state() private place?: Point;
   @query('paint-menu') private readonly menu?: Menu;
+  /**
+   * What had the focus before the menu opened and took it.
+   */
+  private previousFocus: Element | null = null;
 
   private readonly keyDownListener = (event: KeyboardEvent): void =>
     this.onKeyDown(event);
@@ -90,6 +99,7 @@ export class ContextMenu extends LitElement {
     // menu opens without a highlighted entry.
     const menu = html`<paint-menu
       hideShortcuts
+      .label="${this.label}"
       .entries="${this.entries}"
       .drawingContext="${this.drawingContext}"
       style="${inlineStyle({
@@ -101,8 +111,42 @@ export class ContextMenu extends LitElement {
     return html`${keyed(this.position, menu)}`;
   }
 
-  updated(): void {
+  updated(changedProperties: Map<string, unknown>): void {
     void this.keepOnScreen();
+    if (changedProperties.has('position') && this.position) {
+      void this.takeFocus();
+    }
+  }
+
+  /**
+   * Gives the menu that has just opened the focus, so that a screen reader
+   * says that a menu has opened and reads out its entries as the keys
+   * highlight them. The keys reach the menu wherever the focus is.
+   */
+  private async takeFocus(): Promise<void> {
+    const { menu } = this;
+    await menu?.updateComplete;
+    if (menu?.isConnected) {
+      this.previousFocus = getFocusedElement();
+      menu.takeFocus();
+    }
+  }
+
+  /**
+   * Gives the focus back to what had it before the menu opened, unless
+   * something else has taken it meanwhile, like a dialog that an entry of
+   * the menu has opened.
+   */
+  private restoreFocus(): void {
+    const previous = this.previousFocus;
+    this.previousFocus = null;
+    if (
+      this.menu?.matches(':focus-within') &&
+      previous instanceof HTMLElement &&
+      previous.isConnected
+    ) {
+      previous.focus({ preventScroll: true });
+    }
   }
 
   /**
@@ -156,6 +200,7 @@ export class ContextMenu extends LitElement {
       return;
     }
 
+    this.restoreFocus();
     this.dispatchEvent(
       new CustomEvent('set-help-text', { bubbles: true, composed: true }),
     );

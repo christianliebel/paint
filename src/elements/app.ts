@@ -285,6 +285,7 @@ export class App extends LitElement {
           ></paint-dialog-text-toolbar>`
         : ''}
       <paint-context-menu
+        label="Selection"
         .entries="${SELECTION_MENU_ENTRIES}"
         .drawingContext="${this.drawingContext}"
         .position="${this.selectionMenuPosition}"

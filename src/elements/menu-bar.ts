@@ -81,6 +81,7 @@ export class MenuBar extends LitElement {
             >
               ${renderMnemonic(entry.caption, entry.mnemonic)}
               <paint-menu
+                .label="${entry.caption}"
                 .entries="${entry.entries}"
                 .drawingContext="${this.drawingContext}"
               >

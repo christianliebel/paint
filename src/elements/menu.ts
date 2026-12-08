@@ -1,4 +1,11 @@
-import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  nothing,
+  TemplateResult,
+} from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import {
@@ -18,6 +25,10 @@ export class Menu extends LitElement {
    * selection.
    */
   @property({ type: Boolean }) hideShortcuts = false;
+  /**
+   * What the menu is called for those who cannot see it.
+   */
+  @property() label?: string;
   /**
    * The index of the entry that is highlighted, by the pointer or by the
    * keyboard, or -1.
@@ -53,6 +64,10 @@ export class Menu extends LitElement {
         grid-template-columns: 22px auto auto 19px;
         padding: 1px;
         white-space: nowrap;
+      }
+
+      div.frame:focus {
+        outline: none;
       }
 
       paint-ruler {
@@ -135,7 +150,17 @@ export class Menu extends LitElement {
   }
 
   render(): TemplateResult {
-    return html` <div class="frame">
+    // A screen reader is told that this is a menu, which entries it has and
+    // which of them is highlighted while the menu has the focus.
+    return html` <div
+      class="frame"
+      role="menu"
+      tabindex="-1"
+      aria-label="${this.label ?? nothing}"
+      aria-activedescendant="${this.highlighted < 0
+        ? nothing
+        : `entry-${this.highlighted}`}"
+    >
       ${this.entries.map((entry, index) => this.getMenuEntry(entry, index))}
     </div>`;
   }
@@ -145,12 +170,22 @@ export class Menu extends LitElement {
     index: number,
   ): TemplateResult {
     if ('separator' in entry) {
-      return html` <paint-ruler></paint-ruler>`;
+      return html` <paint-ruler role="separator"></paint-ruler>`;
     }
 
+    // An entry that opens another menu holds that menu, so it is named by
+    // its caption alone.
+    const hasCheck = !!entry.instance?.isChecked;
     return html`
       <div
+        id="entry-${index}"
         class="${this.getEntryClass(entry, index)}"
+        role="${hasCheck ? 'menuitemcheckbox' : 'menuitem'}"
+        aria-checked="${hasCheck ? this.isChecked(entry) : nothing}"
+        aria-disabled="${this.isDisabled(entry)}"
+        aria-haspopup="${entry.entries ? 'menu' : nothing}"
+        aria-expanded="${entry.entries ? index === this.highlighted : nothing}"
+        aria-label="${entry.entries ? entry.caption : nothing}"
         @click="${() => this.execute(entry)}"
         @pointerup="${(event: PointerEvent) => this.onPointerUp(event, entry)}"
         @pointerenter="${() => this.highlight(index)}"
@@ -179,6 +214,7 @@ export class Menu extends LitElement {
                 </svg>
                 <paint-menu
                   class="submenu"
+                  .label="${entry.caption}"
                   .entries="${entry.entries}"
                   .drawingContext="${this.drawingContext}"
                 ></paint-menu>`
@@ -216,6 +252,16 @@ export class Menu extends LitElement {
       this.execute(this.entries[result.index] as MenuEntry);
     }
     return result.type === 'close';
+  }
+
+  /**
+   * Gives the menu the focus, so that a screen reader says that a menu has
+   * opened and reads out the entries as they are highlighted.
+   */
+  takeFocus(): void {
+    this.renderRoot
+      .querySelector<HTMLElement>('div.frame')
+      ?.focus({ preventScroll: true });
   }
 
   private getEntryClass(entry: MenuEntry, index: number): string {
