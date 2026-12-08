@@ -381,13 +381,20 @@ export class Canvas extends LitElement {
     const toolSize = getToolSize(this.drawingContext);
     const hasNewSize = tool === this.tool && toolSize !== this.toolSize;
     this.toolSize = toolSize;
-    if (hasNewSize && this.lastPointerPosition && !this.cancelled) {
+    if (
+      hasNewSize &&
+      this.lastPointerPosition &&
+      !this.cancelled &&
+      !this.pictureDrag
+    ) {
       // Measured in Windows 95 Paint: a size that is changed with the plus
       // or the minus key shows at once, where the pointer rests and in a
       // shape that is being dragged, not only when the pointer moves again.
       // An open polygon or an unfinished curve stays as it is between two
       // presses, also in Windows 95, and gets the new width at the next one.
       // The tools look at the Shift key as it was when the size changed.
+      // While a handle of the picture is held, the pointer is not the
+      // tool's, and nothing of the tool shows under it.
       this.onPointerMove({
         ...this.lastPointerPosition,
         shiftKey: this.drawingContext.shiftKey,
