@@ -122,19 +122,53 @@ export class MessageBox extends LitElement {
   /**
    * Lets Esc close the message box: as Cancel where it has that button, and
    * as its only button otherwise. Enter and the space bar press the button
-   * that has the focus.
+   * that has the focus. Tab goes from button to button and stays in the
+   * message box: nothing behind it can be reached with the keyboard either.
    */
   private onKeyDown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.onClose(this.layout === 'ok' ? 'ok' : 'cancel');
+    } else if (event.key === 'Tab') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.focusNextButton(event.shiftKey ? -1 : 1);
     }
+  }
+
+  /**
+   * Gives the focus to the button after the one that has it, or before it,
+   * and goes on at the other end.
+   */
+  private focusNextButton(step: 1 | -1): void {
+    const buttons = [
+      ...(this.shadowRoot?.querySelectorAll<HTMLElement>('paint-button') ?? []),
+    ];
+    const current = buttons.findIndex(
+      (button) => button === this.shadowRoot?.activeElement,
+    );
+    const start = step > 0 ? -1 : buttons.length;
+    const next = (current < 0 ? start : current) + step;
+    buttons[(next + buttons.length) % buttons.length]?.focus();
+  }
+
+  /**
+   * The close button of the title bar closes the message box without an
+   * answer. The focus goes back as after a button.
+   */
+  private onWindowClose(event: Event): void {
+    event.stopPropagation();
+    this.onClose();
   }
 
   render(): TemplateResult {
     return html`
-      <paint-window caption="${this.title}" close>
+      <paint-window
+        caption="${this.title}"
+        close
+        @close="${this.onWindowClose}"
+      >
         <div class="content">
           ${this.getIcon()}
           <div class="prompt">${this.prompt}</div>
@@ -198,7 +232,7 @@ export class MessageBox extends LitElement {
     throw new Error('Unsupported Layout.');
   }
 
-  onClose(detail: MessageBoxResult): void {
+  onClose(detail?: MessageBoxResult): void {
     const previous = this.previousFocus;
     this.dispatchEvent(new CustomEvent('close', { detail }));
     // The focus goes back to where it was. Whoever asked may put it
