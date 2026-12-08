@@ -11,15 +11,29 @@ interface Crossing {
 }
 
 /**
+ * Which areas of a shape that overlaps itself belong to it: with "nonzero",
+ * an area belongs to it however often it is enclosed, unless the edges
+ * around it cancel each other out; with "evenodd", only an area that is
+ * enclosed an odd number of times does.
+ */
+export type FillRule = 'nonzero' | 'evenodd';
+
+/**
  * Returns the rows of pixels inside a shape with the given corners. The shape
- * may overlap itself; an area belongs to it however often it is enclosed,
- * unless the edges around it cancel each other out.
+ * may overlap itself, see FillRule.
  *
  * In every row, the pixels from where an edge on the left crosses it up to,
  * but not including, where an edge on the right does are filled, see
  * getCrossings().
+ *
+ * Windows 95 Paint fills the wide outlines of the Polygon and the Curve tool
+ * with the nonzero rule, and the area of the Free-Form Select tool with the
+ * evenodd rule.
  */
-export function getShapeRows(shape: Point[]): PixelBlock[] {
+export function getShapeRows(
+  shape: Point[],
+  fillRule: FillRule = 'nonzero',
+): PixelBlock[] {
   const rows = new Map<number, Crossing[]>();
   shape.forEach((from, index) => {
     const to = shape[(index + 1) % shape.length];
@@ -39,7 +53,9 @@ export function getShapeRows(shape: Point[]): PixelBlock[] {
       enclosed += direction;
       const next = index + 1 < sorted.length ? sorted[index + 1].x : x;
       const width = next - x;
-      return enclosed !== 0 && width > 0 ? [{ x, y, width, height: 1 }] : [];
+      const isInside =
+        fillRule === 'evenodd' ? enclosed % 2 !== 0 : enclosed !== 0;
+      return isInside && width > 0 ? [{ x, y, width, height: 1 }] : [];
     });
   });
 }
