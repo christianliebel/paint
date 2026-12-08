@@ -9,7 +9,7 @@ export function getNextStop<T>(
   current: unknown,
   step: 1 | -1,
 ): T | undefined {
-  const index = stops.findIndex((stop) => stop === current);
+  const index = stops.indexOf(current as T);
   const start = step > 0 ? -1 : stops.length;
   const next = (index < 0 ? start : index) + step;
   return stops[(next + stops.length) % stops.length];
