@@ -54,19 +54,48 @@ export function stretchPixels(
   width: number,
   height: number,
 ): ImageData {
-  const columns = getStretchSources(pixels.width, width, 'columns');
-  const rows = getStretchSources(pixels.height, height, 'rows');
   const stretched = context.createImageData(width, height);
   // Whole pixels are copied, four bytes at a time.
-  const source = toPixels(pixels);
-  const target = toPixels(stretched);
+  stretchValues(toPixels(pixels), pixels.width, toPixels(stretched), width);
+  return stretched;
+}
+
+/**
+ * Returns which pixels of a stretched box are selected, given which pixels
+ * of the box of the given width were selected (one value per pixel, row by
+ * row). Every pixel of the stretched box is selected if the pixel it shows
+ * was, see getStretchSources().
+ */
+export function stretchMask(
+  mask: Uint8Array,
+  maskWidth: number,
+  width: number,
+  height: number,
+): Uint8Array {
+  const stretched = new Uint8Array(width * height);
+  stretchValues(mask, maskWidth, stretched, width);
+  return stretched;
+}
+
+/**
+ * Fills the target, one value per pixel of a box of the given width, with
+ * the values of the pixels of the source box that its pixels show.
+ */
+function stretchValues(
+  source: Uint8Array | Uint32Array,
+  sourceWidth: number,
+  target: Uint8Array | Uint32Array,
+  width: number,
+): void {
+  const height = target.length / width;
+  const columns = getStretchSources(sourceWidth, width, 'columns');
+  const rows = getStretchSources(source.length / sourceWidth, height, 'rows');
   for (let row = 0; row < height; row++) {
-    const sourceRow = rows[row] * pixels.width;
+    const sourceRow = rows[row] * sourceWidth;
     for (let column = 0; column < width; column++) {
       target[row * width + column] = source[sourceRow + columns[column]];
     }
   }
-  return stretched;
 }
 
 function toPixels({ data }: ImageData): Uint32Array {

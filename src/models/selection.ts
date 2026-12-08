@@ -18,8 +18,8 @@ export interface Box extends Point {
 
 /**
  * Defines the box that is selected in the picture: its first pixel and its
- * size in pixels of the picture. The Select tool and the Select All command
- * create it, and the canvas shows a frame around it. See the helpers in
+ * size in pixels of the picture. The two selection tools and the Select All
+ * command create it, and the canvas shows a frame around it. See the helpers in
  * helpers/selection.ts for what can be done with it.
  */
 export interface Selection extends Box {
@@ -30,6 +30,16 @@ export interface Selection extends Box {
    * picture it surrounds.
    */
   pixels?: ImageData;
+
+  /**
+   * Which pixels of the box are selected, if not all of them: one value per
+   * pixel, row by row, 1 for a selected pixel and 0 for one that is not. The
+   * Free-Form Select tool selects an area of any shape and puts a box around
+   * it. Only the selected pixels are lifted, drawn and cleared; the others
+   * are transparent in the pixels of a lifted box and never reach the
+   * picture.
+   */
+  mask?: Uint8Array;
 
   /**
    * Whether the box is being dragged. It shows without its frame then.

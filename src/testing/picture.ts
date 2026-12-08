@@ -111,6 +111,10 @@ export class Picture {
     return { data: new Uint8ClampedArray(4 * width * height), width, height };
   }
 
+  /**
+   * Reads the pixels at the given position. As on a canvas, those that lie
+   * outside of the picture have no paint.
+   */
   getImageData(
     left: number,
     top: number,
@@ -119,9 +123,20 @@ export class Picture {
   ): PictureData {
     const data = new Uint8ClampedArray(4 * width * height);
     this.pixelsRead += width * height;
-    for (let y = 0; y < height; y++) {
-      const start = 4 * ((top + y) * this.width + left);
-      data.set(this.data.slice(start, start + 4 * width), 4 * y * width);
+    const first = Math.max(0, -left);
+    const end = Math.min(width, this.width - left);
+    for (
+      let y = Math.max(0, -top);
+      y < Math.min(height, this.height - top);
+      y++
+    ) {
+      if (first < end) {
+        const start = 4 * ((top + y) * this.width + left);
+        data.set(
+          this.data.slice(start + 4 * first, start + 4 * end),
+          4 * (y * width + first),
+        );
+      }
     }
     return { data, width, height };
   }

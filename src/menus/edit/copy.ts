@@ -7,11 +7,15 @@ export class CopyAction implements MenuAction {
     return 'write' in navigator.clipboard && !!selection;
   }
 
-  async execute({ context, selection }: DrawingContext): Promise<void> {
+  async execute({ colors, context, selection }: DrawingContext): Promise<void> {
     if (context && selection) {
       await navigator.clipboard.write([
         new ClipboardItem({
-          'image/png': getBlobFromSelection(context, selection),
+          'image/png': getBlobFromSelection(
+            context,
+            selection,
+            colors.secondary,
+          ),
         }),
       ]);
     }

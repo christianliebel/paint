@@ -321,3 +321,85 @@ describe('getSelectionPixels', () => {
     expect(getSelectionPixels(drawingContext)).toBeUndefined();
   });
 });
+
+/**
+ * The stage with an area of the Free-Form Select tool in place of the box:
+ * of the box, the red and the blue pixel of the first row and the green and
+ * the red pixel of the second row are selected.
+ */
+function createAreaStage(drawOpaque = true): ReturnType<typeof createStage> {
+  const stage = createStage(drawOpaque);
+  Object.assign(stage.drawingContext.selection as Selection, {
+    mask: Uint8Array.from([1, 0, 1, 0, 1, 1]),
+  });
+  return stage;
+}
+
+describe('the helpers with an area of the Free-Form Select tool', () => {
+  // Measured in Windows 95: only the selected pixels give way.
+  test.each<[string, (drawingContext: DrawingContext) => void]>([
+    ['lifted', (context) => liftSelection(context, false)],
+    ['cleared', (context) => clearSelection(context)],
+  ])(
+    'leaves the secondary color where its pixels were when it is %s',
+    (_action, act) => {
+      const { picture, drawingContext } = createAreaStage();
+
+      act(drawingContext);
+
+      expect(picture.rows).toEqual(['......', '.bgb..', '.bbb..', '......']);
+    },
+  );
+
+  // Measured in Windows 95: only the selected pixels are drawn.
+  test.each<[string, boolean, string[]]>([
+    ['opaque', true, ['......', '.bgb..', '.brbb.', '...gr.']],
+    // Blue is the secondary color.
+    ['transparent', false, ['......', '.bgb..', '.brb..', '...gr.']],
+  ])(
+    'draws only its selected pixels where it lies: %s',
+    (_option, drawOpaque, rows) => {
+      const { picture, drawingContext } = createAreaStage(drawOpaque);
+      liftSelection(drawingContext, false);
+      const selection = drawingContext.selection as Selection;
+      selection.x += 1;
+      selection.y += 1;
+
+      stampSelection(drawingContext);
+
+      expect(picture.rows).toEqual(rows);
+    },
+  );
+
+  test('shows only its selected pixels', () => {
+    const { preview, drawingContext } = createAreaStage();
+    liftSelection(drawingContext, false);
+
+    showSelection(drawingContext);
+
+    expect(preview.rows).toEqual(['      ', ' r b  ', '  gr  ', '      ']);
+  });
+
+  test('returns its pixels with those that are not selected transparent', () => {
+    const { drawingContext } = createAreaStage();
+    const pixels = getSelectionPixels(drawingContext);
+
+    // How opaque each pixel is.
+    expect(
+      [0, 1, 2, 3, 4, 5].map((index) => pixels?.data[4 * index + 3]),
+    ).toEqual([255, 0, 255, 0, 255, 255]);
+  });
+
+  // Not measured exactly: the shape of a stretched area.
+  test('stretches the selected pixels along with the colors', () => {
+    const { preview, drawingContext } = createAreaStage();
+
+    stretchSelection(drawingContext, { x: 0, y: 1, width: 6, height: 2 });
+
+    expect(drawingContext.selection?.mask).toEqual(
+      Uint8Array.from([1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1]),
+    );
+    showSelection(drawingContext);
+    expect(preview.rows).toEqual(['      ', 'rr  bb', '  ggrr', '      ']);
+  });
+});
