@@ -37,7 +37,10 @@ export function getAreaMenuPoint({ x, y, width, height }: Box): Point {
  * is pushed up until it ends at the last row of the screen.
  *
  * Not measured: a menu that fits neither way, which is pushed to the left
- * or the upper edge here.
+ * or the upper edge here, and a place beyond the edge of the screen. The
+ * pointer cannot get there in Windows 95, but it can leave the window of a
+ * browser while a button is held. The menu is pushed back then until it
+ * shows as a whole.
  */
 export function keepMenuOnScreen(
   { x, y }: Point,
@@ -46,5 +49,8 @@ export function keepMenuOnScreen(
 ): Point {
   const left = x + width > screen.width ? x - width : x;
   const top = y + height > screen.height ? screen.height - height : y;
-  return { x: Math.max(0, left), y: Math.max(0, top) };
+  return {
+    x: Math.max(0, Math.min(left, screen.width - width)),
+    y: Math.max(0, top),
+  };
 }
