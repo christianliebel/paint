@@ -98,6 +98,15 @@ export class Canvas extends LitElement {
     };
   }
 
+  /**
+   * The size of the area that shows the picture, in pixels of the screen:
+   * without the scroll bars, with the strip around the picture.
+   */
+  get viewSize(): Size {
+    const view = this.scrollContainer;
+    return { width: view?.clientWidth ?? 0, height: view?.clientHeight ?? 0 };
+  }
+
   private pointerDown = false;
   /**
    * Whether what the tool was doing has been cancelled and a button is still
@@ -133,6 +142,11 @@ export class Canvas extends LitElement {
    * The box that the tool shows under the pointer, if it shows one.
    */
   @state() private toolCursor?: ToolCursor;
+  /**
+   * The frame of the Magnifier, if it shows one: the part of the picture
+   * that a press enlarges.
+   */
+  @state() private magnifierFrame?: Box;
   /**
    * Which scroll bars show: those that are needed to reach every part of
    * the picture and its margin.
@@ -376,6 +390,17 @@ export class Canvas extends LitElement {
         border: 1px solid black;
       }
 
+      /*
+       * Measured in Windows 95 Paint: the frame of the Magnifier is a line
+       * of one pixel that inverts what lies under it.
+       */
+      div.magnifier-frame {
+        position: absolute;
+        box-sizing: border-box;
+        border: 1px solid white;
+        mix-blend-mode: difference;
+      }
+
       @media print {
         :host,
         * {
@@ -433,6 +458,7 @@ export class Canvas extends LitElement {
       this.magnifierSize !== undefined && magnifierSize !== this.magnifierSize;
     if (hasNewMagnifierSize) {
       this.keepScrollPosition(this.magnifierSize ?? 1);
+      this.magnifierFrame = undefined;
     }
     this.magnifierSize = magnifierSize;
     if (hasNewMagnifierSize && selection) {
@@ -456,6 +482,7 @@ export class Canvas extends LitElement {
     }
 
     this.toolCursor = undefined;
+    this.magnifierFrame = undefined;
 
     // A tool that is still drawing, like the Polygon tool, finishes its work
     // when another tool is chosen.
@@ -468,11 +495,12 @@ export class Canvas extends LitElement {
 
   /**
    * Keeps the pixel of the picture in the upper left corner of the window
-   * when the picture shows in another size. Measured in Windows 95 Paint:
-   * Normal Size, Large Size, Custom Zoom, the entries of the options box of
-   * the Magnifier and a press of the Magnifier on the enlarged picture leave
-   * the picture scrolled to the same pixel (178, 108 at 100 %, 200 %, 400 %,
-   * 600 % and 800 %), or as far as it can be scrolled in the new size.
+   * when the picture shows in another size, unless the Magnifier has asked
+   * for another one. Measured in Windows 95 Paint: Normal Size, Large Size,
+   * Custom Zoom, the entries of the options box of the Magnifier and a press
+   * of the Magnifier on the enlarged picture leave the picture scrolled to
+   * the same pixel (178, 108 at 100 %, 200 %, 400 %, 600 % and 800 %), or as
+   * far as it can be scrolled in the new size.
    */
   private keepScrollPosition(previousMagnifierSize: number): void {
     const container = this.scrollContainer;
@@ -601,6 +629,7 @@ export class Canvas extends LitElement {
               ? html`<paint-grid style="${gridStyle}"></paint-grid>`
               : ''}
             ${this.renderSelectionFrame()} ${this.renderToolCursor()}
+            ${this.renderMagnifierFrame()}
             ${this.renderPictureOutline()}
             <paint-text-area
               .drawingContext="${this.drawingContext}"
@@ -907,6 +936,33 @@ export class Canvas extends LitElement {
     `;
   }
 
+  /**
+   * Draws the frame of the Magnifier, see getMagnifierFrame(). It always
+   * lies inside of the picture.
+   */
+  private renderMagnifierFrame(): TemplateResult {
+    if (!this.magnifierFrame) {
+      return html``;
+    }
+
+    const { x, y, width, height } = this.magnifierFrame;
+    const { magnifierSize } = this.drawingContext;
+    const style = inlineStyle({
+      left: `${x * magnifierSize}px`,
+      top: `${y * magnifierSize}px`,
+      width: `${width * magnifierSize}px`,
+      height: `${height * magnifierSize}px`,
+    });
+    const areaStyle = inlineStyle(this.getScreenSize());
+    return html`
+      <div class="tool-cursor-anchor">
+        <div class="tool-cursor-area" style="${areaStyle}">
+          <div class="magnifier-frame" style="${style}"></div>
+        </div>
+      </div>
+    `;
+  }
+
   updated(changedProperties: PropertyValues): void {
     // A floating box shows above the picture. It looks different when the
     // option for transparent boxes or the secondary color changes. Nothing
@@ -931,6 +987,18 @@ export class Canvas extends LitElement {
       // An event without a box has null as its detail.
       this.toolCursor =
         (event as CustomEvent<ToolCursor | null>).detail ?? undefined;
+    });
+
+    this.addEventListener('magnifier-frame', (event) => {
+      // An event without a frame has null as its detail. The frame only
+      // shows while the pointer is over the part of the picture that shows,
+      // not over the scroll bars, for example.
+      const frame = (event as CustomEvent<Box | null>).detail;
+      this.magnifierFrame = (this.inCanvas && frame) || undefined;
+    });
+
+    this.addEventListener('scroll-picture', (event) => {
+      this.pendingScroll = (event as CustomEvent<Point>).detail;
     });
 
     // The selected box follows the pointer without the whole application
@@ -1590,6 +1658,7 @@ export class Canvas extends LitElement {
   onPointerLeave(): void {
     this.inCanvas = false;
     this.toolCursor = undefined;
+    this.magnifierFrame = undefined;
     this.dispatchEvent(
       new CustomEvent('coordinate', { bubbles: true, composed: true }),
     );

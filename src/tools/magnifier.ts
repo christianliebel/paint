@@ -1,21 +1,129 @@
+import {
+  getMagnifiedScrollPosition,
+  getMagnifierFrame,
+  setMagnifierSize,
+} from '../helpers/magnifier';
 import { updateContext } from '../helpers/update-context';
-import { DrawingContext } from '../models/drawing-context';
-import { Tool } from '../models/tool';
+import type { DrawingContext } from '../models/drawing-context';
+import type { Point } from '../models/point';
+import type { Box } from '../models/selection';
+import type { Tool } from '../models/tool';
 
+/**
+ * Measured in Windows 95 Paint: at normal size, a frame under the pointer
+ * shows the part of the picture that a press enlarges, see
+ * getMagnifierFrame(). The press itself enlarges the picture to the last
+ * zoom factor and scrolls it to the frame, see getMagnifiedScrollPosition().
+ * While the picture is enlarged, no frame shows, and a press brings the
+ * picture back to its normal size, wherever it happens; the picture stays
+ * scrolled to the same pixel, as far as it can be. The right button does the
+ * same as the left one.
+ *
+ * The press counts, not the release: the picture changes its size while the
+ * button is still held, and moving the pointer before the release changes
+ * nothing. The release chooses the tool that was chosen before the
+ * Magnifier. Esc and the other button while the button is held do that at
+ * once and leave the picture in its new size.
+ */
 export class MagnifierTool implements Tool {
-  onPointerDown(_x: number, _y: number, drawingContext: DrawingContext): void {
-    if (drawingContext.magnifierSize === 1) {
-      drawingContext.magnifierSize = drawingContext.previousMagnifierSize;
-    } else {
-      drawingContext.previousMagnifierSize = drawingContext.magnifierSize;
-      drawingContext.magnifierSize = 1;
+  onPointerHover(x: number, y: number, drawingContext: DrawingContext): void {
+    dispatchFrame(drawingContext, this.getFrame({ x, y }, drawingContext));
+  }
+
+  onPointerDown(x: number, y: number, drawingContext: DrawingContext): void {
+    dispatchFrame(drawingContext, undefined);
+    if (drawingContext.magnifierSize !== 1) {
+      setMagnifierSize(drawingContext, 1);
+      updateContext(drawingContext.element);
+      return;
     }
 
+    const frame = this.getFrame({ x, y }, drawingContext);
+    if (!frame) {
+      return;
+    }
+
+    dispatchScroll(drawingContext, getMagnifiedScrollPosition(frame));
+    setMagnifierSize(drawingContext, drawingContext.previousMagnifierSize);
     updateContext(drawingContext.element);
   }
 
   onPointerUp(_x: number, _y: number, drawingContext: DrawingContext): void {
+    this.chooseToolBefore(drawingContext);
+  }
+
+  /**
+   * Esc or the other mouse button while the button is held: the picture
+   * keeps the size the press has given it.
+   */
+  onDragCancel(drawingContext: DrawingContext): boolean {
+    this.chooseToolBefore(drawingContext);
+    return true;
+  }
+
+  private chooseToolBefore(drawingContext: DrawingContext): void {
     drawingContext.tool = drawingContext.previousEditingTool;
     updateContext(drawingContext.element);
   }
+
+  /**
+   * Returns the frame for the pointer at the given pixel of the picture, or
+   * undefined if none shows: while the picture is enlarged, and outside of
+   * the picture. Measured in Windows 95 Paint: over the strip around the
+   * picture, no frame shows and a press does nothing.
+   */
+  private getFrame(
+    pointer: Point,
+    { canvas, element, magnifierSize, previousMagnifierSize }: DrawingContext,
+  ): Box | undefined {
+    const view = element?.viewSize;
+    if (!canvas || !view || magnifierSize !== 1) {
+      return undefined;
+    }
+
+    const { width, height } = canvas;
+    const isInPicture =
+      pointer.x >= 0 &&
+      pointer.x < width &&
+      pointer.y >= 0 &&
+      pointer.y < height;
+    return isInPicture
+      ? getMagnifierFrame(
+          pointer,
+          view,
+          { width, height },
+          previousMagnifierSize,
+        )
+      : undefined;
+  }
+}
+
+/**
+ * Tells the canvas which frame to show, or that none shows.
+ */
+function dispatchFrame(
+  { element }: DrawingContext,
+  frame: Box | undefined,
+): void {
+  element?.dispatchEvent(
+    new CustomEvent<Box | null>('magnifier-frame', {
+      detail: frame ?? null,
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
+/**
+ * Tells the canvas where to scroll the picture once it shows in its new size,
+ * in pixels of the picture.
+ */
+function dispatchScroll({ element }: DrawingContext, position: Point): void {
+  element?.dispatchEvent(
+    new CustomEvent<Point>('scroll-picture', {
+      detail: position,
+      bubbles: true,
+      composed: true,
+    }),
+  );
 }

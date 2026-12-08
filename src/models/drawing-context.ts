@@ -3,6 +3,7 @@ import type { Brush } from './brush';
 import type { FillStyle } from './fill-style';
 import type { Point } from './point';
 import type { Selection } from './selection';
+import type { Size } from './size';
 import type { TextContext } from './text-context';
 import type { ToolDefinition } from './tool-definition';
 
@@ -184,8 +185,9 @@ export interface DrawingContext {
    * changes and there's no direct reference to another element
    * {@see updateContext}. It is the canvas, which also tells whether a mouse
    * button is held in the picture {@see isPointerHeld} and how far the
-   * picture is scrolled {@see getScrollPosition}, which ends a text that is
-   * being typed, and which forgets the tool that was chosen when a command
+   * picture is scrolled {@see getScrollPosition} and how large the area is
+   * that shows it (viewSize, in pixels of the screen), which ends a text that
+   * is being typed, and which forgets the tool that was chosen when a command
    * chooses another one {@see chooseSelectTool}.
    */
   element:
@@ -193,6 +195,7 @@ export interface DrawingContext {
         drawingContext: DrawingContext;
         isPointerHeld?: boolean;
         scrollPosition?: Point;
+        viewSize?: Size;
         endText?: () => void;
         forgetTool?: () => void;
       })

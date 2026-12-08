@@ -1,6 +1,7 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { PENCIL } from '../tools/all';
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from './colors';
+import { DEFAULT_MAGNIFIER_SIZE } from './magnifier-sizes';
 
 export const DRAWING_CONTEXT: DrawingContext = {
   lineWidth: 1,
@@ -12,7 +13,7 @@ export const DRAWING_CONTEXT: DrawingContext = {
   pencilSize: 1,
   eraserSize: 8,
   magnifierSize: 1,
-  previousMagnifierSize: 4,
+  previousMagnifierSize: DEFAULT_MAGNIFIER_SIZE,
   showGrid: false,
   brush: {
     type: 'circle',

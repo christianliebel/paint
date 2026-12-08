@@ -64,6 +64,16 @@ describe('NewAction', () => {
     expect(drawingContext.document.dirty).toBe(false);
   });
 
+  // Measured in Windows 95 Paint: after File > New, the frame of the
+  // Magnifier has the size of 400 % again.
+  test('gives the Magnifier its first size again', async () => {
+    drawingContext.previousMagnifierSize = 2;
+
+    await new NewAction().execute(drawingContext);
+
+    expect(drawingContext.previousMagnifierSize).toBe(4);
+  });
+
   test('keeps the document when the user cancels', async () => {
     handleUnsavedChangesMock.mockRejectedValue(
       new Error('User cancelled operation.'),

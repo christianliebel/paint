@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { setMagnifierSize } from '../helpers/magnifier';
 import { updateContext } from '../helpers/update-context';
 
 @customElement('paint-tool-magnifier-size')
@@ -86,7 +87,7 @@ export class ToolMagnifierSize extends LitElement {
   }
 
   onUpdateMagnifierSize(magnifierSize: number): void {
-    this.drawingContext.magnifierSize = magnifierSize;
+    setMagnifierSize(this.drawingContext, magnifierSize);
     this.drawingContext.tool = this.drawingContext.previousEditingTool;
     updateContext(this);
   }
