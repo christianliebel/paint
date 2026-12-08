@@ -39,6 +39,10 @@ import {
   getSelectionFrame,
   hitSelectionFrame,
 } from '../helpers/selection-frame';
+import {
+  getStoredCanvasSize,
+  storeCanvasSize,
+} from '../helpers/stored-canvas-size';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -57,9 +61,14 @@ export class Canvas extends LitElement {
   @property({ attribute: false }) inCanvas = false;
   @property({ attribute: false }) tool?: Tool;
 
-  // Canvas defaults to screen dimensions
-  @property({ attribute: false }) canvasWidth = screen.width;
-  @property({ attribute: false }) canvasHeight = screen.height;
+  // The picture starts with the size the user gave the last one, or as
+  // large as the screen. That is its size before the first step.
+  private readonly startSize = getStoredCanvasSize({
+    width: screen.width,
+    height: screen.height,
+  });
+  @property({ attribute: false }) canvasWidth = this.startSize.width;
+  @property({ attribute: false }) canvasHeight = this.startSize.height;
 
   /**
    * Whether a mouse button is held in the picture: a tool or a handle of the
@@ -1141,6 +1150,8 @@ export class Canvas extends LitElement {
     if (hasNewSize) {
       resizePicture(this.drawingContext, size.width, size.height);
       history?.commit();
+      // The next visit starts with a picture of this size.
+      storeCanvasSize(size);
     }
     this.requestUpdate();
     this.updateCursor();
