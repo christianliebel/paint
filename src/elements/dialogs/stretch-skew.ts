@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, query, queryAll, state } from 'lit/decorators.js';
+import { getNextStop } from '../../helpers/get-next-stop';
 import { showMessageBox } from '../../helpers/message-box';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import {
@@ -468,8 +469,38 @@ export class StretchSkew extends LitElement {
         event.preventDefault();
         void this.onOk();
       }
+    } else if (event.key === 'Tab') {
+      event.preventDefault();
+      this.focusNextStop(event.shiftKey ? -1 : 1);
     } else {
       this.chooseByMnemonic(event, target);
+    }
+  }
+
+  /**
+   * Gives the focus to the next part of the dialog that Tab stops at, or to
+   * the one before, and goes on at the other end: the focus stays in the
+   * dialog, as nothing behind it can be reached.
+   *
+   * Measured in Windows 95 Paint: Tab goes from the chosen radio button of
+   * Stretch to its field, to the chosen radio button of Skew and its field,
+   * then to OK and to Cancel. A field that Tab reaches has its text
+   * selected.
+   */
+  private focusNextStop(step: 1 | -1): void {
+    const stops = [
+      ...(this.shadowRoot?.querySelectorAll<HTMLElement>(
+        'input, paint-button',
+      ) ?? []),
+    ].filter(
+      (stop) =>
+        !(stop instanceof HTMLInputElement) ||
+        (!stop.disabled && (stop.type !== 'radio' || stop.checked)),
+    );
+    const stop = getNextStop(stops, this.shadowRoot?.activeElement, step);
+    stop?.focus();
+    if (stop instanceof HTMLInputElement && stop.type === 'text') {
+      stop.select();
     }
   }
 

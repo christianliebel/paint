@@ -8,6 +8,7 @@ import {
 } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { getFocusedElement } from '../../helpers/get-focused-element';
+import { getNextStop } from '../../helpers/get-next-stop';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import { Window } from '../window/window';
 
@@ -145,12 +146,7 @@ export class MessageBox extends LitElement {
     const buttons = [
       ...(this.shadowRoot?.querySelectorAll<HTMLElement>('paint-button') ?? []),
     ];
-    const current = buttons.findIndex(
-      (button) => button === this.shadowRoot?.activeElement,
-    );
-    const start = step > 0 ? -1 : buttons.length;
-    const next = (current < 0 ? start : current) + step;
-    buttons[(next + buttons.length) % buttons.length]?.focus();
+    getNextStop(buttons, this.shadowRoot?.activeElement, step)?.focus();
   }
 
   /**
