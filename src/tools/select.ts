@@ -90,9 +90,15 @@ export class SelectTool implements Tool {
    */
   private scaledInDrag = false;
   /**
-   * Whether the pointer has not moved the box since such a key was pressed.
+   * While the selected box is held to be dragged: the pixel of the picture
+   * that the pointer was at last.
    */
-  private restsAfterScale = false;
+  private heldAt?: Point;
+  /**
+   * The pixel the pointer was at when such a key was pressed, for as long
+   * as the pointer has not moved the box since.
+   */
+  private scaledAt?: Point;
   /**
    * While a handle of the frame is dragged: that handle.
    */
@@ -140,8 +146,9 @@ export class SelectTool implements Tool {
     if (selection && hit) {
       if (movesBox(hit)) {
         this.grip = { x: x - selection.x, y: y - selection.y };
+        this.heldAt = { x, y };
         this.scaledInDrag = false;
-        this.restsAfterScale = false;
+        this.scaledAt = undefined;
       } else {
         this.handle = hit;
       }
@@ -176,6 +183,7 @@ export class SelectTool implements Tool {
     }
 
     if (this.grip) {
+      this.heldAt = { x, y };
       if (selection?.moving || !this.isAtPress(position)) {
         this.moveSelection(x, y, drawingContext);
       }
@@ -433,7 +441,7 @@ export class SelectTool implements Tool {
     const shift = this.getScaleShift(selection);
     selection.x = x - this.grip.x - shift.x;
     selection.y = y - this.grip.y - shift.y;
-    this.restsAfterScale = false;
+    this.scaledAt = undefined;
     if (shiftKey) {
       stampSelection(drawingContext);
     }
@@ -467,8 +475,10 @@ export class SelectTool implements Tool {
       // A box that the keypad has made larger or smaller while it was held
       // only follows moves of the pointer, see getScaleShift(). Measured in
       // Windows 95 Paint: released without another move, it stays where the
-      // key has put it.
-      if (!this.restsAfterScale) {
+      // key has put it. A release somewhere else is a move that has not
+      // arrived, see above.
+      const rests = this.scaledAt?.x === x && this.scaledAt.y === y;
+      if (!rests) {
         this.moveSelection(x, y, drawingContext);
       }
       selection.moving = false;
@@ -495,7 +505,7 @@ export class SelectTool implements Tool {
     }
 
     this.scaledInDrag = true;
-    this.restsAfterScale = true;
+    this.scaledAt = this.heldAt;
     return true;
   }
 
