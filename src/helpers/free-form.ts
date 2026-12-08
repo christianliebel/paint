@@ -81,6 +81,9 @@ const PATH_LINE_COLORS: Record<string, string> = {
  * The frame is that of the Select tool around the box of the corners made
  * one pixel larger on every side, from the smallest x and y of the corners
  * minus 1 to the largest plus 1. It shows also when no pixel is selected.
+ *
+ * The selection keeps the corners as its path, for when it is stretched,
+ * see stretchFreeFormPath().
  */
 export function getFreeFormSelection(corners: Point[]): Selection {
   const xs = corners.map(({ x }) => x);
@@ -90,12 +93,34 @@ export function getFreeFormSelection(corners: Point[]): Selection {
   const width = Math.max(...xs) + 2 - x;
   const height = Math.max(...ys) + 2 - y;
 
+  const mask = getPathMask(corners, width, height);
+  return { x, y, width, height, mask, path: corners };
+}
+
+/**
+ * Returns which pixels of a box of the given size a path selects, one value
+ * per pixel, row by row, 1 for a selected pixel. The path is laid into the
+ * box with its smallest x and y one pixel inside, as in the box of a new
+ * path, see getFreeFormSelection(); what lies outside of the box is left
+ * out.
+ */
+export function getPathMask(
+  path: Point[],
+  width: number,
+  height: number,
+): Uint8Array {
+  const left = Math.min(...path.map(({ x }) => x)) - 1;
+  const top = Math.min(...path.map(({ y }) => y)) - 1;
   const mask = new Uint8Array(width * height);
-  getShapeRows(corners, 'evenodd').forEach((row) => {
-    const start = (row.y - y) * width + row.x - x;
-    mask.fill(1, start, start + row.width);
+  getShapeRows(path, 'evenodd').forEach((row) => {
+    const y = row.y - top;
+    const start = Math.max(row.x - left, 0);
+    const end = Math.min(row.x - left + row.width, width);
+    if (y >= 0 && y < height && end > start) {
+      mask.fill(1, y * width + start, y * width + end);
+    }
   });
-  return { x, y, width, height, mask };
+  return mask;
 }
 
 /**

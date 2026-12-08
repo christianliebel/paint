@@ -1,6 +1,7 @@
 import type { DrawingContext } from '../models/drawing-context';
 import type { Selection } from '../models/selection';
 import { palette, Picture } from '../testing/picture';
+import { getFreeFormSelection } from './free-form';
 import {
   clearSelection,
   discardSelection,
@@ -380,17 +381,32 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
     expect(preview.rows).toEqual(['      ', ' r b  ', '  gr  ', '      ']);
   });
 
-  test('returns its pixels with those that are not selected transparent', () => {
-    const { drawingContext } = createAreaStage();
-    const pixels = getSelectionPixels(drawingContext);
+  // Measured in Windows 95: the pixels of the box that are not selected have
+  // the secondary color of the moment the area is lifted.
+  test.each<[string, (drawingContext: DrawingContext) => void]>([
+    ['returned from the picture', () => undefined],
+    [
+      'of an area that was lifted before the color changed',
+      (drawingContext): void => {
+        liftSelection(drawingContext, false);
+        drawingContext.colors.secondary = palette.r;
+      },
+    ],
+  ])(
+    'has the secondary color in the pixels that are not selected, %s',
+    (_case, prepare) => {
+      const { drawingContext } = createAreaStage();
+      prepare(drawingContext);
 
-    // How opaque each pixel is.
-    expect(
-      [0, 1, 2, 3, 4, 5].map((index) => pixels?.data[4 * index + 3]),
-    ).toEqual([255, 0, 255, 0, 255, 255]);
-  });
+      const pixels = getSelectionPixels(drawingContext);
 
-  // Not measured exactly: the shape of a stretched area.
+      // The second and the fourth pixel are not selected: blue, opaque.
+      expect([...(pixels?.data.slice(4, 8) ?? [])]).toEqual([0, 0, 255, 255]);
+      expect([...(pixels?.data.slice(12, 16) ?? [])]).toEqual([0, 0, 255, 255]);
+    },
+  );
+
+  // An area without a path, which the Free-Form Select tool never gives.
   test('stretches the selected pixels along with the colors', () => {
     const { preview, drawingContext } = createAreaStage();
 
@@ -401,5 +417,58 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
     );
     showSelection(drawingContext);
     expect(preview.rows).toEqual(['      ', 'rr  bb', '  ggrr', '      ']);
+  });
+
+  // Measured in Windows 95: a stretched area is drawn where its scaled path
+  // selects pixels of its box, without its white pixels. The pixels of the
+  // box that were not selected show the secondary color where the path
+  // reaches them.
+  test('draws a stretched area where its scaled path selects pixels', () => {
+    const picture = new Picture([
+      '........',
+      '.r.g....',
+      '.g.r....',
+      '........',
+      '........',
+    ]);
+    const preview = new Picture(picture.rows.map(() => '        '));
+    // The path selects the first three pixels of the second and third row.
+    const path = [
+      { x: 1, y: 1 },
+      { x: 3, y: 1 },
+      { x: 3, y: 3 },
+      { x: 1, y: 3 },
+    ];
+    const drawingContext = {
+      context: picture,
+      previewContext: preview,
+      colors: { primary: palette['#'], secondary: palette.b },
+      drawOpaque: true,
+      selection: getFreeFormSelection(path),
+    } as unknown as DrawingContext;
+
+    // Twice as wide: every corner of the path lies twice as far right.
+    stretchSelection(drawingContext, { x: 0, y: 0, width: 10, height: 5 });
+
+    expect(drawingContext.selection?.stretched).toBe(true);
+    showSelection(drawingContext);
+    // The stretched box holds "bbrr..ggbb" in its second row. The path
+    // selects the five pixels from its second one on: a pixel that was not
+    // selected, in blue, and the two red ones; the white ones are left out.
+    expect(preview.rows).toEqual([
+      '        ',
+      ' brr    ',
+      ' bgg    ',
+      '        ',
+      '        ',
+    ]);
+    expect(letGoOfSelection(drawingContext)).toBe(true);
+    expect(picture.rows).toEqual([
+      '........',
+      '.brr....',
+      '.bgg....',
+      '........',
+      '........',
+    ]);
   });
 });

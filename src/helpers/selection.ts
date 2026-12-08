@@ -2,7 +2,8 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Box, Selection } from '../models/selection';
 import { clearContext } from './clear-context';
 import { colorToRgb } from './color-to-rgb';
-import { stretchMask, stretchPixels } from './stretch';
+import { getPathMask } from './free-form';
+import { stretchFreeFormPath, stretchMask, stretchPixels } from './stretch';
 
 /**
  * What can be done with the selected box of the drawing context.
@@ -39,7 +40,7 @@ export function liftSelection(
     return;
   }
 
-  selection.pixels = takePixels(context, selection);
+  selection.pixels = takePixels(context, selection, colors.secondary);
   if (!keepsPixels) {
     fillSelection(context, selection, colors.secondary);
   }
@@ -54,11 +55,25 @@ export function liftSelection(
  * the box was, as if it had been moved. A box that is stretched again is
  * stretched as it is then, not from the pixels that were selected.
  *
- * Not measured exactly: the shape of a stretched area of the Free-Form
- * Select tool. Its pixels are selected here if the pixels they show were.
- * That gives the colors that Windows 95 shows, but in about half of the
- * measured cases Windows 95 leaves out a few pixels more along the edge of
- * the shape, by a rule that is not known.
+ * Measured in Windows 95 Paint: the box of an area of the Free-Form Select
+ * tool is stretched like any other, but from then on the area is drawn
+ * where its path, scaled with every stretch, selects pixels of the box (see
+ * stretchFreeFormPath()), and its white pixels are left out, also with red
+ * or black as the secondary color. So the edge of a stretched area lies up
+ * to a few pixels further in than the colors alone would put it. The pixels
+ * of the box that were not selected have the secondary color of the moment
+ * the area was lifted, see takePixels(): they show where the scaled path
+ * reaches them, which it does when the box gets smaller. Where an area was
+ * when a handle lifted it, the picture shows the secondary color, and when
+ * the area is let go,
+ * that hole gets the secondary color of that moment once more. The hole of
+ * an area that was moved before it was stretched keeps the color it got
+ * when the area was moved, as that of an area that was only moved does.
+ * The plus and the minus key stretch an area by the same rules, see
+ * scaleSelection().
+ *
+ * Not measured: an area whose colors were inverted after it was stretched.
+ * Its pixels that are white then are left out here.
  */
 export function stretchSelection(
   drawingContext: DrawingContext,
@@ -69,9 +84,25 @@ export function stretchSelection(
     return;
   }
 
+  if (!selection.pixels && selection.path) {
+    const { x: left, y: top, width: oldWidth, height: oldHeight } = selection;
+    selection.hole = {
+      x: left,
+      y: top,
+      width: oldWidth,
+      height: oldHeight,
+      mask: selection.mask,
+    };
+  }
   liftSelection(drawingContext, false);
   if (selection.pixels) {
-    if (selection.mask) {
+    if (selection.path) {
+      selection.path = stretchFreeFormPath(selection.path, { width, height });
+      selection.mask = getPathMask(selection.path, width, height);
+      selection.stretched = true;
+    } else if (selection.mask) {
+      // An area without a path: its pixels are selected if those they show
+      // were.
       selection.mask = stretchMask(
         selection.mask,
         selection.width,
@@ -103,8 +134,8 @@ export function showSelection(drawingContext: DrawingContext): void {
   }
 
   clearContext(previewContext);
-  const { x, y, pixels } = selection;
-  if (drawOpaque) {
+  const { x, y, pixels, mask } = selection;
+  if (drawOpaque && !mask) {
     previewContext.putImageData(pixels, x, y);
     return;
   }
@@ -114,10 +145,11 @@ export function showSelection(drawingContext: DrawingContext): void {
   // picture, it must not read back what the canvas holds.
   const { width, height } = pixels;
   const shown = previewContext.createImageData(width, height);
-  const isLeftOut = getColorTest(pixels, colors.secondary);
-  for (let index = 0; index < 4 * width * height; index += 4) {
+  const isLeftOut = getLeftOutTest(selection, colors.secondary, drawOpaque);
+  for (let index = 0; index < width * height; index++) {
     if (!isLeftOut(index)) {
-      shown.data.set(pixels.data.subarray(index, index + 4), index);
+      const start = 4 * index;
+      shown.data.set(pixels.data.subarray(start, start + 4), start);
     }
   }
   previewContext.putImageData(shown, x, y);
@@ -129,8 +161,12 @@ export function showSelection(drawingContext: DrawingContext): void {
  * step for the caller to record.
  */
 export function letGoOfSelection(drawingContext: DrawingContext): boolean {
-  const isFloating = !!drawingContext.selection?.pixels;
+  const { context, colors, selection } = drawingContext;
+  const isFloating = !!selection?.pixels;
   if (isFloating) {
+    if (context && selection.hole) {
+      fillSelection(context, selection.hole, colors.secondary);
+    }
     stampSelection(drawingContext);
     clearContext(drawingContext.previewContext);
   }
@@ -177,9 +213,10 @@ export function clearSelection(drawingContext: DrawingContext): void {
 
 /**
  * Returns the pixels of the selected box, whether it floats or not. Those
- * that are not selected are transparent.
+ * that are not selected have the secondary color, see takePixels().
  */
 export function getSelectionPixels({
+  colors,
   context,
   selection,
 }: DrawingContext): ImageData | undefined {
@@ -187,19 +224,33 @@ export function getSelectionPixels({
     return undefined;
   }
 
-  return selection.pixels ?? takePixels(context, selection);
+  return selection.pixels ?? takePixels(context, selection, colors.secondary);
 }
 
 /**
  * Returns the pixels of the picture in the selected box. Those that are not
- * selected are transparent.
+ * selected have the given secondary color.
+ *
+ * Measured in Windows 95 Paint: the pixels of the box of an area of the
+ * Free-Form Select tool that are not selected have the secondary color of
+ * the moment the area is lifted. That shows when the area is copied (lifted
+ * with white and copied with red, they are white) and when it is stretched,
+ * see stretchSelection().
  */
 function takePixels(
   context: CanvasRenderingContext2D,
   { x, y, width, height, mask }: Selection,
+  secondary: string,
 ): ImageData {
   const pixels = context.getImageData(x, y, width, height);
-  hideUnselectedPixels(pixels, mask);
+  if (mask) {
+    const { r, g, b } = colorToRgb(secondary);
+    mask.forEach((isSelected, index) => {
+      if (!isSelected) {
+        pixels.data.set([r, g, b, 255], 4 * index);
+      }
+    });
+  }
   return pixels;
 }
 
@@ -278,9 +329,7 @@ function drawSelection({
 
   // The pixels that are left out keep what the target shows there, and so
   // do those that are not selected.
-  const hasColor = getColorTest(pixels, colors.secondary);
-  const isLeftOut = (index: number): boolean =>
-    (!!mask && !mask[index]) || (!drawOpaque && hasColor(4 * index));
+  const isLeftOut = getLeftOutTest(selection, colors.secondary, drawOpaque);
   const imageData = target.getImageData(left, top, width, height);
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
@@ -295,6 +344,26 @@ function drawSelection({
     }
   }
   target.putImageData(imageData, left, top);
+}
+
+/**
+ * Returns a function that tells whether the pixel of the floating box with
+ * the given number (row by row) is left out where the box is shown or
+ * drawn: a pixel that is not selected, one of the secondary color with the
+ * transparent option, and a white one of a stretched area, see
+ * stretchSelection().
+ */
+function getLeftOutTest(
+  { pixels, mask, stretched }: Selection,
+  secondary: string,
+  drawOpaque: boolean,
+): (index: number) => boolean {
+  const never = (): boolean => false;
+  const hasSecondary =
+    pixels && !drawOpaque ? getColorTest(pixels, secondary) : never;
+  const isWhite = pixels && stretched ? getColorTest(pixels, '#ffffff') : never;
+  return (index) =>
+    (!!mask && !mask[index]) || hasSecondary(4 * index) || isWhite(4 * index);
 }
 
 /**
