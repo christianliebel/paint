@@ -10,6 +10,11 @@ export interface StretchSkewField {
   horizontal: boolean;
   caption: string;
   mnemonic: string;
+  /**
+   * What the radio button and the field are called for those who cannot
+   * see which group they lie in.
+   */
+  choice: string;
   label: string;
   unit: string;
   smallest: number;
@@ -53,6 +58,7 @@ export const STRETCH_SKEW_FIELDS: readonly StretchSkewField[] = [
     horizontal: true,
     caption: 'Horizontal:',
     mnemonic: 'o',
+    choice: 'Skew horizontally',
     label: 'Skew horizontally, in degrees',
   },
   {
@@ -61,6 +67,7 @@ export const STRETCH_SKEW_FIELDS: readonly StretchSkewField[] = [
     horizontal: false,
     caption: 'Vertical:',
     mnemonic: 'e',
+    choice: 'Skew vertically',
     label: 'Skew vertically, in degrees',
   },
   {
@@ -69,6 +76,7 @@ export const STRETCH_SKEW_FIELDS: readonly StretchSkewField[] = [
     horizontal: false,
     caption: 'Vertical:',
     mnemonic: 'V',
+    choice: 'Stretch vertically',
     label: 'Stretch vertically, in percent',
   },
   {
@@ -77,6 +85,7 @@ export const STRETCH_SKEW_FIELDS: readonly StretchSkewField[] = [
     horizontal: true,
     caption: 'Horizontal:',
     mnemonic: 'H',
+    choice: 'Stretch horizontally',
     label: 'Stretch horizontally, in percent',
   },
 ];
