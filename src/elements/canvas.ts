@@ -963,6 +963,14 @@ export class Canvas extends LitElement {
   }
 
   onPointerDown(event: PointerEvent): void {
+    // While a handle of the picture is held, a press of another pointer, a
+    // second finger for example, begins nothing: the releases that follow
+    // belong to the handle.
+    if (this.pictureDrag) {
+      event.preventDefault();
+      return;
+    }
+
     this.pointerDown = true;
     this.endCancel();
     this.setLastPointerPosition(event);
