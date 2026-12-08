@@ -1,6 +1,7 @@
 import {
   getMagnifiedScrollPosition,
   getMagnifierFrame,
+  scrollPictureTo,
   setMagnifierSize,
 } from '../helpers/magnifier';
 import { updateContext } from '../helpers/update-context';
@@ -43,7 +44,7 @@ export class MagnifierTool implements Tool {
       return;
     }
 
-    dispatchScroll(drawingContext, getMagnifiedScrollPosition(frame));
+    scrollPictureTo(drawingContext, getMagnifiedScrollPosition(frame));
     setMagnifierSize(drawingContext, drawingContext.previousMagnifierSize);
     updateContext(drawingContext.element);
   }
@@ -108,20 +109,6 @@ function dispatchFrame(
   element?.dispatchEvent(
     new CustomEvent<Box | null>('magnifier-frame', {
       detail: frame ?? null,
-      bubbles: true,
-      composed: true,
-    }),
-  );
-}
-
-/**
- * Tells the canvas where to scroll the picture once it shows in its new size,
- * in pixels of the picture.
- */
-function dispatchScroll({ element }: DrawingContext, position: Point): void {
-  element?.dispatchEvent(
-    new CustomEvent<Point>('scroll-picture', {
-      detail: position,
       bubbles: true,
       composed: true,
     }),

@@ -6,7 +6,8 @@ import { readFixture } from '../testing/fixtures';
 import {
   getMagnifiedScrollPosition,
   getMagnifierFrame,
-  resetMagnifierSize,
+  resetView,
+  scrollPictureTo,
   setMagnifierSize,
 } from './magnifier';
 import { getMaxPosition, getScrollMetrics } from './scroll-bar';
@@ -177,10 +178,55 @@ describe('setMagnifierSize', () => {
   );
 });
 
-describe('resetMagnifierSize', () => {
-  test('gives the frame the size of 400 % again', () => {
-    const drawingContext = { previousMagnifierSize: 2 } as DrawingContext;
-    resetMagnifierSize(drawingContext);
-    expect(drawingContext.previousMagnifierSize).toBe(4);
+/**
+ * A drawing context whose canvas keeps what it is told.
+ */
+function createContext(values: Partial<DrawingContext>): {
+  drawingContext: DrawingContext;
+  events: { type: string; detail: unknown }[];
+} {
+  const events: { type: string; detail: unknown }[] = [];
+  const element = {
+    dispatchEvent: (event: CustomEvent): boolean => {
+      events.push({ type: event.type, detail: event.detail });
+      return true;
+    },
+  };
+  const drawingContext = { ...values, element } as unknown as DrawingContext;
+  return { drawingContext, events };
+}
+
+describe('scrollPictureTo', () => {
+  test('tells the canvas how far to scroll the picture', () => {
+    const { drawingContext, events } = createContext({});
+    scrollPictureTo(drawingContext, { x: 246, y: 150 });
+    expect(events).toEqual([
+      { type: 'scroll-picture', detail: { x: 246, y: 150 } },
+    ]);
   });
+});
+
+describe('resetView', () => {
+  // Measured in Windows 95 Paint: a new picture shows at its normal size and
+  // is not scrolled, and the frame of the Magnifier has the size of 400 %.
+  test.each<[number, number]>([
+    [4, 2],
+    [1, 8],
+  ])(
+    'shows the picture at its normal size and not scrolled (from %ix, frame %ix)',
+    (magnifierSize, previousMagnifierSize) => {
+      const { drawingContext, events } = createContext({
+        magnifierSize,
+        previousMagnifierSize,
+      });
+
+      resetView(drawingContext);
+
+      expect(drawingContext.magnifierSize).toBe(1);
+      expect(drawingContext.previousMagnifierSize).toBe(4);
+      expect(events).toEqual([
+        { type: 'scroll-picture', detail: { x: 0, y: 0 } },
+      ]);
+    },
+  );
 });

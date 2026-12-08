@@ -79,10 +79,33 @@ export function setMagnifierSize(
 }
 
 /**
- * Gives the Magnifier the size it has in a new picture. Measured in Windows
- * 95 Paint: after File > New, its frame has the size of 400 % again, also if
- * the last zoom factor was another one.
+ * Tells the canvas how far to scroll the picture, in pixels of the picture.
+ * A picture that is about to show in another size is scrolled once it does.
  */
-export function resetMagnifierSize(drawingContext: DrawingContext): void {
+export function scrollPictureTo(
+  { element }: DrawingContext,
+  position: Point,
+): void {
+  element?.dispatchEvent(
+    new CustomEvent<Point>('scroll-picture', {
+      detail: position,
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
+/**
+ * Shows the picture as a new picture is shown.
+ *
+ * Measured in Windows 95 Paint: after File > New, the picture shows at its
+ * normal size and is not scrolled, whether it was enlarged before (400 %,
+ * scrolled to (246, 150)) or not (100 %, scrolled to the same pixel). The
+ * frame of the Magnifier has the size of 400 % again, also if the last zoom
+ * factor was another one.
+ */
+export function resetView(drawingContext: DrawingContext): void {
+  drawingContext.magnifierSize = 1;
   drawingContext.previousMagnifierSize = DEFAULT_MAGNIFIER_SIZE;
+  scrollPictureTo(drawingContext, { x: 0, y: 0 });
 }
