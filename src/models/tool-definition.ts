@@ -33,8 +33,8 @@ export interface ToolDefinition {
    */
   cursor?: string;
   /**
-   * Names the size that the plus and the minus key of the numeric keypad
-   * change while this tool is selected, if it has one.
+   * Names the size that the plus and the minus key change while this tool is
+   * selected, if it has one.
    */
   size?: ToolSize;
 }

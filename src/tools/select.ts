@@ -97,8 +97,8 @@ export class SelectTool implements Tool {
   private grip?: Point;
   /**
    * While the selected box is held to be dragged: whether the plus or the
-   * minus key of the numeric keypad has made it larger or smaller since the
-   * button was pressed, see onScaleWhileHeld().
+   * minus key has made it larger or smaller since the button was pressed,
+   * see onScaleWhileHeld().
    */
   private scaledInDrag = false;
   /**
@@ -196,8 +196,8 @@ export class SelectTool implements Tool {
 
     if (this.grip) {
       this.heldAt = position;
-      // A pointer that trembles inside of the pixel it was in when the
-      // keypad scaled the box has not moved either, see endMove().
+      // A pointer that trembles inside of the pixel it was in when a key
+      // scaled the box has not moved either, see endMove().
       const hasLeft = !isSamePixel(this.scaledAt, position);
       if (hasLeft && (selection?.moving || !this.isAtPress(position))) {
         this.moveSelection(x, y, drawingContext);
@@ -487,7 +487,7 @@ export class SelectTool implements Tool {
       y - grip.y !== selection.y ||
       !this.isAtPress(screenPosition);
     if (hasMoved) {
-      // A box that the keypad has made larger or smaller while it was held
+      // A box that a key has made larger or smaller while it was held
       // only follows moves of the pointer, see getScaleShift(). Measured in
       // Windows 95 Paint: released without another move, it stays where the
       // key has put it. A release somewhere else on the screen is a move
@@ -504,10 +504,9 @@ export class SelectTool implements Tool {
   }
 
   /**
-   * Tells the tool that the plus or the minus key of the numeric keypad is
-   * about to make the selected box larger or smaller while a mouse button
-   * is held. Returns whether the keys count: only while the box itself is
-   * held, to be moved.
+   * Tells the tool that the plus or the minus key is about to make the
+   * selected box larger or smaller while a mouse button is held. Returns
+   * whether the keys count: only while the box itself is held, to be moved.
    *
    * Measured in Windows 95 Paint: the keys scale a box that is being
    * dragged, and one that is held and has not been moved yet, around its

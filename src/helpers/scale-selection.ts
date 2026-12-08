@@ -23,9 +23,16 @@ const LARGEST_SIZE = 8192;
  * do nothing to the box, and neither do the plus and the minus of the main
  * block of the keyboard, with or without Ctrl. A key that is held scales
  * the box again with every repeat of the keyboard.
+ *
+ * Unlike Windows 95, Paint also accepts a plus or a minus that is typed in
+ * the main block of the keyboard, because many keyboards have no numeric
+ * keypad. These are the same keys that change the size of the selected
+ * tool, see getToolSizeStep(): which key that is depends on the keyboard
+ * layout, and some layouts need Shift for the plus. With Ctrl, plus and
+ * minus stay what they are in a browser: they zoom the page.
  */
 export function getSelectionScaleStep(event: KeyboardEvent): number {
-  return event.code.startsWith('Numpad') ? getToolSizeStep(event) : 0;
+  return getToolSizeStep(event);
 }
 
 /**
