@@ -1,4 +1,5 @@
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from '../../data/colors';
+import { getCurrentContext } from '../../helpers/current-context';
 import { cancelDrawing, finishDrawing } from '../../helpers/finish-drawing';
 import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
 import { resetView } from '../../helpers/magnifier';
@@ -16,13 +17,17 @@ export class NewAction implements MenuAction {
       // A shape that was started while the question was open is not kept.
       cancelDrawing(drawingContext);
 
-      updateDocumentContext(undefined, 'untitled', drawingContext);
-      drawingContext.palette = [...DEFAULT_PALETTE];
-      drawingContext.colors = { ...DEFAULT_COLORS };
-      resetView(drawingContext);
-      drawingContext.history?.clear();
-      new ClearImageAction().execute(drawingContext);
-      drawingContext.document.dirty = false;
+      // The question may have been open for a while: the picture is
+      // replaced in the drawing context of now, and the application hears
+      // of all of it at the end.
+      const current = getCurrentContext(drawingContext);
+      current.palette = [...DEFAULT_PALETTE];
+      current.colors = { ...DEFAULT_COLORS };
+      resetView(current);
+      current.history?.clear();
+      new ClearImageAction().execute(current);
+      current.document.dirty = false;
+      updateDocumentContext(undefined, 'untitled', current);
     } catch {
       // Silently catch any errors
     }

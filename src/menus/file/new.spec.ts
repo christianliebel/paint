@@ -76,6 +76,32 @@ describe('NewAction', () => {
     expect(drawingContext.previousMagnifierSize).toBe(4);
   });
 
+  // Every change replaces the drawing context by a copy. The one the command
+  // was given may be out of date once the question has been answered.
+  test('replaces the picture in the drawing context of now', async () => {
+    const current = {
+      ...drawingContext,
+      magnifierSize: 8,
+      colors: { primary: '#ff0000', secondary: '#0000ff' },
+    } as DrawingContext;
+    const dispatchEvent = jest.fn();
+    const element = { drawingContext: current, dispatchEvent };
+    drawingContext.element = current.element =
+      element as unknown as DrawingContext['element'];
+
+    await new NewAction().execute(drawingContext);
+
+    expect(current.magnifierSize).toBe(1);
+    expect(current.colors.secondary).toBe('#FFFFFF');
+    // The application is told at the end, with everything changed.
+    const events = dispatchEvent.mock.calls.map(
+      ([event]) => event as CustomEvent<DrawingContext>,
+    );
+    const last = events[events.length - 1];
+    expect(last.type).toBe('drawing-context-changed');
+    expect(last.detail.magnifierSize).toBe(1);
+  });
+
   test('keeps the document when the user cancels', async () => {
     handleUnsavedChangesMock.mockRejectedValue(
       new Error('User cancelled operation.'),
