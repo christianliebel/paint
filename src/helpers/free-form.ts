@@ -62,14 +62,21 @@ const PATH_LINE_COLORS: Record<string, string> = {
  * corners are points on the grid of pixel corners: (x, y) is the upper left
  * corner of pixel (x, y).
  *
- * Measured in Windows 95 Paint (every pixel of 1020 paths): the path is
+ * Measured in Windows 95 Paint (every pixel of 1104 paths): the path is
  * closed with a straight side from the last corner back to the first and
  * filled row by row like the wide outlines of the Polygon tool, see
  * getShapeRows(), but an area that the path encloses twice is not selected.
  * So the pixels under the right and the lower sides of the path are not
  * selected: a square path from (0, 0) to (20, 20) selects the pixels from
- * (0, 0) to (19, 19). A path of one or two corners, or with all corners on
- * one line, selects no pixel.
+ * (0, 0) to (19, 19). A path of one or two corners selects no pixel, and
+ * neither do corners on one level, upright or diagonal line.
+ *
+ * Corners on one sloped line may select pixels, though the path encloses
+ * nothing: every side is rounded to whole pixels by itself, and the sides
+ * from corner to corner do not lie everywhere where the side lies that
+ * closes the path. Windows 95 Paint does the same: the path through (0, 0),
+ * (6, 2) and (12, 4) selects the pixel (6, 2) there as well, and Del fills
+ * it.
  *
  * The frame is that of the Select tool around the box of the corners made
  * one pixel larger on every side, from the smallest x and y of the corners
