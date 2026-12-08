@@ -32,6 +32,18 @@ import type { Tool, ToolColor } from '../models/tool';
 const BOX: FrameHandle = { horizontal: 'middle', vertical: 'middle' };
 
 /**
+ * Returns whether both places lie in the same pixel of the screen. A pointer
+ * reports parts of a pixel, and a place that is not known is no pixel.
+ */
+function isSamePixel(first: Point | undefined, second: Point): boolean {
+  return (
+    !!first &&
+    Math.floor(first.x) === Math.floor(second.x) &&
+    Math.floor(first.y) === Math.floor(second.y)
+  );
+}
+
+/**
  * Selects a box in the picture and moves it.
  *
  * Measured in Windows 95 Paint: both ends of the drag belong to the box, so
@@ -184,7 +196,10 @@ export class SelectTool implements Tool {
 
     if (this.grip) {
       this.heldAt = position;
-      if (selection?.moving || !this.isAtPress(position)) {
+      // A pointer that trembles inside of the pixel it was in when the
+      // keypad scaled the box has not moved either, see endMove().
+      const hasLeft = !isSamePixel(this.scaledAt, position);
+      if (hasLeft && (selection?.moving || !this.isAtPress(position))) {
         this.moveSelection(x, y, drawingContext);
       }
       return;
@@ -478,10 +493,7 @@ export class SelectTool implements Tool {
       // key has put it. A release somewhere else on the screen is a move
       // that has not arrived, see above, also if it stays in the same pixel
       // of an enlarged picture: such a move puts the box anew as well.
-      const rests =
-        this.scaledAt?.x === screenPosition.x &&
-        this.scaledAt.y === screenPosition.y;
-      if (!rests) {
+      if (!isSamePixel(this.scaledAt, screenPosition)) {
         this.moveSelection(x, y, drawingContext);
       }
       selection.moving = false;
@@ -626,12 +638,7 @@ export class SelectTool implements Tool {
    * the screen that the button was pressed in.
    */
   private isAtPress(screenPosition: Point): boolean {
-    const press = this.pressPosition;
-    return (
-      !!press &&
-      Math.floor(screenPosition.x) === Math.floor(press.x) &&
-      Math.floor(screenPosition.y) === Math.floor(press.y)
-    );
+    return isSamePixel(this.pressPosition, screenPosition);
   }
 
   /**

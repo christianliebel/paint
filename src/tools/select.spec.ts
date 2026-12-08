@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import type { Point } from '../models/point';
 import type { Selection } from '../models/selection';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
@@ -706,6 +707,50 @@ describe('SelectTool with the keypad keys during a drag of the box', () => {
     expect(
       [selection?.x, selection?.y, selection?.width, selection?.height].join(),
     ).toBe(result);
+  });
+});
+
+describe('SelectTool with the keypad keys and a pointer that reports parts of a pixel', () => {
+  // The box of 41 by 41 pixels at (95, 95) is held at its pixel (15, 15),
+  // moved by 20 pixels to the right and made 82 by 82 pixels, which puts it
+  // at (95, 75). A move puts it at the pointer minus (15, 15) minus half its
+  // size. Inside of the pixel of the screen it was in at the key, the
+  // pointer has not moved.
+  test.each<[string, number[], number, string]>([
+    ['is released inside of the same pixel', [], 130.9, '95,75'],
+    ['trembles inside of that pixel', [130.7, 130.1], 130.9, '95,75'],
+    ['is released in the next pixel', [], 131.1, '75,54'],
+    ['moves on to the next pixel', [130.7, 131.2], 131.2, '75,54'],
+  ])('puts the box anew only if the pointer %s', (_case, moves, end, place) => {
+    const stage = createMoveStage(
+      Array.from({ length: 200 }, () => '.'.repeat(200)),
+    );
+    const { tool, drawingContext } = stage;
+    dragAlong(stage, [
+      [95, 95],
+      [135, 135],
+    ]);
+    Object.assign(drawingContext, { tool: { instance: tool } });
+    Object.assign(drawingContext.element ?? {}, { isPointerHeld: true });
+    const at = (
+      x: number,
+    ): [number, number, DrawingContext, undefined, Point] => [
+      Math.floor(x),
+      110,
+      drawingContext,
+      undefined,
+      { x, y: 110.4 },
+    ];
+
+    tool.onPointerDown(...at(110.2));
+    tool.onPointerMove(...at(130.3));
+    scaleSelection(drawingContext, 1);
+    moves.forEach((x) => tool.onPointerMove(...at(x)));
+    tool.onPointerUp(...at(end));
+
+    const { selection } = drawingContext;
+    expect([selection?.x, selection?.y].join()).toBe(place);
+    expect(selection).toMatchObject({ width: 82, height: 82 });
   });
 });
 
