@@ -8,9 +8,13 @@ import { toBlob } from './to-blob';
  *
  * Measured in Windows 95 Paint: of an area of the Free-Form Select tool, the
  * clipboard holds the whole box of the frame. Its pixels that are not
- * selected have the secondary color of the moment of the copy, here the
- * given background color. Pasted again, the image is a box like any other,
- * and the transparent option leaves that color out.
+ * selected have the secondary color: that of the moment of the copy, here
+ * the given background color, if the area lies in the picture, and that of
+ * the moment it was lifted if it floats (lifted with white and copied with
+ * red, they are white), which its pixels hold already. Pasted again, the
+ * image is a box like any other, and the transparent option leaves that
+ * color out. Of a stretched area, the clipboard holds the stretched box,
+ * also where the area itself is not drawn, see stretchSelection().
  */
 export async function getBlobFromSelection(
   context: CanvasRenderingContext2D,
@@ -25,7 +29,7 @@ export async function getBlobFromSelection(
   const image = target?.createImageData(width, height);
   if (target && image) {
     image.data.set(selectionData.data);
-    if (mask) {
+    if (mask && !pixels) {
       const { r, g, b } = colorToRgb(background);
       mask.forEach((isSelected, index) => {
         if (!isSelected) {
