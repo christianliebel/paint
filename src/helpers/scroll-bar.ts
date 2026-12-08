@@ -118,7 +118,11 @@ export function clampPosition(
   position: number,
   metrics: ScrollMetrics,
 ): number {
-  return Math.min(getMaxPosition(metrics), Math.max(0, Math.round(position)));
+  const maxPosition = getMaxPosition(metrics);
+  if (!Number.isFinite(position)) {
+    return position > 0 ? maxPosition : 0;
+  }
+  return Math.min(maxPosition, Math.max(0, Math.round(position)));
 }
 
 /**
@@ -199,6 +203,36 @@ export function getArrowStep({ visible }: ScrollMetrics): number {
  */
 export function getPageStep(metrics: ScrollMetrics): number {
   return ARROW_STEPS_PER_PAGE * getArrowStep(metrics);
+}
+
+/**
+ * Returns the position that a key asks for on a bar that has the focus, or
+ * undefined if the key does nothing there: the arrow keys along the bar
+ * scroll like its arrow buttons, Page Up and Page Down like a press in its
+ * track, Home and End go to the ends.
+ *
+ * The scroll bars of Windows 95 Paint cannot be used with the keyboard.
+ * This is here for those who cannot use a pointer.
+ */
+export function getKeyPosition(
+  key: string,
+  isVertical: boolean,
+  metrics: ScrollMetrics,
+): number | undefined {
+  const [back, forth] = isVertical
+    ? ['ArrowUp', 'ArrowDown']
+    : ['ArrowLeft', 'ArrowRight'];
+  const steps: Record<string, number> = {
+    [back]: -getArrowStep(metrics),
+    [forth]: getArrowStep(metrics),
+    PageUp: -getPageStep(metrics),
+    PageDown: getPageStep(metrics),
+    Home: -Infinity,
+    End: Infinity,
+  };
+  return key in steps
+    ? clampPosition(metrics.position + steps[key], metrics)
+    : undefined;
 }
 
 /**
