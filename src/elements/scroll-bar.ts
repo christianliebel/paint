@@ -12,6 +12,7 @@ import {
   clampPosition,
   getArrowLength,
   getArrowStep,
+  getKeyPosition,
   getMaxPosition,
   getPageStep,
   getPositionFromThumbOffset,
@@ -119,6 +120,12 @@ export class ScrollBar extends LitElement {
 
       :host([orientation='horizontal']) {
         height: 16px;
+      }
+
+      /* A bar that is used with the keyboard shows that it has the focus. */
+      :host(:focus-visible) {
+        outline: 1px dotted var(--button-text);
+        outline-offset: -2px;
       }
 
       /*
@@ -260,7 +267,11 @@ export class ScrollBar extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.setAttribute('role', 'scrollbar');
+    // The bar can be reached and used with the keyboard. A press of the
+    // pointer does not give it the focus, see onPointerDown().
+    this.tabIndex = 0;
     this.resizeObserver.observe(this);
+    this.addEventListener('keydown', this.onKeyDown);
     this.addEventListener('pointerdown', this.onPointerDown);
     this.addEventListener('pointermove', this.onPointerMove);
     this.addEventListener('pointerup', this.onPointerUp);
@@ -539,6 +550,23 @@ export class ScrollBar extends LitElement {
     if (this.pressedPart) {
       event.stopPropagation();
       this.endPress();
+    }
+  };
+
+  /**
+   * Scrolls with the keys while the bar has the focus, see getKeyPosition().
+   * Keys with Ctrl, Alt or Shift are left to the application.
+   */
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+
+    const position = getKeyPosition(event.key, this.isVertical, this.metrics);
+    if (position !== undefined) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.requestPosition(position);
     }
   };
 

@@ -2,6 +2,7 @@ import {
   clampPosition,
   getArrowLength,
   getArrowStep,
+  getKeyPosition,
   getMaxPosition,
   getPageStep,
   getPositionFromThumbOffset,
@@ -260,6 +261,47 @@ describe('scroll bar', () => {
 
     test('stays at the start if everything shows', () => {
       expect(getScrollMetrics(0, 715, 306, 1).position).toBe(0);
+    });
+  });
+
+  describe('getKeyPosition', () => {
+    // 434 rows show of 2000: an arrow scrolls by 108 rows, the track by 432.
+    const metrics: ScrollMetrics = {
+      position: 500,
+      visible: 434,
+      content: 2000,
+    };
+
+    test.each<[string, boolean, number | undefined]>([
+      ['ArrowDown', true, 608],
+      ['ArrowUp', true, 392],
+      ['ArrowRight', false, 608],
+      ['ArrowLeft', false, 392],
+      ['PageDown', true, 932],
+      ['PageUp', true, 68],
+      ['PageDown', false, 932],
+      ['Home', true, 0],
+      ['End', true, 1566],
+      ['End', false, 1566],
+      // The arrow keys across the bar are not the bar's.
+      ['ArrowLeft', true, undefined],
+      ['ArrowDown', false, undefined],
+      ['a', true, undefined],
+      ['Enter', false, undefined],
+    ])(
+      '%s on a bar (vertical: %p) asks for %p',
+      (key, isVertical, position) => {
+        expect(getKeyPosition(key, isVertical, metrics)).toBe(position);
+      },
+    );
+
+    test('stays within the picture', () => {
+      expect(getKeyPosition('PageUp', true, { ...metrics, position: 20 })).toBe(
+        0,
+      );
+      expect(
+        getKeyPosition('ArrowDown', true, { ...metrics, position: 1560 }),
+      ).toBe(1566);
     });
   });
 
