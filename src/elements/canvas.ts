@@ -55,6 +55,12 @@ import type { ScrollBar } from './scroll-bar';
 import type { TextArea } from './text-area';
 import { MIN_GRID_MAGNIFICATION } from '../data/magnifier-sizes';
 
+/**
+ * The width of the strip around the picture that holds the handles of the
+ * picture, in pixels of the screen.
+ */
+const PICTURE_MARGIN = 3;
+
 @customElement('paint-canvas')
 export class Canvas extends LitElement {
   @property() drawingContext = DRAWING_CONTEXT;
@@ -181,6 +187,8 @@ export class Canvas extends LitElement {
         overflow: auto;
         touch-action: none;
         scrollbar-width: none;
+        /* What lies in the area can be as large as the area shows. */
+        container-type: size;
       }
 
       div.scroll-container::-webkit-scrollbar {
@@ -274,10 +282,20 @@ export class Canvas extends LitElement {
       }
 
       /*
-       * A box that is dragged out of the picture takes its frame along. The
-       * frame is cut off where the handles of the picture lie around it.
+       * A box that is dragged out of the picture takes its frame along.
+       * Measured in Windows 95 Paint: the frame shows wherever the box lies,
+       * also next to the picture and for a box that has left the picture
+       * altogether. The pixels of the box only show in the picture.
+       *
+       * The frame is cut off where the area ends that can be scrolled to:
+       * the strip around the picture, or what the window shows if that is
+       * more. So the frame never makes that area larger. The outline of the
+       * picture as it will be, which shows while a handle of the picture is
+       * dragged, lies in such an area as well.
        */
-      div.selection-frame div.area {
+      div.selection-frame div.area,
+      div.picture-outline div.area {
+        position: absolute;
         top: -3px;
         left: -3px;
         overflow: hidden;
@@ -485,14 +503,11 @@ export class Canvas extends LitElement {
           class="scroll-container"
           id="picture-area"
           @scroll="${this.syncScrollBars}"
+          @pointerdown="${this.onMarginPointerDown}"
+          @contextmenu="${this.onMarginContextMenu}"
+          @lostpointercapture="${this.onLostPointerCapture}"
         >
-          <div
-            class="document"
-            style="${documentStyle}"
-            @pointerdown="${this.onMarginPointerDown}"
-            @contextmenu="${this.onMarginContextMenu}"
-            @lostpointercapture="${this.onLostPointerCapture}"
-          >
+          <div class="document" style="${documentStyle}">
             <paint-handle disabled></paint-handle>
             <paint-handle
               disabled
@@ -660,13 +675,9 @@ export class Canvas extends LitElement {
 
     const { left, top, right, bottom, patternOffset, handles } =
       getSelectionFrame(selection, magnifierSize);
-    // The area begins three pixels before the picture and ends three pixels
-    // after it.
-    const margin = 3;
-    const areaStyle = inlineStyle({
-      width: `${canvas.width * magnifierSize + 2 * margin}px`,
-      height: `${canvas.height * magnifierSize + 2 * margin}px`,
-    });
+    // The area begins three pixels before the picture.
+    const margin = PICTURE_MARGIN;
+    const areaStyle = inlineStyle(this.getFrameAreaSize());
     const lineStyle = inlineStyle({
       left: `${left + margin}px`,
       top: `${top + margin}px`,
@@ -720,8 +731,25 @@ export class Canvas extends LitElement {
     }
 
     return html`<div class="picture-outline">
-      ${this.renderOutline({ x: 0, y: 0, ...size }, 0)}
+      <div class="area" style="${inlineStyle(this.getFrameAreaSize())}">
+        ${this.renderOutline({ x: 0, y: 0, ...size }, PICTURE_MARGIN)}
+      </div>
     </div>`;
+  }
+
+  /**
+   * Returns the size of the area that the frame of a selected box shows in:
+   * the picture with the strip around it, or what the window shows of the
+   * area of the picture if that is more.
+   */
+  private getFrameAreaSize(): Record<string, string> {
+    const { canvas, magnifierSize } = this.drawingContext;
+    const width = (canvas?.width ?? this.canvasWidth) * magnifierSize;
+    const height = (canvas?.height ?? this.canvasHeight) * magnifierSize;
+    return {
+      width: `max(${width + 2 * PICTURE_MARGIN}px, 100cqw)`,
+      height: `max(${height + 2 * PICTURE_MARGIN}px, 100cqh)`,
+    };
   }
 
   /**
@@ -1380,9 +1408,12 @@ export class Canvas extends LitElement {
     }
     canvas.style.cursor = cursor;
     // The frame of a box at the edge of the picture lies next to the
-    // picture. The pointer shows there as well what a press does.
+    // picture, and a box may leave the picture altogether. The pointer
+    // shows there as well what a press does.
+    if (this.scrollContainer) {
+      this.scrollContainer.style.cursor = toolCursor ?? '';
+    }
     if (canvas.parentElement) {
-      canvas.parentElement.style.cursor = toolCursor ?? '';
       // The handles of the picture show their own pointer only if nothing
       // else decides it.
       canvas.parentElement.classList.toggle(
@@ -1397,6 +1428,11 @@ export class Canvas extends LitElement {
    * frame of the box: the frame reaches three pixels beyond the box, so a
    * part of it and of its handles lies next to the picture if the box lies
    * at its edge, and all of it after Select All.
+   *
+   * Measured in Windows 95 Paint: a box that lies partly or wholly outside
+   * of the picture is taken hold of there like anywhere else. A press on a
+   * handle stretches it, a press on the box or on the line of its frame
+   * moves it, also back into the picture.
    */
   private onMarginPointerDown(event: PointerEvent): void {
     const handle = this.getPictureHandle(event);
