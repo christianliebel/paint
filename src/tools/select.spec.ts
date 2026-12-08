@@ -631,7 +631,8 @@ describe('SelectTool with the keypad keys during a drag of the box', () => {
   // Measured in Windows 95 Paint. A case lists the box, the pixel it is
   // taken hold of, where the pointer goes before the keys, the keys, where
   // it goes after them (each "-" for nowhere) and the box after the release.
-  // Boxes are <x>,<y>,<width>,<height>.
+  // Boxes are <x>,<y>,<width>,<height>. With "!" the tool hears of the last
+  // position only with the release: the canvas passes on some of the moves.
   test.each([
     [
       'plus, then a move',
@@ -664,8 +665,13 @@ describe('SelectTool with the keypad keys during a drag of the box', () => {
       'plus and minus, then a move',
       '95,95,41,41 110,110 130,110 +- 140,110 105,75,41,41',
     ],
+    [
+      'plus, then a move that only the release reports',
+      '100,100,30,30 110,110 130,110 + !135,110 95,70,60,60',
+    ],
   ])('%s: %s', (_name, scene) => {
-    const [box, grip, before, keys, after, result] = scene.split(' ');
+    const [box, grip, before, keys, last, result] = scene.split(' ');
+    const after = last.replace('!', '');
     const point = (text: string): [number, number] => {
       const [x, y] = text.split(',').map(Number);
       return [x, y];
@@ -691,7 +697,7 @@ describe('SelectTool with the keypad keys during a drag of the box', () => {
     [...keys].forEach((key) =>
       scaleSelection(drawingContext, key === '+' ? 1 : -1),
     );
-    if (after !== '-') {
+    if (after !== '-' && !last.startsWith('!')) {
       tool.onPointerMove(...point(after), drawingContext);
     }
     tool.onPointerUp(...point(moves[moves.length - 1] ?? grip), drawingContext);
