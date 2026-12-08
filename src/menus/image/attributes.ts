@@ -6,6 +6,7 @@ import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { showMessageBox } from '../../helpers/message-box';
 import { resizePicture } from '../../helpers/resize-picture';
+import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -48,6 +49,8 @@ export class AttributesAction implements MenuAction {
 
     resizePicture(drawingContext, newWidth, newHeight);
     drawingContext.history?.commit();
+    // The next visit starts with a picture of this size.
+    storeCanvasSize({ width: newWidth, height: newHeight });
   }
 
   private isValidValue(value: number) {
