@@ -1,0 +1,112 @@
+import type { Point } from '../models/point';
+import type { Size } from '../models/size';
+import { MAX_CANVAS_PIXELS, MAX_CANVAS_SIDE } from './canvas-size';
+
+/**
+ * The handles next to the picture that can be dragged to give it another
+ * size: the one in the middle of the right side, the one in the middle of
+ * the bottom, and the one at the lower right corner. The other five are
+ * shown, but do nothing, as in Windows 95 Paint.
+ */
+export type PictureHandle = 'right' | 'bottom' | 'corner';
+
+/**
+ * The pointer over a handle of the picture and while it is dragged: a double
+ * arrow in the direction the handle changes the size in.
+ */
+export const PICTURE_HANDLE_CURSORS: Record<PictureHandle, string> = {
+  right: 'ew-resize',
+  bottom: 'ns-resize',
+  corner: 'nwse-resize',
+};
+
+/**
+ * Returns the handle that the given name stands for, if any.
+ */
+export function toPictureHandle(
+  name: string | undefined,
+): PictureHandle | undefined {
+  return name === 'right' || name === 'bottom' || name === 'corner'
+    ? name
+    : undefined;
+}
+
+/**
+ * Returns whether a drag of a handle has begun: the pointer has left the
+ * pixel of the screen it was pressed in.
+ *
+ * Measured in Windows 95 Paint: a click on a handle without a move changes
+ * nothing and is no step for Undo. Not measured for the handles of the
+ * picture: that one pixel of the screen is enough, as it is for the handles
+ * of a selected box.
+ */
+export function hasLeftPressedPixel(press: Point, position: Point): boolean {
+  return (
+    Math.floor(position.x) !== Math.floor(press.x) ||
+    Math.floor(position.y) !== Math.floor(press.y)
+  );
+}
+
+/**
+ * Returns the size the picture gets when the given handle is released at the
+ * given position of the screen, counted in pixels of the screen from the
+ * upper left corner of the picture.
+ *
+ * Measured in Windows 95 Paint, like the rule of the handles of a selected
+ * box: the pointer's pixel of the picture is the first column (row) after
+ * the picture, wherever the handle was taken hold of. The corner handle of a
+ * picture of 300 by 200 pixels, pressed at any of its pixels and released
+ * with the pointer at (341, 231), makes it 341 by 231; at (302, 201), one
+ * pixel to the right of the press, 302 by 201. At 400 %, the pointer at
+ * (441, 273) on the screen makes a picture 110 by 68. The handle at the
+ * right ignores the height, the one at the bottom the width. A handle that
+ * is dragged to or beyond the opposite side leaves one column (row). See
+ * clampPictureSize() for the largest size.
+ */
+export function getResizedPictureSize(
+  handle: PictureHandle,
+  size: Size,
+  position: Point,
+  magnifierSize: number,
+): Size {
+  const column = Math.floor(position.x / magnifierSize);
+  const row = Math.floor(position.y / magnifierSize);
+  return clampPictureSize(handle, {
+    width: handle === 'bottom' ? size.width : column,
+    height: handle === 'right' ? size.height : row,
+  });
+}
+
+/**
+ * Returns the given size, made as small as needed to be a size that the
+ * picture supports (see isSupportedCanvasSize()): at least one pixel, no side
+ * longer than the longest side, and no more pixels than the largest area.
+ * Too large an area is made smaller where the handle drags: the handle at
+ * the right takes columns away, the one at the bottom rows, the one at the
+ * corner both, in the proportion of the size.
+ *
+ * Own decision: the outline stops at the largest size while the handle is
+ * dragged, instead of a message after the release.
+ */
+export function clampPictureSize(handle: PictureHandle, size: Size): Size {
+  let width = clamp(size.width, 1, MAX_CANVAS_SIDE);
+  let height = clamp(size.height, 1, MAX_CANVAS_SIDE);
+  if (width * height <= MAX_CANVAS_PIXELS) {
+    return { width, height };
+  }
+
+  if (handle === 'corner') {
+    const factor = Math.sqrt(MAX_CANVAS_PIXELS / (width * height));
+    width = Math.max(1, Math.floor(width * factor));
+  }
+  if (handle === 'bottom' || handle === 'corner') {
+    height = Math.min(height, Math.floor(MAX_CANVAS_PIXELS / width));
+  } else {
+    width = Math.floor(MAX_CANVAS_PIXELS / height);
+  }
+  return { width, height };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
