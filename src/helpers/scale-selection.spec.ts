@@ -7,6 +7,7 @@ import {
   getSelectionScaleStep,
   scaleSelection,
 } from './scale-selection';
+import { getFreeFormSelection } from './free-form';
 import { letGoOfSelection, liftSelection } from './selection';
 
 function toBox(text: string): Box {
@@ -255,6 +256,35 @@ describe('scaleSelection', () => {
   test('does nothing without a selected box', () => {
     const drawingContext = { selection: null } as DrawingContext;
     expect(scaleSelection(drawingContext, 1)).toBe(false);
+  });
+
+  // A box of one pixel stays as it is with the minus key. Nothing is
+  // stretched then: an area keeps the corners of its path, and with them the
+  // pixels that the plus key brings back.
+  test('leaves an area of one pixel as it is with the minus key', () => {
+    const rows = Array.from({ length: 40 }, () => '.'.repeat(40));
+    const drawingContext = createContext(
+      rows,
+      '.',
+      getFreeFormSelection([
+        { x: 10, y: 10 },
+        { x: 20, y: 10 },
+        { x: 10, y: 20 },
+      ]),
+    );
+    for (let press = 0; press < 4; press++) {
+      scaleSelection(drawingContext, -1);
+    }
+    const { selection } = drawingContext;
+    expect(selection).toMatchObject({ width: 1, height: 1 });
+    const path = selection?.path?.map(({ x, y }) => `${x},${y}`).join(';');
+
+    expect(scaleSelection(drawingContext, -1)).toBe(true);
+
+    expect(selection).toMatchObject({ width: 1, height: 1 });
+    expect(selection?.path?.map(({ x, y }) => `${x},${y}`).join(';')).toBe(
+      path,
+    );
   });
 
   // Not measured as a limit, see LARGEST_SIZE.
