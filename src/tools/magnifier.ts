@@ -27,11 +27,22 @@ import type { Tool } from '../models/tool';
  * once and leave the picture in its new size.
  */
 export class MagnifierTool implements Tool {
+  /**
+   * Whether a button is held. Measured in Windows 95 Paint: no frame shows
+   * while it is, also after a press that has brought the picture back to
+   * its normal size, wherever the pointer moves.
+   */
+  private held = false;
+
   onPointerHover(x: number, y: number, drawingContext: DrawingContext): void {
-    dispatchFrame(drawingContext, this.getFrame({ x, y }, drawingContext));
+    const frame = this.held
+      ? undefined
+      : this.getFrame({ x, y }, drawingContext);
+    dispatchFrame(drawingContext, frame);
   }
 
   onPointerDown(x: number, y: number, drawingContext: DrawingContext): void {
+    this.held = true;
     dispatchFrame(drawingContext, undefined);
     if (drawingContext.magnifierSize !== 1) {
       setMagnifierSize(drawingContext, 1);
@@ -50,6 +61,7 @@ export class MagnifierTool implements Tool {
   }
 
   onPointerUp(_x: number, _y: number, drawingContext: DrawingContext): void {
+    this.held = false;
     this.chooseToolBefore(drawingContext);
   }
 
@@ -58,6 +70,7 @@ export class MagnifierTool implements Tool {
    * keeps the size the press has given it.
    */
   onDragCancel(drawingContext: DrawingContext): boolean {
+    this.held = false;
     this.chooseToolBefore(drawingContext);
     return true;
   }

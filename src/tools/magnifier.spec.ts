@@ -74,6 +74,29 @@ describe('MagnifierTool', () => {
     expect(eventsOfType('scroll-picture')).toEqual([]);
   });
 
+  // Measured in Windows 95 Paint: a press on the enlarged picture brings it
+  // back to its normal size, and no frame shows while the button is held,
+  // wherever the pointer moves.
+  test('shows no frame while the button is held', () => {
+    const tool = new MagnifierTool();
+    drawingContext.magnifierSize = 4;
+    tool.onPointerDown(10, 10, drawingContext);
+    expect(drawingContext.magnifierSize).toBe(1);
+
+    tool.onPointerHover(334, 203, drawingContext);
+
+    expect(eventsOfType('magnifier-frame')).toEqual([null, null]);
+
+    // The frame is back once the button is released.
+    tool.onPointerUp(334, 203, drawingContext);
+    tool.onPointerHover(334, 203, drawingContext);
+    expect(eventsOfType('magnifier-frame')).toEqual([
+      null,
+      null,
+      { x: 245, y: 149, width: 178, height: 108 },
+    ]);
+  });
+
   test('chooses the tool before it with the release', () => {
     new MagnifierTool().onPointerUp(334, 203, drawingContext);
     expect(drawingContext.tool).toBe(pencil);
