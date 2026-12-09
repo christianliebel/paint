@@ -73,6 +73,31 @@ describe('openDocument', () => {
     expect(drawingContext.previousMagnifierSize).toBe(4);
   });
 
+  // Every change replaces the drawing context by a copy. The one that was
+  // given may be out of date once the file has been loaded.
+  test('shows the opened picture in the drawing context of now', async () => {
+    const current = { ...drawingContext, magnifierSize: 4 } as DrawingContext;
+    const dispatchEvent = jest.fn();
+    drawingContext.element = current.element = {
+      drawingContext: current,
+      dispatchEvent,
+    } as unknown as DrawingContext['element'];
+
+    await openDocument(createFile('image.png'), undefined, drawingContext);
+
+    expect(current.magnifierSize).toBe(1);
+    const events = dispatchEvent.mock.calls.map(
+      ([event]) => event as CustomEvent<unknown>,
+    );
+    // The picture is not scrolled, and the application hears of the size.
+    expect(
+      events.find(({ type }) => type === 'scroll-picture')?.detail,
+    ).toEqual({ x: 0, y: 0 });
+    const last = events[events.length - 1] as CustomEvent<DrawingContext>;
+    expect(last.type).toBe('drawing-context-changed');
+    expect(last.detail.magnifierSize).toBe(1);
+  });
+
   test('makes a PNG file the current document', async () => {
     const handle = createHandle('image.png');
 

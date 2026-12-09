@@ -1,6 +1,8 @@
 import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
 import type { History } from '../../helpers/history';
+import { DEFAULT_PALETTE } from '../../data/colors';
 import type { DrawingContext } from '../../models/drawing-context';
+import type { Point } from '../../models/point';
 import { NewAction } from './new';
 
 jest.mock('../../helpers/handle-unsaved-changes', () => ({
@@ -93,6 +95,12 @@ describe('NewAction', () => {
 
     expect(current.magnifierSize).toBe(1);
     expect(current.colors.secondary).toBe('#FFFFFF');
+    expect(current.palette).toEqual(DEFAULT_PALETTE);
+    // The picture is not scrolled.
+    const scroll = dispatchEvent.mock.calls
+      .map(([event]) => event as CustomEvent<Point>)
+      .find(({ type }) => type === 'scroll-picture');
+    expect(scroll?.detail).toEqual({ x: 0, y: 0 });
     // The application is told at the end, with everything changed.
     const events = dispatchEvent.mock.calls.map(
       ([event]) => event as CustomEvent<DrawingContext>,

@@ -145,8 +145,11 @@ describe('getMagnifiedScrollPosition', () => {
     expect(getMagnifiedScrollPosition(frame)).toEqual(expected);
   });
 
-  // In Windows 95, the picture is not scrolled beyond its last position. The
-  // browser keeps the scroll position within the picture in the same way.
+  // In Windows 95, the picture is not scrolled beyond its last position,
+  // counted in whole pixels of the picture. The canvas leaves the last
+  // position to the browser, which counts in pixels of the screen and may
+  // stop a few of them earlier while the picture is enlarged: that is not
+  // tested here.
   test.each(fixture.filter(([, , , , , , , , after]) => after !== '-'))(
     'scrolls like Windows 95: %s',
     (_name, picture, area, areaAfter, zoom, _scrolled, pointer, _f, after) => {
