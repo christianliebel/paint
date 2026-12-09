@@ -10,12 +10,13 @@ import { resizePicture } from '../../helpers/resize-picture';
 import {
   letGoOfSelection,
   liftSelection,
+  showSelection,
   stretchSelection,
 } from '../../helpers/selection';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { Selection } from '../../models/selection';
 import { parseRows, readFixture } from '../../testing/fixtures';
-import { Picture } from '../../testing/picture';
+import { palette, Picture } from '../../testing/picture';
 import { StretchSkewAction } from './stretch-skew';
 
 jest.mock('../../helpers/canvas-size', () => ({
@@ -277,7 +278,7 @@ describe('StretchSkewAction', () => {
       const { drawingContext } = createSelection();
       Object.assign(drawingContext.selection ?? {}, {
         mask: Uint8Array.from([1, 1, 1, 0, 1, 1, 0, 0]),
-        stretched: true,
+        leftOutWhite: { secondary: '#ff0000', drawOpaque: true },
       });
       showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
 
@@ -285,7 +286,7 @@ describe('StretchSkewAction', () => {
 
       const { selection } = drawingContext;
       expect(selection).toMatchObject({ width: 6, height: 2 });
-      expect(selection?.stretched).toBe(false);
+      expect(selection?.leftOutWhite).toBeUndefined();
       expect([...(selection?.mask ?? [])].join('')).toBe('111000110000');
     });
   });
@@ -344,9 +345,18 @@ describe('StretchSkewAction', () => {
       } else if (kind === 'stretch') {
         const [x, y, width, height] = numbers;
         stretchSelection(drawingContext, { x, y, width, height });
-      } else {
+      } else if (kind === 'dialog') {
         showDialogMock.mockResolvedValue(toResult(value));
         await action.execute(drawingContext);
+      } else {
+        // Another secondary color or option: the canvas shows the floating
+        // area anew with every such change.
+        if (kind === 'secondary') {
+          drawingContext.colors.secondary = palette[value];
+        } else {
+          drawingContext.drawOpaque = value === 'opaque';
+        }
+        showSelection(drawingContext);
       }
     }
 

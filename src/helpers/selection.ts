@@ -3,7 +3,7 @@ import type { Box, Selection } from '../models/selection';
 import { clearContext } from './clear-context';
 import { colorToRgb } from './color-to-rgb';
 import { getPathMask } from './free-form';
-import { stretchFreeFormPath, stretchMask, stretchPixels } from './stretch';
+import { stretchFreeFormPath, stretchPixels } from './stretch';
 
 /**
  * What can be done with the selected box of the drawing context.
@@ -58,57 +58,42 @@ export function liftSelection(
  * Measured in Windows 95 Paint: the box of an area of the Free-Form Select
  * tool is stretched like any other, but from then on the area is drawn
  * where its path, scaled with every stretch, selects pixels of the box (see
- * stretchFreeFormPath()), and its white pixels are left out, also with red
- * or black as the secondary color. So the edge of a stretched area lies up
- * to a few pixels further in than the colors alone would put it. The pixels
- * of the box that were not selected have the secondary color of the moment
- * the area was lifted, see takePixels(): they show where the scaled path
- * reaches them, which it does when the box gets smaller. Where an area was
- * when a handle lifted it, the picture shows the secondary color, and when
- * the area is let go,
- * that hole gets the secondary color of that moment once more. The hole of
- * an area that was moved before it was stretched keeps the color it got
- * when the area was moved, as that of an area that was only moved does.
- * The plus and the minus key stretch an area by the same rules, see
- * scaleSelection().
+ * stretchFreeFormPath()). So the edge of a stretched area lies up to a few
+ * pixels further in than the colors alone would put it. The pixels of the
+ * box that were not selected have the secondary color of the moment the
+ * area was lifted, see takePixels(): they show where the scaled path
+ * reaches them, which it does when the box gets smaller. The plus and the
+ * minus key stretch an area by the same rules, see scaleSelection().
  *
- * Not measured: an area whose colors were inverted after it was stretched.
- * Its pixels that are white then are left out here.
+ * Measured in Windows 95 Paint: a stretched area leaves out its white
+ * pixels, also with red or black as the secondary color, and goes on doing
+ * so when it is moved. It draws them again as soon as the secondary color
+ * or the option is changed, also if that is changed back, and after a skew,
+ * until it is stretched once more. Changing the primary color changes
+ * nothing. Colors that are inverted leave the shape as it is, and the
+ * pixels that were white are drawn.
+ *
+ * Where the area was when it was lifted, the picture keeps the secondary
+ * color of that moment: it is not filled again when the area is let go.
+ *
+ * Not measured: an area whose colors were inverted, for the pixels that are
+ * white afterwards. They are left out here.
  */
 export function stretchSelection(
   drawingContext: DrawingContext,
   { x, y, width, height }: Box,
 ): void {
-  const { context, selection } = drawingContext;
+  const { colors, context, drawOpaque, selection } = drawingContext;
   if (!context || !selection) {
     return;
   }
 
-  if (!selection.pixels && selection.path) {
-    const { x: left, y: top, width: oldWidth, height: oldHeight } = selection;
-    selection.hole = {
-      x: left,
-      y: top,
-      width: oldWidth,
-      height: oldHeight,
-      mask: selection.mask,
-    };
-  }
   liftSelection(drawingContext, false);
   if (selection.pixels) {
     if (selection.path) {
       selection.path = stretchFreeFormPath(selection.path, { width, height });
       selection.mask = getPathMask(selection.path, width, height);
-      selection.stretched = true;
-    } else if (selection.mask) {
-      // An area without a path: its pixels are selected if those they show
-      // were.
-      selection.mask = stretchMask(
-        selection.mask,
-        selection.width,
-        width,
-        height,
-      );
+      selection.leftOutWhite = { secondary: colors.secondary, drawOpaque };
     }
     selection.pixels = stretchPixels(context, selection.pixels, width, height);
     Object.assign(selection, { x, y, width, height });
@@ -161,12 +146,8 @@ export function showSelection(drawingContext: DrawingContext): void {
  * step for the caller to record.
  */
 export function letGoOfSelection(drawingContext: DrawingContext): boolean {
-  const { context, colors, selection } = drawingContext;
-  const isFloating = !!selection?.pixels;
+  const isFloating = !!drawingContext.selection?.pixels;
   if (isFloating) {
-    if (context && selection.hole) {
-      fillSelection(context, selection.hole, colors.secondary);
-    }
     stampSelection(drawingContext);
     clearContext(drawingContext.previewContext);
   }
@@ -339,16 +320,49 @@ function drawSelection({
  * stretchSelection().
  */
 function getLeftOutTest(
-  { pixels, mask, stretched }: Selection,
+  selection: Selection,
   secondary: string,
   drawOpaque: boolean,
 ): (index: number) => boolean {
+  const { pixels, mask } = selection;
   const never = (): boolean => false;
   const hasSecondary =
     pixels && !drawOpaque ? getColorTest(pixels, secondary) : never;
-  const isWhite = pixels && stretched ? getColorTest(pixels, '#ffffff') : never;
+  const isWhite =
+    pixels && isWhiteLeftOut(selection, secondary, drawOpaque)
+      ? getColorTest(pixels, '#ffffff')
+      : never;
   return (index) =>
     (!!mask && !mask[index]) || hasSecondary(4 * index) || isWhite(4 * index);
+}
+
+/**
+ * Returns whether a stretched area leaves out its white pixels, and ends
+ * that for good once the secondary color or the option is another one than
+ * when the area was stretched, see stretchSelection(). The canvas shows a
+ * floating area anew with every such change, so none of them is missed.
+ */
+function isWhiteLeftOut(
+  selection: Selection,
+  secondary: string,
+  drawOpaque: boolean,
+): boolean {
+  const state = selection.leftOutWhite;
+  if (!state) {
+    return false;
+  }
+
+  const now = colorToRgb(secondary);
+  const then = colorToRgb(state.secondary);
+  const isUnchanged =
+    state.drawOpaque === drawOpaque &&
+    now.r === then.r &&
+    now.g === then.g &&
+    now.b === then.b;
+  if (!isUnchanged) {
+    selection.leftOutWhite = undefined;
+  }
+  return isUnchanged;
 }
 
 /**

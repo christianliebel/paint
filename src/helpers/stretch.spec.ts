@@ -6,7 +6,6 @@ import { Picture } from '../testing/picture';
 import {
   getStretchSources,
   stretchFreeFormPath,
-  stretchMask,
   stretchPixels,
 } from './stretch';
 
@@ -159,13 +158,5 @@ describe('stretchFreeFormPath', () => {
     expect(stretchFreeFormPath(toPath(path), toSize(size))).toEqual(
       toPath(expected),
     );
-  });
-});
-
-describe('stretchMask', () => {
-  test('selects the pixels that show selected pixels', () => {
-    const mask = Uint8Array.from([1, 0, 0, 1]);
-
-    expect(stretchMask(mask, 2, 4, 1)).toEqual(Uint8Array.from([1, 1, 0, 0]));
   });
 });
