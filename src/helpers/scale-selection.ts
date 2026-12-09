@@ -94,6 +94,10 @@ export function scaleSelection(
   }
 
   liftSelection(drawingContext, true);
-  stretchSelection(drawingContext, box);
+  // A box of one pixel stays as it is with the minus key: nothing is
+  // stretched then, and an area keeps its path.
+  if (box.width !== selection.width || box.height !== selection.height) {
+    stretchSelection(drawingContext, box);
+  }
   return true;
 }
