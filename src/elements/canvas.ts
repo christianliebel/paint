@@ -986,6 +986,14 @@ export class Canvas extends LitElement {
     this.scrollToPendingPosition(
       changedProperties.has('scrollBars') || !this.awaitsLayout,
     );
+    if (this.awaitsLayout) {
+      // The picture shows in its new size now. Which scroll bars that size
+      // needs is worked out here and not left to the observer of the sizes
+      // alone: the observer says nothing if the picture takes as much room
+      // as before, as a picture can that is opened while another one is
+      // enlarged.
+      void this.updateComplete.then(() => this.layoutScrollBars());
+    }
   }
 
   firstUpdated(): void {
