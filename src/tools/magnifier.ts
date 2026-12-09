@@ -1,3 +1,4 @@
+import { isPointerHeld } from '../helpers/is-pointer-held';
 import {
   getMagnifiedScrollPosition,
   getMagnifierFrame,
@@ -28,21 +29,18 @@ import type { Tool } from '../models/tool';
  */
 export class MagnifierTool implements Tool {
   /**
-   * Whether a button is held. Measured in Windows 95 Paint: no frame shows
-   * while it is, also after a press that has brought the picture back to
-   * its normal size, wherever the pointer moves.
+   * Measured in Windows 95 Paint: no frame shows while a button is held,
+   * also after a press that has brought the picture back to its normal
+   * size, wherever the pointer moves.
    */
-  private held = false;
-
   onPointerHover(x: number, y: number, drawingContext: DrawingContext): void {
-    const frame = this.held
+    const frame = isPointerHeld(drawingContext)
       ? undefined
       : this.getFrame({ x, y }, drawingContext);
     dispatchFrame(drawingContext, frame);
   }
 
   onPointerDown(x: number, y: number, drawingContext: DrawingContext): void {
-    this.held = true;
     dispatchFrame(drawingContext, undefined);
     if (drawingContext.magnifierSize !== 1) {
       setMagnifierSize(drawingContext, 1);
@@ -61,17 +59,18 @@ export class MagnifierTool implements Tool {
   }
 
   onPointerUp(_x: number, _y: number, drawingContext: DrawingContext): void {
-    this.held = false;
     this.chooseToolBefore(drawingContext);
   }
 
   /**
    * Esc or the other mouse button while the button is held: the picture
-   * keeps the size the press has given it.
+   * keeps the size the press has given it. Another tool that is chosen
+   * meanwhile cancels the press as well, and stays chosen.
    */
   onDragCancel(drawingContext: DrawingContext): boolean {
-    this.held = false;
-    this.chooseToolBefore(drawingContext);
+    if (drawingContext.tool.instance === this) {
+      this.chooseToolBefore(drawingContext);
+    }
     return true;
   }
 

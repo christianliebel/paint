@@ -4,14 +4,22 @@ import { MagnifierTool } from './magnifier';
 
 describe('MagnifierTool', () => {
   const pencil = { tooltip: 'Pencil' } as ToolDefinition;
-  const magnifier = { tooltip: 'Magnifier' } as ToolDefinition;
+  const brush = { tooltip: 'Brush' } as ToolDefinition;
+  let magnifier: ToolDefinition;
   let events: { type: string; detail: unknown }[];
+  let element: {
+    viewSize: { width: number; height: number };
+    isPointerHeld: boolean;
+    dispatchEvent: (event: CustomEvent) => boolean;
+  };
   let drawingContext: DrawingContext;
 
   beforeEach(() => {
     events = [];
-    const element = {
+    magnifier = { tooltip: 'Magnifier' } as ToolDefinition;
+    element = {
       viewSize: { width: 715, height: 434 },
+      isPointerHeld: false,
       dispatchEvent: (event: CustomEvent) => {
         events.push({ type: event.type, detail: event.detail });
         return true;
@@ -83,12 +91,13 @@ describe('MagnifierTool', () => {
     tool.onPointerDown(10, 10, drawingContext);
     expect(drawingContext.magnifierSize).toBe(1);
 
+    element.isPointerHeld = true;
     tool.onPointerHover(334, 203, drawingContext);
 
     expect(eventsOfType('magnifier-frame')).toEqual([null, null]);
 
     // The frame is back once the button is released.
-    tool.onPointerUp(334, 203, drawingContext);
+    element.isPointerHeld = false;
     tool.onPointerHover(334, 203, drawingContext);
     expect(eventsOfType('magnifier-frame')).toEqual([
       null,
@@ -104,9 +113,23 @@ describe('MagnifierTool', () => {
 
   test('chooses the tool before it when the press is cancelled', () => {
     const tool = new MagnifierTool();
+    magnifier.instance = tool;
     tool.onPointerDown(334, 203, drawingContext);
     expect(tool.onDragCancel(drawingContext)).toBe(true);
     expect(drawingContext.tool).toBe(pencil);
+    expect(drawingContext.magnifierSize).toBe(4);
+  });
+
+  // Another tool that is chosen while the button is held cancels the press.
+  test('keeps a tool that was chosen while the button is held', () => {
+    const tool = new MagnifierTool();
+    magnifier.instance = tool;
+    tool.onPointerDown(334, 203, drawingContext);
+    drawingContext.tool = brush;
+
+    expect(tool.onDragCancel(drawingContext)).toBe(true);
+
+    expect(drawingContext.tool).toBe(brush);
     expect(drawingContext.magnifierSize).toBe(4);
   });
 });
