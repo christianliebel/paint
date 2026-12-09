@@ -110,23 +110,6 @@ export function stretchPixels(
 }
 
 /**
- * Returns which pixels of a stretched box are selected, given which pixels
- * of the box of the given width were selected (one value per pixel, row by
- * row). Every pixel of the stretched box is selected if the pixel it shows
- * was, see getStretchSources().
- */
-export function stretchMask(
-  mask: Uint8Array,
-  maskWidth: number,
-  width: number,
-  height: number,
-): Uint8Array {
-  const stretched = new Uint8Array(width * height);
-  stretchValues(mask, maskWidth, stretched, width);
-  return stretched;
-}
-
-/**
  * Fills the target, one value per pixel of a box of the given width, with
  * the values of the pixels of the source box that its pixels show.
  */

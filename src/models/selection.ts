@@ -50,18 +50,12 @@ export interface Selection extends Box {
   path?: Point[];
 
   /**
-   * Whether an area of the Free-Form Select tool has been stretched. Its
-   * mask says which pixels of the box its scaled path selects then, and its
-   * white pixels are left out, see stretchSelection().
+   * Set when an area of the Free-Form Select tool is stretched: the
+   * secondary color and the option of that moment. Its white pixels are
+   * left out from then on, until either of the two is changed, see
+   * stretchSelection().
    */
-  stretched?: boolean;
-
-  /**
-   * Where an area of the Free-Form Select tool was when a handle lifted it
-   * off the picture: its box and its selected pixels. They get the secondary
-   * color once more when the area is let go.
-   */
-  hole?: Box & { mask?: Uint8Array };
+  leftOutWhite?: { secondary: string; drawOpaque: boolean };
 
   /**
    * Whether the box is being dragged. It shows without its frame then.

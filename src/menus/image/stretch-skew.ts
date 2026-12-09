@@ -139,7 +139,7 @@ export class StretchSkewAction implements MenuAction {
     );
     // Measured in Windows 95 Paint: an area that was stretched before draws
     // its white pixels again once it is skewed.
-    selection.stretched = false;
+    selection.leftOutWhite = undefined;
     Object.assign(
       selection,
       getSkewedBox(selection, selection.pixels.width, selection.pixels.height),

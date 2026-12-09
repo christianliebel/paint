@@ -406,24 +406,13 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
     },
   );
 
-  // An area without a path, which the Free-Form Select tool never gives.
-  test('stretches the selected pixels along with the colors', () => {
-    const { preview, drawingContext } = createAreaStage();
-
-    stretchSelection(drawingContext, { x: 0, y: 1, width: 6, height: 2 });
-
-    expect(drawingContext.selection?.mask).toEqual(
-      Uint8Array.from([1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1]),
-    );
-    showSelection(drawingContext);
-    expect(preview.rows).toEqual(['      ', 'rr  bb', '  ggrr', '      ']);
-  });
-
-  // Measured in Windows 95: a stretched area is drawn where its scaled path
-  // selects pixels of its box, without its white pixels. The pixels of the
-  // box that were not selected show the secondary color where the path
-  // reaches them.
-  test('draws a stretched area where its scaled path selects pixels', () => {
+  /**
+   * A picture with an area whose path selects two pixels of the second and
+   * of the third row (the red and the white one, the green and the white
+   * one), stretched to twice its width: every corner of the path lies twice
+   * as far right then. Blue is the secondary color.
+   */
+  function createStretchedArea(): ReturnType<typeof createStage> {
     const picture = new Picture([
       '........',
       '.r.g....',
@@ -432,29 +421,34 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
       '........',
     ]);
     const preview = new Picture(picture.rows.map(() => '        '));
-    // The path selects the first three pixels of the second and third row.
-    const path = [
-      { x: 1, y: 1 },
-      { x: 3, y: 1 },
-      { x: 3, y: 3 },
-      { x: 1, y: 3 },
-    ];
     const drawingContext = {
       context: picture,
       previewContext: preview,
       colors: { primary: palette['#'], secondary: palette.b },
       drawOpaque: true,
-      selection: getFreeFormSelection(path),
+      selection: getFreeFormSelection([
+        { x: 1, y: 1 },
+        { x: 3, y: 1 },
+        { x: 3, y: 3 },
+        { x: 1, y: 3 },
+      ]),
     } as unknown as DrawingContext;
-
-    // Twice as wide: every corner of the path lies twice as far right.
     stretchSelection(drawingContext, { x: 0, y: 0, width: 10, height: 5 });
+    return { picture, preview, drawingContext };
+  }
 
-    expect(drawingContext.selection?.stretched).toBe(true);
+  // Measured in Windows 95: a stretched area is drawn where its scaled path
+  // selects pixels of its box, without its white pixels. The pixels of the
+  // box that were not selected show the secondary color where the path
+  // reaches them.
+  test('draws a stretched area where its scaled path selects pixels', () => {
+    const { picture, preview, drawingContext } = createStretchedArea();
+
     showSelection(drawingContext);
-    // The stretched box holds "bbrr..ggbb" in its second row. The path
-    // selects the five pixels from its second one on: a pixel that was not
-    // selected, in blue, and the two red ones; the white ones are left out.
+    // The pixels of the box that were not selected are blue, so the
+    // stretched box holds "bbrr..bbbb" in its second row. The path selects
+    // four pixels from the second one on: a blue one, the two red ones and a
+    // white one, which is left out.
     expect(preview.rows).toEqual([
       '        ',
       ' brr    ',
@@ -470,5 +464,69 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
       '........',
       '........',
     ]);
+  });
+
+  // Measured in Windows 95: the white pixels are drawn again as soon as the
+  // secondary color or the option is changed, also if it is changed back.
+  // The canvas shows a floating area anew with every change.
+  test.each<[string, ((drawingContext: DrawingContext) => void)[]]>([
+    [
+      'the secondary color is changed',
+      [(drawingContext) => (drawingContext.colors.secondary = palette.r)],
+    ],
+    [
+      'the secondary color is changed and changed back',
+      [
+        (drawingContext) => (drawingContext.colors.secondary = palette.r),
+        (drawingContext) => (drawingContext.colors.secondary = palette.b),
+      ],
+    ],
+    [
+      'the option is changed and changed back',
+      [
+        (drawingContext) => (drawingContext.drawOpaque = false),
+        (drawingContext) => (drawingContext.drawOpaque = true),
+      ],
+    ],
+  ])(
+    'draws the white pixels of a stretched area again once %s',
+    (_case, changes) => {
+      const { preview, drawingContext } = createStretchedArea();
+      showSelection(drawingContext);
+
+      changes.forEach((change) => {
+        change(drawingContext);
+        showSelection(drawingContext);
+      });
+
+      expect(preview.rows[1]).toBe(' brr.   ');
+    },
+  );
+
+  // Measured in Windows 95: the primary color changes nothing, and a
+  // stretched area that is moved goes on leaving out its white pixels.
+  test('goes on leaving out white when the area is moved', () => {
+    const { preview, drawingContext } = createStretchedArea();
+    showSelection(drawingContext);
+
+    drawingContext.colors.primary = palette.r;
+    (drawingContext.selection as Selection).y = 1;
+    showSelection(drawingContext);
+
+    expect(preview.rows[2]).toBe(' brr    ');
+  });
+
+  // Measured in Windows 95: the place an area was lifted from keeps the
+  // secondary color of the lift. It is not filled again when the area is let
+  // go with another secondary color.
+  test('leaves the place of a stretched area as it was lifted', () => {
+    const { picture, drawingContext } = createStretchedArea();
+    (drawingContext.selection as Selection).x = 4;
+    drawingContext.colors.secondary = palette.r;
+
+    expect(letGoOfSelection(drawingContext)).toBe(true);
+
+    // The two pixels of each row that the area was lifted from are blue.
+    expect(picture.rows[1].slice(0, 4)).toBe('.bbg');
   });
 });
