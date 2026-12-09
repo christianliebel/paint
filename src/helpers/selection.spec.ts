@@ -3,6 +3,7 @@ import type { Selection } from '../models/selection';
 import { palette, Picture } from '../testing/picture';
 import { getFreeFormSelection } from './free-form';
 import {
+  chooseSecondaryColor,
   clearSelection,
   discardSelection,
   getSelectionPixels,
@@ -466,20 +467,25 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
     ]);
   });
 
-  // Measured in Windows 95: the white pixels are drawn again as soon as the
-  // secondary color or the option is changed, also if it is changed back.
-  // The canvas shows a floating area anew with every change.
+  // Measured in Windows 95: the white pixels are drawn again as soon as a
+  // secondary color is chosen, also the one that is chosen already, or the
+  // option is changed, also if that is undone. The canvas shows a floating
+  // area anew with every change.
   test.each<[string, ((drawingContext: DrawingContext) => void)[]]>([
     [
-      'the secondary color is changed',
-      [(drawingContext) => (drawingContext.colors.secondary = palette.r)],
+      'another secondary color is chosen',
+      [(drawingContext) => chooseSecondaryColor(drawingContext, palette.r)],
     ],
     [
-      'the secondary color is changed and changed back',
+      'another secondary color is chosen, then the first one again',
       [
-        (drawingContext) => (drawingContext.colors.secondary = palette.r),
-        (drawingContext) => (drawingContext.colors.secondary = palette.b),
+        (drawingContext) => chooseSecondaryColor(drawingContext, palette.r),
+        (drawingContext) => chooseSecondaryColor(drawingContext, palette.b),
       ],
+    ],
+    [
+      'the secondary color that is chosen already is chosen again',
+      [(drawingContext) => chooseSecondaryColor(drawingContext, palette.b)],
     ],
     [
       'the option is changed and changed back',
@@ -502,6 +508,44 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
       expect(preview.rows[1]).toBe(' brr.   ');
     },
   );
+
+  // Measured in Windows 95: the option that is chosen already changes
+  // nothing. Neither does a secondary color that is only written in another
+  // way, as the colors of a loaded palette are.
+  test.each<[string, (drawingContext: DrawingContext) => void]>([
+    [
+      'the option that is chosen already is chosen again',
+      (drawingContext) => (drawingContext.drawOpaque = true),
+    ],
+    [
+      'the secondary color is written in another way',
+      (drawingContext) => (drawingContext.colors.secondary = 'rgb(0 0 255)'),
+    ],
+  ])('goes on leaving out white when %s', (_case, change) => {
+    const { preview, drawingContext } = createStretchedArea();
+    showSelection(drawingContext);
+
+    change(drawingContext);
+    showSelection(drawingContext);
+
+    expect(preview.rows[1]).toBe(' brr    ');
+  });
+
+  // Measured in Windows 95: an area that draws its white pixels again
+  // leaves them out once more when it is stretched again.
+  test('leaves out white again after another stretch', () => {
+    const { preview, drawingContext } = createStretchedArea();
+    chooseSecondaryColor(drawingContext, palette.r);
+    showSelection(drawingContext);
+    expect(preview.rows[1]).toBe(' brr.   ');
+
+    stretchSelection(drawingContext, { x: 0, y: 0, width: 12, height: 5 });
+    showSelection(drawingContext);
+
+    // No white pixel shows in the row of the red ones.
+    expect(preview.rows[1]).not.toContain('.');
+    expect(preview.rows[1]).toContain('r');
+  });
 
   // Measured in Windows 95: the primary color changes nothing, and a
   // stretched area that is moved goes on leaving out its white pixels.

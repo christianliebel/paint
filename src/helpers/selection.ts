@@ -67,11 +67,12 @@ export function liftSelection(
  *
  * Measured in Windows 95 Paint: a stretched area leaves out its white
  * pixels, also with red or black as the secondary color, and goes on doing
- * so when it is moved. It draws them again as soon as the secondary color
- * or the option is changed, also if that is changed back, and after a skew,
- * until it is stretched once more. Changing the primary color changes
- * nothing. Colors that are inverted leave the shape as it is, and the
- * pixels that were white are drawn.
+ * so when it is moved. It draws them again as soon as a secondary color is
+ * chosen, see chooseSecondaryColor(), or the option is changed, also if
+ * that is undone, and after a skew, until it is stretched once more.
+ * Choosing the option that is chosen already and changing the primary
+ * color change nothing. Colors that are inverted leave the shape as it is,
+ * and the pixels that were white are drawn.
  *
  * Where the area was when it was lifted, the picture keeps the secondary
  * color of that moment: it is not filled again when the area is let go.
@@ -97,6 +98,23 @@ export function stretchSelection(
     }
     selection.pixels = stretchPixels(context, selection.pixels, width, height);
     Object.assign(selection, { x, y, width, height });
+  }
+}
+
+/**
+ * Makes the given color the secondary color.
+ *
+ * Measured in Windows 95 Paint: a stretched area that floats draws its white
+ * pixels again as soon as a secondary color is chosen, also if it is the
+ * color that was chosen before, see stretchSelection().
+ */
+export function chooseSecondaryColor(
+  drawingContext: DrawingContext,
+  color: string,
+): void {
+  drawingContext.colors.secondary = color;
+  if (drawingContext.selection) {
+    drawingContext.selection.leftOutWhite = undefined;
   }
 }
 
@@ -338,9 +356,11 @@ function getLeftOutTest(
 
 /**
  * Returns whether a stretched area leaves out its white pixels, and ends
- * that for good once the secondary color or the option is another one than
+ * that for good once the option or the secondary color is another one than
  * when the area was stretched, see stretchSelection(). The canvas shows a
- * floating area anew with every such change, so none of them is missed.
+ * floating area anew with every such change, so none of them is missed. A
+ * secondary color that is chosen ends it by itself, see
+ * chooseSecondaryColor().
  */
 function isWhiteLeftOut(
   selection: Selection,

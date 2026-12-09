@@ -8,6 +8,7 @@ import { finishDrawing } from '../../helpers/finish-drawing';
 import { getFreeFormSelection } from '../../helpers/free-form';
 import { resizePicture } from '../../helpers/resize-picture';
 import {
+  chooseSecondaryColor,
   letGoOfSelection,
   liftSelection,
   showSelection,
@@ -349,10 +350,10 @@ describe('StretchSkewAction', () => {
         showDialogMock.mockResolvedValue(toResult(value));
         await action.execute(drawingContext);
       } else {
-        // Another secondary color or option: the canvas shows the floating
-        // area anew with every such change.
+        // A secondary color or an option is chosen: the canvas shows the
+        // floating area anew with every such change.
         if (kind === 'secondary') {
-          drawingContext.colors.secondary = palette[value];
+          chooseSecondaryColor(drawingContext, palette[value]);
         } else {
           drawingContext.drawOpaque = value === 'opaque';
         }

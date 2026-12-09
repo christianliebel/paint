@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { chooseSecondaryColor } from '../helpers/selection';
 import { updateContext } from '../helpers/update-context';
 
 @customElement('paint-color-box')
@@ -51,7 +52,7 @@ export class ColorBox extends LitElement {
     if (['pen', 'touch'].includes(pointerType)) {
       const { primary, secondary } = this.drawingContext.colors;
       this.drawingContext.colors.primary = secondary;
-      this.drawingContext.colors.secondary = primary;
+      chooseSecondaryColor(this.drawingContext, primary);
       updateContext(this);
     }
   }
