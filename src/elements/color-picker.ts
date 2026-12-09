@@ -2,6 +2,7 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { inlineStyle } from '../helpers/inline-style';
+import { chooseSecondaryColor } from '../helpers/selection';
 import { updateContext } from '../helpers/update-context';
 
 @customElement('paint-color-picker')
@@ -98,7 +99,11 @@ export class ColorPicker extends LitElement {
 
   dispatchColorEvent(type: 'primary' | 'secondary'): void {
     this.drawingContext.selectedPaletteIndex = this.index;
-    this.drawingContext.colors[type] = this.color;
+    if (type === 'secondary') {
+      chooseSecondaryColor(this.drawingContext, this.color);
+    } else {
+      this.drawingContext.colors.primary = this.color;
+    }
     updateContext(this);
   }
 
