@@ -75,6 +75,13 @@ export class ToolBox extends LitElement {
   }
 
   selectTool(tool: ToolDefinition): void {
+    // Measured in Windows 95 Paint: while the picture is enlarged, the Text
+    // tool cannot be chosen. Its button can be pressed, but the tool that was
+    // chosen stays chosen.
+    if (tool === TEXT && this.drawingContext.magnifierSize !== 1) {
+      return;
+    }
+
     this.drawingContext.text.active = false;
     evaluateTextToolbarVisibility(this.drawingContext);
 
