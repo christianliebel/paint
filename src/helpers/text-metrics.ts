@@ -94,9 +94,12 @@ export function getAverageCharacterWidth(
  * Returns the size of the smallest box for a text in the given font.
  *
  * Measured in Windows 95 Paint: the smallest box is one line high and five
- * average characters wide. With Arial at 8 to 14 points it was 25 by 14, 25
- * by 15, 30 by 16, 35 by 18, 40 by 19 and 40 by 22 pixels, with Abadi MT
- * Condensed Light 8 20 by 14.
+ * average characters wide, so its width is always a multiple of five. With
+ * Arial at 8, 12, 18 and 36 points it was 25 by 14, 40 by 19, 55 by 27 and
+ * 100 by 50 pixels, with Abadi MT Condensed Light at 8 and 24 points 20 by
+ * 14 and 50 by 35. The average of the browser's font is not the one of the
+ * fonts of Windows 95: with large sizes of Arial, a box may be one
+ * character wider.
  */
 export function getSmallestTextBox(
   context: CanvasRenderingContext2D,
