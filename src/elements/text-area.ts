@@ -13,9 +13,27 @@ import { clearContext } from '../helpers/clear-context';
 import { inlineStyle } from '../helpers/inline-style';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import type { InlineStyle } from '../helpers/replace-inline-style';
+import { getLineHeight, getTextFont } from '../helpers/text-metrics';
 
-// TODO: Draw select box around text area
+/**
+ * How long the caret shows and how long it is hidden when it blinks, in
+ * milliseconds: the time Windows takes unless it is set otherwise.
+ */
+const CARET_BLINK_TIME = 530;
 
+/**
+ * The box in which a text is typed. The text itself shows in the preview of
+ * the canvas, which draws it as it becomes part of the picture; the field
+ * that takes the keys shows nothing but its selection.
+ *
+ * Measured in Windows 95 Paint: the caret is two pixels wide and as high as
+ * a line, and it inverts what lies under it, black on white. Before any text
+ * it lies in the second column of the box, from its first row, where the
+ * lines begin. It blinks. With the opaque option the secondary color fills
+ * the whole box while it is open; with the transparent one the picture shows
+ * through. The frame around the box is drawn by the canvas.
+
+ */
 @customElement('paint-text-area')
 export class TextArea extends LitElement {
   editingActive = false;
@@ -23,16 +41,36 @@ export class TextArea extends LitElement {
   @property() drawingContext = DRAWING_CONTEXT;
 
   @query('textarea') textarea?: HTMLTextAreaElement;
+  @query('div.caret') private readonly caret?: HTMLDivElement;
+  @query('div.mirror') private readonly mirror?: HTMLDivElement;
 
   static get styles(): CSSResultGroup {
     return css`
-      textarea {
+      /* The box is placed from the upper left corner of the picture. */
+      :host {
+        position: relative;
+        place-self: start;
+        width: 0;
+        height: 0;
+      }
+
+      textarea,
+      div.mirror {
         position: absolute;
+        top: 0;
+        left: 0;
         box-sizing: border-box;
-        border: 1px dashed var(--highlight);
-        padding: 0;
+        border: 0;
+        /* The lines begin in the second column of the box. */
+        padding: 0 1px;
+        white-space: pre-wrap;
+        overflow-wrap: break-word;
+      }
+
+      textarea {
         background-color: transparent;
         color: transparent;
+        caret-color: transparent;
         resize: none;
         outline: 0;
         overflow: hidden;
@@ -41,6 +79,32 @@ export class TextArea extends LitElement {
       textarea::selection {
         background-color: var(--highlight);
         color: var(--highlight-text);
+      }
+
+      div.mirror {
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      div.caret {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 2px;
+        background-color: white;
+        mix-blend-mode: difference;
+        pointer-events: none;
+        animation: blink ${CARET_BLINK_TIME * 2}ms steps(1) infinite;
+      }
+
+      div.caret[hidden] {
+        display: none;
+      }
+
+      @keyframes blink {
+        50% {
+          visibility: hidden;
+        }
       }
     `;
   }
@@ -57,6 +121,12 @@ export class TextArea extends LitElement {
       requestAnimationFrame(() => (textarea.scrollTop = 0));
       this.drawPreview();
     });
+    // The caret follows the field's own, which the browser hides.
+    for (const type of ['input', 'selectionchange', 'keyup', 'pointerup']) {
+      textarea.addEventListener(type, () => this.updateCaret());
+    }
+    textarea.addEventListener('focus', () => this.updateCaret());
+    textarea.addEventListener('blur', () => this.updateCaret());
   }
 
   render(): TemplateResult {
@@ -75,14 +145,64 @@ export class TextArea extends LitElement {
       this.drawPreview();
     }
 
-    return html`<textarea
-      style="${inlineStyle(this.getTextAreaStyle())}"
-    ></textarea>`;
+    const style = inlineStyle(this.getTextAreaStyle());
+    return html`<div class="mirror" style="${style}"></div>
+      <textarea style="${style}"></textarea>
+      <div class="caret" hidden></div>`;
+  }
+
+  updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    this.updateCaret();
+  }
+
+  /**
+   * Shows the caret where the field has its own, while the field has the
+   * focus and nothing is selected in it. It shows at once after every
+   * change, and blinks from there.
+   */
+  private updateCaret(): void {
+    const { caret, mirror, textarea } = this;
+    if (!caret || !mirror || !textarea) {
+      return;
+    }
+
+    const { selectionStart, selectionEnd, value } = textarea;
+    const hasFocus = this.shadowRoot?.activeElement === textarea;
+    caret.hidden =
+      !this.drawingContext.text.active ||
+      !hasFocus ||
+      selectionStart !== selectionEnd;
+    if (caret.hidden) {
+      return;
+    }
+
+    // The text before the caret is laid out in a copy of the field, which
+    // tells where the next character would go.
+    const marker = document.createElement('span');
+    marker.textContent = '\u200b';
+    mirror.replaceChildren(value.slice(0, selectionEnd), marker);
+    const { x = 0, y = 0 } = this.drawingContext.text;
+    const lineHeight = this.getLineHeight();
+    const top = Math.floor(marker.offsetTop / lineHeight) * lineHeight;
+    caret.style.transform = `translate(${x + marker.offsetLeft}px, ${y + top}px)`;
+    caret.style.height = `${Math.ceil(lineHeight)}px`;
+    for (const animation of caret.getAnimations()) {
+      animation.currentTime = 0;
+    }
+  }
+
+  /**
+   * Returns how far the lines of the text lie apart.
+   */
+  private getLineHeight(): number {
+    const { previewContext, text } = this.drawingContext;
+    return previewContext ? getLineHeight(previewContext, text) : text.size;
   }
 
   getTextAreaStyle(): InlineStyle {
-    const { colors, text } = this.drawingContext;
-    const { width, height, x, y, font, size, bold, italic, underline } = text;
+    const { width, height, x, y, font, size, bold, italic, underline } =
+      this.drawingContext.text;
     return {
       width: `${width}px`,
       height: `${height}px`,
@@ -92,7 +212,7 @@ export class TextArea extends LitElement {
       'font-weight': bold ? 'bold' : 'normal',
       'font-style': italic ? 'italic' : 'normal',
       'text-decoration': underline ? 'underline' : 'none',
-      'caret-color': colors.primary,
+      'line-height': `${this.getLineHeight()}px`,
     };
   }
 
@@ -115,6 +235,7 @@ export class TextArea extends LitElement {
       clearContext(this.drawingContext.previewContext);
       this.drawTextBox(this.drawingContext.context);
       this.textarea.value = '';
+      this.updateCaret();
       // The text is a step of its own: Undo takes it back, and a drag that
       // is cancelled afterwards leaves it in the picture.
       this.drawingContext.history?.commitIfChanged();
@@ -122,8 +243,7 @@ export class TextArea extends LitElement {
   }
 
   drawTextBox(context: CanvasRenderingContext2D): void {
-    const { x, y, width, height, size, font, bold, italic, underline } =
-      this.drawingContext.text;
+    const { x, y, width, height, size, underline } = this.drawingContext.text;
 
     if (this.drawingContext.drawOpaque) {
       context.fillStyle = this.drawingContext.colors.secondary;
@@ -131,13 +251,11 @@ export class TextArea extends LitElement {
     }
 
     context.fillStyle = this.drawingContext.colors.primary;
-    const italicStyle = italic ? 'italic ' : '';
-    const boldStyle = bold ? 'bold ' : '';
-    context.font = `${italicStyle}${boldStyle}${size}px ${quoteFontFamily(font)}`;
+    const lineHeight = getLineHeight(context, this.drawingContext.text);
+    context.font = getTextFont(this.drawingContext.text);
 
     const padding = 1;
     const maxWidth = (width ?? 0) - padding * 2;
-    const lineHeight = TextArea.getLineHeight(context, size);
     (this.textarea?.value ?? '')
       .split('\n')
       .map((line) => breakLines(line, maxWidth, context.font).split('\n'))
@@ -157,24 +275,5 @@ export class TextArea extends LitElement {
           context.fillRect(correctedX, correctedY + 1, width, 1);
         }
       });
-  }
-
-  private static getLineHeight(
-    context: CanvasRenderingContext2D,
-    size: number,
-  ): number {
-    const metrics = context.measureText('') as unknown as {
-      fontBoundingBoxAscent?: number;
-      fontBoundingBoxDescent?: number;
-    };
-    if (
-      typeof metrics.fontBoundingBoxAscent === 'number' &&
-      typeof metrics.fontBoundingBoxDescent === 'number'
-    ) {
-      return metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent;
-    }
-
-    // Advanced text measurements not available. Roughly estimate line height.
-    return size * 1.2;
   }
 }
