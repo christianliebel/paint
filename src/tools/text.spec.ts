@@ -129,6 +129,50 @@ describe('TextTool', () => {
     expect(drawingContext.text.active).toBe(false);
   });
 
+  // Measured in Windows 95 Paint on a picture of 200 by 120: a drag that
+  // leaves the picture ends at its edge while it is still held, and the
+  // status bar shows the size up to the edge.
+  test('holds a drag at the edge of the picture while it is dragged', () => {
+    const { tool, drawingContext, statusBar, preview } = createStage();
+    tool.onPointerDown(250, 160, drawingContext);
+    tool.onPointerMove(370, 240, drawingContext);
+
+    expect(statusBar.area).toEqual({ width: 50, height: 40 });
+    const pixels = [...preview.keys()].map((key) => key.split(',').map(Number));
+    expect(pixels.length).toBeGreaterThan(0);
+    expect(Math.max(...pixels.map(([x]) => x))).toBe(299);
+    expect(Math.max(...pixels.map(([, y]) => y))).toBe(199);
+  });
+
+  test('is done with a drag once the button is released', () => {
+    const { tool, drawingContext, statusBar, preview } = createStage();
+    tool.onPointerDown(100, 100, drawingContext);
+    tool.onPointerMove(220, 140, drawingContext);
+    tool.onPointerUp(220, 140, drawingContext);
+    const box = { ...drawingContext.text };
+
+    // The pointer moves on, and a release without a press follows.
+    tool.onPointerMove(10, 10, drawingContext);
+    tool.onPointerUp(10, 10, drawingContext);
+
+    expect(preview.size).toBe(0);
+    expect(statusBar.area).toEqual({ width: 121, height: 41 });
+    expect(drawingContext.text).toEqual(box);
+  });
+
+  test('shows the Fonts window with the new box and tells the application', () => {
+    const { tool, drawingContext, statusBar } = createStage();
+    drawingContext.text.showToolbar = true;
+    tool.onPointerDown(100, 100, drawingContext);
+    expect(drawingContext.view.textToolbar).toBe(false);
+    expect(statusBar['drawing-context-changed']).toBeUndefined();
+
+    tool.onPointerUp(220, 140, drawingContext);
+
+    expect(drawingContext.view.textToolbar).toBe(true);
+    expect(statusBar['drawing-context-changed']).toBeDefined();
+  });
+
   test('ends the text when it is told to finish', () => {
     const { tool, drawingContext, calls } = createStage();
     expect(tool.onFinish(drawingContext)).toBe(false);

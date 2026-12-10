@@ -53,6 +53,17 @@ describe('getTextBox', () => {
       ),
     ).toEqual<Box>({ x: 150, y: 80, width: 49, height: 39 });
   });
+
+  test('ends a drag that leaves the picture upwards or to the left at that edge', () => {
+    expect(
+      getTextBox(
+        { x: 30, y: 25 },
+        { x: -40, y: -10 },
+        { width: 20, height: 14 },
+        { width: 200, height: 120 },
+      ),
+    ).toEqual<Box>({ x: 0, y: 0, width: 30, height: 25 });
+  });
 });
 
 describe('getOpenTextBox', () => {
