@@ -6,10 +6,11 @@ import type { TextContext } from '../models/text-context';
 /**
  * Returns the box for a text that a drag from the press to the release makes.
  *
- * Measured in Windows 95 Paint: the box covers the pixel of the press but not
- * the one of the release, so a drag by 120 and 40 pixels gives a box of 120
- * by 40 pixels, whichever way it is dragged. The release is held at the edge
- * of the picture, as for the Select tool. A box that would be narrower or
+ * Measured in Windows 95 Paint: of the two ends of the drag, the box covers
+ * the upper and the left one but not the lower and the right one, so a drag
+ * by 120 and 40 pixels gives a box of 120 by 40 pixels, and the same box
+ * whichever way it is dragged. The release is held at the edge of the
+ * picture, as for the Select tool. A box that would be narrower or
  * lower than the smallest box for the font is as wide or as high as that box
  * instead, each direction by itself, and begins at the press; so a click
  * makes the smallest box at the place of the click.
