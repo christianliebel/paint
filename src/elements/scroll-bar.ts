@@ -80,6 +80,12 @@ export class ScrollBar extends LitElement {
    * How large the picture is with its margin, in that unit.
    */
   @property({ attribute: false }) content = 0;
+  /**
+   * Whether the bar shows no thumb and does nothing when it is pressed.
+   * Measured in Windows 95 Paint: while a box for a text is open, both bars
+   * lose their thumbs, and their arrows neither scroll nor end the text.
+   */
+  @property({ type: Boolean, reflect: true }) frozen = false;
 
   /**
    * The length of the bar, in pixels of the screen.
@@ -263,6 +269,10 @@ export class ScrollBar extends LitElement {
   }
 
   private get thumb(): Thumb | undefined {
+    if (this.frozen) {
+      return undefined;
+    }
+
     const thumb = getThumb(this.trackLength, this.metrics);
     if (thumb && this.dragOffset !== undefined) {
       return { ...thumb, offset: this.dragOffset };
@@ -454,7 +464,7 @@ export class ScrollBar extends LitElement {
    */
   private readonly onPointerDown = (event: PointerEvent): void => {
     event.preventDefault();
-    if (event.button !== 0 || this.pressedPart) {
+    if (event.button !== 0 || this.pressedPart || this.frozen) {
       return;
     }
 
@@ -580,7 +590,9 @@ export class ScrollBar extends LitElement {
    * Keys with Ctrl, Alt or Shift are left to the application.
    */
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+    const hasModifier =
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+    if (hasModifier || this.frozen) {
       return;
     }
 

@@ -660,6 +660,7 @@ export class Canvas extends LitElement {
       ${horizontal
         ? html`<paint-scroll-bar
             orientation="horizontal"
+            ?frozen="${this.drawingContext.text.active}"
             aria-label="Scroll the picture horizontally"
             aria-controls="picture-area"
             @scroll-position="${this.onHorizontalScrollPosition}"
@@ -668,6 +669,7 @@ export class Canvas extends LitElement {
       ${vertical
         ? html`<paint-scroll-bar
             orientation="vertical"
+            ?frozen="${this.drawingContext.text.active}"
             aria-label="Scroll the picture vertically"
             aria-controls="picture-area"
             @scroll-position="${this.onVerticalScrollPosition}"
