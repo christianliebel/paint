@@ -1,5 +1,7 @@
 import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
 import type { History } from '../../helpers/history';
+import { resizePicture } from '../../helpers/resize-picture';
+import { CANVAS_SIZE_KEY } from '../../helpers/stored-canvas-size';
 import { DEFAULT_PALETTE } from '../../data/colors';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { Point } from '../../models/point';
@@ -9,7 +11,10 @@ jest.mock('../../helpers/handle-unsaved-changes', () => ({
   handleUnsavedChanges: jest.fn(),
 }));
 
+jest.mock('../../helpers/resize-picture', () => ({ resizePicture: jest.fn() }));
+
 const handleUnsavedChangesMock = jest.mocked(handleUnsavedChanges);
+const resizePictureMock = jest.mocked(resizePicture);
 
 describe('NewAction', () => {
   let calls: string[];
@@ -38,10 +43,19 @@ describe('NewAction', () => {
       },
     } as unknown as DrawingContext;
 
+    resizePictureMock.mockReset();
+    Object.defineProperty(globalThis, 'screen', {
+      configurable: true,
+      value: { width: 800, height: 600 },
+    });
     handleUnsavedChangesMock.mockReset();
     handleUnsavedChangesMock.mockImplementation(async () => {
       calls.push('unsaved changes');
     });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'screen');
   });
 
   // Measured in Windows 95: File > New closes an open polygon in the current
@@ -96,6 +110,7 @@ describe('NewAction', () => {
     expect(current.magnifierSize).toBe(1);
     expect(current.colors.secondary).toBe('#FFFFFF');
     expect(current.palette).toEqual(DEFAULT_PALETTE);
+    expect(resizePictureMock).toHaveBeenCalledWith(current, 800, 600);
     // The picture is not scrolled.
     const scroll = dispatchEvent.mock.calls
       .map(([event]) => event as CustomEvent<Point>)
@@ -120,5 +135,65 @@ describe('NewAction', () => {
     expect(drawingContext.document.title).toBe('previous.png');
     // The shape was finished nevertheless, as in Windows 95.
     expect(calls).toEqual(['finish', 'commit']);
+  });
+
+  describe('the size of the new picture', () => {
+    let fillRect: jest.Mock;
+
+    beforeEach(() => {
+      // The picture of a file that was opened: 1024 by 768 pixels.
+      const canvas = { width: 1024, height: 768 };
+      fillRect = jest.fn();
+      drawingContext.canvas = canvas as HTMLCanvasElement;
+      drawingContext.context = {
+        fillRect,
+      } as unknown as CanvasRenderingContext2D;
+      resizePictureMock.mockImplementation((_context, width, height) =>
+        Object.assign(canvas, { width, height }),
+      );
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(globalThis, 'localStorage');
+    });
+
+    /**
+     * Lets the browser hold the given values in its local storage.
+     */
+    function useLocalStorage(values: Record<string, string>): void {
+      const storage = {
+        getItem: (key: string) => values[key] ?? null,
+      } as unknown as Storage;
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: storage,
+      });
+    }
+
+    // Measured in Windows 95 Paint: File > New gives the size that was
+    // remembered last, not the size of the picture that was opened, and the
+    // size of the screen if no size was remembered.
+    test.each<[string, Record<string, string>, number, number]>([
+      [
+        'the remembered size, not the one of the opened picture',
+        { [CANVAS_SIZE_KEY]: '{"width":300,"height":200}' },
+        300,
+        200,
+      ],
+      ['the size of the screen if none was remembered', {}, 800, 600],
+    ])('is %s', async (_case, values, width, height) => {
+      useLocalStorage(values);
+
+      await new NewAction().execute(drawingContext);
+
+      expect(resizePictureMock).toHaveBeenCalledWith(
+        drawingContext,
+        width,
+        height,
+      );
+      // The whole picture is white.
+      expect(fillRect).toHaveBeenLastCalledWith(0, 0, width, height);
+      expect(drawingContext.context?.fillStyle).toBe('#FFFFFF');
+    });
   });
 });
