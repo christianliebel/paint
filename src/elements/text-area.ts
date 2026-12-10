@@ -10,10 +10,13 @@ import {
 import { customElement, property, query } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { clearContext } from '../helpers/clear-context';
+import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
+import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import type { InlineStyle } from '../helpers/replace-inline-style';
 import { getLineHeight, getTextFont } from '../helpers/text-metrics';
+import { updateContext } from '../helpers/update-context';
 
 /**
  * How long the caret shows and how long it is hidden when it blinks, in
@@ -32,7 +35,9 @@ const CARET_BLINK_TIME = 530;
  * lines begin. It blinks. With the opaque option the secondary color fills
  * the whole box while it is open; with the transparent one the picture shows
  * through. The frame around the box is drawn by the canvas.
-
+ *
+ * Esc discards the text: nothing is drawn. An empty box leaves nothing in
+ * the picture when the text ends, also with the opaque option.
  */
 @customElement('paint-text-area')
 export class TextArea extends LitElement {
@@ -120,6 +125,11 @@ export class TextArea extends LitElement {
     textarea.addEventListener('input', () => {
       requestAnimationFrame(() => (textarea.scrollTop = 0));
       this.drawPreview();
+    });
+    textarea.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        this.discardTextBox();
+      }
     });
     // The caret follows the field's own, which the browser hides.
     for (const type of ['input', 'selectionchange', 'keyup', 'pointerup']) {
@@ -233,13 +243,42 @@ export class TextArea extends LitElement {
     ) {
       this.editingActive = false;
       clearContext(this.drawingContext.previewContext);
-      this.drawTextBox(this.drawingContext.context);
+      if (this.textarea.value !== '') {
+        this.drawTextBox(this.drawingContext.context);
+      }
       this.textarea.value = '';
-      this.updateCaret();
+      this.endTextBox();
       // The text is a step of its own: Undo takes it back, and a drag that
       // is cancelled afterwards leaves it in the picture.
       this.drawingContext.history?.commitIfChanged();
     }
+  }
+
+  /**
+   * Ends the text without drawing it.
+   */
+  discardTextBox(): void {
+    const { previewContext, text } = this.drawingContext;
+    if (!this.editingActive || !this.textarea) {
+      return;
+    }
+
+    this.editingActive = false;
+    text.active = false;
+    evaluateTextToolbarVisibility(this.drawingContext);
+    clearContext(previewContext);
+    this.textarea.value = '';
+    this.endTextBox();
+    updateContext(this.drawingContext.element);
+  }
+
+  /**
+   * The status bar no longer shows the size of the box once the text has
+   * ended.
+   */
+  private endTextBox(): void {
+    dispatchAreaEndEvent(this.drawingContext.element);
+    this.updateCaret();
   }
 
   drawTextBox(context: CanvasRenderingContext2D): void {
