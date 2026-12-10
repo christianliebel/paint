@@ -136,7 +136,22 @@ export class TextArea extends LitElement {
       textarea.addEventListener(type, () => this.updateCaret());
     }
     textarea.addEventListener('focus', () => this.updateCaret());
-    textarea.addEventListener('blur', () => this.updateCaret());
+    textarea.addEventListener('blur', (event) => {
+      this.keepKeys(event);
+      this.updateCaret();
+    });
+  }
+
+  /**
+   * Gives the keys back to the box if nothing else has taken them.
+   *
+   * Measured in Windows 95 Paint: a press on the grey area next to the
+   * picture does not end the text, and the box goes on taking what is typed.
+   */
+  private keepKeys({ relatedTarget }: FocusEvent): void {
+    if (this.drawingContext.text.active && !relatedTarget) {
+      this.textarea?.focus({ preventScroll: true });
+    }
   }
 
   render(): TemplateResult {
