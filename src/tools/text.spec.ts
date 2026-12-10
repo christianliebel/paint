@@ -1,0 +1,131 @@
+import type { DrawingContext } from '../models/drawing-context';
+import { TextTool } from './text';
+
+/**
+ * A Text tool on a white picture of 300 by 200 pixels. Every character of
+ * the font is eight pixels wide, and its lines lie 19 pixels apart, as with
+ * Arial 12 in Windows 95 Paint. The preview records how many pixels it
+ * shows.
+ */
+function createStage(): {
+  tool: TextTool;
+  drawingContext: DrawingContext;
+  statusBar: Record<string, unknown>;
+  preview: Map<string, string>;
+  calls: string[];
+} {
+  const statusBar: Record<string, unknown> = {};
+  const preview = new Map<string, string>();
+  const calls: string[] = [];
+  const canvas = { width: 300, height: 200 };
+  const previewContext = {
+    canvas,
+    font: '',
+    fillStyle: '',
+    clearRect: () => preview.clear(),
+    fillRect(x: number, y: number) {
+      preview.set(`${x},${y}`, this.fillStyle);
+    },
+    measureText: () => ({
+      width: 8,
+      fontBoundingBoxAscent: 15,
+      fontBoundingBoxDescent: 4,
+    }),
+  };
+  const context = {
+    getImageData: (_x: number, _y: number, width: number, height: number) => ({
+      data: new Uint8ClampedArray(4 * width * height).fill(255),
+    }),
+  };
+  const drawingContext = {
+    canvas,
+    context,
+    previewContext,
+    text: {
+      active: false,
+      font: 'Arial',
+      size: 16,
+      bold: false,
+      italic: false,
+      underline: false,
+      showToolbar: false,
+    },
+    view: { textToolbar: false },
+    element: {
+      dispatchEvent: ({ type, detail }: CustomEvent) => {
+        statusBar[type] = detail;
+        return true;
+      },
+      endText: () => calls.push('endText'),
+    },
+  } as unknown as DrawingContext;
+  return { tool: new TextTool(), drawingContext, statusBar, preview, calls };
+}
+
+describe('TextTool', () => {
+  // Measured in Windows 95 Paint: a drag from (100, 100) by (120, 40) makes
+  // a box of 120 by 40 pixels, and the status bar keeps showing 121x41.
+  test('opens a box for a drag and keeps its size in the status bar', () => {
+    const { tool, drawingContext, statusBar } = createStage();
+    tool.onPointerDown(100, 100, drawingContext);
+    tool.onPointerMove(160, 120, drawingContext);
+    tool.onPointerMove(220, 140, drawingContext);
+    expect(statusBar).toMatchObject({
+      coordinate: { x: 100, y: 100 },
+      area: { width: 121, height: 41 },
+    });
+
+    tool.onPointerUp(220, 140, drawingContext);
+    expect(drawingContext.text).toMatchObject({
+      active: true,
+      x: 100,
+      y: 100,
+      width: 120,
+      height: 40,
+    });
+    expect(statusBar.area).toEqual({ width: 121, height: 41 });
+  });
+
+  // Measured in Windows 95 Paint: a click with Arial 12 makes a box of 40
+  // by 19 pixels, and the status bar shows 1x1.
+  test('opens the smallest box for a click', () => {
+    const { tool, drawingContext, statusBar } = createStage();
+    tool.onPointerDown(50, 60, drawingContext);
+    tool.onPointerUp(50, 60, drawingContext);
+    expect(drawingContext.text).toMatchObject({
+      active: true,
+      x: 50,
+      y: 60,
+      width: 40,
+      height: 19,
+    });
+    expect(statusBar.area).toEqual({ width: 1, height: 1 });
+  });
+
+  test('shows a dashed outline while the box is dragged', () => {
+    const { tool, drawingContext, preview } = createStage();
+    tool.onPointerDown(100, 100, drawingContext);
+    tool.onPointerMove(160, 120, drawingContext);
+    // White inverted is black.
+    expect(new Set(preview.values())).toEqual(new Set(['rgb(0 0 0)']));
+    expect(preview.has('101,100')).toBe(true);
+    expect(preview.has('105,100')).toBe(false);
+
+    tool.onPointerUp(160, 120, drawingContext);
+    expect(preview.size).toBe(0);
+  });
+
+  // Measured in Windows 95 Paint: Esc or the other button while the button
+  // is held make no box.
+  test('makes no box after the drag was cancelled', () => {
+    const { tool, drawingContext, statusBar, preview } = createStage();
+    tool.onPointerDown(100, 100, drawingContext);
+    tool.onPointerMove(160, 120, drawingContext);
+    expect(tool.onDragCancel(drawingContext)).toBe(true);
+    expect(preview.size).toBe(0);
+    expect(statusBar.area).toBeNull();
+
+    tool.onPointerUp(160, 120, drawingContext);
+    expect(drawingContext.text.active).toBe(false);
+  });
+});

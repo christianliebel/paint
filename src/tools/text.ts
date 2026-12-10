@@ -3,52 +3,81 @@ import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
 } from '../helpers/dispatch-area-event';
-import { drawAreaRectangle } from '../helpers/draw-area-rectangle';
+import { drawDragOutline } from '../helpers/drag-outline';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
+import { getTextBox, holdInPicture } from '../helpers/text-box';
+import { getSmallestTextBox } from '../helpers/text-metrics';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Tool } from '../models/tool';
 
+/**
+ * Makes a box for a text with a drag, see getTextBox().
+ *
+ * Measured in Windows 95 Paint: while the button is held, a dashed outline
+ * shows the box from the press to the pointer, both included, see
+ * getDragOutline(), and the status bar shows the press and the size of that
+ * box. After the release, the status bar keeps showing that size, also 1x1
+ * after a click. The right button makes the same box as the left one. Esc
+ * and the other button while the button is held make no box.
+ */
 export class TextTool implements Tool {
-  private startPosition: Point = { x: 0, y: 0 };
+  /**
+   * Where the drag began that makes a box, while it is dragged.
+   */
+  private press?: Point;
 
-  onPointerDown(x: number, y: number): void {
-    this.startPosition = { x, y };
+  onPointerDown(x: number, y: number, drawingContext: DrawingContext): void {
+    this.press = { x, y };
+    dispatchAreaEvent(this.press, this.press, drawingContext.element);
   }
 
-  onPointerMove(
-    x: number,
-    y: number,
-    { previewContext, element }: DrawingContext,
-  ): void {
-    drawAreaRectangle(this.startPosition, { x, y }, previewContext);
-    dispatchAreaEvent(this.startPosition, { x, y }, element);
-  }
-
-  onPointerUp(x: number, y: number, drawingContext: DrawingContext): void {
-    clearContext(drawingContext.previewContext);
-
-    const x1 = (drawingContext.text.x = Math.min(x, this.startPosition.x));
-    const y1 = (drawingContext.text.y = Math.min(y, this.startPosition.y));
-    const x2 = Math.max(x, this.startPosition.x);
-    const y2 = Math.max(y, this.startPosition.y);
-    const width = x2 - x1;
-    const height = y2 - y1;
-
-    // TODO: Default width/height? / depends on font size!
-    // TODO: Scope to Canvas!
-    if (width < 10 || height < 10) {
+  onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
+    if (!this.press) {
       return;
     }
 
-    // TODO: In MS Paint, the area doesn't disappear. A single click shows a 1x1 area in the status bar
-    dispatchAreaEndEvent(drawingContext.element);
+    const { context, element, previewContext } = drawingContext;
+    const end = drawingContext.canvas
+      ? holdInPicture({ x, y }, drawingContext.canvas)
+      : { x, y };
+    drawDragOutline(this.press, end, context, previewContext);
+    dispatchAreaEvent(this.press, end, element);
+  }
 
-    drawingContext.text.active = true;
+  /**
+   * Opens a box for the text. That changes nothing in the picture yet: the
+   * text becomes a step when it ends.
+   */
+  onPointerUp(x: number, y: number, drawingContext: DrawingContext): void {
+    const { canvas, element, previewContext, text } = drawingContext;
+    clearContext(previewContext);
+    const press = this.press;
+    this.press = undefined;
+    if (!press || !canvas || !previewContext) {
+      return;
+    }
+
+    const box = getTextBox(
+      press,
+      { x, y },
+      getSmallestTextBox(previewContext, text),
+      canvas,
+    );
+    Object.assign(text, box, { active: true });
     evaluateTextToolbarVisibility(drawingContext);
-    drawingContext.text.width = width;
-    drawingContext.text.height = height;
-    updateContext(drawingContext.element);
+    updateContext(element);
+  }
+
+  /**
+   * Takes back the drag that makes a box: the outline and the size in the
+   * status bar go, and no box is made.
+   */
+  onDragCancel({ element, previewContext }: DrawingContext): boolean {
+    this.press = undefined;
+    clearContext(previewContext);
+    dispatchAreaEndEvent(element);
+    return true;
   }
 }
