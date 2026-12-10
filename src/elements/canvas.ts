@@ -44,6 +44,7 @@ import {
   getNewPictureSize,
   storeCanvasSize,
 } from '../helpers/stored-canvas-size';
+import { getOpenTextBox } from '../helpers/text-box';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -756,18 +757,20 @@ export class Canvas extends LitElement {
 
   /**
    * Draws the frame around the selected box: a line and eight handles, see
-   * getSelectionFrame().
+   * getSelectionFrame(). Measured in Windows 95 Paint: an open box for a
+   * text has the same frame.
    */
   private renderSelectionFrame(): TemplateResult {
-    const { canvas, selection, magnifierSize } = this.drawingContext;
+    const { canvas, selection, magnifierSize, text } = this.drawingContext;
+    const box = selection ?? getOpenTextBox(text);
     // Measured in Windows 95 Paint: a box that is being dragged shows
     // without its frame.
-    if (!canvas || !selection || selection.moving) {
+    if (!canvas || !box || selection?.moving) {
       return html``;
     }
 
     const { left, top, right, bottom, patternOffset, handles } =
-      getSelectionFrame(selection, magnifierSize);
+      getSelectionFrame(box, magnifierSize);
     // The area begins three pixels before the picture.
     const margin = PICTURE_MARGIN;
     const areaStyle = inlineStyle(this.getFrameAreaSize());
