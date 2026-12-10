@@ -8,9 +8,10 @@ export const CANVAS_SIZE_KEY = 'paint.canvasSize';
 
 /**
  * Returns the size a new picture starts with when the application starts:
- * the size the user last gave the picture, by its handles or by Image >
- * Attributes, or the given size if none was remembered. A value that cannot
- * be read or that is no supported size counts as none.
+ * the size the user last gave the picture, by its handles, by Image >
+ * Attributes or by a stretch of the whole picture, or the given size if
+ * none was remembered. A value that cannot be read or that is no
+ * supported size counts as none.
  */
 export function getStoredCanvasSize(
   fallback: Size,

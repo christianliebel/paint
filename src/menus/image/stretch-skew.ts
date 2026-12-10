@@ -8,6 +8,7 @@ import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { resizePicture } from '../../helpers/resize-picture';
 import { liftSelection, stretchSelection } from '../../helpers/selection';
+import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import { stretchPixels } from '../../helpers/stretch';
 import {
   getSkewedBox,
@@ -146,6 +147,14 @@ export class StretchSkewAction implements MenuAction {
     );
   }
 
+  /**
+   * Measured in Windows 95 Paint: the size of the stretched picture is
+   * remembered for the next new picture, as a size given with Image >
+   * Attributes is. A skew is not: with a stretch and a skew at once, the
+   * size after the stretch is remembered (300 by 200 pixels, stretched to
+   * 150 % and skewed by 20 degrees, become 523 by 200, and the next new
+   * picture has 450 by 200).
+   */
   private static async changePicture(
     drawingContext: DrawingContext,
     values: StretchSkew,
@@ -161,16 +170,18 @@ export class StretchSkewAction implements MenuAction {
     const height = values.stretchHorizontal
       ? canvas.height
       : getStretchedSize(canvas.height, values.percent);
-    if (
-      (width !== canvas.width || height !== canvas.height) &&
-      !(await StretchSkewAction.replacePicture(
-        drawingContext,
-        width,
-        height,
-        (pixels) => stretchPixels(context, pixels, width, height),
-      ))
-    ) {
-      return;
+    if (width !== canvas.width || height !== canvas.height) {
+      if (
+        !(await StretchSkewAction.replacePicture(
+          drawingContext,
+          width,
+          height,
+          (pixels) => stretchPixels(context, pixels, width, height),
+        ))
+      ) {
+        return;
+      }
+      storeCanvasSize({ width, height });
     }
 
     if (values.degrees > 0) {

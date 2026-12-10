@@ -7,6 +7,7 @@ import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { getFreeFormSelection } from '../../helpers/free-form';
 import { resizePicture } from '../../helpers/resize-picture';
+import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import {
   chooseSecondaryColor,
   letGoOfSelection,
@@ -27,12 +28,16 @@ jest.mock('../../helpers/canvas-size', () => ({
 jest.mock('../../helpers/dialog', () => ({ showDialog: jest.fn() }));
 jest.mock('../../helpers/finish-drawing', () => ({ finishDrawing: jest.fn() }));
 jest.mock('../../helpers/resize-picture', () => ({ resizePicture: jest.fn() }));
+jest.mock('../../helpers/stored-canvas-size', () => ({
+  storeCanvasSize: jest.fn(),
+}));
 
 const isSupportedCanvasSizeMock = jest.mocked(isSupportedCanvasSize);
 const showCanvasSizeErrorMock = jest.mocked(showCanvasSizeError);
 const showDialogMock = jest.mocked(showDialog);
 const finishDrawingMock = jest.mocked(finishDrawing);
 const resizePictureMock = jest.mocked(resizePicture);
+const storeCanvasSizeMock = jest.mocked(storeCanvasSize);
 
 function blank(width: number, height: number): string[] {
   return Array.from({ length: height }, () => ' '.repeat(width));
@@ -124,6 +129,7 @@ describe('StretchSkewAction', () => {
     showCanvasSizeErrorMock.mockReset();
     showDialogMock.mockReset();
     finishDrawingMock.mockReset();
+    storeCanvasSizeMock.mockReset();
     resizePictureMock
       .mockReset()
       .mockImplementation((drawingContext, width, height) =>
@@ -166,7 +172,32 @@ describe('StretchSkewAction', () => {
 
     expect(resizePictureMock).not.toHaveBeenCalled();
     expect(commit).not.toHaveBeenCalled();
+    expect(storeCanvasSizeMock).not.toHaveBeenCalled();
   });
+
+  // Measured in Windows 95 Paint: the next new picture gets the size of the
+  // stretched picture, not what a skew adds to it, and a skew alone leaves
+  // the size of the next new picture as it was.
+  test.each<[string, Partial<StretchSkewResult>, [number, number][]]>([
+    ['a stretch', { percent: 150 }, [[6, 3]]],
+    ['a stretch and a skew', { percent: 150, degrees: 45 }, [[6, 3]]],
+    ['a skew', { degrees: 45 }, []],
+  ])(
+    'remembers the size of the picture after %s',
+    async (_case, values, sizes) => {
+      const { drawingContext } = createContext(blank(4, 3));
+      showDialogMock.mockResolvedValue({ ...RESULT, ...values });
+
+      await action.execute(drawingContext);
+
+      expect(
+        storeCanvasSizeMock.mock.calls.map(([{ width, height }]) => [
+          width,
+          height,
+        ]),
+      ).toEqual(sizes);
+    },
+  );
 
   // Measured in Windows 95 Paint: 1 degree moves no row of a picture of 20
   // rows, and yet the first Undo afterwards changes nothing.
@@ -215,6 +246,8 @@ describe('StretchSkewAction', () => {
 
       expect(finishDrawingMock).not.toHaveBeenCalled();
       expect(commit).not.toHaveBeenCalled();
+      // The size of the next new picture stays as it was.
+      expect(storeCanvasSizeMock).not.toHaveBeenCalled();
       const { selection } = drawingContext;
       expect(selection).toMatchObject({ x: 1, y: 1, width: 2, height: 2 });
       expect(selection?.pixels?.width).toBe(2);
