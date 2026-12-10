@@ -92,6 +92,7 @@ export const TEXT: ToolDefinition = {
   helpText: 'Inserts text into the picture.',
   imagePosition: '-144px 0',
   instance: new TextTool(),
+  cursor: 'crosshair',
 };
 
 export const LINE: ToolDefinition = {
