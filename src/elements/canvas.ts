@@ -1294,7 +1294,8 @@ export class Canvas extends LitElement {
    * again; the rest follows as soon as the pointer moves.
    *
    * Without a button held, Esc discards an open polygon or an unfinished
-   * curve and lets go of a selected box.
+   * curve, lets go of a selected box and discards a text that is being
+   * typed.
    */
   cancel(): void {
     if (this.pictureDrag) {
@@ -1302,11 +1303,16 @@ export class Canvas extends LitElement {
       return;
     }
 
-    const { history, previewContext, selection } = this.drawingContext;
+    const { history, previewContext, selection, text } = this.drawingContext;
     const wasPointerDown = this.pointerDown;
     this.pointerDown = false;
 
-    if (!wasPointerDown && selection) {
+    if (!wasPointerDown && text.active) {
+      // The box discards its text itself while the keys go to it. This is
+      // for a box that does not have them, after a press on a scroll bar
+      // for example.
+      this.textArea?.discardTextBox();
+    } else if (!wasPointerDown && selection) {
       // The box becomes part of the picture where it lies. That is a step.
       this.finishTool();
     } else if (!wasPointerDown) {
