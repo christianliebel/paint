@@ -121,6 +121,16 @@ function createContext(rows: string[]) {
   return { drawingContext, picture, commit };
 }
 
+/**
+ * The sizes that were remembered for the next new picture, in their order.
+ */
+function getRememberedSizes(): [number, number][] {
+  return storeCanvasSizeMock.mock.calls.map(([{ width, height }]) => [
+    width,
+    height,
+  ]);
+}
+
 describe('StretchSkewAction', () => {
   const action = new StretchSkewAction();
 
@@ -190,12 +200,37 @@ describe('StretchSkewAction', () => {
 
       await action.execute(drawingContext);
 
-      expect(
-        storeCanvasSizeMock.mock.calls.map(([{ width, height }]) => [
-          width,
-          height,
-        ]),
-      ).toEqual(sizes);
+      expect(getRememberedSizes()).toEqual(sizes);
+    },
+  );
+
+  // A picture that would get too large for the browser stays as it is, and
+  // so does the size of the next new picture. If only the skewed picture
+  // is too large, the stretch has been done, and its size is remembered.
+  test.each<[string, boolean[], [number, number][]]>([
+    ['stretched', [false], []],
+    ['skewed, but stretches it', [true, false], [[6, 3]]],
+  ])(
+    'leaves a picture as it is that would get too large %s',
+    async (_case, fits, sizes) => {
+      const { drawingContext, commit } = createContext(blank(4, 3));
+      fits.forEach((value) =>
+        isSupportedCanvasSizeMock.mockReturnValueOnce(value),
+      );
+      showDialogMock.mockResolvedValue({
+        ...RESULT,
+        percent: 150,
+        degrees: 45,
+      });
+
+      await action.execute(drawingContext);
+
+      expect(showCanvasSizeErrorMock).toHaveBeenCalledTimes(1);
+      expect(resizePictureMock.mock.calls.map(([, w, h]) => [w, h])).toEqual(
+        sizes,
+      );
+      expect(commit).toHaveBeenCalledTimes(sizes.length);
+      expect(getRememberedSizes()).toEqual(sizes);
     },
   );
 
