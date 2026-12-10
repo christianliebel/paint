@@ -133,6 +133,8 @@ describe('NewAction', () => {
     await new NewAction().execute(drawingContext);
 
     expect(drawingContext.document.title).toBe('previous.png');
+    // The picture keeps its size as well.
+    expect(resizePictureMock).not.toHaveBeenCalled();
     // The shape was finished nevertheless, as in Windows 95.
     expect(calls).toEqual(['finish', 'commit']);
   });
