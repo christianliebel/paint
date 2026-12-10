@@ -41,7 +41,7 @@ import {
   hitSelectionFrame,
 } from '../helpers/selection-frame';
 import {
-  getStoredCanvasSize,
+  getNewPictureSize,
   storeCanvasSize,
 } from '../helpers/stored-canvas-size';
 import { updateContext } from '../helpers/update-context';
@@ -70,10 +70,7 @@ export class Canvas extends LitElement {
 
   // The picture starts with the size the user gave the last one, or as
   // large as the screen. That is its size before the first step.
-  private readonly startSize = getStoredCanvasSize({
-    width: screen.width,
-    height: screen.height,
-  });
+  private readonly startSize = getNewPictureSize();
   @property({ attribute: false }) canvasWidth = this.startSize.width;
   @property({ attribute: false }) canvasHeight = this.startSize.height;
 

@@ -3,6 +3,8 @@ import { getCurrentContext } from '../../helpers/current-context';
 import { cancelDrawing, finishDrawing } from '../../helpers/finish-drawing';
 import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
 import { resetView } from '../../helpers/magnifier';
+import { resizePicture } from '../../helpers/resize-picture';
+import { getNewPictureSize } from '../../helpers/stored-canvas-size';
 import { updateDocumentContext } from '../../helpers/update-document-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
@@ -24,6 +26,12 @@ export class NewAction implements MenuAction {
       current.palette = [...DEFAULT_PALETTE];
       current.colors = { ...DEFAULT_COLORS };
       resetView(current);
+      // Measured in Windows 95 Paint: the new picture gets the size that was
+      // remembered last, not the size of the picture that was open. The two
+      // differ after a file was opened, after a skew, a rotation and a
+      // paste that made the picture larger.
+      const { width, height } = getNewPictureSize();
+      resizePicture(current, width, height);
       current.history?.clear();
       new ClearImageAction().execute(current);
       current.document.dirty = false;

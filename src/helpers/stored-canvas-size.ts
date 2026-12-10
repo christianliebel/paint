@@ -28,6 +28,19 @@ export function getStoredCanvasSize(
 }
 
 /**
+ * Returns the size of a new picture, the one the application starts with and
+ * the one of File > New: the size that was remembered last, or the size of
+ * the screen if none was. Measured in Windows 95 Paint: Paint remembers one
+ * size for both, and a remembered size wins over the size of the screen.
+ */
+export function getNewPictureSize(
+  storage: Storage | null = getLocalStorage(),
+): Size {
+  const { width, height } = globalThis.screen;
+  return getStoredCanvasSize({ width, height }, storage);
+}
+
+/**
  * Remembers the size the user has given the picture, so that the next visit
  * starts with it. Nothing happens if the storage is not available.
  */
