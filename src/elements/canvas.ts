@@ -9,6 +9,7 @@ import {
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { blockNextContextMenu } from '../helpers/block-context-menu';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
 import { clearContext } from '../helpers/clear-context';
@@ -1168,6 +1169,13 @@ export class Canvas extends LitElement {
     if (this.pictureDrag) {
       event.preventDefault();
       return;
+    }
+
+    // Measured in Windows 95 Paint: the right button on the picture brings
+    // up no menu. A browser that asks for its menu only with the release
+    // would show it for the box for a text that the press has just made.
+    if (event.button === 2) {
+      blockNextContextMenu();
     }
 
     // Measured in Windows 95 Paint: a press next to an open box for a text
