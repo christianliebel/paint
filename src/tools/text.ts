@@ -21,6 +21,8 @@ import type { Tool } from '../models/tool';
  * box. After the release, the status bar keeps showing that size, also 1x1
  * after a click. The right button makes the same box as the left one. Esc
  * and the other button while the button is held make no box.
+ *
+ * A press outside of an open box only ends the text, see the canvas.
  */
 export class TextTool implements Tool {
   /**
@@ -79,5 +81,15 @@ export class TextTool implements Tool {
     clearContext(previewContext);
     dispatchAreaEndEvent(element);
     return true;
+  }
+
+  /**
+   * Ends a text that is being typed: it becomes part of the picture, as a
+   * step of its own. Measured in Windows 95 Paint: the commands of the File
+   * and the Image menu do that, as does choosing a tool.
+   */
+  onFinish({ element }: DrawingContext): boolean {
+    element?.endText?.();
+    return false;
   }
 }

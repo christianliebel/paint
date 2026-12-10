@@ -1168,6 +1168,16 @@ export class Canvas extends LitElement {
       return;
     }
 
+    // Measured in Windows 95 Paint: a press next to an open box for a text
+    // ends the text and begins nothing else. The next press makes a new box.
+    if (this.drawingContext.text.active) {
+      this.endCancel();
+      this.setLastPointerPosition(event);
+      this.endText();
+      event.preventDefault();
+      return;
+    }
+
     this.pointerDown = true;
     this.endCancel();
     this.setLastPointerPosition(event);

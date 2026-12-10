@@ -128,4 +128,10 @@ describe('TextTool', () => {
     tool.onPointerUp(160, 120, drawingContext);
     expect(drawingContext.text.active).toBe(false);
   });
+
+  test('ends the text when it is told to finish', () => {
+    const { tool, drawingContext, calls } = createStage();
+    expect(tool.onFinish(drawingContext)).toBe(false);
+    expect(calls).toEqual(['endText']);
+  });
 });
