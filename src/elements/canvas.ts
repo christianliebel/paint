@@ -1108,6 +1108,10 @@ export class Canvas extends LitElement {
       (this.pointerDown || this.pictureDrag) &&
       this.isOtherButtonPressed(event)
     ) {
+      // The other button takes the drag back and brings up no menu, also
+      // where nothing else keeps the browser's menu away, next to the
+      // picture for example.
+      blockNextContextMenu();
       this.cancel();
       return;
     }

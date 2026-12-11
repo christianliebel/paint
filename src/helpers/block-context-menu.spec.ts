@@ -49,4 +49,47 @@ describe('blockNextContextMenu', () => {
 
     expect(send(page, 'contextmenu')).toBe(false);
   });
+
+  // What hears the page is taken away again, however the press ends, and it
+  // hears the events on their way down, before the page below can stop them.
+  test.each(['contextmenu', 'pointerdown'])(
+    'leaves nothing behind on the page after a %s',
+    (type) => {
+      const heard = new Map<string, EventListenerOrEventListenerObject>();
+      const options: unknown[] = [];
+      const fakePage = {
+        addEventListener: (
+          name: string,
+          listener: EventListenerOrEventListenerObject,
+          option: unknown,
+        ) => {
+          heard.set(name, listener);
+          options.push(option);
+        },
+        removeEventListener: (
+          name: string,
+          listener: EventListenerOrEventListenerObject,
+          option: unknown,
+        ) => {
+          if (heard.get(name) === listener) {
+            heard.delete(name);
+          }
+          options.push(option);
+        },
+      } as unknown as Document;
+      blockNextContextMenu(fakePage);
+      expect([...heard.keys()].sort((a, b) => a.localeCompare(b))).toEqual([
+        'contextmenu',
+        'pointerdown',
+      ]);
+
+      const event = new Event(type, { cancelable: true });
+      (heard.get(type) as EventListener)(event);
+
+      expect(heard.size).toBe(0);
+      expect(options).toEqual(
+        Array.from({ length: 4 }, () => ({ capture: true })),
+      );
+    },
+  );
 });
