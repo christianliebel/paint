@@ -21,7 +21,6 @@ import {
   getTextBoxBottom,
   getTextBoxHeightWithoutRoom,
   hasRoomForText,
-  isTooNarrowForText,
 } from '../helpers/text-box';
 import {
   breakTextLines,
@@ -103,12 +102,10 @@ export class TextArea extends LitElement {
   private textTaken?: TextBefore;
 
   /**
-   * Whether the box had room for text when it was made, and whether it was
-   * wide enough for the caret to show, see measureRoom().
+   * Whether the box had room for text when it was made, see measureRoom().
+   * A box without room shows no caret either.
    */
   private hasRoom = true;
-
-  private hasCaret = true;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -191,6 +188,8 @@ export class TextArea extends LitElement {
       this.settleText(this.textBeforeComposition);
       this.textBeforeComposition = undefined;
       this.drawPreview();
+      // The character may have been taken back.
+      this.updateCaret();
     });
     // A selection of the text is not dragged about, and nothing is dropped
     // into the box: the box would lose a text whose drop it has to refuse.
@@ -337,22 +336,24 @@ export class TextArea extends LitElement {
   }
 
   /**
-   * Notes whether the box that begins has room for text and for the caret,
-   * see hasRoomForText(). That is settled when the box is made: a box that
-   * had room keeps showing its text, cut, after a larger size was chosen.
+   * Notes whether the box that begins has room for text, see
+   * hasRoomForText(). That is settled when the box is made: a box that had
+   * room keeps showing its text, cut, after a larger size was chosen.
    */
   private measureRoom(): void {
     const { previewContext, text } = this.drawingContext;
     const box = getOpenTextBox(text);
     if (!previewContext || !box) {
       this.hasRoom = true;
-      this.hasCaret = true;
       return;
     }
 
-    const average = getAverageCharacterWidth(previewContext, text);
-    this.hasCaret = !isTooNarrowForText(box.width, average);
-    this.hasRoom = hasRoomForText(box, average, this.getFont().pitch);
+    this.hasRoom = hasRoomForText(
+      box,
+      getAverageCharacterWidth(previewContext, text),
+      this.getFont().pitch,
+      text.reach,
+    );
   }
 
   /**
@@ -411,7 +412,9 @@ export class TextArea extends LitElement {
     }
     this.editingActive = text.active;
     if (context && previewContext && text.active) {
-      this.textarea?.focus();
+      // The field still lies where the box before it was: the window must
+      // not scroll there, nor to the new box.
+      this.textarea?.focus({ preventScroll: true });
       this.textarea?.scroll(0, 0);
     }
 
@@ -447,7 +450,7 @@ export class TextArea extends LitElement {
     const hasFocus = this.shadowRoot?.activeElement === textarea;
     caret.hidden =
       !this.drawingContext.text.active ||
-      !this.hasCaret ||
+      !this.hasRoom ||
       !hasFocus ||
       selectionStart !== selectionEnd;
     if (caret.hidden) {

@@ -1,6 +1,7 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import {
+  getDragReach,
   getGrownTextBoxHeight,
   getOpenTextBox,
   getTextBox,
@@ -215,6 +216,8 @@ describe('getGrownTextBoxHeight', () => {
     '60 42 3 4 14 121 56',
     '60 56 4 5 14 121 -',
     '80 40 2 3 14 121 -',
+    // The first line of a box of 10 rows at the lower edge.
+    '111 10 0 1 14 121 10',
     // Not measured: a box whose new line ends exactly where it may end at
     // the latest grows, one row further down it does not.
     '389 28 2 3 14 431 42',
@@ -292,9 +295,77 @@ describe('hasRoomForText', () => {
   );
 });
 
+describe('hasRoomForText for a box that was dragged', () => {
+  // Measured in Windows 95 Paint with both fonts, in boxes that the edge of
+  // a picture of 200 by 120 pixels cut to 5 columns or to a few rows. Each
+  // case: the size of the box, how far the drag reached, and whether a
+  // typed letter showed. Characters of 4 pixels, lines of 14.
+  test.each([
+    // Drags by 30 columns and 3 to 12 rows at the right edge.
+    [5, 14, 3, 3, false],
+    [5, 14, 3, 7, false],
+    [5, 14, 3, 8, true],
+    [5, 14, 3, 12, true],
+    // A drag by 3 columns and 30 rows.
+    [5, 30, 3, 30, true],
+    // Pressed on the last column of the picture and on the one before it.
+    [2, 14, 0, 14, false],
+    [3, 14, 1, 14, true],
+    // At the lower edge, pressed 7 and 8 rows before the last row.
+    [60, 9, 60, 7, false],
+    [60, 10, 60, 8, true],
+    // A click.
+    [5, 14, 0, 0, false],
+    [20, 6, 0, 0, false],
+    // A box with room needs no drag.
+    [20, 14, 0, 0, true],
+  ])(
+    'tells for a box of %i by %i made by a drag over %i columns and %i rows: %s',
+    (width, height, columns, rows, hasRoom) => {
+      const reach = { width: columns, height: rows };
+      expect(hasRoomForText({ width, height }, 4, 14, reach)).toBe(hasRoom);
+    },
+  );
+});
+
+describe('getDragReach', () => {
+  const picture = { width: 200, height: 120 };
+
+  // The pointer is held on the last pixel of the picture: a drag pressed
+  // at (198, 5) reaches one column, whatever the pointer does beyond.
+  test.each<[Point, Point, number, number]>([
+    [{ x: 196, y: 5 }, { x: 226, y: 13 }, 3, 8],
+    [{ x: 198, y: 5 }, { x: 252, y: 19 }, 1, 14],
+    [{ x: 199, y: 5 }, { x: 253, y: 19 }, 0, 14],
+    [{ x: 100, y: 111 }, { x: 160, y: 141 }, 60, 8],
+    [{ x: 100, y: 112 }, { x: 160, y: 142 }, 60, 7],
+    // Backwards.
+    [{ x: 140, y: 100 }, { x: 120, y: 90 }, 20, 10],
+    // A click.
+    [{ x: 50, y: 50 }, { x: 50, y: 50 }, 0, 0],
+  ])('measures the drag from %o to %o as %i by %i', (press, release, w, h) => {
+    expect(getDragReach(press, release, picture)).toEqual({
+      width: w,
+      height: h,
+    });
+  });
+
+  // Where the window cuts the picture, the pointer is held one pixel after
+  // what shows, see holdPointer().
+  test('measures a drag beyond what the window shows up to its edge', () => {
+    const reach = getDragReach(
+      { x: 700, y: 400 },
+      { x: 900, y: 600 },
+      { width: 1024, height: 768 },
+      { x: 0, y: 0, width: 712, height: 431 },
+    );
+    expect(reach).toEqual({ width: 12, height: 31 });
+  });
+});
+
 describe('isTooNarrowForText', () => {
-  // Measured in Windows 95 Paint: no caret blinked in boxes of 3, 4 and 5
-  // pixels with characters of 4 pixels.
+  // The widths of hasRoomForText(): boxes made by a click with characters of
+  // 4 and of 8 pixels.
   test.each([
     [3, 4, true],
     [5, 4, true],
@@ -320,7 +391,11 @@ describe('getTextBoxHeightWithoutRoom', () => {
     [5, 19, 19, 121, 114],
     [60, 14, 14, 121, 56],
     // At the right edge of what the window shows: rows 0 to 430.
-    [200, 14, 14, 432, 224],
+    [200, 14, 14, 431, 224],
+    // Not measured: whole lines that end exactly where the box may end at
+    // the latest count.
+    [9, 14, 14, 121, 112],
+    [10, 14, 14, 121, 98],
     // Boxes lower than a line at the lower edge of the picture.
     [115, 6, 14, 121, 6],
     [103, 18, 19, 121, 18],

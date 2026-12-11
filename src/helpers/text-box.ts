@@ -81,6 +81,9 @@ export function getTextBoxBottom(picture: Size, visible?: Box): number {
  * pixels high at row 390, did not take a third line when the window showed
  * the rows up to 430. A key that adds no line is taken, also when the box
  * cannot grow as far as its text needs, as after a larger size was chosen.
+ * So is the first line of a box that is lower than a line, see
+ * hasRoomForText(): a box of 10 rows at the lower edge of the picture
+ * showed its letter, cut.
  */
 export function getGrownTextBoxHeight(
   { y, height }: Box,
@@ -90,7 +93,7 @@ export function getGrownTextBoxHeight(
   bottom: number,
 ): number | undefined {
   const needed = linesAfter * pitch;
-  if (needed <= height) {
+  if (needed <= height || linesAfter <= 1) {
     return height;
   }
 
@@ -186,13 +189,46 @@ export function isTooNarrowForText(width: number, average: number): boolean {
  * up to 10 pixels showed nothing, boxes from 11 pixels on did, and so did
  * a box of 19 rows, while boxes of 18 and 17 rows did not. A box that has
  * room shows also a letter that is wider than its lines, cut at its end.
+ *
+ * A box that small shows its text all the same if the drag that made it
+ * reached far enough, see getDragReach(): at least one column and eight
+ * rows, with both fonts. Drags by 30 columns and 3 to 7 rows at the right
+ * edge of the picture gave a box of 5 columns that showed nothing, drags by
+ * 8 rows and more one that showed its letter; a drag pressed on the column
+ * before the picture's last one showed the letter, one pressed on the last
+ * column did not; at the lower edge a drag pressed 8 rows before the
+ * picture's last row showed it, one pressed 7 rows before it did not.
+ * What Windows 95 Paint does with more text than the first line of such a
+ * box holds is not rebuilt: here it is a box like any other.
  */
 export function hasRoomForText(
   { width, height }: Size,
   average: number,
   pitch: number,
+  reach?: Size,
 ): boolean {
-  return !isTooNarrowForText(width, average) && height >= pitch;
+  const isLargeEnough = !isTooNarrowForText(width, average) && height >= pitch;
+  const isDraggedFar =
+    reach !== undefined && reach.width >= 1 && reach.height >= 8;
+  return isLargeEnough || isDraggedFar;
+}
+
+/**
+ * Returns how many columns and rows a drag reached from its press to where
+ * the pointer was held at its release, see holdPointer(): the pointer does
+ * not leave the picture, although the box ends one column and row after it.
+ */
+export function getDragReach(
+  press: Point,
+  release: Point,
+  picture: Size,
+  visible?: Box,
+): Size {
+  const held = holdPointer(release, picture, visible);
+  return {
+    width: Math.abs(held.x - press.x),
+    height: Math.abs(held.y - press.y),
+  };
 }
 
 /**
