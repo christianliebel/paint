@@ -153,6 +153,7 @@ describe('moveTextBox', () => {
 
 describe('resizeTextBox', () => {
   const view = boxAt(0, 0, 712, 431);
+  const large = { width: 1024, height: 768 };
   const made = { width: 200, height: 80 };
 
   // Measured in Windows 95 Paint: every handle of a box (200, 200) of 200 by
@@ -167,7 +168,7 @@ describe('resizeTextBox', () => {
     [handle('left', 'bottom'), { x: -30, y: 20 }, boxAt(170, 200, 230, 100)],
     [handle('right', 'bottom'), { x: 30, y: 20 }, boxAt(200, 200, 230, 100)],
   ])('drags the handle %o by %o', (grip, by, resized) => {
-    expect(resizeTextBox(box, grip, by, made, view)).toEqual(resized);
+    expect(resizeTextBox(box, grip, by, made, view, large)).toEqual(resized);
   });
 
   // Measured in Windows 95 Paint: handles of the same box dragged inwards,
@@ -180,7 +181,7 @@ describe('resizeTextBox', () => {
     [handle('middle', 'bottom'), { x: 0, y: -200 }],
     [handle('right', 'bottom'), { x: -300, y: -200 }],
   ])('keeps the made size for the handle %o dragged by %o', (grip, by) => {
-    expect(resizeTextBox(box, grip, by, made, view)).toEqual(box);
+    expect(resizeTextBox(box, grip, by, made, view, large)).toEqual(box);
   });
 
   it('stops at the size the box was made with', () => {
@@ -197,7 +198,7 @@ describe('resizeTextBox', () => {
     ];
     let resized = boxAt(100, 100, 120, 40);
     for (const [by, expected] of steps) {
-      resized = resizeTextBox(resized, lowerRight, by, made120, view);
+      resized = resizeTextBox(resized, lowerRight, by, made120, view, large);
       expect(resized).toEqual(expected);
     }
     expect(
@@ -207,6 +208,7 @@ describe('resizeTextBox', () => {
         { x: 30, y: 0 },
         made120,
         view,
+        large,
       ),
     ).toEqual(resized);
   });
@@ -216,20 +218,22 @@ describe('resizeTextBox', () => {
     // pixels enlarged to 140 by 69 and made smaller in steps.
     const lowerRight = handle('right', 'bottom');
     const click = { width: 40, height: 19 };
-    const large = resizeTextBox(
+    const enlarged = resizeTextBox(
       boxAt(100, 100, 40, 19),
       lowerRight,
       { x: 100, y: 50 },
       click,
       view,
-    );
-    expect(large).toEqual(boxAt(100, 100, 140, 69));
-    const back = resizeTextBox(
       large,
+    );
+    expect(enlarged).toEqual(boxAt(100, 100, 140, 69));
+    const back = resizeTextBox(
+      enlarged,
       lowerRight,
       { x: -130, y: -65 },
       click,
       view,
+      large,
     );
     expect(back).toEqual(boxAt(100, 100, 40, 19));
   });
@@ -244,19 +248,25 @@ describe('resizeTextBox', () => {
   ])('holds the handle %o inside the picture', (grip, by, resized) => {
     const picture = boxAt(0, 0, 200, 120);
     const small = boxAt(60, 40, 40, 28);
-    expect(resizeTextBox(small, grip, by, small, picture)).toEqual(resized);
+    expect(resizeTextBox(small, grip, by, small, picture, picture)).toEqual(
+      resized,
+    );
   });
 
-  it('holds the box inside the part of the picture that shows', () => {
-    expect(
-      resizeTextBox(
-        box,
-        handle('right', 'bottom'),
-        { x: 900, y: 900 },
-        made,
-        view,
-      ),
-    ).toEqual(boxAt(200, 200, 512, 231));
+  it('keeps the frame inside the part of the picture that shows', () => {
+    // Measured in Windows 95 Paint where the window showed the columns up to
+    // 711 and the rows up to 430 of a picture of 1024 by 768 pixels.
+    const right = handle('right', 'middle');
+    const bottom = handle('middle', 'bottom');
+    const wide = boxAt(640, 300, 60, 28);
+    const low = boxAt(300, 390, 60, 28);
+    const by = { x: 100, y: 100 };
+    expect(resizeTextBox(wide, right, by, wide, view, large)).toEqual(
+      boxAt(640, 300, 69, 28),
+    );
+    expect(resizeTextBox(low, bottom, by, low, view, large)).toEqual(
+      boxAt(300, 390, 60, 38),
+    );
   });
 
   it('leaves a box that reaches beyond the edge as it is', () => {
@@ -264,7 +274,14 @@ describe('resizeTextBox', () => {
     const picture = boxAt(0, 0, 200, 120);
     const lowerRight = handle('right', 'bottom');
     expect(
-      resizeTextBox(atEdge, lowerRight, { x: 5, y: 5 }, atEdge, picture),
+      resizeTextBox(
+        atEdge,
+        lowerRight,
+        { x: 5, y: 5 },
+        atEdge,
+        picture,
+        picture,
+      ),
     ).toEqual(atEdge);
   });
 });

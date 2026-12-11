@@ -237,6 +237,7 @@ export class TextTool implements Tool {
           by,
           this.made ?? drag.box,
           visible,
+          drawingContext.canvas ?? visible,
         );
     Object.assign(text, box);
     updateContext(element);
