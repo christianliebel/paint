@@ -859,6 +859,8 @@ export class TextArea extends LitElement implements TextEditing {
       return;
     }
 
+    // A command of a menu gives the keys back to the box.
+    textarea.focus({ preventScroll: true });
     this.caretAtLineEnd = caret.atLineEnd ? caret.index : undefined;
     const isBackward = caret.index < anchor;
     textarea.setSelectionRange(
@@ -1003,6 +1005,7 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     const undo = this.textUndo;
+    textarea.focus({ preventScroll: true });
     textarea.value = value;
     textarea.setSelectionRange(...selection, 'forward');
     this.caretAtLineEnd = undefined;
@@ -1078,6 +1081,7 @@ export class TextArea extends LitElement implements TextEditing {
    * holds.
    */
   async copy(): Promise<void> {
+    this.textarea?.focus({ preventScroll: true });
     const selected = this.getSelectedText();
     if (selected) {
       await navigator.clipboard.writeText(selected);
