@@ -1,0 +1,54 @@
+# Lines of text as Windows 95 Paint drew them: "H", Enter, "H" in a box at (10, 110) of 690 by 320 pixels,
+# black on white, ink read from the picture after the text had ended. Measured in a Windows 95 VM.
+# Format: <font> <points> <pitch> <top> <bottom> <left>
+# <font> has underscores for spaces; <pitch> is the distance between the tops of the two H; <top> and <bottom>
+# are the first and the last row of the first H, <left> its first column, all relative to the box.
+# The sizes were typed into the size field of the Fonts window.
+Arial 8 14 3 10 2
+Arial 9 15 3 11 2
+Arial 10 16 3 12 2
+Arial 11 18 3 14 2
+Arial 12 19 3 14 2
+Arial 14 22 4 17 2
+Arial 16 24 4 18 2
+Arial 18 27 4 20 3
+Arial 20 28 5 22 3
+Arial 22 32 6 25 3
+Arial 24 35 6 27 3
+Arial 26 38 7 30 5
+Arial 28 40 7 31 5
+Arial 36 50 8 39 6
+Arial 48 67 11 53 8
+Arial 72 99 16 78 11
+Abadi_MT_Condensed_Light 8 14 3 10 1
+Abadi_MT_Condensed_Light 10 16 3 12 3
+Abadi_MT_Condensed_Light 12 19 3 14 2
+Abadi_MT_Condensed_Light 14 22 4 16 2
+Abadi_MT_Condensed_Light 18 26 4 19 3
+Abadi_MT_Condensed_Light 24 35 6 26 4
+Abadi_MT_Condensed_Light 36 51 9 39 5
+Abadi_MT_Condensed_Light 48 67 12 51 7
+Abadi_MT_Condensed_Light 72 99 17 76 8
+Courier_New 8 14 4 10 0
+Courier_New 10 16 4 11 1
+Courier_New 12 18 5 13 1
+Courier_New 14 22 5 16 0
+Courier_New 18 27 6 19 1
+Courier_New 24 33 7 24 3
+Courier_New 36 51 10 37 3
+Courier_New 48 67 15 49 3
+Courier_New 72 99 21 73 5
+Times_New_Roman 8 14 3 10 1
+Times_New_Roman 10 16 3 12 1
+Times_New_Roman 12 19 4 14 1
+Times_New_Roman 14 22 4 16 2
+Times_New_Roman 18 27 5 20 3
+Times_New_Roman 24 35 7 27 3
+Times_New_Roman 36 51 10 39 5
+Times_New_Roman 48 67 14 52 5
+Times_New_Roman 72 98 19 76 8
+# Sizes that are not in the size list, typed into the size field, Arial.
+Arial 1 4 1 2 1
+Arial 13 19 3 14 2
+Arial 15 23 4 18 2
+Arial 100 136 22 108 16
