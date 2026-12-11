@@ -86,6 +86,60 @@ describe('Undo in a box for a text', () => {
     expect(undoTimes(text, undo!, 1)).toEqual(['one tw[o\n]three']);
   });
 
+  // Measured in Windows 95 Paint, `part-e/f2-undo`: "abcdef", the caret
+  // after "c" (at the start for three Del), and the keys given here.
+  test.each([
+    [
+      'Del Del Del',
+      '[abc]def',
+      [
+        ['bcdef', 0],
+        ['cdef', 0],
+        ['def', 0],
+      ],
+    ],
+    [
+      'Backspace Del',
+      'ab[cd]ef',
+      [
+        ['abdef', 3],
+        ['abef', 2],
+      ],
+    ],
+    [
+      'Del Backspace',
+      'ab[cd]ef',
+      [
+        ['abcef', 3],
+        ['abef', 3],
+      ],
+    ],
+    [
+      'Backspace Backspace Del',
+      'a[bcd]ef',
+      [
+        ['abdef', 3],
+        ['adef', 2],
+        ['aef', 1],
+      ],
+    ],
+    [
+      'Del Del Backspace',
+      'ab[cde]f',
+      [
+        ['abcef', 3],
+        ['abcf', 3],
+        ['abf', 3],
+      ],
+    ],
+  ] as [string, string, [string, number][]][])(
+    'takes back %s at once',
+    (_keys, result, steps) => {
+      const { text, undo } = play('abcdef', steps);
+      expect(undoTimes(text, undo!, 1)).toEqual([result]);
+    },
+  );
+
   test('takes back a paste, and brings it back selected', () => {
     const { text, undo } = play('abc def', [['abc defdef', 7]]);
     expect(undoTimes(text, undo!, 3)).toEqual([

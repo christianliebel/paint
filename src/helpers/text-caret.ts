@@ -142,8 +142,11 @@ function getNextIndex(text: string, index: number, step: 1 | -1): number {
  *   from the end of line 2 to "five", "four" and the end of line 1. At the
  *   beginning of the text it changes nothing.
  *
- * Not measured: a line broken because the next word no longer fits. End
- * puts the caret at the end of such a line here, where Home finds it again.
+ * And in a box 60 pixels wide with Abadi MT Condensed Light 8, line 1
+ * "aaa bbb ccc " broken before line 2 "ddd eee" (`part-e/f1-softwrap`): End
+ * on line 1 put the caret at the end of line 1 (column 49, after the space),
+ * and Home then at the beginning of line 1; Left from there went before the
+ * space (46), and Right from there to the beginning of line 2 (1).
  */
 export function moveCaret(
   text: string,
@@ -202,7 +205,9 @@ function getWordStop(text: string, index: number, forward: boolean): number {
  * cell covers columns 48 to 56, clicks at 50, 51 and 52 put the caret
  * before it, at 48, and clicks at 53, 54 and 55 after it, at 57. A click
  * right of a line went to the end of that line, and a click below the last
- * line to the place in the last line below it.
+ * line to the place in the last line below it. Right of a line that is
+ * broken because the next word no longer fits, the caret stood at the end
+ * of that line, not at the beginning of the next one (`part-e/f1-softwrap`).
  */
 export function getCaretAtPoint(
   lines: TextLine[],

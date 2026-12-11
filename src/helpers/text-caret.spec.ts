@@ -105,8 +105,10 @@ describe('moveCaret', () => {
     });
   });
 
-  // Not measured: a line that is broken because the next word no longer
-  // fits. End and Home stay in that line.
+  // Measured in Windows 95 Paint, `part-e/f1-softwrap`: End on a line that
+  // is broken because the next word no longer fits put the caret at its end,
+  // Home went back to its beginning, and Right from its last character went
+  // to the beginning of the next line.
   test('keeps the caret at the end of a broken line until it moves on', () => {
     const lines = breakTextLines('aaa bbb', 40, measure);
     const end = moveCaret('aaa bbb', lines, { index: 0 }, 'lineEnd', measure);
@@ -116,6 +118,10 @@ describe('moveCaret', () => {
     expect(moveCaret('aaa bbb', lines, end, 'lineStart', measure)).toEqual({
       index: 0,
     });
+    const right = moveCaret('aaa bbb', lines, { index: 3 }, 'right', measure);
+    expect(getCaretLine(lines, right)).toBe(1);
+    const click = getCaretAtPoint(lines, 39, 2, PITCH, measure);
+    expect(getCaretLine(lines, click)).toBe(0);
   });
 });
 

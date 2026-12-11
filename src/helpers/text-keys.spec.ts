@@ -46,6 +46,8 @@ describe('getTextKeyCommand', () => {
     ['Enter Ctrl+Enter Shift+Enter', { type: 'insert', text: '\n' }],
     ['Tab', { type: 'insert', text: '\t' }],
     ['Alt+Enter Insert PageUp Shift+PageDown Add', { type: 'ignore' }],
+    ['Ctrl+ArrowUp Ctrl+ArrowDown', { type: 'ignore' }],
+    ['Shift+Tab', { type: 'insert', text: '\t' }],
     ['Ctrl+Backspace', { type: 'ignore' }],
     ['Ctrl+Delete', { type: 'deleteToLineEnd' }],
     ['Ctrl+z Cmd+z Alt+Backspace', { type: 'undo' }],
