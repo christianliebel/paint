@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { inlineStyle } from '../helpers/inline-style';
 import {
   getEntryAfterKey,
   getEntryByLetter,
@@ -21,15 +22,21 @@ import {
  * The field either shows the chosen entry, and a press on it opens the list,
  * or it can be typed into. While the list is open, the pointer and the keys
  * move a highlight through it. The field tells what happens with events
- * that bubble: "entry-highlight" when the highlight moves to an entry,
- * "entry-choose" when an entry is chosen with Enter or a click, and
- * "field-commit" when a field that can be typed into loses the focus; the
- * detail is the entry or the text.
+ * that bubble: "entry-highlight" when a key moves the highlight of a field
+ * that cannot be typed into, "entry-choose" when an entry is chosen with a
+ * click, or with Enter in such a field, and "field-commit" when a field that
+ * can be typed into loses the focus; the detail is the entry or the text.
+ * Esc closes the list and goes on to the application.
  *
  * Measured in Windows 95 Paint: the list shows five entries and scrolls; a
  * letter moves to the next entry that begins with it, see getEntryByLetter(),
- * and the other keys as getEntryAfterKey() says; Esc closes the list and
- * keeps what the highlight changed.
+ * and the other keys as getEntryAfterKey() says. The pointer only moves the
+ * highlight. In the size field, a key shows the highlighted size in the field
+ * without taking it, and a click on a size takes it at once. The size list
+ * opens with nothing highlighted and the field's text selected (8 to 12 for
+ * a size of 8, 26 to 72 for 28); the font list opens with the font
+ * highlighted, as its first entry (Arial Narrow (Greek), the twelfth entry,
+ * on top). The highlight of the size list has no dotted frame.
  */
 @customElement('paint-combo-box')
 export class ComboBox extends LitElement {
@@ -164,8 +171,8 @@ export class ComboBox extends LitElement {
 
       .list {
         position: absolute;
-        left: -1px;
-        right: -1px;
+        left: 0;
+        right: 0;
         top: 100%;
         z-index: 1;
         box-sizing: border-box;
@@ -190,10 +197,19 @@ export class ComboBox extends LitElement {
       }
 
       .entry.highlighted {
-        border: 1px dotted var(--button-darker);
+        border-color: var(--highlight);
         background-color: var(--highlight);
-        background-clip: padding-box;
         color: var(--highlight-text);
+      }
+
+      /* Measured in Windows 95 Paint: a size lies 6 pixels into its entry. */
+      :host([editable]) .entry {
+        padding-left: 5px;
+      }
+
+      :host(:not([editable])) .entry.highlighted {
+        border: 1px dotted var(--button-darker);
+        background-clip: padding-box;
       }
 
       paint-scroll-bar {
@@ -290,7 +306,12 @@ export class ComboBox extends LitElement {
   private renderList(): TemplateResult {
     const shown = this.entries.slice(this.first, this.first + LIST_ROWS);
     const height = `${this.rowHeight}px`;
-    return html`<div class="list" @pointerdown="${this.keepFocus}">
+    const listHeight = `${LIST_ROWS * this.rowHeight + 2}px`;
+    return html`<div
+      class="list"
+      style="${inlineStyle({ height: listHeight })}"
+      @pointerdown="${this.keepFocus}"
+    >
       <div class="entries">
         ${shown.map(
           (entry, row) =>
@@ -298,8 +319,8 @@ export class ComboBox extends LitElement {
               class="entry ${
                 this.first + row === this.highlighted ? 'highlighted' : ''
               }"
-              style="height: ${height}"
-              @pointermove="${() => this.highlight(this.first + row)}"
+              style="${inlineStyle({ height })}"
+              @pointermove="${() => (this.highlighted = this.first + row)}"
               @click="${() => this.choose(this.first + row)}"
             >
               ${this.renderSymbol()}${entry}
@@ -347,7 +368,11 @@ export class ComboBox extends LitElement {
 
   private openList(): void {
     const index = this.entries.indexOf(this.value);
-    this.highlighted = index;
+    this.highlighted = this.editable ? -1 : index;
+    const input = this.field;
+    if (input instanceof HTMLInputElement) {
+      input.select();
+    }
     this.first = getFirstShownEntry(
       Math.max(0, index),
       Math.max(0, index),
@@ -367,8 +392,8 @@ export class ComboBox extends LitElement {
   }
 
   /**
-   * Moves the highlight of the open list to an entry. The field shows it
-   * at once.
+   * Moves the highlight of the open list to an entry with a key. The field
+   * shows it at once.
    */
   private highlight(index: number): void {
     if (index === this.highlighted || index < 0) {
@@ -378,7 +403,9 @@ export class ComboBox extends LitElement {
     this.highlighted = index;
     this.first = getFirstShownEntry(index, this.first, this.entries.length);
     this.showEntry(index);
-    this.tell('entry-highlight', this.entries[index]);
+    if (!this.editable) {
+      this.tell('entry-highlight', this.entries[index]);
+    }
   }
 
   private choose(index: number): void {
@@ -408,7 +435,9 @@ export class ComboBox extends LitElement {
   }
 
   /**
-   * The keys of the open list. Tab and Esc close it.
+   * The keys of the open list. Tab and Esc close it, and go on to the
+   * application. Enter chooses the highlighted font; in the size field it
+   * closes the list, and the size shown is taken like a typed one.
    */
   private onKeyDown(event: KeyboardEvent): void {
     if (!this.open || event.altKey || event.ctrlKey || event.metaKey) {
@@ -416,12 +445,16 @@ export class ComboBox extends LitElement {
     }
 
     const { key } = event;
-    if (key === 'Enter') {
-      this.choose(this.highlighted);
-    } else if (key === 'Escape' || key === 'Tab') {
+    if (key === 'Escape' || key === 'Tab') {
       this.closeList();
-      if (key === 'Tab') {
-        return;
+      return;
+    }
+
+    if (key === 'Enter') {
+      if (this.editable) {
+        this.closeList();
+      } else {
+        this.choose(this.highlighted);
       }
     } else {
       const index =

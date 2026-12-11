@@ -15,6 +15,7 @@ import { readFontSize } from '../../helpers/font-size-field';
 import { showMessageBox } from '../../helpers/message-box';
 import { updateContext } from '../../helpers/update-context';
 import type { ComboBox } from '../combo-box';
+import type { TextArea } from '../text-area';
 import type { Window } from '../window/window';
 
 type Style = 'bold' | 'italic' | 'underline';
@@ -100,12 +101,30 @@ export class TextToolbarDialog extends LitElement {
         background-color: var(--button-face);
       }
 
+      /*
+       * Measured in Windows 95 Paint: a button that is on is black at the top
+       * and the left, white at the bottom and the right and in the two other
+       * corners, grey and silver inside that, and a checker of white and
+       * silver within, white where the column and the row in the window add
+       * up to an even number. A button that is held down looks as before.
+       */
       .style.on {
         box-shadow:
-          inset 1px 1px var(--button-darker),
           inset -1px -1px var(--button-light),
+          inset 1px 1px var(--button-darker),
+          inset -2px -2px var(--button-face),
           inset 2px 2px var(--button-dark);
-        background-image: var(--selected-background);
+        background-image: conic-gradient(
+          var(--button-face) 25%,
+          var(--button-light) 0 50%,
+          var(--button-face) 0 75%,
+          var(--button-light) 0
+        );
+        background-size: 2px 2px;
+      }
+
+      .italic.on {
+        background-position: 1px 0;
       }
 
       .style svg {
@@ -180,6 +199,25 @@ export class TextToolbarDialog extends LitElement {
     if (window && place) {
       window.position = { ...place };
       window.moveWindow();
+    }
+  }
+
+  /**
+   * Measured in Windows 95 Paint: Tab and Shift+Tab go back and forth
+   * between the font and the size field, and Esc anywhere in the window
+   * ends the text without drawing it, as Esc in the box does.
+   */
+  private onKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const { fontList } = this;
+      const inFontList = !!fontList && event.composedPath().includes(fontList);
+      (inFontList ? this.sizeField : this.fontList)?.focus();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      this.drawingContext.element?.shadowRoot
+        ?.querySelector<TextArea>('paint-text-area')
+        ?.discardTextBox();
     }
   }
 
@@ -271,7 +309,7 @@ export class TextToolbarDialog extends LitElement {
         ?inactive="${!this.active}"
         @pointerdown="${(event: PointerEvent) => this.activate(event)}"
       >
-        <div class="content">
+        <div class="content" @keydown="${this.onKeyDown}">
           <paint-combo-box
             class="font-list"
             symbol
@@ -308,7 +346,7 @@ export class TextToolbarDialog extends LitElement {
       class="style ${key} ${on ? 'on' : ''}"
       @pointerdown="${(event: PointerEvent) => this.toggle(event, key)}"
     >
-      <svg viewBox="0 0 ${width} 9" style="width: ${width}px">
+      <svg viewBox="0 0 ${width} 9" width="${width}" height="9">
         <path d="${path}" />
       </svg>
     </div>`;
