@@ -9,6 +9,21 @@ const picture = { width: 1024, height: 768 };
  */
 const arial12 = { width: 40, height: 19 };
 
+/**
+ * The smallest box of a click with Abadi MT Condensed Light 8, measured in
+ * Windows 95 Paint.
+ */
+const abadi8 = { width: 20, height: 14 };
+
+const at = (x: number, y: number): Point => ({ x, y });
+
+const boxAt = (x: number, y: number, width: number, height: number): Box => ({
+  x,
+  y,
+  width,
+  height,
+});
+
 describe('getTextBox', () => {
   // Measured in Windows 95 Paint: the box covers the pixel of the press but
   // not the one of the release, whichever way it is dragged.
@@ -52,6 +67,73 @@ describe('getTextBox', () => {
         { width: 200, height: 120 },
       ),
     ).toEqual<Box>({ x: 150, y: 80, width: 49, height: 39 });
+  });
+
+  // Measured in Windows 95 Paint with a smallest box of 20 by 14: a box
+  // that is too small grows to the right and downwards from its upper left
+  // corner, which is the release if the drag went to the left or upwards.
+  test.each<[string, Point, Box]>([
+    ['forwards', at(150, 205), boxAt(140, 200, 20, 14)],
+    ['backwards, and long enough', at(120, 230), boxAt(120, 200, 20, 30)],
+    ['backwards in both directions', at(130, 195), boxAt(130, 195, 20, 14)],
+    ['to the left', at(120, 200), boxAt(120, 200, 20, 14)],
+    ['upwards', at(140, 180), boxAt(140, 180, 20, 20)],
+  ])('makes the smallest box for a short drag %s', (_way, release, box) => {
+    expect(getTextBox(at(140, 200), release, abadi8, picture)).toEqual(box);
+  });
+
+  // Measured in Windows 95 Paint on a picture of 200 by 120 with a smallest
+  // box of 20 by 14: a box at the edge is cut one column or row after the
+  // picture.
+  test.each<[Point, Box]>([
+    [at(190, 60), boxAt(190, 60, 11, 14)],
+    [at(100, 115), boxAt(100, 115, 20, 6)],
+    [at(195, 115), boxAt(195, 115, 6, 6)],
+  ])(
+    'cuts the box of a click at %o at the edge of the picture',
+    (click, box) => {
+      const small = { width: 200, height: 120 };
+      expect(getTextBox(click, click, abadi8, small)).toEqual(box);
+    },
+  );
+
+  // Measured in Windows 95 Paint: a box is cut where the window stops
+  // showing the picture, and the picture is not scrolled for it. There, no
+  // column or row is added. The window shows 712 by 431 pixels.
+  // Each case: how far the picture is scrolled, the press, the release.
+  test.each<[string, number[], Box]>([
+    [
+      'a click at the right edge',
+      [0, 0, 708, 200, 708, 200],
+      boxAt(708, 200, 4, 14),
+    ],
+    [
+      'a click at the lower edge',
+      [0, 0, 300, 428, 300, 428],
+      boxAt(300, 428, 20, 3),
+    ],
+    [
+      'a drag that leaves it',
+      [0, 0, 600, 400, 800, 500],
+      boxAt(600, 400, 111, 30),
+    ],
+    [
+      'a drag to the upper left of a scrolled picture',
+      [100, 50, 200, 150, 20, 10],
+      boxAt(100, 50, 100, 100),
+    ],
+  ])('cuts the box of %s of what the window shows', (_case, numbers, box) => {
+    const [x, y, pressX, pressY, releaseX, releaseY] = numbers;
+    const visible = { x, y, width: 712, height: 431 };
+    expect(
+      getTextBox(
+        at(pressX, pressY),
+        at(releaseX, releaseY),
+        abadi8,
+        picture,
+        visible,
+      ),
+    ).toEqual(box);
   });
 
   test('ends a drag that leaves the picture upwards or to the left at that edge', () => {

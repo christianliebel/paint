@@ -47,6 +47,7 @@ import {
 } from '../helpers/stored-canvas-size';
 import { getOpenTextBox } from '../helpers/text-box';
 import { updateContext } from '../helpers/update-context';
+import { PICTURE_MARGIN } from '../helpers/visible-picture';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { PointerPosition } from '../models/pointer-position';
@@ -57,12 +58,6 @@ import type { ToolCursor } from '../models/tool-cursor';
 import type { ScrollBar } from './scroll-bar';
 import type { TextArea } from './text-area';
 import { MIN_GRID_MAGNIFICATION } from '../data/magnifier-sizes';
-
-/**
- * The width of the strip around the picture that holds the handles of the
- * picture, in pixels of the screen.
- */
-const PICTURE_MARGIN = 3;
 
 @customElement('paint-canvas')
 export class Canvas extends LitElement {

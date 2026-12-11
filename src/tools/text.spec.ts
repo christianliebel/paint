@@ -144,6 +144,37 @@ describe('TextTool', () => {
     expect(Math.max(...pixels.map(([, y]) => y))).toBe(199);
   });
 
+  // Measured in Windows 95 Paint: the pointer counts only as far as the
+  // window shows the picture, and the box of a click is cut there.
+  test('keeps the box in the part of the picture that the window shows', () => {
+    const { tool, drawingContext, statusBar } = createStage();
+    // The window shows 200 by 100 pixels of the picture and the strip of
+    // three pixels before it.
+    Object.assign(drawingContext.element as object, {
+      viewSize: { width: 203, height: 103 },
+    });
+    tool.onPointerDown(150, 60, drawingContext);
+    tool.onPointerMove(290, 190, drawingContext);
+    expect(statusBar.area).toEqual({ width: 50, height: 40 });
+
+    tool.onPointerUp(290, 190, drawingContext);
+    expect(drawingContext.text).toMatchObject({
+      x: 150,
+      y: 60,
+      width: 49,
+      height: 39,
+    });
+
+    tool.onPointerDown(190, 95, drawingContext);
+    tool.onPointerUp(190, 95, drawingContext);
+    expect(drawingContext.text).toMatchObject({
+      x: 190,
+      y: 95,
+      width: 10,
+      height: 5,
+    });
+  });
+
   test('is done with a drag once the button is released', () => {
     const { tool, drawingContext, statusBar, preview } = createStage();
     tool.onPointerDown(100, 100, drawingContext);
