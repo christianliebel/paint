@@ -6,8 +6,9 @@ import {
   PropertyValues,
   TemplateResult,
 } from 'lit';
-import { customElement, property, query } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { TEXT_BOX_MENU_ENTRIES } from '../menus/text-box';
 import { clearContext } from '../helpers/clear-context';
 import { isDialogOpen } from '../helpers/dialog';
 import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
@@ -159,6 +160,12 @@ export class TextArea extends LitElement implements TextEditing {
    * button is held.
    */
   private dragAnchor?: number;
+
+  /**
+   * Where the box's own menu opens, in pixels of the window, while it is
+   * open.
+   */
+  @state() private menuPosition?: Point;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -576,7 +583,14 @@ export class TextArea extends LitElement implements TextEditing {
 
     const style = inlineStyle(this.getTextAreaStyle());
     return html`<textarea style="${style}"></textarea>
-      <div class="caret" hidden></div>`;
+      <div class="caret" hidden></div>
+      <paint-context-menu
+        label="Text"
+        .entries="${TEXT_BOX_MENU_ENTRIES}"
+        .drawingContext="${this.drawingContext}"
+        .position="${this.menuPosition}"
+        @close-context-menu="${() => (this.menuPosition = undefined)}"
+      ></paint-context-menu>`;
   }
 
   /**
@@ -1122,8 +1136,8 @@ export class TextArea extends LitElement implements TextEditing {
 
   /**
    * Lets the mouse put the caret and select in the text, by the lines of
-   * the text rather than the field's own. The right button leaves the
-   * selection as it is.
+   * the text rather than the field's own, and opens the box's own menu
+   * with the right button.
    */
   private listenToPointer(textarea: HTMLTextAreaElement): void {
     textarea.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -1175,7 +1189,8 @@ export class TextArea extends LitElement implements TextEditing {
    * pointer while the button is held; Shift and a click select from the
    * caret to the click; a double click selects a word, see
    * getWordAtPoint(); a third click selects nothing and puts the caret. The
-   * right button leaves the selection as it is.
+   * right button opens the box's own menu at the pointer and leaves the
+   * selection as it is.
    */
   private onPointerDown(event: PointerEvent): void {
     const { textarea } = this;
@@ -1186,6 +1201,7 @@ export class TextArea extends LitElement implements TextEditing {
     if (event.button === 2) {
       event.preventDefault();
       textarea.focus({ preventScroll: true });
+      this.menuPosition = { x: event.clientX, y: event.clientY };
     } else if (event.button === 0) {
       textarea.setPointerCapture(event.pointerId);
     }
