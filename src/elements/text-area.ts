@@ -10,6 +10,7 @@ import {
 import { customElement, property, query } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { clearContext } from '../helpers/clear-context';
+import { isDialogOpen } from '../helpers/dialog';
 import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
@@ -126,9 +127,16 @@ export class TextArea extends LitElement {
       requestAnimationFrame(() => (textarea.scrollTop = 0));
       this.drawPreview();
     });
+    // A dialog lies in front of the box: its Esc and what is typed while it
+    // shows are not for the text.
     textarea.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isDialogOpen()) {
         this.discardTextBox();
+      }
+    });
+    textarea.addEventListener('beforeinput', (event) => {
+      if (isDialogOpen()) {
+        event.preventDefault();
       }
     });
     // The caret follows the field's own, which the browser hides.
@@ -147,9 +155,12 @@ export class TextArea extends LitElement {
    *
    * Measured in Windows 95 Paint: a press on the grey area next to the
    * picture does not end the text, and the box goes on taking what is typed.
+   * A dialog keeps the keys from the box: a press on a part of it that
+   * takes none does not give them back.
    */
   private keepKeys({ relatedTarget }: FocusEvent): void {
-    if (this.drawingContext.text.active && !relatedTarget) {
+    const isFree = !relatedTarget && !isDialogOpen();
+    if (this.drawingContext.text.active && isFree) {
       this.textarea?.focus({ preventScroll: true });
     }
   }
