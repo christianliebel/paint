@@ -13,6 +13,7 @@ import { blockNextContextMenu } from '../helpers/block-context-menu';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
 import { clearContext } from '../helpers/clear-context';
+import { isDialogOpen } from '../helpers/dialog';
 import {
   dispatchAreaEndEvent,
   dispatchAreaSizeEvent,
@@ -1312,8 +1313,8 @@ export class Canvas extends LitElement {
 
     if (!wasPointerDown && text.active) {
       // The box discards its text itself while the keys go to it. This is
-      // for a box that does not have them, after a press on a scroll bar
-      // for example.
+      // for a box that does not have them, because a button of the Fonts
+      // window has them for example.
       this.textArea?.discardTextBox();
     } else if (!wasPointerDown && selection) {
       // The box becomes part of the picture where it lies. That is a step.
@@ -1485,7 +1486,9 @@ export class Canvas extends LitElement {
   }
 
   /**
-   * Cancels what the tool is doing, unless the key belongs to a dialog.
+   * Cancels what the tool is doing, unless the key belongs to a dialog: one
+   * that the key was pressed in, or one that lies in front of the picture
+   * while the keys are elsewhere.
    */
   private onEscape(event: KeyboardEvent): void {
     const isInDialog = event
@@ -1499,7 +1502,7 @@ export class Canvas extends LitElement {
     // button is released. A key that is held down reports itself again and
     // again: it must not go on to let go of the box whose handle it has
     // just set free.
-    if (!isInDialog && !this.cancelled) {
+    if (!isInDialog && !isDialogOpen() && !this.cancelled) {
       this.cancel();
     }
   }
