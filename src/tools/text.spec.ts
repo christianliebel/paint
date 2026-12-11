@@ -17,7 +17,12 @@ function createStage(): {
   const statusBar: Record<string, unknown> = {};
   const preview = new Map<string, string>();
   const calls: string[] = [];
-  const canvas = { width: 300, height: 200 };
+  const canvas = {
+    width: 300,
+    height: 200,
+    // The picture's first pixel lies at the browser window's (63, 25).
+    getBoundingClientRect: () => ({ left: 63, top: 25 }),
+  };
   const previewContext = {
     canvas,
     font: '',
@@ -228,6 +233,18 @@ describe('TextTool', () => {
 
     expect(drawingContext.view.textToolbar).toBe(true);
     expect(statusBar['drawing-context-changed']).toBeDefined();
+  });
+
+  // Measured in Windows 95 Paint: the window moves out of the way of a new
+  // box also while Text Toolbar is off.
+  test('moves the hidden Fonts window out of the way of the new box', () => {
+    const { tool, drawingContext } = createStage();
+    drawingContext.text.fontsWindow = { x: 142, y: 70 };
+    tool.onPointerDown(100, 10, drawingContext);
+    tool.onPointerUp(200, 50, drawingContext);
+
+    expect(drawingContext.view.textToolbar).toBe(false);
+    expect(drawingContext.text.fontsWindow).toEqual({ x: 142, y: -20 });
   });
 
   test('ends the text when it is told to finish', () => {

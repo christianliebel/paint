@@ -5,6 +5,7 @@ import {
 } from '../helpers/dispatch-area-event';
 import { drawDragOutline } from '../helpers/drag-outline';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
+import { moveFontsWindowForBox } from '../helpers/fonts-window';
 import { type FrameHandle, movesBox } from '../helpers/selection-frame';
 import {
   getDragReach,
@@ -139,6 +140,8 @@ export class TextTool implements Tool {
     const reach = getDragReach(press, { x, y }, canvas, visible);
     Object.assign(text, box, { active: true, reach });
     this.made = { width: box.width, height: box.height };
+    const picture = canvas.getBoundingClientRect();
+    moveFontsWindowForBox(text, { x: picture.left, y: picture.top });
     evaluateTextToolbarVisibility(drawingContext);
     updateContext(element);
   }

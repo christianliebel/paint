@@ -1,3 +1,4 @@
+import type { Point } from './point';
 import type { Selection } from './selection';
 import type { Size } from './size';
 
@@ -44,4 +45,10 @@ export interface TextContext extends Partial<Selection> {
    * dragged far enough.
    */
   reach?: Size;
+
+  /**
+   * Where the Fonts window lies, in pixels of the browser's window, see
+   * moveFontsWindowForBox(). It moves while it is hidden as well.
+   */
+  fontsWindow?: Point;
 }
