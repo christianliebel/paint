@@ -63,6 +63,29 @@ describe('breakTextLines', () => {
     },
   );
 
+  // Measured in Windows 95 Paint in a box whose lines may be 20 pixels wide,
+  // with an "l" of two pixels: the first space after a word stays at the
+  // end of its line although it no longer fits, and the next word begins
+  // the next line. A second space begins the next line.
+  test.each([
+    [22, 'llllllllll ', ['llllllllll ']],
+    [22, 'llllllllll ll', ['llllllllll ', 'll']],
+    [21, 'lllllllll ll', ['lllllllll ', 'll']],
+    [22, 'llllllllll  ll', ['llllllllll ', ' ll']],
+    [21, 'lllllllll  ll', ['lllllllll ', ' ll']],
+  ])(
+    'keeps the first space after a word on its line (box %i wide, %j)',
+    (width, text, lines) => {
+      expect(linesOf(text, width)).toEqual(lines);
+    },
+  );
+
+  // A word that fills its line and the space after it take one line, and
+  // the next word the next one: none holds the space alone.
+  test('gives no line to the space after a word that fills its line', () => {
+    expect(linesOf('aaaa bbbb', 22)).toEqual(['aaaa ', 'bbbb']);
+  });
+
   // Measured in Windows 95 Paint: a word longer than a line breaks between
   // characters, also after a word that moves to the next line.
   test.each([
@@ -74,6 +97,23 @@ describe('breakTextLines', () => {
 
   test('keeps a character that does not fit on a line of its own', () => {
     expect(linesOf('ab', 4)).toEqual(['a', 'b']);
+  });
+
+  // A box that is cut at the edge of what the window shows may be one pixel
+  // wide, with lines that are less than nothing wide.
+  test.each([1, 2, 0, -5])(
+    'ends in a box %i pixels wide as well, a character to a line',
+    (width) => {
+      expect(linesOf('ab c', width)).toEqual(['a', 'b ', 'c']);
+      expect(linesOf('', width)).toEqual(['']);
+    },
+  );
+
+  test('keeps a pair of surrogates that is wider than a line together', () => {
+    const wide = (part: string): number => Array.from(part).length * 30;
+    expect(
+      breakTextLines('\u{1f600}a\u{1f600}', 20, wide).map(({ text }) => text),
+    ).toEqual(['\u{1f600}', 'a', '\u{1f600}']);
   });
 
   test('keeps a pair of surrogates together', () => {
