@@ -1,0 +1,449 @@
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  PropertyValues,
+  TemplateResult,
+} from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
+import {
+  getEntryAfterKey,
+  getEntryByLetter,
+  getFirstShownEntry,
+  LIST_ROWS,
+} from '../helpers/list-keys';
+
+/**
+ * A field with a list that opens below it, in the look of Windows 95: the
+ * font and the size field of the Fonts window.
+ *
+ * The field either shows the chosen entry, and a press on it opens the list,
+ * or it can be typed into. While the list is open, the pointer and the keys
+ * move a highlight through it. The field tells what happens with events
+ * that bubble: "entry-highlight" when the highlight moves to an entry,
+ * "entry-choose" when an entry is chosen with Enter or a click, and
+ * "field-commit" when a field that can be typed into loses the focus; the
+ * detail is the entry or the text.
+ *
+ * Measured in Windows 95 Paint: the list shows five entries and scrolls; a
+ * letter moves to the next entry that begins with it, see getEntryByLetter(),
+ * and the other keys as getEntryAfterKey() says; Esc closes the list and
+ * keeps what the highlight changed.
+ */
+@customElement('paint-combo-box')
+export class ComboBox extends LitElement {
+  @property({ attribute: false }) entries: readonly string[] = [];
+  @property() value = '';
+  @property({ type: Boolean, reflect: true }) editable = false;
+  /**
+   * Shows the symbol of a TrueType font before each entry.
+   */
+  @property({ type: Boolean, reflect: true }) symbol = false;
+  @property({ type: Number }) rowHeight = 13;
+
+  @state() private open = false;
+  @state() private highlighted = -1;
+  @state() private first = 0;
+
+  @query('.field') private readonly field?: HTMLElement;
+
+  private readonly documentPointerDown = (event: PointerEvent): void => {
+    if (!event.composedPath().includes(this)) {
+      this.closeList();
+    }
+  };
+
+  static get styles(): CSSResultGroup {
+    return css`
+      /*
+       * The edges are shadows, so that the lower and the right edge cover
+       * the corners they share with the upper and the left one.
+       */
+      :host {
+        position: relative;
+        display: block;
+        box-sizing: border-box;
+        padding: 2px;
+        box-shadow:
+          inset -1px -1px var(--button-light),
+          inset 1px 1px var(--button-dark),
+          inset -2px -2px var(--button-face),
+          inset 2px 2px var(--button-darker);
+        color: black;
+        line-height: 13px;
+      }
+
+      .inner {
+        height: 100%;
+        background-color: white;
+        display: flex;
+      }
+
+      .field {
+        flex: 1;
+        min-width: 0;
+        box-sizing: border-box;
+        margin: 0;
+        border: 0;
+        outline: 0;
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        background-color: transparent;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+
+      input.field {
+        padding: 1px 0 0 2px;
+      }
+
+      input.field::selection {
+        background-color: var(--highlight);
+        color: var(--highlight-text);
+      }
+
+      div.field {
+        position: relative;
+        padding: 1px;
+      }
+
+      div.field .text {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        height: 14px;
+        border: 1px solid transparent;
+        padding-left: 1px;
+      }
+
+      div.field:focus .text {
+        border: 1px dotted var(--button-darker);
+        background-color: var(--highlight);
+        color: var(--highlight-text);
+        background-clip: padding-box;
+      }
+
+      svg {
+        shape-rendering: crispEdges;
+      }
+
+      svg.symbol {
+        flex: none;
+        width: 12px;
+        height: 12px;
+        margin-right: 6px;
+      }
+
+      div.field svg.symbol {
+        margin-left: 2px;
+      }
+
+      .arrow {
+        flex: none;
+        width: 16px;
+        box-shadow:
+          inset -1px -1px var(--button-darker),
+          inset 1px 1px var(--button-face),
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-light);
+        background-color: var(--button-face);
+      }
+
+      .arrow svg {
+        display: block;
+        width: 7px;
+        height: 4px;
+        margin: 6px 0 0 4px;
+      }
+
+      .arrow path {
+        fill: var(--button-text);
+      }
+
+      .list {
+        position: absolute;
+        left: -1px;
+        right: -1px;
+        top: 100%;
+        z-index: 1;
+        box-sizing: border-box;
+        border: 1px solid var(--button-darker);
+        background-color: white;
+        display: flex;
+      }
+
+      .entries {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .entry {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        border: 1px solid transparent;
+        padding-left: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+
+      .entry.highlighted {
+        border: 1px dotted var(--button-darker);
+        background-color: var(--highlight);
+        background-clip: padding-box;
+        color: var(--highlight-text);
+      }
+
+      paint-scroll-bar {
+        flex: none;
+        width: 16px;
+      }
+    `;
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    document.removeEventListener('pointerdown', this.documentPointerDown, {
+      capture: true,
+    });
+  }
+
+  /**
+   * Gives the field the focus.
+   */
+  focus(): void {
+    this.field?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Shows the entry it was given again in a field that can be typed into.
+   */
+  reset(): void {
+    const input = this.field;
+    if (input instanceof HTMLInputElement) {
+      input.value = this.value;
+    }
+  }
+
+  protected updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    const input = this.field;
+    if (
+      changedProperties.has('value') &&
+      input instanceof HTMLInputElement &&
+      input.value !== this.value
+    ) {
+      input.value = this.value;
+    }
+  }
+
+  render(): TemplateResult {
+    return html`<div class="inner">
+        ${
+          this.editable
+            ? html`<input
+                class="field"
+                .value="${this.value}"
+                @keydown="${this.onKeyDown}"
+                @blur="${this.onInputBlur}"
+              />`
+            : html`<div
+                class="field"
+                tabindex="0"
+                @pointerdown="${this.onPress}"
+                @keydown="${this.onKeyDown}"
+              >
+                <div class="text">${this.renderSymbol()}${this.value}</div>
+              </div>`
+        }
+        <div class="arrow" @pointerdown="${this.onPress}">
+          <svg viewBox="0 0 7 4">
+            <path d="M0,0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z" />
+          </svg>
+        </div>
+      </div>
+      ${this.open ? this.renderList() : ''}`;
+  }
+
+  /**
+   * The symbol of a TrueType font: a grey and a black T.
+   */
+  private renderSymbol(): TemplateResult {
+    if (!this.symbol) {
+      return html``;
+    }
+
+    return html`<svg class="symbol" viewBox="0 0 12 12">
+      <path
+        fill="#808080"
+        d="M0,0h8v1H0zM0,1h2v1H0zM3,1h2v1H3zM6,1h2v1H6zM0,2h1v2H0zM3,2h2v1H3zM7,2h1v1H7zM3,3h1v4H3zM3,7h2v1H3zM1,8h6v1H1z"
+      />
+      <path
+        fill="#000"
+        d="M4,3h8v1H4zM4,4h2v1H4zM7,4h2v1H7zM10,4h2v1H10zM4,5h1v2H4zM7,5h3v2H7zM11,5h1v2H11zM7,7h2v4H7zM5,11h6v1H5z"
+      />
+    </svg>`;
+  }
+
+  private renderList(): TemplateResult {
+    const shown = this.entries.slice(this.first, this.first + LIST_ROWS);
+    const height = `${this.rowHeight}px`;
+    return html`<div class="list" @pointerdown="${this.keepFocus}">
+      <div class="entries">
+        ${shown.map(
+          (entry, row) =>
+            html`<div
+              class="entry ${
+                this.first + row === this.highlighted ? 'highlighted' : ''
+              }"
+              style="height: ${height}"
+              @pointermove="${() => this.highlight(this.first + row)}"
+              @click="${() => this.choose(this.first + row)}"
+            >
+              ${this.renderSymbol()}${entry}
+            </div>`,
+        )}
+      </div>
+      ${
+        this.entries.length > LIST_ROWS
+          ? html`<paint-scroll-bar
+              .position="${this.first}"
+              .visible="${LIST_ROWS}"
+              .content="${this.entries.length}"
+              @scroll-position="${(event: CustomEvent<number>) =>
+                (this.first = event.detail)}"
+            ></paint-scroll-bar>`
+          : ''
+      }
+    </div>`;
+  }
+
+  /**
+   * A press keeps the focus in the field.
+   */
+  private keepFocus(event: PointerEvent): void {
+    event.preventDefault();
+    this.focus();
+  }
+
+  /**
+   * A press on the arrow, or on a field that cannot be typed into, opens
+   * the list or closes it.
+   */
+  private onPress(event: PointerEvent): void {
+    if (event.button !== 0) {
+      return;
+    }
+
+    this.keepFocus(event);
+    if (this.open) {
+      this.closeList();
+    } else {
+      this.openList();
+    }
+  }
+
+  private openList(): void {
+    const index = this.entries.indexOf(this.value);
+    this.highlighted = index;
+    this.first = getFirstShownEntry(
+      Math.max(0, index),
+      Math.max(0, index),
+      this.entries.length,
+    );
+    this.open = true;
+    document.addEventListener('pointerdown', this.documentPointerDown, {
+      capture: true,
+    });
+  }
+
+  private closeList(): void {
+    this.open = false;
+    document.removeEventListener('pointerdown', this.documentPointerDown, {
+      capture: true,
+    });
+  }
+
+  /**
+   * Moves the highlight of the open list to an entry. The field shows it
+   * at once.
+   */
+  private highlight(index: number): void {
+    if (index === this.highlighted || index < 0) {
+      return;
+    }
+
+    this.highlighted = index;
+    this.first = getFirstShownEntry(index, this.first, this.entries.length);
+    this.showEntry(index);
+    this.tell('entry-highlight', this.entries[index]);
+  }
+
+  private choose(index: number): void {
+    this.closeList();
+    if (index >= 0) {
+      this.showEntry(index);
+      this.tell('entry-choose', this.entries[index]);
+    }
+  }
+
+  /**
+   * Shows an entry in the field: a field that can be typed into shows it
+   * selected.
+   */
+  private showEntry(index: number): void {
+    const input = this.field;
+    if (input instanceof HTMLInputElement) {
+      input.value = this.entries[index];
+      input.select();
+    }
+  }
+
+  private tell(type: string, detail: string): void {
+    this.dispatchEvent(
+      new CustomEvent(type, { detail, bubbles: true, composed: true }),
+    );
+  }
+
+  /**
+   * The keys of the open list. Tab and Esc close it.
+   */
+  private onKeyDown(event: KeyboardEvent): void {
+    if (!this.open || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    const { key } = event;
+    if (key === 'Enter') {
+      this.choose(this.highlighted);
+    } else if (key === 'Escape' || key === 'Tab') {
+      this.closeList();
+      if (key === 'Tab') {
+        return;
+      }
+    } else {
+      const index =
+        getEntryAfterKey(key, this.highlighted, this.entries.length) ??
+        (key.length === 1 && !this.editable
+          ? getEntryByLetter(this.entries, this.highlighted, key)
+          : undefined);
+      if (index === undefined) {
+        return;
+      }
+      this.highlight(index);
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  /**
+   * A field that can be typed into tells its text when it loses the focus.
+   */
+  private onInputBlur(event: FocusEvent): void {
+    this.closeList();
+    this.tell('field-commit', (event.target as HTMLInputElement).value);
+  }
+}

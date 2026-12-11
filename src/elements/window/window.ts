@@ -15,6 +15,10 @@ export class Window extends LitElement {
   @property({ type: String }) caption = '';
   @property({ type: Boolean }) help = false;
   @property({ type: Boolean }) close = false;
+  /**
+   * Shows the title bar of a window that does not have the focus.
+   */
+  @property({ type: Boolean, reflect: true }) inactive = false;
 
   position: Point = { x: 100, y: 50 };
   mousePosition: PointerPosition | null = null;
@@ -57,10 +61,39 @@ export class Window extends LitElement {
         margin-bottom: 1px;
       }
 
-      :host[tool] div.title-bar {
+      :host([inactive]) div.title-bar {
+        background-color: var(--button-dark);
+        color: var(--button-face);
+      }
+
+      /*
+       * A tool window. Measured in Windows 95 Paint, in the Fonts window: the
+       * title bar is 15 pixels high, the controls lie right below it, and
+       * the close button is 13 by 11 pixels, 2 pixels from its top and its
+       * end. The lower and the right edge of the frame cover the corners
+       * they share with the upper and the left one.
+       */
+      :host([tool]) {
+        border: 0;
+        padding: 1px;
+        box-shadow:
+          inset -1px -1px var(--button-darker),
+          inset 1px 1px var(--button-face);
+      }
+
+      :host([tool]) .wrapper {
+        border: 0;
+        padding: 2px;
+        box-shadow:
+          inset -1px -1px var(--button-dark),
+          inset 1px 1px var(--button-light);
+      }
+
+      :host([tool]) div.title-bar {
         height: 15px;
         font-size: 9px;
-        /* TODO: More stuff */
+        padding: 0 2px 0 3px;
+        margin-bottom: 0;
       }
 
       div.title-bar span.title {
@@ -97,6 +130,7 @@ export class Window extends LitElement {
           ${this.close
             ? html`<paint-window-title-bar-button
                 close
+                ?small="${this.hasAttribute('tool')}"
                 @click="${this.onClose}"
               ></paint-window-title-bar-button>`
             : ''}

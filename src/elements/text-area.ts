@@ -12,6 +12,7 @@ import { clearContext } from '../helpers/clear-context';
 import { isDialogOpen } from '../helpers/dialog';
 import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
+import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
 import { inlineStyle } from '../helpers/inline-style';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { quoteFontFamily } from '../helpers/quote-font-family';
@@ -498,7 +499,8 @@ export class TextArea extends LitElement {
       this.measureRoomAgain();
     }
     this.editingActive = text.active;
-    if (context && previewContext && text.active) {
+    // The keys stay with the Fonts window once it has them.
+    if (context && previewContext && text.active && !hasFontsWindowFocus()) {
       // The field still lies where the box before it was: the window must
       // not scroll there, nor to the new box.
       this.textarea?.focus({ preventScroll: true });
