@@ -1362,9 +1362,17 @@ export class Canvas extends LitElement {
     }
 
     // The status bar no longer shows the size and the start of a drag.
-    this.dispatchEvent(
-      new CustomEvent('area', { bubbles: true, composed: true }),
-    );
+    // Measured in Windows 95 Paint: the drag of the frame of an open box for
+    // a text keeps the size the box was made with, and the position follows
+    // the pointer again from the Esc on, where it is not over the box.
+    if (this.textBoxHeld) {
+      this.textBoxHeld = false;
+      this.updateCursor();
+    } else {
+      this.dispatchEvent(
+        new CustomEvent('area', { bubbles: true, composed: true }),
+      );
+    }
     if (this.lastPointerPosition) {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
       this.dispatchCoordinates(x, y);
