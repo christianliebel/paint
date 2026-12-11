@@ -554,6 +554,12 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     this.keepUndo(before);
+    // Measured in Windows 95 Paint, `part-e/f3-undo-grow`: after the key
+    // that made the box grow ("d" moved "ddd" to a new line), Ctrl+Z
+    // changed nothing, twice; without growing it took the key back.
+    if (height > (text.height ?? 0)) {
+      this.textUndo = undefined;
+    }
     this.textTaken = this.getTextNow();
     if (height !== text.height) {
       text.height = height;
@@ -973,7 +979,10 @@ export class TextArea extends LitElement implements TextEditing {
   /**
    * Deletes from the caret to the end of its line. Measured in Windows 95
    * Paint: Ctrl+Del at the beginning of a line left it empty, after the "t"
-   * of "two" it left "one t", and the line break stayed.
+   * of "two" it left "one t", and the line break stayed. At the beginning
+   * of a line that is broken because the next word no longer fits, it
+   * deleted that line ("aaa bbb ccc ") and left the next one ("ddd eee",
+   * `part-e/f1-softwrap`).
    */
   private deleteToLineEnd(): void {
     const lines = this.getLines();

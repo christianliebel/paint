@@ -32,11 +32,11 @@ export type TextKey = Pick<
   'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'
 >;
 
-const MOVES: Record<string, [CaretMove, CaretMove]> = {
+const MOVES: Record<string, [CaretMove, CaretMove | undefined]> = {
   ArrowLeft: ['left', 'wordLeft'],
   ArrowRight: ['right', 'wordRight'],
-  ArrowUp: ['up', 'up'],
-  ArrowDown: ['down', 'down'],
+  ArrowUp: ['up', undefined],
+  ArrowDown: ['down', undefined],
   Home: ['lineStart', 'textStart'],
   End: ['lineEnd', 'textEnd'],
 };
@@ -58,7 +58,8 @@ const COMMANDS: Record<string, TextKeyCommand['type']> = {
  * - The caret keys, see moveCaret(); with Shift they select. PgUp and PgDn
  *   do nothing, also with Shift.
  * - Enter, Ctrl+Enter and Shift+Enter begin a new line; Alt+Enter does
- *   nothing. Tab inserts a tab. Ctrl+Del deletes to the end of the line.
+ *   nothing. Tab and Shift+Tab insert a tab. Ctrl+Del deletes to the end of
+ *   the line. Ctrl+Up and Ctrl+Down do nothing (`part-e/f1-softwrap`).
  *   Insert does nothing (there is no overwrite mode).
  * - Ctrl+Z and Alt+Backspace are Undo; Ctrl+X and Shift+Del cut, Ctrl+C and
  *   Ctrl+Insert copy, Ctrl+V and Shift+Insert paste; Ctrl+L selects all of
@@ -67,9 +68,8 @@ const COMMANDS: Record<string, TextKeyCommand['type']> = {
  * - The other shortcuts are Paint's: Ctrl+A shows or hides the color box,
  *   Ctrl+T the tool box, Ctrl+I inverts the picture, and so on.
  *
- * Not measured, done here like their keys without Ctrl: Ctrl+Up and
- * Ctrl+Down. Ctrl+Backspace inserts a character that shows as an empty
- * rectangle in Windows 95 Paint, which is not done here: it does nothing.
+ * Ctrl+Backspace inserts a character that shows as an empty rectangle in
+ * Windows 95 Paint, which is not done here: it does nothing.
  */
 export function getTextKeyCommand({
   key,
@@ -88,7 +88,7 @@ export function getTextKeyCommand({
   }
 
   if (key in MOVES) {
-    return { type: 'move', move: MOVES[key][isCtrl ? 1 : 0], extend: shiftKey };
+    return getMoveCommand(MOVES[key][isCtrl ? 1 : 0], shiftKey);
   }
 
   if (isCtrl) {
@@ -119,6 +119,16 @@ export function getTextKeyCommand({
   return code === 'NumpadAdd' || code === 'NumpadSubtract'
     ? { type: 'ignore' }
     : undefined;
+}
+
+/**
+ * Returns the command of a caret key: the given move, or nothing at all.
+ */
+function getMoveCommand(
+  move: CaretMove | undefined,
+  extend: boolean,
+): TextKeyCommand {
+  return move ? { type: 'move', move, extend } : { type: 'ignore' };
 }
 
 /**
