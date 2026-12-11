@@ -166,25 +166,6 @@ export function getTextAfterInput(
 }
 
 /**
- * Returns whether a line of a text shows in a box whose lines may be the
- * given number of pixels wide: a line whose first character is wider than
- * that does not. Such a line holds nothing but that character, and the
- * space after it at most.
- *
- * Measured in Windows 95 Paint: in a box that was cut to four pixels at the
- * edge of what the window shows, every letter took a line of its own, and
- * none of them showed or was drawn.
- */
-export function showsTextLine(
-  text: string,
-  width: number,
-  measure: (part: string) => number,
-): boolean {
-  const [first = ''] = Array.from(text);
-  return measure(first) <= width;
-}
-
-/**
  * Returns how far the caret stands from the first column of a box of the
  * given width, given how wide the text of its line before it is: one pixel
  * into the box and after that text, but never further right than the last

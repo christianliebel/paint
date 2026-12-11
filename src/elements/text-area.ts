@@ -19,16 +19,19 @@ import {
   getGrownTextBoxHeight,
   getOpenTextBox,
   getTextBoxBottom,
+  getTextBoxHeightWithoutRoom,
+  hasRoomForText,
+  isTooNarrowForText,
 } from '../helpers/text-box';
 import {
   breakTextLines,
   getCaretOffset,
   getCaretPlace,
   getTextAfterInput,
-  showsTextLine,
   type TextLine,
 } from '../helpers/text-lines';
 import {
+  getAverageCharacterWidth,
   getLinePitch,
   getTextFont,
   type TextFont,
@@ -98,6 +101,14 @@ export class TextArea extends LitElement {
    * is refused and has not told beforehand that it was coming.
    */
   private textTaken?: TextBefore;
+
+  /**
+   * Whether the box had room for text when it was made, and whether it was
+   * wide enough for the caret to show, see measureRoom().
+   */
+  private hasRoom = true;
+
+  private hasCaret = true;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -315,13 +326,33 @@ export class TextArea extends LitElement {
       return box?.height ?? 0;
     }
 
-    return getGrownTextBoxHeight(
-      box,
-      linesBefore,
-      linesAfter,
-      this.getFont().pitch,
-      getTextBoxBottom(canvas, getVisiblePicture(this.drawingContext)),
+    const { pitch } = this.getFont();
+    const bottom = getTextBoxBottom(
+      canvas,
+      getVisiblePicture(this.drawingContext),
     );
+    return this.hasRoom
+      ? getGrownTextBoxHeight(box, linesBefore, linesAfter, pitch, bottom)
+      : getTextBoxHeightWithoutRoom(box, pitch, bottom);
+  }
+
+  /**
+   * Notes whether the box that begins has room for text and for the caret,
+   * see hasRoomForText(). That is settled when the box is made: a box that
+   * had room keeps showing its text, cut, after a larger size was chosen.
+   */
+  private measureRoom(): void {
+    const { previewContext, text } = this.drawingContext;
+    const box = getOpenTextBox(text);
+    if (!previewContext || !box) {
+      this.hasRoom = true;
+      this.hasCaret = true;
+      return;
+    }
+
+    const average = getAverageCharacterWidth(previewContext, text);
+    this.hasCaret = !isTooNarrowForText(box.width, average);
+    this.hasRoom = hasRoomForText(box, average, this.getFont().pitch);
   }
 
   /**
@@ -335,7 +366,11 @@ export class TextArea extends LitElement {
       return;
     }
 
-    const height = this.getGrownHeight(before.lines, this.countLines());
+    // A change that a dialog in front of the box could not keep away
+    // beforehand is taken back as well.
+    const height = isDialogOpen()
+      ? undefined
+      : this.getGrownHeight(before.lines, this.countLines());
     if (height === undefined) {
       textarea.value = before.value;
       textarea.setSelectionRange(
@@ -372,6 +407,7 @@ export class TextArea extends LitElement {
         selectionDirection: 'none',
         lines: 0,
       };
+      this.measureRoom();
     }
     this.editingActive = text.active;
     if (context && previewContext && text.active) {
@@ -411,6 +447,7 @@ export class TextArea extends LitElement {
     const hasFocus = this.shadowRoot?.activeElement === textarea;
     caret.hidden =
       !this.drawingContext.text.active ||
+      !this.hasCaret ||
       !hasFocus ||
       selectionStart !== selectionEnd;
     if (caret.hidden) {
@@ -546,11 +583,11 @@ export class TextArea extends LitElement {
   /**
    * Draws the text in its box, line by line, see getLines().
    *
-   * Measured in Windows 95 Paint: the text is cut at the box's lower side,
-   * which it can pass when a larger size was chosen. A character that is
-   * wider than the box, so that it stands alone in its line, does not show:
-   * a box of a few columns at the edge of the window grew with every
-   * character, and nothing was drawn.
+   * Measured in Windows 95 Paint: the text is cut at the box's sides. It
+   * can pass the lower one when a larger size was chosen, and the right one
+   * with a letter that is wider than the box. A box that had no room for
+   * text when it was made shows none, see hasRoomForText(), but leaves its
+   * background like any other box.
    */
   drawTextBox(context: CanvasRenderingContext2D): void {
     const { x = 0, y = 0, width = 0, height = 0 } = this.drawingContext.text;
@@ -558,6 +595,10 @@ export class TextArea extends LitElement {
     if (this.drawingContext.drawOpaque) {
       context.fillStyle = this.drawingContext.colors.secondary;
       context.fillRect(x, y, width, height);
+    }
+
+    if (!this.hasRoom) {
+      return;
     }
 
     const lines = this.getLines();
@@ -571,14 +612,8 @@ export class TextArea extends LitElement {
     context.clip();
     context.font = font;
     context.fillStyle = this.drawingContext.colors.primary;
-    const measure = (part: string): number => context.measureText(part).width;
     lines.forEach(({ text }, index) => {
-      if (!showsTextLine(text, width - 2, measure)) {
-        return;
-      }
-
-      const lineWidth = measure(text);
-
+      const lineWidth = context.measureText(text).width;
       const lineBaseline = y + index * pitch + baseline;
       context.fillText(text, x + 1, lineBaseline);
       if (this.drawingContext.text.underline) {

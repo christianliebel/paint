@@ -3,7 +3,6 @@ import {
   getCaretOffset,
   getCaretPlace,
   getTextAfterInput,
-  showsTextLine,
   type TextLine,
 } from './text-lines';
 
@@ -130,6 +129,19 @@ describe('breakTextLines', () => {
     ]);
   });
 
+  // Characters with a high code that are no pair of surrogates: a letter
+  // of full width, the last code of the basic plane, half a pair.
+  test.each(['\uff21', '\uffff', '\udc00', '\ud83d'])(
+    'takes the single character %j as one place of the text',
+    (character) => {
+      expect(linesOf(character.repeat(3), 8)).toEqual([
+        character,
+        character,
+        character,
+      ]);
+    },
+  );
+
   // Measured in Windows 95 Paint: "a", Enter, Enter, "b" showed "a", an
   // empty line and "b"; Enter at the end of the text began a line of its
   // own.
@@ -197,26 +209,6 @@ describe('getTextAfterInput', () => {
   );
 });
 
-describe('showsTextLine', () => {
-  // Measured in Windows 95 Paint: in a box whose lines were narrower than a
-  // letter, no letter showed. The space that stays with a letter does not
-  // make its line show either.
-  test.each([
-    ['a', 3, false],
-    ['a ', 3, false],
-    ['a', 5, true],
-    ['l', 3, true],
-    ['', 3, true],
-    ['', -1, false],
-    ['abc', 5, true],
-  ])(
-    'tells whether the line %j shows in %i pixels: %s',
-    (line, width, shows) => {
-      expect(showsTextLine(line, width, measure)).toBe(shows);
-    },
-  );
-});
-
 describe('getCaretOffset', () => {
   // Measured in Windows 95 Paint in a box of 22 pixels, with text of 18, 20
   // and 23 pixels before the caret, and of 3 pixels on the next line.
@@ -226,10 +218,13 @@ describe('getCaretOffset', () => {
     [18, 22, 19],
     [20, 22, 19],
     [23, 22, 19],
+    // Text that does not end at a whole pixel: the nearest column counts.
+    [10.4, 22, 11],
+    [10.6, 22, 12],
     // A box too narrow for the caret keeps it in its second column.
     [10, 2, 1],
   ])(
-    'puts the caret after %i pixels of text in a box of %i at %i',
+    'puts the caret after %d pixels of text in a box of %i at %i',
     (text, box, offset) => {
       expect(getCaretOffset(text, box)).toBe(offset);
     },
