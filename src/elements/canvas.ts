@@ -1314,8 +1314,9 @@ export class Canvas extends LitElement {
 
     if (!wasPointerDown && text.active) {
       // The box discards its text itself while the keys go to it. This is
-      // for a box that does not have them, because a button of the Fonts
-      // window has them for example.
+      // for a box that does not have them. Measured in Windows 95 Paint: a
+      // box is left without the keys when a dialog over it was cancelled,
+      // and Esc discards its text then as well.
       this.textArea?.discardTextBox();
     } else if (!wasPointerDown && selection) {
       // The box becomes part of the picture where it lies. That is a step.
