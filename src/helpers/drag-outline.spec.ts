@@ -63,6 +63,43 @@ describe('getDragOutline', () => {
     },
   );
 
+  // Measured in Windows 95 Paint from (100, 100): a drag without height or
+  // without width inverts a single pixel, the one below its upper left end,
+  // and the smallest boxes invert these pixels.
+  test.each<[string, Point, [number, number][]]>([
+    ['without height', { x: 160, y: 100 }, [[100, 101]]],
+    ['without width', { x: 100, y: 140 }, [[100, 101]]],
+    [
+      'of 2 by 2 pixels',
+      { x: 101, y: 101 },
+      [
+        [100, 101],
+        [101, 101],
+      ],
+    ],
+    [
+      'of 3 by 3 pixels',
+      { x: 102, y: 102 },
+      [
+        [101, 100],
+        [101, 102],
+        [102, 101],
+        [102, 102],
+      ],
+    ],
+  ])(
+    'inverts the pixels Windows 95 inverts for a drag %s',
+    (_size, end, pixels) => {
+      const start = { x: 100, y: 100 };
+      const sort = (points: Point[]): [number, number][] =>
+        points
+          .map(({ x, y }): [number, number] => [x, y])
+          .sort(([ax, ay], [bx, by]) => ax - bx || ay - by);
+      expect(sort(getDragOutline(start, end))).toEqual(pixels);
+      expect(sort(getDragOutline(end, start))).toEqual(pixels);
+    },
+  );
+
   test('shows the same outline whichever corner the drag begins at', () => {
     const sort = (points: Point[]): string[] =>
       points.map(({ x, y }) => `${x},${y}`).sort((a, b) => a.localeCompare(b));

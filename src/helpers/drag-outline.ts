@@ -20,10 +20,16 @@ function isDash(position: number): boolean {
  * is dashed, four pixels inverted and four not. The dashes lie still while
  * the box grows: they depend on where a pixel is in the picture, not on where
  * the drag began. The same outline shows whichever way the box is dragged.
- * Each side leaves out some of its corners: the top side its right corner,
- * the right side its lower corner, and the left side both of its upper two
- * pixels and its lower corner. A pixel that two sides share is inverted
- * twice and shows as it is.
+ *
+ * The four sides are inverted one after the other, so a pixel that two of
+ * them cover shows as it is. The top and the bottom side leave out their
+ * right corner, which belongs to the right side. The left side begins two
+ * rows below the top and ends before the bottom row. In a box of less than
+ * three rows it has no rows of its own and covers those before its beginning
+ * instead, as many as it lacks. So a drag without height inverts nothing but
+ * the pixel below its left end: its top and its bottom side cover each
+ * other, and the left side reaches from the row of the drag to the next one,
+ * where a dash happened to lie when this was measured at (100, 100).
  */
 export function getDragOutline(start: Point, end: Point): Point[] {
   const left = Math.min(start.x, end.x);
@@ -40,19 +46,22 @@ export function getDragOutline(start: Point, end: Point): Point[] {
     }
   };
 
-  for (let x = left; x <= right; x++) {
-    if (isDash(x) && x < right) {
-      invert(x, top);
-    }
+  for (let x = left; x < right; x++) {
     if (isDash(x)) {
+      invert(x, top);
       invert(x, bottom);
     }
   }
-  for (let y = top; y < bottom; y++) {
+  for (let y = top; y <= bottom; y++) {
     if (isDash(y)) {
       invert(right, y);
     }
-    if (isDash(y) && y >= top + 2) {
+  }
+  // The rows of the left side: from the third row to the one before the
+  // last, or the rows before the third one that a low box lacks.
+  const [first, last] = [top + 2, bottom - 1];
+  for (let y = Math.min(first, last + 1); y <= Math.max(last, first - 1); y++) {
+    if (isDash(y)) {
       invert(left, y);
     }
   }
