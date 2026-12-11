@@ -18,8 +18,10 @@ import { isPointerHeld } from '../helpers/is-pointer-held';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import {
   type Caret,
+  getCaretAtPoint,
   getCaretLine,
   getSelectionRuns,
+  getWordAtPoint,
   type Measure,
   moveCaret,
 } from '../helpers/text-caret';
@@ -58,6 +60,7 @@ import {
 } from '../helpers/text-metrics';
 import { updateContext } from '../helpers/update-context';
 import { getVisiblePicture } from '../helpers/visible-picture';
+import type { Point } from '../models/point';
 import type { Size } from '../models/size';
 
 /**
@@ -90,10 +93,9 @@ interface TextBefore {
  * that takes the keys shows nothing but its selection.
  *
  * The lines are broken once, see getLines(), and the preview, the text
- * drawn into the picture, the caret and the growing box all take those
- * lines. The field breaks its own lines for its selection and for the
- * clicks into it; it breaks them alike, except that the browser moves a
- * word to the next line with a space after it that no longer fits.
+ * drawn into the picture, the caret, the selection, the caret keys, the
+ * clicks into the box and the growing box all take those lines. The field
+ * keeps the text and its selection.
  *
  * Measured in Windows 95 Paint: the caret is two pixels wide and as high as
  * a line, and it inverts what lies under it, black on white. Before any text
@@ -151,6 +153,12 @@ export class TextArea extends LitElement implements TextEditing {
    * Caret, rather than at the beginning of the next one.
    */
   private caretAtLineEnd?: number;
+
+  /**
+   * Where the selection began that a drag of the mouse makes, while the
+   * button is held.
+   */
+  private dragAnchor?: number;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -274,6 +282,7 @@ export class TextArea extends LitElement implements TextEditing {
       }
       this.onKeyDown(event);
     });
+    this.listenToPointer(textarea);
     // The caret follows the field's own, which the browser hides.
     for (const type of ['input', 'selectionchange', 'keyup', 'pointerup']) {
       textarea.addEventListener(type, () => this.updateCaret());
@@ -1109,6 +1118,108 @@ export class TextArea extends LitElement implements TextEditing {
     if (textarea) {
       this.select(0, { index: textarea.value.length });
     }
+  }
+
+  /**
+   * Lets the mouse put the caret and select in the text, by the lines of
+   * the text rather than the field's own. The right button leaves the
+   * selection as it is.
+   */
+  private listenToPointer(textarea: HTMLTextAreaElement): void {
+    textarea.addEventListener('contextmenu', (event) => event.preventDefault());
+    textarea.addEventListener('pointerdown', (event) =>
+      this.onPointerDown(event),
+    );
+    // A mouse button tells how many clicks it has made only in its own
+    // events. The field does not select by itself.
+    textarea.addEventListener('mousedown', (event) => this.onMouseDown(event));
+    textarea.addEventListener('pointermove', (event) => {
+      if (this.dragAnchor !== undefined && event.buttons & 1) {
+        this.select(this.dragAnchor, this.getCaretAtPointer(event));
+      }
+    });
+    for (const type of ['pointerup', 'pointercancel']) {
+      textarea.addEventListener(type, () => (this.dragAnchor = undefined));
+    }
+  }
+
+  /**
+   * Returns where the pointer is in the box.
+   */
+  private getPointInBox({ clientX, clientY }: MouseEvent): Point {
+    const { left, top } = this.textarea?.getBoundingClientRect() ?? {
+      left: 0,
+      top: 0,
+    };
+    return { x: Math.floor(clientX - left), y: Math.floor(clientY - top) };
+  }
+
+  /**
+   * Returns where a click at the pointer puts the caret, see
+   * getCaretAtPoint().
+   */
+  private getCaretAtPointer(event: MouseEvent): Caret {
+    const { x, y } = this.getPointInBox(event);
+    return getCaretAtPoint(
+      this.getLines(),
+      x,
+      y,
+      this.getFont().pitch,
+      this.getMeasure(),
+    );
+  }
+
+  /**
+   * Measured in Windows 95 Paint, `more2/e-07-mouse`: a click puts the
+   * caret, see getCaretAtPoint(); a drag selects from the press to the
+   * pointer while the button is held; Shift and a click select from the
+   * caret to the click; a double click selects a word, see
+   * getWordAtPoint(); a third click selects nothing and puts the caret. The
+   * right button leaves the selection as it is.
+   */
+  private onPointerDown(event: PointerEvent): void {
+    const { textarea } = this;
+    if (!textarea || isDialogOpen()) {
+      return;
+    }
+
+    if (event.button === 2) {
+      event.preventDefault();
+      textarea.focus({ preventScroll: true });
+    } else if (event.button === 0) {
+      textarea.setPointerCapture(event.pointerId);
+    }
+  }
+
+  /**
+   * Puts the caret or selects with the left button, see onPointerDown().
+   */
+  private onMouseDown(event: MouseEvent): void {
+    const { textarea } = this;
+    event.preventDefault();
+    if (!textarea || isDialogOpen() || event.button !== 0) {
+      return;
+    }
+
+    textarea.focus({ preventScroll: true });
+    if (event.detail === 2) {
+      const { x, y } = this.getPointInBox(event);
+      const { start, end } = getWordAtPoint(
+        textarea.value,
+        this.getLines(),
+        x,
+        y,
+        this.getFont().pitch,
+        this.getMeasure(),
+      );
+      this.select(start, { index: end });
+      return;
+    }
+
+    const caret = this.getCaretAtPointer(event);
+    const anchor = event.shiftKey ? this.getAnchor() : caret.index;
+    this.select(anchor, caret);
+    this.dragAnchor = anchor;
   }
 
   /**
