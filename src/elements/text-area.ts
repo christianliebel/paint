@@ -22,8 +22,10 @@ import {
 } from '../helpers/text-box';
 import {
   breakTextLines,
+  getCaretOffset,
   getCaretPlace,
   getTextAfterInput,
+  showsTextLine,
   type TextLine,
 } from '../helpers/text-lines';
 import {
@@ -189,16 +191,10 @@ export class TextArea extends LitElement {
       requestAnimationFrame(() => (textarea.scrollTop = 0));
       this.drawPreview();
     });
-    // A dialog lies in front of the box: its Esc and what is typed while it
-    // shows are not for the text.
+    // A dialog lies in front of the box: its Esc is not for the text.
     textarea.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !isDialogOpen()) {
         this.discardTextBox();
-      }
-    });
-    textarea.addEventListener('beforeinput', (event) => {
-      if (isDialogOpen()) {
-        event.preventDefault();
       }
     });
     // The caret follows the field's own, which the browser hides.
@@ -255,6 +251,13 @@ export class TextArea extends LitElement {
    * is, so the key can be taken back afterwards.
    */
   private keepTextBefore(event: InputEvent): void {
+    // A dialog lies in front of the box: what is typed while it shows is
+    // not for the text.
+    if (isDialogOpen()) {
+      event.preventDefault();
+      return;
+    }
+
     const before = this.getTextNow();
     const after = before
       ? getTextAfterInput(
@@ -283,8 +286,13 @@ export class TextArea extends LitElement {
    */
   private growTextBox({ isComposing }: InputEvent): void {
     // A change that did not announce itself is compared with the text as
-    // it was taken last.
-    const before = this.textBefore ?? this.textTaken;
+    // it was taken last. Its lines are counted afresh: the font or the size
+    // may have changed since.
+    const taken = this.textTaken && {
+      ...this.textTaken,
+      lines: this.countLines(this.textTaken.value),
+    };
+    const before = this.textBefore ?? taken;
     this.textBefore = undefined;
     if (!isComposing) {
       this.settleText(before);
@@ -303,7 +311,8 @@ export class TextArea extends LitElement {
     const { canvas, text } = this.drawingContext;
     const box = getOpenTextBox(text);
     if (!canvas || !box) {
-      return box?.height;
+      // Without a box there is nothing to grow, and nothing to refuse.
+      return box?.height ?? 0;
     }
 
     return getGrownTextBoxHeight(
@@ -415,8 +424,8 @@ export class TextArea extends LitElement {
     const { width } = previewContext.measureText(
       lines[line].text.slice(0, column),
     );
-    const { x = 0, y = 0 } = this.drawingContext.text;
-    const left = x + 1 + Math.round(width);
+    const { x = 0, y = 0, width: boxWidth = 0 } = this.drawingContext.text;
+    const left = x + getCaretOffset(width, boxWidth);
     caret.style.transform = `translate(${left}px, ${y + line * pitch}px)`;
     caret.style.height = `${pitch}px`;
     for (const animation of caret.getAnimations()) {
@@ -562,11 +571,13 @@ export class TextArea extends LitElement {
     context.clip();
     context.font = font;
     context.fillStyle = this.drawingContext.colors.primary;
+    const measure = (part: string): number => context.measureText(part).width;
     lines.forEach(({ text }, index) => {
-      const lineWidth = context.measureText(text).width;
-      if (Array.from(text).length === 1 && lineWidth > width - 2) {
+      if (!showsTextLine(text, width - 2, measure)) {
         return;
       }
+
+      const lineWidth = measure(text);
 
       const lineBaseline = y + index * pitch + baseline;
       context.fillText(text, x + 1, lineBaseline);
