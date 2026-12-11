@@ -9,6 +9,14 @@ import { ColorBoxAction } from './color-box';
 import { ShowGridAction } from './show-grid';
 import type { MenuEntry } from '../../models/menu';
 
+// The menu of a box for a text shows this entry as well.
+export const textToolbarEntry: MenuEntry = {
+  caption: 'Text Toolbar',
+  mnemonic: 'e',
+  helpText: 'Shows or hides the text toolbar.',
+  instance: new TextToolbarAction(),
+};
+
 export const viewMenu: MenuEntry = {
   caption: 'View',
   mnemonic: 'V',
@@ -87,11 +95,6 @@ export const viewMenu: MenuEntry = {
       helpText: 'Displays the entire picture.',
       instance: new ViewBitmapAction(),
     },
-    {
-      caption: 'Text Toolbar',
-      mnemonic: 'e',
-      helpText: 'Shows or hides the text toolbar.',
-      instance: new TextToolbarAction(),
-    },
+    textToolbarEntry,
   ],
 };

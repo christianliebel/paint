@@ -9,7 +9,16 @@ import { RedoAction } from './redo';
 import { SelectAllAction } from './select-all';
 import { UndoAction } from './undo';
 
-// The entries that the menu of a selection shows as well.
+// The entries that the menu of a selection or of a box for a text shows as
+// well.
+export const undoEntry: MenuEntry = {
+  caption: 'Undo',
+  mnemonic: 'U',
+  shortcut: 'Ctrl+Z',
+  helpText: 'Undoes the last action.',
+  instance: new UndoAction(),
+};
+
 export const cutEntry: MenuEntry = {
   caption: 'Cut',
   mnemonic: 't',
@@ -69,13 +78,7 @@ export const editMenu: MenuEntry = {
   mnemonic: 'E',
   helpText: '',
   entries: [
-    {
-      caption: 'Undo',
-      mnemonic: 'U',
-      shortcut: 'Ctrl+Z',
-      helpText: 'Undoes the last action.',
-      instance: new UndoAction(),
-    },
+    undoEntry,
     {
       caption: 'Repeat',
       mnemonic: 'R',

@@ -101,3 +101,37 @@ describe('getMenuKeyResult', () => {
     expect(press(10, key, ctrlKey)).toEqual({ type: 'none' });
   });
 });
+
+describe('getMenuKeyResult in a menu without mnemonics', () => {
+  const entries: (MenuEntry | MenuSeparator)[] = [
+    'Undo',
+    '|',
+    'Cut',
+    'Copy',
+    'Paste',
+    'Clear Selection',
+    'Select All',
+    '|',
+    'Text Toolbar',
+  ].map((caption) =>
+    caption === '|' ? { separator: true } : { caption, helpText: '' },
+  );
+  const menuKey = (key: string): MenuKey => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+  });
+
+  // Measured in Windows 95 Paint, in the menu of a box for a text: "t"
+  // switched Text Toolbar.
+  test.each([
+    ['t', 8],
+    ['C', 2],
+    ['s', 6],
+  ])('chooses with %s the first entry that begins with it', (key, index) => {
+    expect(getMenuKeyResult(entries, -1, menuKey(key), () => true)).toEqual({
+      type: 'choose',
+      index,
+    });
+  });
+});

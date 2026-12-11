@@ -46,6 +46,9 @@ export function isMenuEntryEnabled(
  * it. Every other key does nothing, letters that are no mnemonic, Left,
  * Right, Home and End as well as the shortcuts of the menus (Ctrl+L): the
  * menu stays open.
+ *
+ * Measured in Windows 95 Paint, in the menu of a box for a text, which
+ * shows no mnemonics: a letter chooses the first entry that begins with it.
  */
 export function getMenuKeyResult(
   entries: (MenuEntry | MenuSeparator)[],
@@ -70,10 +73,17 @@ export function getMenuKeyResult(
     return { type: 'none' };
   }
 
+  // A menu that shows no mnemonics takes the first letters of the captions.
+  const hasMnemonics = entries.some(
+    (entry) => !('separator' in entry) && entry.mnemonic,
+  );
+  const getLetter = hasMnemonics
+    ? ({ mnemonic }: MenuEntry): string => mnemonic ?? ''
+    : ({ caption }: MenuEntry): string => caption.charAt(0);
   const index = entries.findIndex(
     (entry) =>
       !('separator' in entry) &&
-      entry.mnemonic?.toLowerCase() === key.toLowerCase(),
+      getLetter(entry).toLowerCase() === key.toLowerCase(),
   );
   return index < 0
     ? { type: 'none' }
