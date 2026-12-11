@@ -29,20 +29,22 @@ export function getTextBox(
   release: Point,
   smallest: Size,
   picture: Size,
-  visible: Box = { x: 0, y: 0, ...picture },
+  visible?: Box,
 ): Box {
-  const end = holdInBox(release, visible);
+  // All of the picture shows unless another part is given.
+  const shown = visible ?? { x: 0, y: 0, ...picture };
+  const end = holdInBox(release, shown);
   const [x, width] = getSpan(
     press.x,
     end.x,
     smallest.width,
-    getLimit(visible.x + visible.width, picture.width),
+    getLimit(shown.x + shown.width, picture.width),
   );
   const [y, height] = getSpan(
     press.y,
     end.y,
     smallest.height,
-    getLimit(visible.y + visible.height, picture.height),
+    getLimit(shown.y + shown.height, picture.height),
   );
   return { x, y, width, height };
 }
