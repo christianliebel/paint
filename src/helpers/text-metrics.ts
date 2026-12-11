@@ -76,9 +76,10 @@ export function getFontPixels(
   ascent: number,
   descent: number,
 ): number {
-  // A font that tells no height is taken as high as its size.
+  // A font that tells no height, or next to none, is taken as high as its
+  // size.
   const height = ascent + descent;
-  if (Number.isNaN(height) || height <= 0) {
+  if (Number.isNaN(height) || height < 0.01) {
     return Math.max(1, Math.floor(pitch));
   }
 

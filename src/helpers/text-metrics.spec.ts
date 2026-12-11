@@ -108,6 +108,7 @@ describe('getFontPixels', () => {
     [0, 0],
     [0.5, -0.5],
     [Number.NaN, 0.2],
+    [1e-10, 0],
   ])(
     'takes a font as high as its lines if it tells %d and %d as its height',
     (ascent, descent) => {

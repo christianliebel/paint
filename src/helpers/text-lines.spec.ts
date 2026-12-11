@@ -1,7 +1,9 @@
 import {
   breakTextLines,
+  getCaretOffset,
   getCaretPlace,
   getTextAfterInput,
+  showsTextLine,
   type TextLine,
 } from './text-lines';
 
@@ -183,10 +185,53 @@ describe('getTextAfterInput', () => {
     ['insertCompositionText', 'X', undefined],
     ['deleteContentBackward', null, undefined],
     ['historyUndo', null, undefined],
+    // Something else than an insertion, although it comes with a text.
+    ['formatBold', 'X', undefined],
+    // The field keeps the line breaks of other systems as line feeds.
+    ['insertFromPaste', 'one\r\ntwo\rthree', 'abone\ntwo\nthreeef'],
   ])(
     'tells the text after an input of the type %s',
     (inputType, data, text) => {
       expect(getTextAfterInput('abcdef', 2, 4, { inputType, data })).toBe(text);
+    },
+  );
+});
+
+describe('showsTextLine', () => {
+  // Measured in Windows 95 Paint: in a box whose lines were narrower than a
+  // letter, no letter showed. The space that stays with a letter does not
+  // make its line show either.
+  test.each([
+    ['a', 3, false],
+    ['a ', 3, false],
+    ['a', 5, true],
+    ['l', 3, true],
+    ['', 3, true],
+    ['', -1, false],
+    ['abc', 5, true],
+  ])(
+    'tells whether the line %j shows in %i pixels: %s',
+    (line, width, shows) => {
+      expect(showsTextLine(line, width, measure)).toBe(shows);
+    },
+  );
+});
+
+describe('getCaretOffset', () => {
+  // Measured in Windows 95 Paint in a box of 22 pixels, with text of 18, 20
+  // and 23 pixels before the caret, and of 3 pixels on the next line.
+  test.each([
+    [0, 22, 1],
+    [3, 22, 4],
+    [18, 22, 19],
+    [20, 22, 19],
+    [23, 22, 19],
+    // A box too narrow for the caret keeps it in its second column.
+    [10, 2, 1],
+  ])(
+    'puts the caret after %i pixels of text in a box of %i at %i',
+    (text, box, offset) => {
+      expect(getCaretOffset(text, box)).toBe(offset);
     },
   );
 });
