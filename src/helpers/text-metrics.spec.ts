@@ -35,7 +35,7 @@ const measured = readFixture('win95-text-lines.txt').map(
  * font it is set to. Without a height of the font it measures none.
  */
 function createContext(
-  widths: Record<string, number> = {},
+  widths?: Record<string, number>,
   height: { ascent: number; descent: number } | null = ARIAL_HEIGHT,
 ): CanvasRenderingContext2D {
   const context = {
@@ -43,7 +43,7 @@ function createContext(
     measureText: (text: string) => {
       const pixels = Number(context.font.split('px')[0].split(' ').pop());
       return {
-        width: widths[text] ?? 0,
+        width: widths?.[text] ?? 0,
         fontBoundingBoxAscent: height ? height.ascent * pixels : undefined,
         fontBoundingBoxDescent: height ? height.descent * pixels : undefined,
       };
@@ -102,6 +102,18 @@ describe('getFontPixels', () => {
   test('gives a font of at least one pixel', () => {
     expect(getFontPixels(1, 2, 1)).toBe(1);
   });
+
+  // A font that tells no height must not keep the search from ending.
+  test.each([
+    [0, 0],
+    [0.5, -0.5],
+    [Number.NaN, 0.2],
+  ])(
+    'takes a font as high as its lines if it tells %d and %d as its height',
+    (ascent, descent) => {
+      expect(getFontPixels(19, ascent, descent)).toBe(19);
+    },
+  );
 });
 
 describe('getTextFont', () => {

@@ -214,6 +214,11 @@ describe('getGrownTextBoxHeight', () => {
     '60 56 4 5 14 121 -',
     '80 40 2 3 14 121 -',
     '115 6 0 1 14 121 -',
+    // Not measured: a box whose new line ends exactly where it may end at
+    // the latest grows, one row further down it does not.
+    '389 28 2 3 14 431 42',
+    '93 14 1 2 14 121 28',
+    '94 14 1 2 14 121 -',
   ])('gives %s', (numbers) => {
     const [y, height, before, after, pitch, bottom, grown] = numbers
       .split(' ')
