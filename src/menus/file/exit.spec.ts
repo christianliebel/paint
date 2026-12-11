@@ -49,6 +49,18 @@ describe('ExitAction', () => {
     });
   });
 
+  // Measured in Windows 95 Paint: a text that is being typed is drawn
+  // before the question is asked.
+  test('ends a text that is being typed before it asks', async () => {
+    drawingContext.element = {
+      endText: () => calls.push('end text'),
+    } as unknown as DrawingContext['element'];
+
+    await new ExitAction().execute(drawingContext);
+
+    expect(calls.slice(0, 2)).toEqual(['end text', 'unsaved changes']);
+  });
+
   // Measured in Windows 95: File > Exit asks whether to save and leaves an
   // open polygon as it is. The browser is told not to ask a second time
   // while the window closes.
