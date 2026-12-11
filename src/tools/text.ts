@@ -5,7 +5,7 @@ import {
 } from '../helpers/dispatch-area-event';
 import { drawDragOutline } from '../helpers/drag-outline';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
-import { getTextBox, holdInBox } from '../helpers/text-box';
+import { getTextBox, holdPointer } from '../helpers/text-box';
 import { getSmallestTextBox } from '../helpers/text-metrics';
 import { updateContext } from '../helpers/update-context';
 import { getVisiblePicture } from '../helpers/visible-picture';
@@ -19,9 +19,9 @@ import type { Tool } from '../models/tool';
  * Measured in Windows 95 Paint: while the button is held, a dashed outline
  * shows the box from the press to the pointer, both included, see
  * getDragOutline(), and the status bar shows the press and the size of that
- * box. The pointer counts only as far as the window shows the picture. After
- * the release, the status bar keeps showing that size, also 1x1 after a
- * click. The right button makes the same box as the left one. Esc and the
+ * box. The pointer counts only as far as the window shows the picture, see
+ * holdPointer(). After the release, the status bar keeps showing that size,
+ * also 1x1 after a click. The right button makes the same box as the left one. Esc and the
  * other button while the button is held make no box.
  *
  * A press outside of an open box only ends the text, see the canvas.
@@ -42,8 +42,10 @@ export class TextTool implements Tool {
       return;
     }
 
-    const { context, element, previewContext } = drawingContext;
-    const end = holdInBox({ x, y }, getVisiblePicture(drawingContext));
+    const { canvas, context, element, previewContext } = drawingContext;
+    const end = canvas
+      ? holdPointer({ x, y }, canvas, getVisiblePicture(drawingContext))
+      : { x, y };
     drawDragOutline(this.press, end, context, previewContext);
     dispatchAreaEvent(this.press, end, element);
   }

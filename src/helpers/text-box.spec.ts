@@ -1,6 +1,6 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
-import { getOpenTextBox, getTextBox } from './text-box';
+import { getOpenTextBox, getTextBox, holdPointer } from './text-box';
 
 const picture = { width: 1024, height: 768 };
 
@@ -55,18 +55,18 @@ describe('getTextBox', () => {
     expect(getTextBox(press, release, arial12, picture)).toEqual(box);
   });
 
-  // Measured in Windows 95 Paint on a picture of 200 by 120: a drag from
-  // (150, 80) by (120, 80) ends at the edge of the picture, where the status
-  // bar showed 50x40.
-  test('ends a drag that leaves the picture at its edge', () => {
+  // Measured in Windows 95 Paint on a picture of 200 by 120: a box that is
+  // dragged beyond the picture is cut one column or row after it.
+  test.each<[string, number[], Box]>([
+    ['to the right and downwards', [150, 80, 270, 160], boxAt(150, 80, 51, 41)],
+    ['to the right', [150, 80, 270, 100], boxAt(150, 80, 51, 20)],
+    ['downwards', [150, 100, 180, 160], boxAt(150, 100, 30, 21)],
+  ])('cuts a box that is dragged out of the picture %s', (_way, drag, box) => {
+    const [pressX, pressY, releaseX, releaseY] = drag;
+    const small = { width: 200, height: 120 };
     expect(
-      getTextBox(
-        { x: 150, y: 80 },
-        { x: 270, y: 160 },
-        { width: 20, height: 14 },
-        { width: 200, height: 120 },
-      ),
-    ).toEqual<Box>({ x: 150, y: 80, width: 49, height: 39 });
+      getTextBox(at(pressX, pressY), at(releaseX, releaseY), abadi8, small),
+    ).toEqual(box);
   });
 
   // Measured in Windows 95 Paint with a smallest box of 20 by 14: a box
@@ -115,7 +115,7 @@ describe('getTextBox', () => {
     [
       'a drag that leaves it',
       [0, 0, 600, 400, 800, 500],
-      boxAt(600, 400, 111, 30),
+      boxAt(600, 400, 112, 31),
     ],
     [
       'a drag to the upper left of a scrolled picture',
@@ -145,6 +145,27 @@ describe('getTextBox', () => {
         { width: 200, height: 120 },
       ),
     ).toEqual<Box>({ x: 0, y: 0, width: 30, height: 25 });
+  });
+});
+
+describe('holdPointer', () => {
+  // Measured in Windows 95 Paint on a picture of 200 by 120: beyond the
+  // picture, its last column and row count for the status bar (50x40 for a
+  // drag from (150, 80) by 120 and 80 pixels).
+  test('holds the pointer at the last pixel of the picture', () => {
+    const small = { width: 200, height: 120 };
+    expect(holdPointer(at(270, 160), small)).toEqual(at(199, 119));
+    expect(holdPointer(at(-5, -1), small)).toEqual(at(0, 0));
+    expect(holdPointer(at(180, 90), small)).toEqual(at(180, 90));
+  });
+
+  // Measured in Windows 95 Paint: the pointer stops one column or row after
+  // the last one that the window shows of a larger picture (712 and 431 for
+  // the columns 0 to 711 and the rows 0 to 430).
+  test('holds the pointer one pixel after what the window shows', () => {
+    const shown = { x: 100, y: 50, width: 712, height: 431 };
+    expect(holdPointer(at(900, 600), picture, shown)).toEqual(at(812, 481));
+    expect(holdPointer(at(20, 10), picture, shown)).toEqual(at(100, 50));
   });
 });
 

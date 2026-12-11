@@ -155,14 +155,15 @@ describe('TextTool', () => {
     });
     tool.onPointerDown(150, 60, drawingContext);
     tool.onPointerMove(290, 190, drawingContext);
-    expect(statusBar.area).toEqual({ width: 50, height: 40 });
+    // The pointer stops one pixel after the last one that shows.
+    expect(statusBar.area).toEqual({ width: 51, height: 41 });
 
     tool.onPointerUp(290, 190, drawingContext);
     expect(drawingContext.text).toMatchObject({
       x: 150,
       y: 60,
-      width: 49,
-      height: 39,
+      width: 50,
+      height: 40,
     });
 
     tool.onPointerDown(190, 95, drawingContext);
