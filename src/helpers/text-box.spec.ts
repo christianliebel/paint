@@ -1,6 +1,15 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
-import { getOpenTextBox, getTextBox, holdPointer } from './text-box';
+import {
+  getGrownTextBoxHeight,
+  getOpenTextBox,
+  getTextBox,
+  getTextBoxBottom,
+  getTextBoxHeightWithoutRoom,
+  hasRoomForText,
+  holdPointer,
+  isTooNarrowForText,
+} from './text-box';
 
 const picture = { width: 1024, height: 768 };
 
@@ -169,6 +178,73 @@ describe('holdPointer', () => {
   });
 });
 
+describe('getTextBoxBottom', () => {
+  // Measured in Windows 95 Paint: a box ends one row after a picture of 120
+  // rows, or where the window stops showing a larger one.
+  test.each<[string, Box | undefined, number]>([
+    ['one row after the picture', undefined, 121],
+    ['where the window stops showing it', boxAt(0, 0, 712, 100), 100],
+    ['one row after a picture shown to its end', boxAt(0, 20, 712, 100), 121],
+  ])('lies %s', (_case, visible, bottom) => {
+    expect(getTextBoxBottom({ width: 200, height: 120 }, visible)).toBe(bottom);
+  });
+});
+
+describe('getGrownTextBoxHeight', () => {
+  // Measured in Windows 95 Paint. Each case: the first row and the height
+  // of the box, the lines before and after the key, the pitch, the row
+  // before which the box ends at the latest, and the height after the key;
+  // "-" stands for a key that is refused.
+  test.each([
+    // Arial 12 in boxes of 60, 40 and 45 pixels.
+    '100 60 3 4 19 768 79',
+    '100 79 4 5 19 768 98',
+    '100 98 5 7 19 768 136',
+    '100 40 2 3 19 768 59',
+    '100 45 2 3 19 768 64',
+    // Arial 8 in a box of 35 pixels.
+    '100 35 3 4 14 768 63',
+    // Enter on the last line of a box of 60 by 28, Abadi 8.
+    '100 28 2 3 14 768 42',
+    // A line filled exactly, a line deleted.
+    '100 14 1 1 14 768 14',
+    '100 42 3 2 14 768 42',
+    // At the bottom of what the window shows: rows 0 to 430.
+    '390 28 2 3 14 431 -',
+    // At the bottom of a picture of 120 rows, also in a box cut by it.
+    '60 42 3 4 14 121 56',
+    '60 56 4 5 14 121 -',
+    '80 40 2 3 14 121 -',
+    // Not measured: a box whose new line ends exactly where it may end at
+    // the latest grows, one row further down it does not.
+    '389 28 2 3 14 431 42',
+    '93 14 1 2 14 121 28',
+    '94 14 1 2 14 121 -',
+  ])('gives %s', (numbers) => {
+    const [y, height, before, after, pitch, bottom, grown] = numbers
+      .split(' ')
+      .map((number) => (number === '-' ? undefined : Number(number)));
+    const box = boxAt(10, y ?? 0, 60, height ?? 0);
+    expect(
+      getGrownTextBoxHeight(
+        box,
+        before ?? 0,
+        after ?? 0,
+        pitch ?? 0,
+        bottom ?? 0,
+      ),
+    ).toBe(grown);
+  });
+
+  // Not measured: a key that adds no line is taken although the text is
+  // higher than the box after a larger size was chosen.
+  test('takes a key that adds no line when the box cannot grow', () => {
+    expect(getGrownTextBoxHeight(boxAt(10, 100, 25, 14), 4, 4, 35, 121)).toBe(
+      14,
+    );
+  });
+});
+
 describe('getOpenTextBox', () => {
   test.each<[string, boolean, Box | undefined]>([
     ['the box while it is open', true, { x: 1, y: 2, width: 3, height: 4 }],
@@ -186,4 +262,75 @@ describe('getOpenTextBox', () => {
       getOpenTextBox({ ...text, active, x: 1, y: 2, width: 3, height: 4 }),
     ).toEqual(box);
   });
+});
+
+describe('hasRoomForText', () => {
+  // Measured in Windows 95 Paint with boxes cut by the edge of the picture.
+  // Each case: the width and the height of the box, the width of an average
+  // character, the pitch of the lines, and whether a typed letter showed.
+  test.each([
+    // Abadi MT Condensed Light 8.
+    [5, 14, 4, 14, false],
+    [6, 14, 4, 14, false],
+    [7, 14, 4, 14, true],
+    [12, 14, 4, 14, true],
+    [20, 6, 4, 14, false],
+    [6, 6, 4, 14, false],
+    // Arial 12.
+    [5, 19, 8, 19, false],
+    [10, 19, 8, 19, false],
+    [11, 19, 8, 19, true],
+    [14, 19, 8, 19, true],
+    [40, 19, 8, 19, true],
+    [40, 18, 8, 19, false],
+    [40, 17, 8, 19, false],
+  ])(
+    'tells for a box of %i by %i, characters of %i and lines of %i: %s',
+    (width, height, average, pitch, hasRoom) => {
+      expect(hasRoomForText({ width, height }, average, pitch)).toBe(hasRoom);
+    },
+  );
+});
+
+describe('isTooNarrowForText', () => {
+  // Measured in Windows 95 Paint: no caret blinked in boxes of 3, 4 and 5
+  // pixels with characters of 4 pixels.
+  test.each([
+    [3, 4, true],
+    [5, 4, true],
+    [6, 4, true],
+    [7, 4, false],
+    [10, 8, true],
+    [11, 8, false],
+  ])(
+    'tells for a box of %i pixels and characters of %i: %s',
+    (width, average, isTooNarrow) => {
+      expect(isTooNarrowForText(width, average)).toBe(isTooNarrow);
+    },
+  );
+});
+
+describe('getTextBoxHeightWithoutRoom', () => {
+  // Measured in Windows 95 Paint. Each case: the first row and the height
+  // of the box, the pitch, the row before which the box ends at the
+  // latest, and the height after the first key.
+  test.each([
+    // Boxes of 5 pixels at the right edge of a picture of 120 rows.
+    [5, 14, 14, 121, 112],
+    [5, 19, 19, 121, 114],
+    [60, 14, 14, 121, 56],
+    // At the right edge of what the window shows: rows 0 to 430.
+    [200, 14, 14, 432, 224],
+    // Boxes lower than a line at the lower edge of the picture.
+    [115, 6, 14, 121, 6],
+    [103, 18, 19, 121, 18],
+    // Grown already.
+    [5, 112, 14, 121, 112],
+  ])(
+    'lets a box at row %i, %i high, with lines of %i before row %i be %i high',
+    (y, height, pitch, bottom, grown) => {
+      const box = boxAt(10, y, 5, height);
+      expect(getTextBoxHeightWithoutRoom(box, pitch, bottom)).toBe(grown);
+    },
+  );
 });

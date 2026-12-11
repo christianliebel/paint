@@ -26,10 +26,12 @@ function createStage(): {
     fillRect(x: number, y: number) {
       preview.set(`${x},${y}`, this.fillStyle);
     },
+    // Measured at 1000 pixels, the font reaches 905 pixels above its
+    // baseline and 212 below it, as Arial does.
     measureText: () => ({
       width: 8,
-      fontBoundingBoxAscent: 15,
-      fontBoundingBoxDescent: 4,
+      fontBoundingBoxAscent: 905,
+      fontBoundingBoxDescent: 212,
     }),
   };
   const context = {
@@ -44,7 +46,7 @@ function createStage(): {
     text: {
       active: false,
       font: 'Arial',
-      size: 16,
+      size: 12,
       bold: false,
       italic: false,
       underline: false,
