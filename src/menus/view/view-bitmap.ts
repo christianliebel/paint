@@ -1,4 +1,5 @@
 import { stampSelection } from '../../helpers/selection';
+import { getTextEditing } from '../../helpers/text-editing';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -16,6 +17,12 @@ export class ViewBitmapAction implements MenuAction {
     if (!canvas) {
       return;
     }
+
+    // Measured in Windows 95 Paint: the view shows the picture without the
+    // text of an open box, and the box has lost the keys when the view is
+    // left with a key or a click: that key is not typed, and the box takes
+    // the keys again only when it is clicked.
+    getTextEditing(drawingContext)?.releaseKeys();
 
     if (!selection?.pixels) {
       await canvas.requestFullscreen();
