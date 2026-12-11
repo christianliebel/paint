@@ -46,9 +46,60 @@ export function getTextBox(
     press.y,
     Math.max(shown.y, release.y),
     smallest.height,
-    getLimit(shown.y + shown.height, picture.height),
+    getTextBoxBottom(picture, shown),
   );
   return { x, y, width, height };
+}
+
+/**
+ * Returns the row before which a box for a text ends at the latest, see
+ * getTextBox() and getGrownTextBoxHeight().
+ */
+export function getTextBoxBottom(picture: Size, visible?: Box): number {
+  // All of the picture shows unless another part is given.
+  const shown = visible ?? { x: 0, y: 0, ...picture };
+  return getLimit(shown.y + shown.height, picture.height);
+}
+
+/**
+ * Returns how high the box for a text is after a key, given how many lines
+ * its text had before the key and has after it, how far the lines lie apart
+ * and the row before which the box ends at the latest, see
+ * getTextBoxBottom(). Returns undefined if the key is refused.
+ *
+ * Measured in Windows 95 Paint: the box grows downwards by one line at the
+ * very key that puts something on a line below its last one: a character
+ * that no longer fits, a word that moves to the next line, a space at the
+ * end of a full line, Enter on the last line. A box 60 pixels high grew to
+ * 79, 98 and 136 pixels for 4, 5 and 7 lines of Arial at 12 points, one of
+ * 45 pixels to 64, 83 and 102 for 3, 4 and 5 lines. A line that is filled
+ * exactly does not make it grow, and it never shrinks.
+ *
+ * It does not grow beyond the picture or what the window shows of it: a key
+ * that would need a line below that is refused, and the text stays as it
+ * was before the key. A box of Abadi MT Condensed Light at 8 points, 28
+ * pixels high at row 390, did not take a third line when the window showed
+ * the rows up to 430. A key that adds no line is taken, also when the box
+ * cannot grow as far as its text needs, as after a larger size was chosen.
+ */
+export function getGrownTextBoxHeight(
+  { y, height }: Box,
+  linesBefore: number,
+  linesAfter: number,
+  pitch: number,
+  bottom: number,
+): number | undefined {
+  const needed = linesAfter * pitch;
+  if (needed <= height) {
+    return height;
+  }
+
+  const grown = height + Math.ceil((needed - height) / pitch) * pitch;
+  if (y + grown <= bottom) {
+    return grown;
+  }
+
+  return linesAfter > linesBefore ? undefined : height;
 }
 
 /**

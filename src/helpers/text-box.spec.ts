@@ -1,6 +1,12 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
-import { getOpenTextBox, getTextBox, holdPointer } from './text-box';
+import {
+  getGrownTextBoxHeight,
+  getOpenTextBox,
+  getTextBox,
+  getTextBoxBottom,
+  holdPointer,
+} from './text-box';
 
 const picture = { width: 1024, height: 768 };
 
@@ -166,6 +172,70 @@ describe('holdPointer', () => {
     const shown = { x: 100, y: 50, width: 712, height: 431 };
     expect(holdPointer(at(900, 600), picture, shown)).toEqual(at(812, 481));
     expect(holdPointer(at(20, 10), picture, shown)).toEqual(at(100, 50));
+  });
+});
+
+describe('getTextBoxBottom', () => {
+  // Measured in Windows 95 Paint: a box ends one row after a picture of 120
+  // rows, or where the window stops showing a larger one.
+  test.each<[string, Box | undefined, number]>([
+    ['one row after the picture', undefined, 121],
+    ['where the window stops showing it', boxAt(0, 0, 712, 100), 100],
+    ['one row after a picture shown to its end', boxAt(0, 20, 712, 100), 121],
+  ])('lies %s', (_case, visible, bottom) => {
+    expect(getTextBoxBottom({ width: 200, height: 120 }, visible)).toBe(bottom);
+  });
+});
+
+describe('getGrownTextBoxHeight', () => {
+  // Measured in Windows 95 Paint. Each case: the first row and the height
+  // of the box, the lines before and after the key, the pitch, the row
+  // before which the box ends at the latest, and the height after the key;
+  // "-" stands for a key that is refused.
+  test.each([
+    // Arial 12 in boxes of 60, 40 and 45 pixels.
+    '100 60 3 4 19 768 79',
+    '100 79 4 5 19 768 98',
+    '100 98 5 7 19 768 136',
+    '100 40 2 3 19 768 59',
+    '100 45 2 3 19 768 64',
+    // Arial 8 in a box of 35 pixels.
+    '100 35 3 4 14 768 63',
+    // Enter on the last line of a box of 60 by 28, Abadi 8.
+    '100 28 2 3 14 768 42',
+    // A line filled exactly, a line deleted.
+    '100 14 1 1 14 768 14',
+    '100 42 3 2 14 768 42',
+    // At the bottom of what the window shows: rows 0 to 430.
+    '390 28 2 3 14 431 -',
+    // At the bottom of a picture of 120 rows, also in a box cut by it and
+    // in a box of 6 rows at its edge.
+    '60 42 3 4 14 121 56',
+    '60 56 4 5 14 121 -',
+    '80 40 2 3 14 121 -',
+    '115 6 0 1 14 121 -',
+  ])('gives %s', (numbers) => {
+    const [y, height, before, after, pitch, bottom, grown] = numbers
+      .split(' ')
+      .map((number) => (number === '-' ? undefined : Number(number)));
+    const box = boxAt(10, y ?? 0, 60, height ?? 0);
+    expect(
+      getGrownTextBoxHeight(
+        box,
+        before ?? 0,
+        after ?? 0,
+        pitch ?? 0,
+        bottom ?? 0,
+      ),
+    ).toBe(grown);
+  });
+
+  // Not measured: a key that adds no line is taken although the text is
+  // higher than the box after a larger size was chosen.
+  test('takes a key that adds no line when the box cannot grow', () => {
+    expect(getGrownTextBoxHeight(boxAt(10, 100, 25, 14), 4, 4, 35, 121)).toBe(
+      14,
+    );
   });
 });
 
