@@ -156,6 +156,12 @@ export class TextArea extends LitElement implements TextEditing {
   private caretAtLineEnd?: number;
 
   /**
+   * Whether the box has lost the keys until it is clicked, see
+   * releaseKeys().
+   */
+  private hasLostKeys = false;
+
+  /**
    * Where the selection began that a drag of the mouse makes, while the
    * button is held.
    */
@@ -338,7 +344,7 @@ export class TextArea extends LitElement implements TextEditing {
    * takes none does not give them back.
    */
   private keepKeys({ relatedTarget }: FocusEvent): void {
-    const isFree = !relatedTarget && !isDialogOpen();
+    const isFree = !relatedTarget && !isDialogOpen() && !this.hasLostKeys;
     if (this.drawingContext.text.active && isFree) {
       this.textarea?.focus({ preventScroll: true });
     }
@@ -568,13 +574,16 @@ export class TextArea extends LitElement implements TextEditing {
     if (!this.editingActive && text.active) {
       // A new box begins without a text.
       this.forgetText();
+      this.hasLostKeys = false;
       this.measureRoom();
     } else if (text.active) {
       this.measureRoomAgain();
     }
     this.editingActive = text.active;
-    // The keys stay with the Fonts window once it has them.
-    if (context && previewContext && text.active && !hasFontsWindowFocus()) {
+    // The keys stay with the Fonts window once it has them, and away from a
+    // box that has lost them, see releaseKeys().
+    const mayTakeKeys = !hasFontsWindowFocus() && !this.hasLostKeys;
+    if (context && previewContext && text.active && mayTakeKeys) {
       // The field still lies where the box before it was: the window must
       // not scroll there, nor to the new box.
       this.textarea?.focus({ preventScroll: true });
@@ -859,8 +868,9 @@ export class TextArea extends LitElement implements TextEditing {
       return;
     }
 
-    // A command of a menu gives the keys back to the box.
-    textarea.focus({ preventScroll: true });
+    // A command of a menu gives the keys back to the box, unless it has
+    // lost them until it is clicked.
+    this.takeKeys();
     this.caretAtLineEnd = caret.atLineEnd ? caret.index : undefined;
     const isBackward = caret.index < anchor;
     textarea.setSelectionRange(
@@ -1005,7 +1015,7 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     const undo = this.textUndo;
-    textarea.focus({ preventScroll: true });
+    this.takeKeys();
     textarea.value = value;
     textarea.setSelectionRange(...selection, 'forward');
     this.caretAtLineEnd = undefined;
@@ -1029,6 +1039,33 @@ export class TextArea extends LitElement implements TextEditing {
         this.textUndo,
         getTextChange(before.value, value, before.selectionStart),
       );
+    }
+  }
+
+  /**
+   * Takes the keys from the box until it is clicked: what is typed does not
+   * reach it, and the caret does not show. The text stays open, and Esc
+   * still discards it.
+   *
+   * Measured in Windows 95 Paint, `more3/t2-02-pastefrom`, `t2-03-viewbitmap`,
+   * `t2-04-zoom`: after the dialog of Paste From or of Custom Zoom was
+   * cancelled, and after View Bitmap was left with a key or a click, the box
+   * showed its text and its frame without a caret, an "X" typed did not
+   * reach it, and a click into the box gave it the keys back.
+   */
+  releaseKeys(): void {
+    this.hasLostKeys = true;
+    this.textarea?.blur();
+    this.updateCaret();
+  }
+
+  /**
+   * Gives the field the keys after a command of a menu, unless the box has
+   * lost them until it is clicked, see releaseKeys().
+   */
+  private takeKeys(): void {
+    if (!this.hasLostKeys) {
+      this.textarea?.focus({ preventScroll: true });
     }
   }
 
@@ -1081,7 +1118,7 @@ export class TextArea extends LitElement implements TextEditing {
    * holds.
    */
   async copy(): Promise<void> {
-    this.textarea?.focus({ preventScroll: true });
+    this.takeKeys();
     const selected = this.getSelectedText();
     if (selected) {
       await navigator.clipboard.writeText(selected);
@@ -1221,6 +1258,7 @@ export class TextArea extends LitElement implements TextEditing {
       return;
     }
 
+    this.hasLostKeys = false;
     textarea.focus({ preventScroll: true });
     if (event.detail === 2) {
       const { x, y } = this.getPointInBox(event);

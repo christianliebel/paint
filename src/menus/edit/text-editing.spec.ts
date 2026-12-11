@@ -3,10 +3,13 @@ import type { History } from '../../helpers/history';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 import { ClearImageAction } from '../image/clear-image';
+import { CustomAction } from '../view/custom';
+import { ViewBitmapAction } from '../view/view-bitmap';
 import { ClearSelectionAction } from './clear-selection';
 import { CopyAction } from './copy';
 import { CutAction } from './cut';
 import { PasteAction } from './paste';
+import { PasteFromAction } from './paste-from';
 import { RedoAction } from './redo';
 import { SelectAllAction } from './select-all';
 import { UndoAction } from './undo';
@@ -28,6 +31,7 @@ function openBox(hasSelection: boolean): {
     paste: jest.fn(async () => undefined),
     clearSelection: jest.fn(),
     selectAll: jest.fn(),
+    releaseKeys: jest.fn(),
   };
   setTextEditing(editing);
   const history = { undo: jest.fn(), redo: jest.fn() };
@@ -38,6 +42,16 @@ function openBox(hasSelection: boolean): {
   } as unknown as DrawingContext;
   return { editing, drawingContext, history };
 }
+
+jest.mock('browser-fs-access', () => ({
+  fileOpen: jest.fn(async () => {
+    throw new DOMException('The user aborted a request.', 'AbortError');
+  }),
+}));
+jest.mock('../../helpers/dialog', () => ({
+  ...jest.requireActual('../../helpers/dialog'),
+  showDialog: jest.fn(async () => undefined),
+}));
 
 afterEach(() => setTextEditing(undefined));
 
@@ -88,5 +102,41 @@ describe('the Edit menu with a box for a text open', () => {
 
     expect(editing.undo).not.toHaveBeenCalled();
     expect(history.undo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the box for a text without the keys', () => {
+  // Measured in Windows 95 Paint, `more3/t2-02-pastefrom`, `t2-04-zoom`:
+  // after the dialog was cancelled, the box no longer took the keys.
+  test('loses the keys when Paste From is cancelled', async () => {
+    const { editing, drawingContext } = openBox(false);
+
+    await expect(
+      new PasteFromAction().execute(drawingContext),
+    ).rejects.toThrow();
+
+    expect(editing.releaseKeys).toHaveBeenCalledTimes(1);
+  });
+
+  test('loses the keys when Custom Zoom is cancelled', async () => {
+    const { editing, drawingContext } = openBox(false);
+
+    await new CustomAction().execute(drawingContext);
+
+    expect(editing.releaseKeys).toHaveBeenCalledTimes(1);
+  });
+
+  // Measured in Windows 95 Paint, `more3/t2-03-viewbitmap`.
+  test('loses the keys when View Bitmap shows the picture', async () => {
+    const { editing, drawingContext } = openBox(false);
+    const requestFullscreen = jest.fn(async () => undefined);
+    drawingContext.canvas = {
+      requestFullscreen,
+    } as unknown as HTMLCanvasElement;
+
+    await new ViewBitmapAction().execute(drawingContext);
+
+    expect(editing.releaseKeys).toHaveBeenCalledTimes(1);
+    expect(requestFullscreen).toHaveBeenCalledTimes(1);
   });
 });

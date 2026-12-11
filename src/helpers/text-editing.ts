@@ -12,6 +12,7 @@ export interface TextEditing {
   paste(): Promise<void>;
   clearSelection(): void;
   selectAll(): void;
+  releaseKeys(): void;
 }
 
 let textEditing: TextEditing | undefined;
