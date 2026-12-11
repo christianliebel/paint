@@ -379,7 +379,8 @@ export class TextArea extends LitElement {
    * into the box showed nothing; after the box was made 56 pixels wide, or
    * 38 pixels high, the next letter showed alone at the box's start, with
    * the caret after it. What was typed while the box had no room does not
-   * come back.
+   * come back. A box made 6 pixels wide, or 11 rows high, still had no room:
+   * no caret, and a letter typed showed nothing.
    */
   private measureRoomAgain(): void {
     const { previewContext, text } = this.drawingContext;
