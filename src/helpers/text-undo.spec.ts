@@ -1,0 +1,115 @@
+import {
+  addTextChange,
+  getTextChange,
+  type TextUndo,
+  undoTextChange,
+} from './text-undo';
+
+/**
+ * Plays changes of a text, each as the text after it and where the
+ * selection began before it, and returns what Undo takes back then.
+ */
+function play(
+  start: string,
+  steps: [string, number][],
+): { text: string; undo?: TextUndo } {
+  let text = start;
+  let undo: TextUndo | undefined;
+  for (const [after, selectionStart] of steps) {
+    undo = addTextChange(undo, getTextChange(text, after, selectionStart));
+    text = after;
+  }
+  return { text, undo };
+}
+
+/**
+ * Applies Undo the given number of times and returns the texts, with what
+ * is selected in brackets.
+ */
+function undoTimes(text: string, undo: TextUndo, times: number): string[] {
+  const results: string[] = [];
+  let current = { text, undo };
+  for (let i = 0; i < times; i++) {
+    const next = undoTextChange(current.text, current.undo);
+    const { selectionStart: from, selectionEnd: to } = next;
+    results.push(
+      `${next.text.slice(0, from)}[${next.text.slice(from, to)}]${next.text.slice(to)}`,
+    );
+    current = next;
+  }
+  return results;
+}
+
+describe('getTextChange', () => {
+  test.each([
+    ['abc', 'abcd', 3, { start: 3, removed: '', inserted: 'd' }],
+    ['aaa', 'aa', 3, { start: 2, removed: 'a', inserted: '' }],
+    ['aaa', 'aa', 0, { start: 0, removed: 'a', inserted: '' }],
+    ['abc def', 'abc x', 4, { start: 4, removed: 'def', inserted: 'x' }],
+    ['ll', 'lll', 1, { start: 1, removed: '', inserted: 'l' }],
+  ])('finds the change from %j to %j', (before, after, start, change) => {
+    expect(getTextChange(before, after, start)).toEqual(change);
+  });
+});
+
+describe('Undo in a box for a text', () => {
+  // Measured in Windows 95 Paint, `more2/e-10-undo` and `s30-undo`.
+  test('takes back the last character typed, and brings it back selected', () => {
+    const { text, undo } = play('', [
+      ['h', 0],
+      ['he', 1],
+      ['hel', 2],
+      ['hell', 3],
+      ['hello', 4],
+    ]);
+    expect(undoTimes(text, undo!, 4)).toEqual([
+      'hell[]',
+      'hell[o]',
+      'hell[]',
+      'hell[o]',
+    ]);
+  });
+
+  test('takes back two Backspaces at once', () => {
+    const { text, undo } = play('abc', [
+      ['ab', 3],
+      ['a', 2],
+    ]);
+    expect(undoTimes(text, undo!, 2)).toEqual(['a[bc]', 'a[]']);
+  });
+
+  test('takes back a Del and a Backspace before it at once', () => {
+    const { text, undo } = play('one two\nthree', [
+      ['one twothree', 7],
+      ['one twthree', 7],
+    ]);
+    expect(undoTimes(text, undo!, 1)).toEqual(['one tw[o\n]three']);
+  });
+
+  test('takes back a paste, and brings it back selected', () => {
+    const { text, undo } = play('abc def', [['abc defdef', 7]]);
+    expect(undoTimes(text, undo!, 3)).toEqual([
+      'abc def[]',
+      'abc def[def]',
+      'abc def[]',
+    ]);
+  });
+
+  test('brings a deleted selection back selected', () => {
+    const { text, undo } = play('abc def ghi', [['abc ', 4]]);
+    expect(undoTimes(text, undo!, 2)).toEqual(['abc [def ghi]', 'abc []']);
+  });
+
+  test('does not join a deletion after Undo with the one before', () => {
+    const { text, undo } = play('abc', [['ab', 2]]);
+    const undone = undoTextChange(text, undo!);
+    const redone = undoTextChange(undone.text, undone.undo);
+    const next = addTextChange(redone.undo, getTextChange('ab', 'a', 1));
+    expect(next).toEqual({
+      start: 1,
+      removed: 'b',
+      inserted: '',
+      canJoin: true,
+    });
+  });
+});

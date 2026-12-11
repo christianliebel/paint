@@ -1,0 +1,172 @@
+import {
+  type Caret,
+  type CaretMove,
+  getCaretAtPoint,
+  getCaretLine,
+  getSelectionRuns,
+  getWordAtPoint,
+  moveCaret,
+} from './text-caret';
+import { breakTextLines } from './text-lines';
+
+/**
+ * How wide the letters of the measured text are with Arial 12 in Windows 95
+ * Paint, read from the places of the caret between them.
+ */
+const WIDTHS: Record<string, number> = {
+  o: 9,
+  n: 9,
+  e: 9,
+  t: 4,
+  w: 11,
+  h: 9,
+  r: 6,
+  s: 8,
+  v: 7,
+  f: 5,
+  i: 4,
+  u: 9,
+  ' ': 5,
+};
+
+function measure(part: string): number {
+  return Array.from(part).reduce((sum, c) => sum + (WIDTHS[c] ?? 9), 0);
+}
+
+/**
+ * The text of the measurements: box (100, 150) 300 x 80, line pitch 19.
+ * Columns below are counted from the box's first column, so the measured
+ * screen column 246 is 146 here.
+ */
+const TEXT = 'one two three seven\nfour five';
+const LINES = breakTextLines(TEXT, 298, measure);
+const PITCH = 19;
+
+/**
+ * Returns the line and the column of the caret at the given place.
+ */
+function where(caret: Caret): [number, number] {
+  const line = getCaretLine(LINES, caret);
+  const { start, text } = LINES[line];
+  return [line, 1 + measure(text.slice(0, caret.index - start))];
+}
+
+/**
+ * Returns the caret at the given line and column of the measured text.
+ */
+function at(line: number, column: number): Caret {
+  return getCaretAtPoint(LINES, column, line * PITCH + 5, PITCH, measure);
+}
+
+describe('moveCaret', () => {
+  // Measured in Windows 95 Paint, `more2/e-01-caret`, as line:column.
+  test.each([
+    '1:60 left 1:51',
+    '1:51 right 1:60',
+    '1:60 lineStart 1:1',
+    '0:1 lineEnd 0:146',
+    '1:60 up 0:57',
+    '1:35 up 0:33',
+    '0:146 down 1:60',
+    '0:57 up 0:57',
+    '1:35 down 1:35',
+    '1:60 textStart 0:1',
+    '0:1 textEnd 1:60',
+    '0:1 wordRight 0:33',
+    '0:33 wordRight 0:62',
+    '0:62 wordRight 0:104',
+    '0:104 wordRight 0:146',
+    '0:146 wordRight 1:1',
+    '1:60 wordLeft 1:35',
+    '1:35 wordLeft 1:1',
+    '1:1 wordLeft 0:146',
+    '0:1 wordLeft 0:1',
+  ])('moves the caret %s', (row) => {
+    const [from, move, to] = row.split(' ');
+    const [line, column] = from.split(':').map(Number);
+    const caret = moveCaret(
+      TEXT,
+      LINES,
+      at(line, column),
+      move as CaretMove,
+      measure,
+    );
+    expect(where(caret).join(':')).toBe(to);
+  });
+
+  test('moves over a character of two surrogates at once', () => {
+    const text = 'a\u{1F600}b';
+    const lines = breakTextLines(text, 100, measure);
+    expect(moveCaret(text, lines, { index: 1 }, 'right', measure)).toEqual({
+      index: 3,
+    });
+    expect(moveCaret(text, lines, { index: 3 }, 'left', measure)).toEqual({
+      index: 1,
+    });
+  });
+
+  // Not measured: a line that is broken because the next word no longer
+  // fits. End and Home stay in that line.
+  test('keeps the caret at the end of a broken line until it moves on', () => {
+    const lines = breakTextLines('aaa bbb', 40, measure);
+    const end = moveCaret('aaa bbb', lines, { index: 0 }, 'lineEnd', measure);
+    expect(end).toEqual({ index: 4, atLineEnd: true });
+    expect(getCaretLine(lines, end)).toBe(0);
+    expect(getCaretLine(lines, { index: 4 })).toBe(1);
+    expect(moveCaret('aaa bbb', lines, end, 'lineStart', measure)).toEqual({
+      index: 0,
+    });
+  });
+});
+
+describe('getCaretAtPoint', () => {
+  // Measured in Windows 95 Paint: in the "o" of "two" (columns 48 to 56)
+  // clicks at 50 to 52 gave 48, at 53 to 55 gave 57; right of line 1 its
+  // end; below the last line the place in the last line (x 120 -> 124).
+  test.each([
+    [50, 5, [0, 48]],
+    [52, 5, [0, 48]],
+    [53, 5, [0, 57]],
+    [55, 5, [0, 57]],
+    [180, 5, [0, 146]],
+    [20, 65, [1, 24]],
+    [20, 25, [1, 24]],
+  ])('puts the caret for a click at (%i, %i) at %j', (x, y, place) => {
+    expect(where(getCaretAtPoint(LINES, x, y, PITCH, measure))).toEqual(place);
+  });
+});
+
+describe('getWordAtPoint', () => {
+  // Measured in Windows 95 Paint, `more2/e-07-mouse`.
+  test.each([
+    [70, 5, 'three '],
+    [5, 5, 'one '],
+    [58, 5, 'two '],
+    [45, 24, 'five'],
+  ])('selects for a double click at (%i, %i) %j', (x, y, word) => {
+    const { start, end } = getWordAtPoint(TEXT, LINES, x, y, PITCH, measure);
+    expect(TEXT.slice(start, end)).toBe(word);
+  });
+});
+
+describe('getSelectionRuns', () => {
+  // Measured in Windows 95 Paint: Shift+Right three times from the start
+  // showed navy 101..127; from the caret at 110 on line 1 to 160 on line 2
+  // navy 110..245 on line 1 and 101..159 on line 2.
+  test('selects the characters from column to column', () => {
+    expect(getSelectionRuns(LINES, 0, 3, measure)).toEqual([
+      { line: 0, left: 1, right: 28 },
+    ]);
+  });
+
+  test('runs to the end of the text of a line, not to the box', () => {
+    expect(getSelectionRuns(LINES, 1, TEXT.length, measure)).toEqual([
+      { line: 0, left: 10, right: 146 },
+      { line: 1, left: 1, right: 60 },
+    ]);
+  });
+
+  test('shows nothing for a line break alone', () => {
+    expect(getSelectionRuns(LINES, 19, 20, measure)).toEqual([]);
+  });
+});

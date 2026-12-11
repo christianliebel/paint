@@ -1,13 +1,26 @@
 import type { DrawingContext } from '../../models/drawing-context';
+import { getTextEditing } from '../../helpers/text-editing';
 import { getBlobFromSelection } from '../../helpers/get-blob-from-selection';
 import type { MenuAction } from '../../models/menu-action';
 
 export class CopyAction implements MenuAction {
-  canExecute({ selection }: DrawingContext): boolean {
-    return 'write' in navigator.clipboard && !!selection;
+  canExecute(drawingContext: DrawingContext): boolean {
+    const editing = getTextEditing(drawingContext);
+    if (editing) {
+      return editing.hasSelection();
+    }
+
+    return 'write' in navigator.clipboard && !!drawingContext.selection;
   }
 
-  async execute({ colors, context, selection }: DrawingContext): Promise<void> {
+  async execute(drawingContext: DrawingContext): Promise<void> {
+    const editing = getTextEditing(drawingContext);
+    if (editing) {
+      await editing.copy();
+      return;
+    }
+
+    const { colors, context, selection } = drawingContext;
     if (context && selection) {
       await navigator.clipboard.write([
         new ClipboardItem({
