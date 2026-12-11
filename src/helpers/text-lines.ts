@@ -139,3 +139,26 @@ export function getCaretPlace(
   }
   return { line, column: index - lines[line].start };
 }
+
+/**
+ * Returns the text of a field after an input that inserts text at its
+ * selection, or undefined if the input does something else or does not tell
+ * what it inserts, as while a character is being composed.
+ */
+export function getTextAfterInput(
+  value: string,
+  selectionStart: number,
+  selectionEnd: number,
+  { inputType, data }: Pick<InputEvent, 'inputType' | 'data'>,
+): string | undefined {
+  const isLineBreak =
+    inputType === 'insertLineBreak' || inputType === 'insertParagraph';
+  const inserted = isLineBreak ? '\n' : data;
+  const isKnown =
+    inputType.startsWith('insert') && inputType !== 'insertCompositionText';
+  if (!isKnown || inserted === null) {
+    return undefined;
+  }
+
+  return value.slice(0, selectionStart) + inserted + value.slice(selectionEnd);
+}

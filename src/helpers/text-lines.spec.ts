@@ -1,4 +1,9 @@
-import { breakTextLines, getCaretPlace, type TextLine } from './text-lines';
+import {
+  breakTextLines,
+  getCaretPlace,
+  getTextAfterInput,
+  type TextLine,
+} from './text-lines';
 
 /**
  * Measures a part of a line: every letter is five pixels wide, a space two
@@ -165,4 +170,23 @@ describe('getCaretPlace', () => {
   ])('puts the caret at the place %i into %o', (index, place) => {
     expect(getCaretPlace(lines, index)).toEqual(place);
   });
+});
+
+describe('getTextAfterInput', () => {
+  test.each<[string, string | null, string | undefined]>([
+    ['insertText', 'X', 'abXef'],
+    ['insertFromPaste', 'one\ntwo', 'abone\ntwoef'],
+    ['insertLineBreak', null, 'ab\nef'],
+    ['insertParagraph', null, 'ab\nef'],
+    // What is inserted is not told, or nothing is inserted.
+    ['insertFromDrop', null, undefined],
+    ['insertCompositionText', 'X', undefined],
+    ['deleteContentBackward', null, undefined],
+    ['historyUndo', null, undefined],
+  ])(
+    'tells the text after an input of the type %s',
+    (inputType, data, text) => {
+      expect(getTextAfterInput('abcdef', 2, 4, { inputType, data })).toBe(text);
+    },
+  );
 });

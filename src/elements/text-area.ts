@@ -23,6 +23,7 @@ import {
 import {
   breakTextLines,
   getCaretPlace,
+  getTextAfterInput,
   type TextLine,
 } from '../helpers/text-lines';
 import {
@@ -84,6 +85,17 @@ export class TextArea extends LitElement {
    * The text before the key that is being typed.
    */
   private textBefore?: TextBefore;
+
+  /**
+   * The text before the character that is being composed.
+   */
+  private textBeforeComposition?: TextBefore;
+
+  /**
+   * The text as the box has taken it last: what a change goes back to if it
+   * is refused and has not told beforehand that it was coming.
+   */
+  private textTaken?: TextBefore;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -154,7 +166,24 @@ export class TextArea extends LitElement {
     }
 
     const textarea = this.textarea;
-    textarea.addEventListener('beforeinput', () => this.keepTextBefore());
+    textarea.addEventListener('beforeinput', (event) =>
+      this.keepTextBefore(event),
+    );
+    // A character that is composed from several keys tells its text only
+    // when it is done.
+    textarea.addEventListener('compositionstart', () => {
+      this.textBeforeComposition = this.getTextNow();
+    });
+    textarea.addEventListener('compositionend', () => {
+      this.settleText(this.textBeforeComposition);
+      this.textBeforeComposition = undefined;
+      this.drawPreview();
+    });
+    // A selection of the text is not dragged about, and nothing is dropped
+    // into the box: the box would lose a text whose drop it has to refuse.
+    for (const type of ['dragstart', 'drop']) {
+      textarea.addEventListener(type, (event) => event.preventDefault());
+    }
     textarea.addEventListener('input', (event) => {
       this.growTextBox(event as InputEvent);
       requestAnimationFrame(() => (textarea.scrollTop = 0));
@@ -199,24 +228,52 @@ export class TextArea extends LitElement {
   }
 
   /**
-   * Keeps the text as it is before a key, so the key can be refused.
+   * Returns the text of the field with its selection and the number of its
+   * lines.
    */
-  private keepTextBefore(): void {
+  private getTextNow(): TextBefore | undefined {
     const { textarea } = this;
     if (!textarea) {
-      return;
+      return undefined;
     }
 
     const { value, selectionStart, selectionEnd, selectionDirection } =
       textarea;
-    const lines = this.countLines();
-    this.textBefore = {
+    return {
       value,
       selectionStart,
       selectionEnd,
       selectionDirection,
-      lines,
+      lines: this.countLines(),
     };
+  }
+
+  /**
+   * Refuses a key before it changes the text if the text after it is known
+   * and the box cannot grow as far as that text needs: nothing changes then,
+   * and the field's own Undo stays in step. Otherwise keeps the text as it
+   * is, so the key can be taken back afterwards.
+   */
+  private keepTextBefore(event: InputEvent): void {
+    const before = this.getTextNow();
+    const after = before
+      ? getTextAfterInput(
+          before.value,
+          before.selectionStart,
+          before.selectionEnd,
+          event,
+        )
+      : undefined;
+    const isRefused =
+      before !== undefined &&
+      after !== undefined &&
+      this.getGrownHeight(before.lines, this.countLines(after)) === undefined;
+    if (isRefused && event.cancelable) {
+      event.preventDefault();
+      return;
+    }
+
+    this.textBefore = before;
   }
 
   /**
@@ -225,21 +282,51 @@ export class TextArea extends LitElement {
    * far, see getGrownTextBoxHeight().
    */
   private growTextBox({ isComposing }: InputEvent): void {
-    const { textBefore: before, textarea } = this;
+    // A change that did not announce itself is compared with the text as
+    // it was taken last.
+    const before = this.textBefore ?? this.textTaken;
     this.textBefore = undefined;
-    const { canvas, element, text } = this.drawingContext;
+    if (!isComposing) {
+      this.settleText(before);
+    }
+  }
+
+  /**
+   * Returns how high the box is once its text has the given number of lines
+   * instead of the number before, or undefined if the box cannot grow that
+   * far.
+   */
+  private getGrownHeight(
+    linesBefore: number,
+    linesAfter: number,
+  ): number | undefined {
+    const { canvas, text } = this.drawingContext;
     const box = getOpenTextBox(text);
-    if (!before || !textarea || !canvas || !box || isComposing) {
-      return;
+    if (!canvas || !box) {
+      return box?.height;
     }
 
-    const height = getGrownTextBoxHeight(
+    return getGrownTextBoxHeight(
       box,
-      before.lines,
-      this.countLines(),
+      linesBefore,
+      linesAfter,
       this.getFont().pitch,
       getTextBoxBottom(canvas, getVisiblePicture(this.drawingContext)),
     );
+  }
+
+  /**
+   * Lets the box grow as far as its text needs now, or puts the given text
+   * back if it cannot grow that far.
+   */
+  private settleText(before: TextBefore | undefined): void {
+    const { textarea } = this;
+    const { element, text } = this.drawingContext;
+    if (!before || !textarea || !getOpenTextBox(text)) {
+      return;
+    }
+
+    const height = this.getGrownHeight(before.lines, this.countLines());
     if (height === undefined) {
       textarea.value = before.value;
       textarea.setSelectionRange(
@@ -247,7 +334,11 @@ export class TextArea extends LitElement {
         before.selectionEnd,
         before.selectionDirection,
       );
-    } else if (height !== box.height) {
+      return;
+    }
+
+    this.textTaken = this.getTextNow();
+    if (height !== text.height) {
       text.height = height;
       updateContext(element);
     }
@@ -263,6 +354,16 @@ export class TextArea extends LitElement {
 
     this.style.display = text.active ? 'block' : 'none';
 
+    if (!this.editingActive && text.active) {
+      // A new box begins without a text.
+      this.textTaken = {
+        value: '',
+        selectionStart: 0,
+        selectionEnd: 0,
+        selectionDirection: 'none',
+        lines: 0,
+      };
+    }
     this.editingActive = text.active;
     if (context && previewContext && text.active) {
       this.textarea?.focus();
@@ -339,16 +440,15 @@ export class TextArea extends LitElement {
   /**
    * Returns how many lines the text takes: none while it is empty.
    */
-  private countLines(): number {
-    return this.textarea?.value ? this.getLines().length : 0;
+  private countLines(value = this.textarea?.value ?? ''): number {
+    return value ? this.getLines(value).length : 0;
   }
 
   /**
    * Returns the lines of the text in its box, see breakTextLines(), as the
    * font of the text measures them.
    */
-  private getLines(): TextLine[] {
-    const value = this.textarea?.value ?? '';
+  private getLines(value = this.textarea?.value ?? ''): TextLine[] {
     const { previewContext, text } = this.drawingContext;
     if (!previewContext) {
       return breakTextLines(value, Infinity, () => 0);
