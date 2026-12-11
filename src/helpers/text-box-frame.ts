@@ -74,10 +74,17 @@ export function moveTextBox(box: Box, by: Point, inside: Box): Box {
 }
 
 /**
+ * How far the frame of a box reaches beyond it, in pixels: its handles.
+ */
+const FRAME_REACH = 3;
+
+/**
  * Returns the size and the place of an open box for a text after the given
  * handle of its frame was dragged by the given number of pixels of the
  * picture. The box cannot become smaller than the given size, the one it
- * was made with, and stays inside the given part of the picture.
+ * was made with, and stays inside the given part of the picture that the
+ * window shows; where the window cuts the picture, its frame stays inside
+ * that part as well.
  *
  * Measured in Windows 95 Paint, box (200, 200) of 200 by 80 pixels: a handle
  * moves the sides it lies on and leaves the others where they are, so the
@@ -89,14 +96,18 @@ export function moveTextBox(box: Box, by: Point, inside: Box): Box {
  * stopped at 120 by 40, and it never flips over. On a picture of 200 by 120
  * pixels a box at (60, 40) grew with its right handle up to the column 199,
  * with its bottom handle up to the row 119, and with its left and top
- * handles up to the column and the row 0.
+ * handles up to the column and the row 0. Where the window showed the
+ * columns up to 711 and the rows up to 430 of a larger picture, a box grew
+ * up to the column 708 and the row 427, so that its handles ended on the
+ * last column and row that showed.
  */
 export function resizeTextBox(
   box: Box,
   { horizontal, vertical }: FrameHandle,
   by: Point,
   smallest: Size,
-  inside: Box,
+  visible: Box,
+  picture: Size,
 ): Box {
   const [x, width] = resizeSpan(
     box.x,
@@ -104,7 +115,7 @@ export function resizeTextBox(
     horizontal,
     by.x,
     smallest.width,
-    [inside.x, inside.x + inside.width],
+    [visible.x, getResizeEnd(visible.x + visible.width, picture.width)],
   );
   const [y, height] = resizeSpan(
     box.y,
@@ -112,9 +123,18 @@ export function resizeTextBox(
     vertical,
     by.y,
     smallest.height,
-    [inside.y, inside.y + inside.height],
+    [visible.y, getResizeEnd(visible.y + visible.height, picture.height)],
   );
   return { x, y, width, height };
+}
+
+/**
+ * Returns the column or row before which a resized box ends at the latest:
+ * the end of the picture, or, where the window cuts the picture, the end of
+ * what shows less the reach of the frame.
+ */
+function getResizeEnd(visibleEnd: number, pictureEnd: number): number {
+  return visibleEnd < pictureEnd ? visibleEnd - FRAME_REACH : pictureEnd;
 }
 
 /**
