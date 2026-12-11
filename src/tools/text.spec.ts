@@ -84,6 +84,7 @@ describe('TextTool', () => {
       y: 100,
       width: 120,
       height: 40,
+      reach: { width: 120, height: 40 },
     });
     expect(statusBar.area).toEqual({ width: 121, height: 41 });
   });
@@ -100,6 +101,7 @@ describe('TextTool', () => {
       y: 60,
       width: 40,
       height: 19,
+      reach: { width: 0, height: 0 },
     });
     expect(statusBar.area).toEqual({ width: 1, height: 1 });
   });

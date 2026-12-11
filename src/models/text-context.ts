@@ -1,4 +1,5 @@
 import type { Selection } from './selection';
+import type { Size } from './size';
 
 export interface TextContext extends Partial<Selection> {
   /**
@@ -36,4 +37,11 @@ export interface TextContext extends Partial<Selection> {
    * Determines if the text should be underlined.
    */
   underline: boolean;
+
+  /**
+   * Contains how many columns and rows the drag that made the box reached
+   * from its press: a box that the edge cut small shows text only if it was
+   * dragged far enough.
+   */
+  reach?: Size;
 }

@@ -5,7 +5,7 @@ import {
 } from '../helpers/dispatch-area-event';
 import { drawDragOutline } from '../helpers/drag-outline';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
-import { getTextBox, holdPointer } from '../helpers/text-box';
+import { getDragReach, getTextBox, holdPointer } from '../helpers/text-box';
 import { getSmallestTextBox } from '../helpers/text-metrics';
 import { updateContext } from '../helpers/update-context';
 import { getVisiblePicture } from '../helpers/visible-picture';
@@ -62,14 +62,16 @@ export class TextTool implements Tool {
       return;
     }
 
+    const visible = getVisiblePicture(drawingContext);
     const box = getTextBox(
       press,
       { x, y },
       getSmallestTextBox(previewContext, text),
       canvas,
-      getVisiblePicture(drawingContext),
+      visible,
     );
-    Object.assign(text, box, { active: true });
+    const reach = getDragReach(press, { x, y }, canvas, visible);
+    Object.assign(text, box, { active: true, reach });
     evaluateTextToolbarVisibility(drawingContext);
     updateContext(element);
   }
