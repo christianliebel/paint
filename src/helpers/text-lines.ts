@@ -109,11 +109,11 @@ function getBreak(paragraph: string, start: number, end: number): number {
 
 /**
  * Returns where the character after the one at the given place begins: a
- * pair of surrogates is one character.
+ * character that takes a pair of surrogates takes two places of the text.
  */
 function getNextCharacter(text: string, index: number): number {
-  const code = text.charCodeAt(index);
-  return code >= 0xd800 && code <= 0xdbff ? index + 2 : index + 1;
+  const code = text.codePointAt(index) ?? 0;
+  return index + (code > 0xffff ? 2 : 1);
 }
 
 /**
