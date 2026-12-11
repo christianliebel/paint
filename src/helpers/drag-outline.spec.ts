@@ -175,6 +175,19 @@ describe('drawDragOutline', () => {
     expect(preview).toEqual(getInverted(getDragOutline(start, end)));
   });
 
+  // Measured in Windows 95 Paint: a drag without height inverts the pixel
+  // below its left end, which lies outside of the box.
+  test.each<[string, Point, Point]>([
+    ['to the right', { x: 100, y: 100 }, { x: 160, y: 100 }],
+    ['to the left', { x: 160, y: 100 }, { x: 100, y: 100 }],
+  ])('inverts the single pixel of a flat drag %s', (_way, start, end) => {
+    const { context, previewContext, preview } = createStage();
+
+    drawDragOutline(start, end, context, previewContext);
+
+    expect(preview).toEqual(getInverted([{ x: 100, y: 101 }]));
+  });
+
   test('shows only the outline of the last move', () => {
     const { context, previewContext, preview } = createStage();
     const start = { x: 20, y: 30 };

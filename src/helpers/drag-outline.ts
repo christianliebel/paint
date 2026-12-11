@@ -90,12 +90,14 @@ export function drawDragOutline(
   const top = Math.min(start.y, end.y);
   const width = Math.abs(end.x - start.x) + 1;
   const height = Math.abs(end.y - start.y) + 1;
+  // The left side of a box of one row covers the row below it as well.
+  const sideHeight = Math.max(height, 2);
   // The picture is read once along each side, not pixel by pixel.
   const sides = [
     { x: left, y: top, width, height: 1 },
     { x: left, y: top + height - 1, width, height: 1 },
-    { x: left, y: top, width: 1, height },
-    { x: left + width - 1, y: top, width: 1, height },
+    { x: left, y: top, width: 1, height: sideHeight },
+    { x: left + width - 1, y: top, width: 1, height: sideHeight },
   ].map((side) => ({
     ...side,
     data: context.getImageData(side.x, side.y, side.width, side.height).data,
