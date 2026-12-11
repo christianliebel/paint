@@ -5,6 +5,11 @@ import { customElement, property } from 'lit/decorators.js';
 export class TitleBarButton extends LitElement {
   @property({ type: Boolean }) help = false;
   @property({ type: Boolean }) close = false;
+  /**
+   * The button of a tool window's title bar. Measured in Windows 95 Paint, in
+   * the Fonts window: 13 by 11 pixels, with a cross of 6 by 5 pixels.
+   */
+  @property({ type: Boolean, reflect: true }) small = false;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -48,6 +53,44 @@ export class TitleBarButton extends LitElement {
       path {
         fill: currentColor;
       }
+
+      /*
+       * The edges are shadows, so that the lower and the right edge cover
+       * the corners they share with the upper and the left one.
+       */
+      :host([small]),
+      :host([small]:active:hover) {
+        width: 13px;
+        height: 11px;
+        border: 0;
+        box-shadow:
+          inset -1px -1px var(--button-darker),
+          inset 1px 1px var(--button-light),
+          inset -2px -2px var(--button-dark);
+      }
+
+      :host([small]:active:hover) {
+        box-shadow:
+          inset 1px 1px var(--button-darker),
+          inset -1px -1px var(--button-light),
+          inset 2px 2px var(--button-dark);
+      }
+
+      :host([small]) div.wrapper,
+      :host([small]:active:hover) div.wrapper {
+        height: 11px;
+        border: 0;
+        justify-content: flex-start;
+      }
+
+      :host([small]) svg,
+      :host([small]:active:hover) svg {
+        margin: 3px 0 0 3px;
+      }
+
+      :host([small]:active:hover) svg {
+        margin: 4px 0 0 4px;
+      }
     `;
   }
 
@@ -69,6 +112,16 @@ export class TitleBarButton extends LitElement {
         <svg viewBox="0 0 6 9" width="6" height="9">
           <path d="M0,1h1V0h4v1h1v2H5v1H4v2H2V4h1V3h1V1H2v2H0V1z" />
           <path d="M2,7h2v2H2V7z" />
+        </svg>
+      `;
+    }
+
+    if (this.close && this.small) {
+      return html`
+        <svg viewBox="0 0 6 5" width="6" height="5">
+          <path
+            d="M0,0h2v1h2V0h2v1H5v1H4v1h1v1h1v1H4V4H2v1H0V4h1V3h1V2H1V1H0V0z"
+          />
         </svg>
       `;
     }

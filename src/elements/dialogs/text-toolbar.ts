@@ -6,59 +6,133 @@ import {
   PropertyValues,
   TemplateResult,
 } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import { FONT_SIZES } from '../../data/font-sizes';
 import { evaluateTextToolbarVisibility } from '../../helpers/evaluate-text-toolbar-visibility';
 import { getFonts, requestLocalFonts } from '../../helpers/font-cache';
+import { readFontSize } from '../../helpers/font-size-field';
+import { showMessageBox } from '../../helpers/message-box';
 import { updateContext } from '../../helpers/update-context';
+import type { ComboBox } from '../combo-box';
+import type { Window } from '../window/window';
 
+type Style = 'bold' | 'italic' | 'underline';
+
+/**
+ * The letters on the buttons for bold, italic and underline, 9 pixels high.
+ */
+const BOLD =
+  'M0,0h7v1H0zM1,1h3v3H1zM5,1h3v3H5zM1,4h6v1H1zM1,5h3v3H1zM5,5h3v3H5zM0,8h7v1H0z';
+const ITALIC =
+  'M4,0h5v1H4zM5,1h2v1H5zM4,2h2v2H4zM3,4h2v2H3zM2,6h2v2H2zM0,8h5v1H0z';
+const UNDERLINE =
+  'M0,0h3v1H0zM5,0h2v1H5zM1,1h2v4H1zM5,1h2v4H5zM1,5h6v1H1zM2,6h5v1H2zM1,8h6v1H1z';
+
+/**
+ * The Fonts window: the font, the size, bold, italic and underline of the
+ * text in the open box.
+ *
+ * Measured in Windows 95 Paint: a tool window of 343 by 51 pixels whose
+ * title bar is grey while the window does not have the focus. A change
+ * applies to the whole text at once and stays for the next boxes. The box
+ * keeps its size; it grows with the next key if the text needs more lines
+ * then. After a click on B, I or U the font field has the focus, and the
+ * keys go to the window until the box is clicked.
+ */
 @customElement('paint-dialog-text-toolbar')
 export class TextToolbarDialog extends LitElement {
   @property({ type: Object }) drawingContext = DRAWING_CONTEXT;
 
   @state() fonts: string[] = [];
-  readonly fontSizes = FONT_SIZES;
+  @state() private active = false;
+  readonly fontSizes = FONT_SIZES.map(String);
+
+  @query('paint-window') private readonly window?: Window;
+  @query('paint-combo-box.font-list') private readonly fontList?: ComboBox;
+  @query('paint-combo-box.font-sizes') private readonly sizeField?: ComboBox;
 
   static get styles(): CSSResultGroup {
     return css`
       paint-window {
         position: absolute;
         top: 0;
+        left: 0;
+        width: 343px;
+        height: 51px;
       }
 
+      /* The controls lie where they were measured in the window. */
       .content {
-        display: flex;
-        align-items: start;
-        padding: 4px 7px 4px 5px;
+        position: relative;
+        height: 30px;
       }
 
       .font-list {
+        position: absolute;
+        left: 5px;
+        top: 6px;
         width: 164px;
         height: 20px;
-
-        margin-right: 9px;
       }
 
       .font-sizes {
+        position: absolute;
+        left: 178px;
+        top: 6px;
         width: 72px;
         height: 21px;
-
-        margin-right: 11px;
       }
 
-      paint-button {
-        height: 22px;
+      /*
+       * The edges are shadows, so that the lower and the right edge cover
+       * the corners they share with the upper and the left one.
+       */
+      .style {
+        position: absolute;
+        top: 4px;
         width: 23px;
+        height: 22px;
+        box-shadow:
+          inset -1px -1px var(--button-darker),
+          inset 1px 1px var(--button-light),
+          inset -2px -2px var(--button-dark);
+        background-color: var(--button-face);
       }
 
-      paint-button svg {
-        width: 10px;
-        height: 10px;
+      .style.on {
+        box-shadow:
+          inset 1px 1px var(--button-darker),
+          inset -1px -1px var(--button-light),
+          inset 2px 2px var(--button-dark);
+        background-image: var(--selected-background);
       }
 
-      paint-button svg path {
-        fill: currentColor;
+      .style svg {
+        display: block;
+        height: 9px;
+        margin: 6px 0 0 7px;
+        shape-rendering: crispEdges;
+      }
+
+      .style.on svg {
+        margin: 7px 0 0 8px;
+      }
+
+      .style path {
+        fill: var(--button-text);
+      }
+
+      .bold {
+        left: 261px;
+      }
+
+      .italic {
+        left: 284px;
+      }
+
+      .underline {
+        left: 307px;
       }
     `;
   }
@@ -68,29 +142,119 @@ export class TextToolbarDialog extends LitElement {
   ): Promise<void> {
     super.firstUpdated(_changedProperties);
 
-    this.fonts = await getFonts();
+    this.placeWindow();
     this.addEventListener('close', () => {
       this.drawingContext.text.showToolbar = false;
       evaluateTextToolbarVisibility(this.drawingContext);
       updateContext(this);
     });
+    this.addEventListener('focusin', () => (this.active = true));
+    this.addEventListener('focusout', () => {
+      // The focus may only move to another field of the window.
+      setTimeout(() => (this.active = this.matches(':focus-within')));
+    });
+    await this.loadFonts();
   }
 
-  updateFont(event: Event): void {
-    this.drawingContext.text.font = (event.target as HTMLSelectElement).value;
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (this.window) {
+      this.drawingContext.text.fontsWindow = { ...this.window.position };
+    }
+  }
+
+  /**
+   * Gives the font field the focus: the keys go to the window.
+   */
+  focus(): void {
+    void this.updateComplete.then(() => this.fontList?.focus());
+  }
+
+  /**
+   * Shows the window where it lies, see moveFontsWindowForBox(). It moves
+   * when it is dragged by its title.
+   */
+  private placeWindow(): void {
+    const { window } = this;
+    const place = this.drawingContext.text.fontsWindow;
+    if (window && place) {
+      window.position = { ...place };
+      window.moveWindow();
+    }
+  }
+
+  /**
+   * A press on the window outside of its fields gives it the focus, with its
+   * font field. Measured in Windows 95 Paint: the window was active after
+   * it had been dragged by its title.
+   */
+  private activate(event: PointerEvent): void {
+    const inField = event
+      .composedPath()
+      .some(
+        (target) =>
+          target instanceof HTMLElement &&
+          (target.localName === 'paint-combo-box' ||
+            target.classList.contains('style')),
+      );
+    if (!inField) {
+      event.preventDefault();
+      this.fontList?.focus();
+    }
+  }
+
+  private updateFont(font: string): void {
+    this.drawingContext.text.font = font;
     updateContext(this);
   }
 
-  updateSize(event: Event): void {
-    this.drawingContext.text.size = parseInt(
-      (event.target as HTMLSelectElement).value,
+  private updateSize(size: number): void {
+    this.drawingContext.text.size = size;
+    updateContext(this);
+  }
+
+  /**
+   * Takes the size typed into the size field when it loses the focus, see
+   * readFontSize().
+   *
+   * Measured in Windows 95 Paint: Enter does not apply it, Tab or a click
+   * into the box does. After the message about a size that is not a number,
+   * the field shows the size before. (Windows 95 Paint also selects the
+   * whole text of the box then, and the keys reach neither the box nor the
+   * window until the box is clicked; that is not done here.)
+   */
+  private async commitSize(text: string): Promise<void> {
+    const entry = readFontSize(text);
+    if ('size' in entry) {
+      this.updateSize(entry.size);
+      return;
+    }
+
+    if ('keep' in entry) {
+      this.sizeField?.reset();
+      return;
+    }
+
+    await showMessageBox(
+      'The font size must be a numeric value.',
+      'warning',
+      'Paint',
     );
-    updateContext(this);
+    this.sizeField?.reset();
   }
 
-  toggle(key: 'bold' | 'italic' | 'underline'): void {
+  /**
+   * Turns a style on or off. The font field has the focus afterwards.
+   */
+  private toggle(event: PointerEvent, key: Style): void {
+    event.preventDefault();
+    if (event.button !== 0) {
+      return;
+    }
+
     this.drawingContext.text[key] = !this.drawingContext.text[key];
     updateContext(this);
+    this.fontList?.focus();
   }
 
   render(): TemplateResult {
@@ -98,55 +262,72 @@ export class TextToolbarDialog extends LitElement {
       return html``;
     }
 
+    const { font, size } = this.drawingContext.text;
     return html`
-      <paint-window caption="Fonts" tool close>
+      <paint-window
+        caption="Fonts"
+        tool
+        close
+        ?inactive="${!this.active}"
+        @pointerdown="${(event: PointerEvent) => this.activate(event)}"
+      >
         <div class="content">
-          <select
+          <paint-combo-box
             class="font-list"
-            @click="${() => this.onFontListClick()}"
-            @change="${(event: Event) => this.updateFont(event)}"
-          >
-            ${this.fonts.map(
-              (font) =>
-                html` <option
-                  value="${font}"
-                  ?selected="${font === this.drawingContext.text.font}"
-                >
-                  ${font}
-                </option>`,
-            )}
-          </select>
-          <select
+            symbol
+            .rowHeight="${14}"
+            .entries="${this.fonts}"
+            .value="${font}"
+            @pointerdown="${() => this.onFontListPress()}"
+            @entry-highlight="${(event: CustomEvent<string>) =>
+              this.updateFont(event.detail)}"
+            @entry-choose="${(event: CustomEvent<string>) =>
+              this.updateFont(event.detail)}"
+          ></paint-combo-box>
+          <paint-combo-box
             class="font-sizes"
-            @change="${(event: Event) => this.updateSize(event)}"
-          >
-            ${this.fontSizes.map(
-              (size) =>
-                html` <option
-                  value="${size}"
-                  ?selected="${size === this.drawingContext.text.size}"
-                >
-                  ${size}
-                </option>`,
-            )}
-          </select>
-          <paint-button @click="${() => this.toggle('bold')}" tabindex="0">
-            <svg><path d="M0,0h7v1h1v3H7v1h1v3H7v1H0V8h5V1H4v3h1v1H4v3H1V1H0z"></svg>
-          </paint-button>
-          <paint-button @click="${() => this.toggle('italic')}" tabindex="0">
-            <svg><path d="M4,0h5v1H7v1H6v2H5v2H4v2h1v1H0V8h2V6h1V4h1V2h1V1H4z"></svg>
-          </paint-button>
-          <paint-button @click="${() => this.toggle('underline')}" tabindex="0">
-            <svg><path d="M0,0h3v5h2V0h2v9H1V8h6V7H2V6H1V1H0z"></svg>
-          </paint-button>
+            editable
+            .entries="${this.fontSizes}"
+            .value="${String(size)}"
+            @entry-choose="${(event: CustomEvent<string>) =>
+              this.updateSize(Number(event.detail))}"
+            @field-commit="${(event: CustomEvent<string>) =>
+              this.commitSize(event.detail)}"
+          ></paint-combo-box>
+          ${this.renderStyle('bold', 8, BOLD)}
+          ${this.renderStyle('italic', 9, ITALIC)}
+          ${this.renderStyle('underline', 7, UNDERLINE)}
         </div>
       </paint-window>
     `;
   }
 
-  async onFontListClick(): Promise<void> {
+  private renderStyle(key: Style, width: number, path: string): TemplateResult {
+    const on = this.drawingContext.text[key];
+    return html`<div
+      class="style ${key} ${on ? 'on' : ''}"
+      @pointerdown="${(event: PointerEvent) => this.toggle(event, key)}"
+    >
+      <svg viewBox="0 0 ${width} 9" style="width: ${width}px">
+        <path d="${path}" />
+      </svg>
+    </div>`;
+  }
+
+  async onFontListPress(): Promise<void> {
     if (requestLocalFonts()) {
-      this.fonts = await getFonts();
+      await this.loadFonts();
+    }
+  }
+
+  /**
+   * Lists the fonts in alphabetical order, as the font field does. Fonts
+   * that cannot be read leave the list as it is.
+   */
+  private async loadFonts(): Promise<void> {
+    const fonts = await getFonts().catch(() => []);
+    if (fonts.length > 0) {
+      this.fonts = [...fonts].sort((a, b) => a.localeCompare(b));
     }
   }
 }
