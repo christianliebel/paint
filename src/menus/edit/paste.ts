@@ -1,5 +1,6 @@
 import { getImageFromBlob } from '../../helpers/get-image-from-blob';
 import { pasteImage } from '../../helpers/paste-image';
+import { getTextEditing } from '../../helpers/text-editing';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -14,6 +15,14 @@ export class PasteAction implements MenuAction {
   }
 
   async execute(context: DrawingContext): Promise<void> {
+    // Measured in Windows 95 Paint: with a box for a text open, the text
+    // of the clipboard is pasted into it, and a picture is not pasted.
+    const editing = getTextEditing(context);
+    if (editing) {
+      await editing.paste();
+      return;
+    }
+
     const items = await navigator.clipboard.read();
     for (const item of items) {
       // An entry of the clipboard may offer its image in several formats.

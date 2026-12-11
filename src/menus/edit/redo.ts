@@ -1,9 +1,16 @@
 import { finishDrawing } from '../../helpers/finish-drawing';
+import { getTextEditing } from '../../helpers/text-editing';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class RedoAction implements MenuAction {
   canExecute(drawingContext?: DrawingContext): boolean {
+    // Measured in Windows 95 Paint: Repeat is grey while a box for a text
+    // is open, and F4 does nothing then.
+    if (drawingContext && getTextEditing(drawingContext)) {
+      return false;
+    }
+
     return drawingContext?.history?.canRedo() ?? false;
   }
 

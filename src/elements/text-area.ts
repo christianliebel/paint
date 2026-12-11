@@ -16,6 +16,25 @@ import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
 import { inlineStyle } from '../helpers/inline-style';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { quoteFontFamily } from '../helpers/quote-font-family';
+import {
+  type Caret,
+  getCaretLine,
+  getSelectionRuns,
+  type Measure,
+  moveCaret,
+} from '../helpers/text-caret';
+import { setTextEditing, type TextEditing } from '../helpers/text-editing';
+import {
+  getTextKeyCommand,
+  isNativePasteKey,
+  type TextKeyCommand,
+} from '../helpers/text-keys';
+import {
+  addTextChange,
+  getTextChange,
+  type TextUndo,
+  undoTextChange,
+} from '../helpers/text-undo';
 import type { InlineStyle } from '../helpers/replace-inline-style';
 import {
   getGrownTextBoxHeight,
@@ -28,7 +47,6 @@ import {
 import {
   breakTextLines,
   getCaretOffset,
-  getCaretPlace,
   getTextAfterInput,
   type TextLine,
 } from '../helpers/text-lines';
@@ -47,6 +65,13 @@ import type { Size } from '../models/size';
  * milliseconds: the time Windows takes unless it is set otherwise.
  */
 const CARET_BLINK_TIME = 530;
+
+/**
+ * The colors of a selected part of the text. Measured in Windows 95 Paint:
+ * navy (000080) over the whole height of the line, the letters in it white.
+ */
+const SELECTION_BACKGROUND = '#000080';
+const SELECTION_TEXT = '#ffffff';
 
 /**
  * The text of the field and where its selection was before a key.
@@ -81,7 +106,7 @@ interface TextBefore {
  * the picture when the text ends, also with the opaque option.
  */
 @customElement('paint-text-area')
-export class TextArea extends LitElement {
+export class TextArea extends LitElement implements TextEditing {
   editingActive = false;
 
   @property() drawingContext = DRAWING_CONTEXT;
@@ -115,6 +140,17 @@ export class TextArea extends LitElement {
    * The size the box had when its room was measured last.
    */
   private measuredSize?: Size;
+
+  /**
+   * What Undo takes back in the box, see addTextChange().
+   */
+  private textUndo?: TextUndo;
+
+  /**
+   * The place of the caret if it stands at the end of a broken line, see
+   * Caret, rather than at the beginning of the next one.
+   */
+  private caretAtLineEnd?: number;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -151,9 +187,10 @@ export class TextArea extends LitElement {
         overflow: hidden;
       }
 
+      /* The selection is drawn with the text, see drawSelection(). */
       textarea::selection {
-        background-color: var(--highlight);
-        color: var(--highlight-text);
+        background-color: transparent;
+        color: transparent;
       }
 
       div.caret {
@@ -187,6 +224,17 @@ export class TextArea extends LitElement {
     }
 
     const textarea = this.textarea;
+    setTextEditing(this);
+    // The box has an Undo of its own, see undo().
+    textarea.addEventListener('beforeinput', (event) => {
+      if (event.inputType === 'historyUndo') {
+        this.undo();
+      }
+      if (event.inputType.startsWith('history')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    });
     textarea.addEventListener('beforeinput', (event) =>
       this.keepTextBefore(event),
     );
@@ -224,11 +272,18 @@ export class TextArea extends LitElement {
       } else if (event.key === 'Escape' && this.mayDiscardOnEscape()) {
         this.discardTextBox();
       }
+      this.onKeyDown(event);
     });
     // The caret follows the field's own, which the browser hides.
     for (const type of ['input', 'selectionchange', 'keyup', 'pointerup']) {
       textarea.addEventListener(type, () => this.updateCaret());
     }
+    // A selected part of the text shows navy.
+    textarea.addEventListener('selectionchange', () => {
+      if (this.drawingContext.text.active) {
+        this.drawPreview();
+      }
+    });
     textarea.addEventListener('focus', () => this.updateCaret());
     textarea.addEventListener('blur', (event) => {
       this.keepKeys(event);
@@ -434,7 +489,7 @@ export class TextArea extends LitElement {
   }
 
   /**
-   * Lets the box begin without a text.
+   * Lets the box begin without a text, and without anything for Undo.
    */
   private forgetText(): void {
     this.textTaken = {
@@ -444,6 +499,8 @@ export class TextArea extends LitElement {
       selectionDirection: 'none',
       lines: 0,
     };
+    this.textUndo = undefined;
+    this.caretAtLineEnd = undefined;
   }
 
   /**
@@ -474,6 +531,7 @@ export class TextArea extends LitElement {
       return;
     }
 
+    this.keepUndo(before);
     this.textTaken = this.getTextNow();
     if (height !== text.height) {
       text.height = height;
@@ -535,20 +593,22 @@ export class TextArea extends LitElement {
       return;
     }
 
-    const { selectionStart, selectionEnd } = textarea;
     const hasFocus = this.shadowRoot?.activeElement === textarea;
     caret.hidden =
       !this.drawingContext.text.active ||
       !this.hasRoom ||
       this.isTooNarrowForCaret() ||
-      !hasFocus ||
-      selectionStart !== selectionEnd;
+      !hasFocus;
     if (caret.hidden) {
       return;
     }
 
+    // The caret shows at its end of a selection. Measured in Windows 95
+    // Paint: it blinks there, and on the navy of the selection it inverts.
     const lines = this.getLines();
-    const { line, column } = getCaretPlace(lines, selectionEnd);
+    const caretPlace = this.getCaret();
+    const line = getCaretLine(lines, caretPlace);
+    const column = caretPlace.index - lines[line].start;
     const { font, pitch } = this.getFont();
     previewContext.font = font;
     const { width } = previewContext.measureText(
@@ -641,6 +701,7 @@ export class TextArea extends LitElement {
     if (this.drawingContext.previewContext) {
       clearContext(this.drawingContext.previewContext);
       this.drawTextBox(this.drawingContext.previewContext);
+      this.drawSelection(this.drawingContext.previewContext);
     }
   }
 
@@ -734,4 +795,368 @@ export class TextArea extends LitElement {
     });
     context.restore();
   }
+
+  /**
+   * Returns the caret: at the end of a selection that it moves, see Caret.
+   */
+  private getCaret(): Caret {
+    const { textarea } = this;
+    if (!textarea) {
+      return { index: 0 };
+    }
+
+    const { selectionStart, selectionEnd, selectionDirection } = textarea;
+    const index =
+      selectionDirection === 'backward' ? selectionStart : selectionEnd;
+    return { index, atLineEnd: this.caretAtLineEnd === index };
+  }
+
+  /**
+   * Returns where the selection began that Shift and the caret keys make
+   * larger or smaller.
+   */
+  private getAnchor(): number {
+    const { textarea } = this;
+    if (!textarea) {
+      return 0;
+    }
+
+    return textarea.selectionDirection === 'backward'
+      ? textarea.selectionEnd
+      : textarea.selectionStart;
+  }
+
+  /**
+   * Selects from the given anchor to the given caret, or puts the caret
+   * there if both are the same.
+   */
+  private select(anchor: number, caret: Caret): void {
+    const { textarea } = this;
+    if (!textarea) {
+      return;
+    }
+
+    this.caretAtLineEnd = caret.atLineEnd ? caret.index : undefined;
+    const isBackward = caret.index < anchor;
+    textarea.setSelectionRange(
+      Math.min(anchor, caret.index),
+      Math.max(anchor, caret.index),
+      isBackward ? 'backward' : 'forward',
+    );
+    this.drawPreview();
+    this.updateCaret();
+  }
+
+  /**
+   * Returns how wide a part of a line is in the font of the text.
+   */
+  private getMeasure(): Measure {
+    const { previewContext } = this.drawingContext;
+    if (!previewContext) {
+      return () => 0;
+    }
+
+    const { font } = this.getFont();
+    return (part) => {
+      previewContext.font = font;
+      return previewContext.measureText(part).width;
+    };
+  }
+
+  /**
+   * Carries out what a key does in the box, see getTextKeyCommand(). The
+   * keys that the box takes do not reach the shortcuts of the menus.
+   */
+  private onKeyDown(event: KeyboardEvent): void {
+    const command =
+      isDialogOpen() || event.isComposing
+        ? undefined
+        : getTextKeyCommand(event);
+    if (!command) {
+      return;
+    }
+
+    event.stopPropagation();
+    const isNative =
+      command.type === 'native' ||
+      (command.type === 'paste' && isNativePasteKey(event, isMac()));
+    if (!isNative) {
+      event.preventDefault();
+      void this.runCommand(command);
+    }
+  }
+
+  /**
+   * Carries out a command of the box, see getTextKeyCommand().
+   */
+  private async runCommand(command: TextKeyCommand): Promise<void> {
+    const { textarea } = this;
+    if (!textarea) {
+      return;
+    }
+
+    switch (command.type) {
+      case 'move': {
+        const caret = moveCaret(
+          textarea.value,
+          this.getLines(),
+          this.getCaret(),
+          command.move,
+          this.getMeasure(),
+        );
+        this.select(command.extend ? this.getAnchor() : caret.index, caret);
+        return;
+      }
+      case 'insert':
+        this.changeText(
+          textarea.selectionStart,
+          textarea.selectionEnd,
+          command.text,
+        );
+        return;
+      case 'deleteToLineEnd':
+        this.deleteToLineEnd();
+        return;
+      case 'undo':
+        this.undo();
+        return;
+      case 'cut':
+        await this.cut();
+        return;
+      case 'copy':
+        await this.copy();
+        return;
+      case 'paste':
+        await this.paste();
+        return;
+      case 'selectAll':
+        this.selectAll();
+        return;
+    }
+  }
+
+  /**
+   * Deletes from the caret to the end of its line. Measured in Windows 95
+   * Paint: Ctrl+Del at the beginning of a line left it empty, after the "t"
+   * of "two" it left "one t", and the line break stayed.
+   */
+  private deleteToLineEnd(): void {
+    const lines = this.getLines();
+    const caret = this.getCaret();
+    const { start, text } = lines[getCaretLine(lines, caret)];
+    if (caret.index < start + text.length) {
+      this.changeText(caret.index, start + text.length, '');
+    }
+  }
+
+  /**
+   * Puts the given text in place of a part of the text and the caret after
+   * it, or the given selection, as a key would: the box grows as far as the
+   * text needs, or nothing changes if it cannot grow that far, see
+   * settleText(). Returns whether the text was changed.
+   */
+  private changeText(
+    start: number,
+    end: number,
+    inserted: string,
+    selection: [number, number] = [
+      start + inserted.length,
+      start + inserted.length,
+    ],
+    keepUndo = true,
+  ): boolean {
+    const { textarea } = this;
+    const before = this.getTextNow();
+    if (!textarea || !before || isDialogOpen()) {
+      return false;
+    }
+
+    const value =
+      before.value.slice(0, start) + inserted + before.value.slice(end);
+    if (
+      this.getGrownHeight(before.lines, this.countLines(value)) === undefined
+    ) {
+      return false;
+    }
+
+    const undo = this.textUndo;
+    textarea.value = value;
+    textarea.setSelectionRange(...selection, 'forward');
+    this.caretAtLineEnd = undefined;
+    this.settleText(before);
+    if (!keepUndo) {
+      this.textUndo = undo;
+    }
+    this.drawPreview();
+    this.updateCaret();
+    return true;
+  }
+
+  /**
+   * Notes what Undo takes back after a change of the text that the box has
+   * taken, see addTextChange().
+   */
+  private keepUndo(before: TextBefore): void {
+    const value = this.textarea?.value;
+    if (value !== undefined && value !== before.value) {
+      this.textUndo = addTextChange(
+        this.textUndo,
+        getTextChange(before.value, value, before.selectionStart),
+      );
+    }
+  }
+
+  hasSelection(): boolean {
+    const { textarea } = this;
+    return !!textarea && textarea.selectionStart !== textarea.selectionEnd;
+  }
+
+  /**
+   * Takes back the last change of the text, or brings it back, see
+   * undoTextChange().
+   */
+  undo(): void {
+    const { textarea, textUndo } = this;
+    if (!textarea || !textUndo) {
+      return;
+    }
+
+    const { selectionStart, selectionEnd, undo } = undoTextChange(
+      textarea.value,
+      textUndo,
+    );
+    const { start, inserted } = textUndo;
+    if (
+      this.changeText(
+        start,
+        start + inserted.length,
+        textUndo.removed,
+        [selectionStart, selectionEnd],
+        false,
+      )
+    ) {
+      this.textUndo = undo;
+    }
+  }
+
+  /**
+   * Returns the selected part of the text.
+   */
+  private getSelectedText(): string {
+    const { textarea } = this;
+    return textarea
+      ? textarea.value.slice(textarea.selectionStart, textarea.selectionEnd)
+      : '';
+  }
+
+  /**
+   * Puts the selected part of the text on the clipboard. Measured in
+   * Windows 95 Paint: with nothing selected, the clipboard keeps what it
+   * holds.
+   */
+  async copy(): Promise<void> {
+    const selected = this.getSelectedText();
+    if (selected) {
+      await navigator.clipboard.writeText(selected);
+    }
+  }
+
+  /**
+   * Puts the selected part of the text on the clipboard and deletes it.
+   */
+  async cut(): Promise<void> {
+    if (this.hasSelection()) {
+      await this.copy();
+      this.clearSelection();
+    }
+  }
+
+  /**
+   * Puts the text of the clipboard in place of the selection. Measured in
+   * Windows 95 Paint: a picture on the clipboard is not pasted, nothing
+   * changes.
+   */
+  async paste(): Promise<void> {
+    const { textarea } = this;
+    let pasted = '';
+    try {
+      pasted = await navigator.clipboard.readText();
+    } catch {
+      // Nothing that can be read as text.
+    }
+    if (textarea && pasted) {
+      this.changeText(
+        textarea.selectionStart,
+        textarea.selectionEnd,
+        pasted.split(/\r\n?/).join('\n'),
+      );
+    }
+  }
+
+  clearSelection(): void {
+    const { textarea } = this;
+    if (textarea && this.hasSelection()) {
+      this.changeText(textarea.selectionStart, textarea.selectionEnd, '');
+    }
+  }
+
+  /**
+   * Selects the whole text. Measured in Windows 95 Paint: Ctrl+L and Select
+   * All of the Edit menu do that while a box is open.
+   */
+  selectAll(): void {
+    const { textarea } = this;
+    if (textarea) {
+      this.select(0, { index: textarea.value.length });
+    }
+  }
+
+  /**
+   * Draws the selected part of the text, see getSelectionRuns(): navy over
+   * the height of its line, the letters in it white.
+   */
+  private drawSelection(context: CanvasRenderingContext2D): void {
+    const { textarea } = this;
+    const { x = 0, y = 0, width = 0, height = 0 } = this.drawingContext.text;
+    if (!textarea || !this.hasRoom || !this.hasSelection()) {
+      return;
+    }
+
+    const lines = this.getLines();
+    const { font, pitch, baseline } = getTextFont(
+      context,
+      this.drawingContext.text,
+    );
+    const runs = getSelectionRuns(
+      lines,
+      textarea.selectionStart,
+      textarea.selectionEnd,
+      this.getMeasure(),
+    );
+    context.save();
+    context.beginPath();
+    context.rect(x, y, width, height);
+    context.clip();
+    for (const { line, left, right } of runs) {
+      const top = y + line * pitch;
+      context.save();
+      context.beginPath();
+      context.rect(x + left, top, right - left, pitch);
+      context.clip();
+      context.fillStyle = SELECTION_BACKGROUND;
+      context.fillRect(x + left, top, right - left, pitch);
+      context.font = font;
+      context.fillStyle = SELECTION_TEXT;
+      context.fillText(lines[line].text, x + 1, top + baseline);
+      context.restore();
+    }
+    context.restore();
+  }
+}
+
+/**
+ * Returns whether the browser runs on a Mac, where the Command key pastes.
+ */
+function isMac(): boolean {
+  return /Mac/.test(navigator.platform);
 }

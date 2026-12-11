@@ -4,8 +4,9 @@ import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class ClearImageAction implements MenuAction {
-  canExecute({ selection }: DrawingContext): boolean {
-    return !selection;
+  // Measured in Windows 95 Paint: grey while a box for a text is open.
+  canExecute({ selection, text }: DrawingContext): boolean {
+    return !selection && !text?.active;
   }
 
   execute(drawingContext: DrawingContext): void {

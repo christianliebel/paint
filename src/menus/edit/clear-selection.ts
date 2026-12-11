@@ -1,13 +1,21 @@
 import { clearSelection } from '../../helpers/selection';
+import { getTextEditing } from '../../helpers/text-editing';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class ClearSelectionAction implements MenuAction {
-  canExecute({ selection }: DrawingContext): boolean {
-    return !!selection;
+  canExecute(drawingContext: DrawingContext): boolean {
+    const editing = getTextEditing(drawingContext);
+    return editing ? editing.hasSelection() : !!drawingContext.selection;
   }
 
   execute(drawingContext: DrawingContext): void {
+    const editing = getTextEditing(drawingContext);
+    if (editing) {
+      editing.clearSelection();
+      return;
+    }
+
     if (drawingContext.selection && drawingContext.context) {
       // Measured in Windows 95 Paint: a box that has been moved just goes,
       // and what it left behind in the picture stays.
