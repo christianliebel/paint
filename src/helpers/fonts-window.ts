@@ -1,0 +1,86 @@
+import type { Point } from '../models/point';
+import type { Box } from '../models/selection';
+import type { Size } from '../models/size';
+import type { TextContext } from '../models/text-context';
+
+/**
+ * The size of the Fonts window in pixels, its frame included.
+ *
+ * Measured in Windows 95 Paint: 343 by 51 pixels.
+ */
+export const FONTS_WINDOW_SIZE: Readonly<Size> = { width: 343, height: 51 };
+
+/**
+ * How far above the first row of a box the Fonts window goes when it is in
+ * the box's way, in pixels.
+ */
+const GAP_ABOVE_BOX = 55;
+
+/**
+ * Returns whether the Fonts window at the given place covers a pixel of the
+ * box. Both are given in pixels of the screen.
+ */
+function coversBox({ x, y }: Point, box: Box): boolean {
+  const { width, height } = FONTS_WINDOW_SIZE;
+  return (
+    box.x < x + width &&
+    x < box.x + box.width &&
+    box.y < y + height &&
+    y < box.y + box.height
+  );
+}
+
+/**
+ * Returns where the Fonts window shows for a box that opens, given where it
+ * was last and where the box lies, both in pixels of the screen.
+ *
+ * Measured in Windows 95 Paint: the window stays where it was, also where
+ * the user dragged it, unless it covers a pixel of the box (the box's frame
+ * does not count). Then it goes up until its first row lies 55 pixels above
+ * the box's first row, and keeps its column. With the window at (145, 142),
+ * 343 by 51 pixels, boxes whose first row lay on the screen's rows 193 to
+ * 196 left it there, one at row 192 moved it to row 137; with the window at
+ * row 92, a box whose first column was the window's last one, 487, moved
+ * it, one at 488 did not. It never goes back down by itself. A box at the
+ * picture's first row put it 8 pixels above the screen; for the next box,
+ * which did not lie in its way, it showed at the screen's first row.
+ */
+export function getFontsWindowPlace(last: Point, box: Box): Point {
+  const shown = { x: last.x, y: Math.max(0, last.y) };
+  if (!coversBox(shown, box)) {
+    return shown;
+  }
+
+  return { x: shown.x, y: box.y - GAP_ABOVE_BOX };
+}
+
+/**
+ * Where the Fonts window lies first, relative to the picture's first pixel.
+ * Measured in Windows 95 Paint: its frame at the screen's (145, 92) with the
+ * picture's first pixel at (66, 47).
+ */
+const FIRST_PLACE: Readonly<Point> = { x: 79, y: 45 };
+
+/**
+ * Moves the Fonts window out of the way of the box that has just been made,
+ * see getFontsWindowPlace(). The picture's first pixel lies at the given
+ * place of the browser's window.
+ *
+ * Measured in Windows 95 Paint: the window moves also while it is hidden.
+ * With Text Toolbar off and the window at the screen's row 92, a box at the
+ * picture's (100, 10), 57 rows below the screen's top, moved it to row 2,
+ * and View > Text Toolbar then showed it there.
+ */
+export function moveFontsWindowForBox(text: TextContext, picture: Point): void {
+  const last = text.fontsWindow ?? {
+    x: picture.x + FIRST_PLACE.x,
+    y: picture.y + FIRST_PLACE.y,
+  };
+  const box = {
+    x: picture.x + (text.x ?? 0),
+    y: picture.y + (text.y ?? 0),
+    width: text.width ?? 0,
+    height: text.height ?? 0,
+  };
+  text.fontsWindow = getFontsWindowPlace(last, box);
+}
