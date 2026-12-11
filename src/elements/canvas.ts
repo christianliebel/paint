@@ -47,6 +47,7 @@ import {
   storeCanvasSize,
 } from '../helpers/stored-canvas-size';
 import { getOpenTextBox } from '../helpers/text-box';
+import { hitTextBoxFrame } from '../helpers/text-box-frame';
 import { updateContext } from '../helpers/update-context';
 import { PICTURE_MARGIN } from '../helpers/visible-picture';
 import type { DrawingContext } from '../models/drawing-context';
@@ -103,6 +104,12 @@ export class Canvas extends LitElement {
   }
 
   private pointerDown = false;
+
+  /**
+   * Whether the frame of an open box for a text is held, from the press
+   * until every button is released.
+   */
+  private textBoxHeld = false;
   /**
    * Whether what the tool was doing has been cancelled and a button is still
    * held since then.
@@ -1108,12 +1115,14 @@ export class Canvas extends LitElement {
       (this.pointerDown || this.pictureDrag) &&
       this.isOtherButtonPressed(event)
     ) {
-      // The other button takes the drag back and brings up no menu, also
-      // where nothing else keeps the browser's menu away, next to the
-      // picture for example.
+      // The other button takes the drag back, unless the tool keeps it, and
+      // brings up no menu, also where nothing else keeps the browser's menu
+      // away, next to the picture for example.
       blockNextContextMenu();
-      this.cancel();
-      return;
+      if (!this.tool?.keepsDragOnOtherButton?.()) {
+        this.cancel();
+        return;
+      }
     }
 
     if (this.pictureDrag) {
@@ -1177,7 +1186,11 @@ export class Canvas extends LitElement {
 
     // Measured in Windows 95 Paint: a press next to an open box for a text
     // ends the text and begins nothing else. The next press makes a new box.
-    if (this.drawingContext.text.active) {
+    // A press on the frame of the box moves it or changes its size, and the
+    // text goes on.
+    const holdsTextBox = this.isOnTextBoxFrame(event);
+    this.textBoxHeld = holdsTextBox;
+    if (this.drawingContext.text.active && !holdsTextBox) {
       this.endCancel();
       this.setLastPointerPosition(event);
       this.endText();
@@ -1191,7 +1204,9 @@ export class Canvas extends LitElement {
     this.previewColor = event.button !== 2 ? 'primary' : 'secondary';
     // What the tool does can be cancelled, and that must not take the text
     // with it.
-    this.endText();
+    if (!holdsTextBox) {
+      this.endText();
+    }
 
     if (this.tool?.onPointerDown) {
       const { x, y } = this.getCoordinates(event);
@@ -1250,6 +1265,8 @@ export class Canvas extends LitElement {
         this.setLastPointerPosition(event);
         this.endCancel();
       }
+      this.textBoxHeld = false;
+      this.updateCursor();
       return;
     }
 
@@ -1263,6 +1280,8 @@ export class Canvas extends LitElement {
     // During a drag, some tools show where it started. Afterwards, the status
     // bar shows the position of the pointer again.
     this.dispatchCoordinates(x, y);
+    this.textBoxHeld = false;
+    this.updateCursor();
 
     // A tool that needs several clicks for one shape, like the Polygon tool,
     // says so if a release has not changed the picture. Such a release must
@@ -1543,6 +1562,13 @@ export class Canvas extends LitElement {
    * canvas, the position is removed from the status bar instead.
    */
   private dispatchCoordinates(x: number, y: number): void {
+    // Measured in Windows 95 Paint: over an open box for a text and over its
+    // frame, the position does not change, nor while the box is moved or its
+    // size is changed.
+    if (this.textBoxHeld || this.isOverTextBox(x, y)) {
+      return;
+    }
+
     const { canvas } = this.drawingContext;
     const detail =
       this.inCanvas && canvas
@@ -1592,6 +1618,13 @@ export class Canvas extends LitElement {
       cursor = toolCursor ?? cursor;
     }
     canvas.style.cursor = cursor;
+    // While the frame of an open box for a text is held, its pointer shows
+    // over the box as well, where the field of the text has its own.
+    if (this.textBoxHeld && toolCursor) {
+      this.textArea?.style.setProperty('--held-cursor', toolCursor);
+    } else {
+      this.textArea?.style.removeProperty('--held-cursor');
+    }
     // The frame of a box at the edge of the picture lies next to the
     // picture, and a box may leave the picture altogether. The pointer
     // shows there as well what a press does.
@@ -1665,8 +1698,13 @@ export class Canvas extends LitElement {
   private isOnFrameInMargin(event: MouseEvent): boolean {
     const { canvas, magnifierSize, selection } = this.drawingContext;
     // What happens on the picture arrives at the picture itself.
-    if (!canvas || !selection || event.target === canvas) {
+    if (!canvas || event.target === canvas) {
       return false;
+    }
+
+    // The frame of an open box for a text is taken hold of the same way.
+    if (!selection) {
+      return this.isOnTextBoxFrame(event);
     }
 
     const frame = getSelectionFrame(selection, magnifierSize);
@@ -1705,13 +1743,61 @@ export class Canvas extends LitElement {
     );
   }
 
-  onPointerLeave(): void {
+  onPointerLeave(event?: PointerEvent): void {
     this.inCanvas = false;
     this.toolCursor = undefined;
     this.magnifierFrame = undefined;
-    this.dispatchEvent(
-      new CustomEvent('coordinate', { bubbles: true, composed: true }),
+    // The pointer that goes on to an open box for a text leaves the
+    // position as it is, see dispatchCoordinates().
+    const onTextBox =
+      event && this.isOverTextBox(...this.getTextBoxPixel(event));
+    if (!onTextBox) {
+      this.dispatchEvent(
+        new CustomEvent('coordinate', { bubbles: true, composed: true }),
+      );
+    }
+  }
+
+  /**
+   * Returns whether the pointer is on the frame of an open box for a text,
+   * see hitTextBoxFrame().
+   */
+  private isOnTextBoxFrame(event: MouseEvent): boolean {
+    const { magnifierSize, text } = this.drawingContext;
+    const box = getOpenTextBox(text);
+    return (
+      !!box &&
+      !!hitTextBoxFrame(box, magnifierSize, this.getScreenPosition(event))
     );
+  }
+
+  /**
+   * Returns whether the given pixel of the picture lies in an open box for
+   * a text or on its frame.
+   */
+  private isOverTextBox(x: number, y: number): boolean {
+    const { magnifierSize, text } = this.drawingContext;
+    const box = getOpenTextBox(text);
+    if (!box) {
+      return false;
+    }
+
+    const isInside =
+      x >= box.x &&
+      x < box.x + box.width &&
+      y >= box.y &&
+      y < box.y + box.height;
+    const screen = { x: x * magnifierSize, y: y * magnifierSize };
+    return isInside || !!hitTextBoxFrame(box, magnifierSize, screen);
+  }
+
+  /**
+   * Returns the pixel of the picture under the pointer, as arguments for
+   * isOverTextBox().
+   */
+  private getTextBoxPixel(event: PointerEvent): [number, number] {
+    const { x, y } = this.getCoordinates(event);
+    return [x, y];
   }
 
   /**

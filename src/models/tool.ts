@@ -92,6 +92,11 @@ export interface Tool {
    */
   onScaleWhileHeld?(): boolean;
   /**
+   * Returns whether the other mouse button, pressed while a button is held,
+   * leaves the drag as it is instead of cancelling it.
+   */
+  keepsDragOnOtherButton?(): boolean;
+  /**
    * Returns the pointer to show at the given pixel of the picture, as a CSS
    * cursor, if it is not the usual pointer of the tool there. The last
    * argument is where the pointer is on the screen, as for a press.

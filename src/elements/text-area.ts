@@ -13,6 +13,7 @@ import { isDialogOpen } from '../helpers/dialog';
 import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
+import { isPointerHeld } from '../helpers/is-pointer-held';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import type { InlineStyle } from '../helpers/replace-inline-style';
 import {
@@ -137,6 +138,8 @@ export class TextArea extends LitElement {
         caret-color: transparent;
         resize: none;
         outline: 0;
+        /* The pointer of a frame that is held, see the canvas. */
+        cursor: var(--held-cursor, text);
         overflow: hidden;
       }
 
@@ -201,9 +204,12 @@ export class TextArea extends LitElement {
       requestAnimationFrame(() => (textarea.scrollTop = 0));
       this.drawPreview();
     });
-    // A dialog lies in front of the box: its Esc is not for the text.
+    // A dialog lies in front of the box: its Esc is not for the text. While
+    // the frame of the box is dragged, Esc takes back the drag, see the
+    // Text tool.
     textarea.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !isDialogOpen()) {
+      const isHeld = isPointerHeld(this.drawingContext);
+      if (event.key === 'Escape' && !isDialogOpen() && !isHeld) {
         this.discardTextBox();
       }
     });

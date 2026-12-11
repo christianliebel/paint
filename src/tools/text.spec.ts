@@ -53,6 +53,7 @@ function createStage(): {
       showToolbar: false,
     },
     view: { textToolbar: false },
+    magnifierSize: 1,
     element: {
       dispatchEvent: ({ type, detail }: CustomEvent) => {
         statusBar[type] = detail;
@@ -233,5 +234,98 @@ describe('TextTool', () => {
     const { tool, drawingContext, calls } = createStage();
     expect(tool.onFinish(drawingContext)).toBe(false);
     expect(calls).toEqual(['endText']);
+  });
+});
+
+describe('TextTool with an open box', () => {
+  /**
+   * A stage with a box of 120 by 40 pixels at (100, 100): frame lines at
+   * the columns 98 and 221 and the rows 98 and 141, the handle in the
+   * middle of the right side at (221, 120).
+   */
+  function openBox(): ReturnType<typeof createStage> {
+    const stage = createStage();
+    const { tool, drawingContext } = stage;
+    tool.onPointerDown(100, 100, drawingContext);
+    tool.onPointerUp(220, 140, drawingContext);
+    return stage;
+  }
+
+  const placeOf = ({ text }: DrawingContext) => {
+    const { x, y, width, height } = text;
+    return { x, y, width, height };
+  };
+
+  // Measured in Windows 95 Paint: the box follows the pointer with its
+  // text; the status bar does not change.
+  test('moves the box by its frame', () => {
+    const { tool, drawingContext, statusBar } = openBox();
+    const area = statusBar.area;
+    tool.onPointerDown(130, 98, drawingContext);
+    tool.onPointerMove(160, 118, drawingContext);
+    expect(placeOf(drawingContext)).toEqual({
+      x: 130,
+      y: 120,
+      width: 120,
+      height: 40,
+    });
+
+    expect(tool.onPointerUp(170, 128, drawingContext)).toBe(false);
+    expect(drawingContext.text).toMatchObject({ active: true, x: 140, y: 130 });
+    expect(statusBar.area).toBe(area);
+  });
+
+  // Measured in Windows 95 Paint: a handle changes the size at once, and
+  // never below the size the box was made with.
+  test('changes the size of the box by a handle', () => {
+    const { tool, drawingContext } = openBox();
+    tool.onPointerDown(221, 120, drawingContext);
+    tool.onPointerMove(261, 120, drawingContext);
+    expect(placeOf(drawingContext)).toEqual({
+      x: 100,
+      y: 100,
+      width: 160,
+      height: 40,
+    });
+
+    tool.onPointerUp(261, 120, drawingContext);
+    tool.onPointerDown(261, 120, drawingContext);
+    tool.onPointerUp(101, 120, drawingContext);
+    expect(drawingContext.text.width).toBe(120);
+  });
+
+  // Measured in Windows 95 Paint: Esc puts the box back as it was before
+  // the drag; the other button changes nothing.
+  test('takes the drag back when it is cancelled', () => {
+    const { tool, drawingContext } = openBox();
+    expect(tool.keepsDragOnOtherButton()).toBe(false);
+    tool.onPointerDown(221, 120, drawingContext);
+    tool.onPointerMove(261, 150, drawingContext);
+    expect(tool.keepsDragOnOtherButton()).toBe(true);
+
+    expect(tool.onDragCancel(drawingContext)).toBe(true);
+    expect(placeOf(drawingContext)).toEqual({
+      x: 100,
+      y: 100,
+      width: 120,
+      height: 40,
+    });
+    expect(drawingContext.text.active).toBe(true);
+    expect(tool.keepsDragOnOtherButton()).toBe(false);
+  });
+
+  // Measured in Windows 95 Paint: the arrow on the frame's line, double
+  // arrows on its handles, the crosshair elsewhere.
+  test('shows what a press on the frame does', () => {
+    const { tool, drawingContext } = openBox();
+    expect(tool.getCursor(130, 98, drawingContext)).toBe('default');
+    expect(tool.getCursor(221, 120, drawingContext)).toBe('ew-resize');
+    expect(tool.getCursor(99, 99, drawingContext)).toBe('nwse-resize');
+    expect(tool.getCursor(130, 120, drawingContext)).toBeUndefined();
+    expect(tool.getCursor(130, 96, drawingContext)).toBeUndefined();
+
+    // While a handle is held, its pointer shows wherever the pointer is.
+    tool.onPointerDown(221, 120, drawingContext);
+    expect(tool.getCursor(10, 10, drawingContext)).toBe('ew-resize');
   });
 });
