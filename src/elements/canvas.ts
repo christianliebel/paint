@@ -1187,8 +1187,13 @@ export class Canvas extends LitElement {
     // Measured in Windows 95 Paint: a press next to an open box for a text
     // ends the text and begins nothing else. The next press makes a new box.
     // A press on the frame of the box moves it or changes its size, and the
-    // text goes on.
+    // text goes on. The right button does nothing there, nor afterwards.
     const holdsTextBox = this.isOnTextBoxFrame(event);
+    if (holdsTextBox && event.button !== 0) {
+      event.preventDefault();
+      return;
+    }
+
     this.textBoxHeld = holdsTextBox;
     if (this.drawingContext.text.active && !holdsTextBox) {
       this.endCancel();
