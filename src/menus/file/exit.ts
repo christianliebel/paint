@@ -13,6 +13,9 @@ export class ExitAction implements MenuAction {
       if (drawingContext.selection?.pixels) {
         finishDrawing(drawingContext);
       }
+      // A text that is being typed is drawn before the question as well,
+      // and it stays in the picture if the answer is Cancel.
+      drawingContext.element?.endText?.();
 
       await handleUnsavedChanges(drawingContext);
 
