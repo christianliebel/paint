@@ -56,8 +56,10 @@ export function getFontsWindowPlace(last: Point, box: Box): Point {
 
 /**
  * Where the Fonts window lies first, relative to the picture's first pixel.
- * Measured in Windows 95 Paint: its frame at the screen's (145, 92) with the
- * picture's first pixel at (66, 47).
+ * This is not a measured default: it is the place the window had in the
+ * reference installation of Windows 95 Paint (its frame at the screen's
+ * (145, 92), the picture's first pixel at (66, 47)), where Paint had kept it
+ * from earlier sessions. Where a fresh installation puts it is not known.
  */
 const FIRST_PLACE: Readonly<Point> = { x: 79, y: 45 };
 

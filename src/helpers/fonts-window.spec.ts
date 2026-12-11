@@ -91,8 +91,9 @@ describe('moveFontsWindowForBox', () => {
   });
 
   // Measured in Windows 95 Paint: the window at (145, 92) with the picture
-  // at (66, 47); a box at (100, 10) moved it to row 2.
-  it('begins where it was measured and moves for a box in its way', () => {
+  // at (66, 47), the place the reference installation had kept; a box at
+  // (100, 10) moved it to row 2.
+  it('begins where the reference had it and moves for a box in its way', () => {
     const text = textAt(100, 10);
     moveFontsWindowForBox(text, PICTURE);
     expect(text.fontsWindow).toEqual<Point>({ x: 145, y: 2 });
