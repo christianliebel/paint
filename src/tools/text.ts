@@ -21,8 +21,8 @@ import type { Tool } from '../models/tool';
  * getDragOutline(), and the status bar shows the press and the size of that
  * box. The pointer counts only as far as the window shows the picture, see
  * holdPointer(). After the release, the status bar keeps showing that size,
- * also 1x1 after a click. The right button makes the same box as the left one. Esc and the
- * other button while the button is held make no box.
+ * also 1x1 after a click. The right button makes the same box as the left
+ * one. Esc and the other button while the button is held make no box.
  *
  * A press outside of an open box only ends the text, see the canvas.
  */
@@ -38,14 +38,13 @@ export class TextTool implements Tool {
   }
 
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {
-    if (!this.press) {
+    const { canvas, context, element, previewContext } = drawingContext;
+    if (!this.press || !canvas) {
       return;
     }
 
-    const { canvas, context, element, previewContext } = drawingContext;
-    const end = canvas
-      ? holdPointer({ x, y }, canvas, getVisiblePicture(drawingContext))
-      : { x, y };
+    const visible = getVisiblePicture(drawingContext);
+    const end = holdPointer({ x, y }, canvas, visible);
     drawDragOutline(this.press, end, context, previewContext);
     dispatchAreaEvent(this.press, end, element);
   }
