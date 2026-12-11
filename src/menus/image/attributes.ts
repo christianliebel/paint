@@ -47,6 +47,14 @@ export class AttributesAction implements MenuAction {
       return;
     }
 
+    // Measured in Windows 95 Paint: OK with the size the picture has changes
+    // nothing. No step is recorded, the picture does not count as changed,
+    // and the size of the next new picture stays as it was: after a file was
+    // opened, that is another size than the one of the picture.
+    if (newWidth === canvas.width && newHeight === canvas.height) {
+      return;
+    }
+
     resizePicture(drawingContext, newWidth, newHeight);
     drawingContext.history?.commit();
     // The next visit starts with a picture of this size.
