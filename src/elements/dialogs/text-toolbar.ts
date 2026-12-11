@@ -14,6 +14,7 @@ import { evaluateTextToolbarVisibility } from '../../helpers/evaluate-text-toolb
 import { getFonts, requestLocalFonts } from '../../helpers/font-cache';
 import { readFontSize } from '../../helpers/font-size-field';
 import { showMessageBox } from '../../helpers/message-box';
+import { getTextEditing } from '../../helpers/text-editing';
 import { updateContext } from '../../helpers/update-context';
 import type { ComboBox } from '../combo-box';
 import type { TextArea } from '../text-area';
@@ -317,10 +318,11 @@ export class TextToolbarDialog extends LitElement {
    * into the box does, and so does a click on the picture outside of the
    * box, before it ends the text: 24 typed and not yet taken, the text was
    * drawn at 24. A text that is no size brings up the message "The font
-   * size must be a numeric value." instead, the click does not end the
-   * text, and the field shows the size before. (Windows 95 Paint also
-   * selects the whole text of the box then, and the keys reach neither the
-   * box nor the window until the box is clicked; that is not done here.)
+   * size must be a numeric value." instead, and the click does not end the
+   * text. After the message the field shows the size before, the whole
+   * text of the box is selected (navy), and the keys reach neither the box
+   * nor the window until the box is clicked, which puts the caret there
+   * (`part-d/d2-sizes`, `more3/t3-02-keys`).
    */
   private commitSize(text: string): boolean {
     // A text that has ended takes nothing from the field any more, and the
@@ -348,7 +350,12 @@ export class TextToolbarDialog extends LitElement {
       'The font size must be a numeric value.',
       'warning',
       'Paint',
-    ).then(() => this.sizeField?.reset());
+    ).then(() => {
+      this.sizeField?.reset();
+      const editing = getTextEditing(this.drawingContext);
+      editing?.releaseKeys();
+      editing?.selectAll();
+    });
     return false;
   }
 
