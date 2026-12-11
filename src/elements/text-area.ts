@@ -16,7 +16,11 @@ import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-
 import { inlineStyle } from '../helpers/inline-style';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import type { InlineStyle } from '../helpers/replace-inline-style';
-import { getLineHeight, getTextFont } from '../helpers/text-metrics';
+import {
+  getLinePitch,
+  getTextFont,
+  type TextFont,
+} from '../helpers/text-metrics';
 import { updateContext } from '../helpers/update-context';
 
 /**
@@ -219,7 +223,7 @@ export class TextArea extends LitElement {
     marker.textContent = '\u200b';
     mirror.replaceChildren(value.slice(0, selectionEnd), marker);
     const { x = 0, y = 0 } = this.drawingContext.text;
-    const lineHeight = this.getLineHeight();
+    const lineHeight = this.getFont().pitch;
     const top = Math.floor(marker.offsetTop / lineHeight) * lineHeight;
     caret.style.transform = `translate(${x + marker.offsetLeft}px, ${y + top}px)`;
     caret.style.height = `${Math.ceil(lineHeight)}px`;
@@ -229,26 +233,32 @@ export class TextArea extends LitElement {
   }
 
   /**
-   * Returns how far the lines of the text lie apart.
+   * Returns the font in which the text is drawn, see getTextFont().
    */
-  private getLineHeight(): number {
+  private getFont(): TextFont {
     const { previewContext, text } = this.drawingContext;
-    return previewContext ? getLineHeight(previewContext, text) : text.size;
+    if (previewContext) {
+      return getTextFont(previewContext, text);
+    }
+
+    const pitch = getLinePitch(text.size);
+    return { font: '', pixels: pitch, pitch, baseline: pitch };
   }
 
   getTextAreaStyle(): InlineStyle {
-    const { width, height, x, y, font, size, bold, italic, underline } =
+    const { width, height, x, y, font, bold, italic, underline } =
       this.drawingContext.text;
+    const { pixels, pitch } = this.getFont();
     return {
       width: `${width}px`,
       height: `${height}px`,
       transform: `translate(${x}px, ${y}px)`,
       'font-family': quoteFontFamily(font),
-      'font-size': `${size}px`,
+      'font-size': `${pixels}px`,
       'font-weight': bold ? 'bold' : 'normal',
       'font-style': italic ? 'italic' : 'normal',
       'text-decoration': underline ? 'underline' : 'none',
-      'line-height': `${this.getLineHeight()}px`,
+      'line-height': `${pitch}px`,
     };
   }
 
@@ -308,7 +318,7 @@ export class TextArea extends LitElement {
   }
 
   drawTextBox(context: CanvasRenderingContext2D): void {
-    const { x, y, width, height, size, underline } = this.drawingContext.text;
+    const { x, y, width, height, underline } = this.drawingContext.text;
 
     if (this.drawingContext.drawOpaque) {
       context.fillStyle = this.drawingContext.colors.secondary;
@@ -316,8 +326,12 @@ export class TextArea extends LitElement {
     }
 
     context.fillStyle = this.drawingContext.colors.primary;
-    const lineHeight = getLineHeight(context, this.drawingContext.text);
-    context.font = getTextFont(this.drawingContext.text);
+    const {
+      font,
+      pitch: lineHeight,
+      baseline,
+    } = getTextFont(context, this.drawingContext.text);
+    context.font = font;
 
     const padding = 1;
     const maxWidth = (width ?? 0) - padding * 2;
@@ -327,7 +341,7 @@ export class TextArea extends LitElement {
       .reduce((previous, current) => previous.concat(current), [])
       .forEach((line, index) => {
         const correctedX = (x ?? 0) + padding;
-        const correctedY = (y ?? 0) + size + lineHeight * index;
+        const correctedY = (y ?? 0) + baseline + lineHeight * index;
 
         if (correctedY - (y ?? 0) >= (height ?? 0)) {
           return;
