@@ -38,6 +38,7 @@ import {
 } from '../helpers/text-metrics';
 import { updateContext } from '../helpers/update-context';
 import { getVisiblePicture } from '../helpers/visible-picture';
+import type { Size } from '../models/size';
 
 /**
  * How long the caret shows and how long it is hidden when it blinks, in
@@ -107,6 +108,11 @@ export class TextArea extends LitElement {
    * A box without room shows no caret either.
    */
   private hasRoom = true;
+
+  /**
+   * The size the box had when its room was measured last.
+   */
+  private measuredSize?: Size;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -360,6 +366,51 @@ export class TextArea extends LitElement {
       this.getFont().pitch,
       text.reach,
     );
+    this.measuredSize = { width: box.width, height: box.height };
+  }
+
+  /**
+   * Lets a box without room for text take text once a handle of its frame
+   * has made it large enough, see hasRoomForText(). Room is not taken away
+   * from a box again.
+   *
+   * Measured in Windows 95 Paint, with a box of 6 by 14 pixels and one of
+   * 20 by 8 pixels for Abadi MT Condensed Light at 8 points: a letter typed
+   * into the box showed nothing; after the box was made 56 pixels wide, or
+   * 38 pixels high, the next letter showed alone at the box's start, with
+   * the caret after it. What was typed while the box had no room does not
+   * come back.
+   */
+  private measureRoomAgain(): void {
+    const { previewContext, text } = this.drawingContext;
+    const box = getOpenTextBox(text);
+    const before = this.measuredSize;
+    const isResized =
+      !!box &&
+      !!before &&
+      (box.width !== before.width || box.height !== before.height);
+    if (this.hasRoom || !isResized || !previewContext) {
+      return;
+    }
+
+    this.measureRoom();
+    if (this.hasRoom && this.textarea) {
+      this.textarea.value = '';
+      this.forgetText();
+    }
+  }
+
+  /**
+   * Lets the box begin without a text.
+   */
+  private forgetText(): void {
+    this.textTaken = {
+      value: '',
+      selectionStart: 0,
+      selectionEnd: 0,
+      selectionDirection: 'none',
+      lines: 0,
+    };
   }
 
   /**
@@ -407,14 +458,10 @@ export class TextArea extends LitElement {
 
     if (!this.editingActive && text.active) {
       // A new box begins without a text.
-      this.textTaken = {
-        value: '',
-        selectionStart: 0,
-        selectionEnd: 0,
-        selectionDirection: 'none',
-        lines: 0,
-      };
+      this.forgetText();
       this.measureRoom();
+    } else if (text.active) {
+      this.measureRoomAgain();
     }
     this.editingActive = text.active;
     if (context && previewContext && text.active) {
