@@ -20,11 +20,14 @@ export interface TextLine {
  * Measured in Windows 95 Paint: a line takes characters as long as they are
  * at most as wide as the box less two pixels. A word that no longer fits
  * moves to the next line as a whole, and a word longer than a line breaks
- * between characters, so every line takes at least one character. Spaces
- * are not dropped at a break: a space that no longer fits begins the next
- * line, and the word before it stays where it is ("aaa bbb ccc" and four
- * spaces filled a line, the fifth space began the next one). Every Enter
- * begins a line, also an empty one.
+ * between characters, so every line takes at least one character, however
+ * narrow the box is. Spaces are not dropped at a break. The first space
+ * after a word stays with the word, also when it no longer fits: ten "l" of
+ * two pixels filled a line of 20 pixels, a space after them did not begin a
+ * new line, and the word after it began the next line. A further space that
+ * no longer fits begins the next line ("aaa bbb ccc" and four spaces filled
+ * a line, the fifth space began the next one). Every Enter begins a line,
+ * also an empty one.
  */
 export function breakTextLines(
   text: string,
@@ -52,7 +55,7 @@ function breakParagraph(
 ): TextLine[] {
   const lines: TextLine[] = [];
   let start = 0;
-  while (measure(paragraph.slice(start)) > width) {
+  while (start < paragraph.length && measure(paragraph.slice(start)) > width) {
     const end = getBreak(
       paragraph,
       start,
@@ -91,12 +94,13 @@ function getFittingEnd(
 
 /**
  * Returns where a line that begins at the given start breaks if the
- * character at the given end no longer fits: there, if it is a space, and
- * else before the word it belongs to, unless that word begins the line.
+ * character at the given end no longer fits: after it, if it is the first
+ * space after a word, before it, if it is a further space, and else before
+ * the word it belongs to, unless that word begins the line.
  */
 function getBreak(paragraph: string, start: number, end: number): number {
   if (paragraph[end] === ' ') {
-    return end;
+    return paragraph[end - 1] === ' ' ? end : end + 1;
   }
 
   const wordStart = paragraph.lastIndexOf(' ', end - 1) + 1;
