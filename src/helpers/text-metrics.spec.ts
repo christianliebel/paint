@@ -103,12 +103,24 @@ describe('getFontPixels', () => {
     expect(getFontPixels(1, 2, 1)).toBe(1);
   });
 
+  // Fonts that are low for their size, but tell a height.
+  test.each([
+    [0.5, 0.25, 25],
+    [0.3, 0.1, 48],
+  ])(
+    'fits a font that tells %d and %d as its height at %i pixels',
+    (ascent, descent, pixels) => {
+      expect(getFontPixels(19, ascent, descent)).toBe(pixels);
+    },
+  );
+
   // A font that tells no height must not keep the search from ending.
   test.each([
     [0, 0],
     [0.5, -0.5],
     [Number.NaN, 0.2],
     [1e-10, 0],
+    [0.005, 0.004],
   ])(
     'takes a font as high as its lines if it tells %d and %d as its height',
     (ascent, descent) => {

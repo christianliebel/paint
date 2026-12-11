@@ -162,3 +162,55 @@ export function getOpenTextBox(text: TextContext): Box | undefined {
 
   return { x, y, width, height };
 }
+
+/**
+ * Returns whether a box of the given width is too narrow for text whose
+ * characters are on average the given number of pixels wide, see
+ * hasRoomForText().
+ */
+export function isTooNarrowForText(width: number, average: number): boolean {
+  return width < average + 3;
+}
+
+/**
+ * Returns whether a box that is made with the given size has room for text
+ * whose characters are on average the given number of pixels wide and whose
+ * lines lie the given pitch apart.
+ *
+ * Measured in Windows 95 Paint, with boxes that the edge of the picture
+ * cut: a box narrower than an average character and three pixels, or lower
+ * than one line, shows no text and draws none, whatever is typed. With
+ * Abadi MT Condensed Light at 8 points (characters of 4 pixels, lines of
+ * 14) boxes of 5 and 6 pixels showed nothing and boxes from 7 pixels on
+ * showed their text; with Arial at 12 points (8 pixels, lines of 19) boxes
+ * up to 10 pixels showed nothing, boxes from 11 pixels on did, and so did
+ * a box of 19 rows, while boxes of 18 and 17 rows did not. A box that has
+ * room shows also a letter that is wider than its lines, cut at its end.
+ */
+export function hasRoomForText(
+  { width, height }: Size,
+  average: number,
+  pitch: number,
+): boolean {
+  return !isTooNarrowForText(width, average) && height >= pitch;
+}
+
+/**
+ * Returns how high a box without room for text is after a key, see
+ * hasRoomForText(), given how far the lines lie apart and the row before
+ * which the box ends at the latest, see getTextBoxBottom().
+ *
+ * Measured in Windows 95 Paint: no key is refused, and the first one lets
+ * the box grow by as many whole lines as fit before that row. A box at row
+ * 5 of a picture of 120 rows grew to 112 rows with lines of 14 pixels and
+ * to 114 rows with lines of 19, a box at row 200 to 224 rows where the
+ * window showed the rows up to 430. A box lower than one line stays as it
+ * is: it ends where no further line fits.
+ */
+export function getTextBoxHeightWithoutRoom(
+  { y, height }: Box,
+  pitch: number,
+  bottom: number,
+): number {
+  return Math.max(height, Math.floor((bottom - y) / pitch) * pitch);
+}
