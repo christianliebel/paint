@@ -1069,6 +1069,16 @@ export class TextArea extends LitElement implements TextEditing {
   }
 
   /**
+   * Returns whether the Fonts window has the keys: the shortcuts of the
+   * menus then leave the text alone. Measured in Windows 95 Paint, after a
+   * click on B: the Fonts window had the keys, and what was typed did not
+   * reach the box.
+   */
+  private hasKeysElsewhere(): boolean {
+    return hasFontsWindowFocus();
+  }
+
+  /**
    * Gives the field the keys after a command of a menu, unless the box has
    * lost them until it is clicked, see releaseKeys().
    */
@@ -1088,6 +1098,9 @@ export class TextArea extends LitElement implements TextEditing {
    * undoTextChange().
    */
   undo(): void {
+    if (this.hasKeysElsewhere()) {
+      return;
+    }
     const { textarea, textUndo } = this;
     if (!textarea || !textUndo) {
       return;
@@ -1127,6 +1140,9 @@ export class TextArea extends LitElement implements TextEditing {
    * holds.
    */
   async copy(): Promise<void> {
+    if (this.hasKeysElsewhere()) {
+      return;
+    }
     this.takeKeys();
     const selected = this.getSelectedText();
     if (selected) {
@@ -1138,6 +1154,9 @@ export class TextArea extends LitElement implements TextEditing {
    * Puts the selected part of the text on the clipboard and deletes it.
    */
   async cut(): Promise<void> {
+    if (this.hasKeysElsewhere()) {
+      return;
+    }
     if (this.hasSelection()) {
       await this.copy();
       this.clearSelection();
@@ -1150,6 +1169,9 @@ export class TextArea extends LitElement implements TextEditing {
    * changes.
    */
   async paste(): Promise<void> {
+    if (this.hasKeysElsewhere()) {
+      return;
+    }
     const { textarea } = this;
     let pasted = '';
     try {
@@ -1167,6 +1189,9 @@ export class TextArea extends LitElement implements TextEditing {
   }
 
   clearSelection(): void {
+    if (this.hasKeysElsewhere()) {
+      return;
+    }
     const { textarea } = this;
     if (textarea && this.hasSelection()) {
       this.changeText(textarea.selectionStart, textarea.selectionEnd, '');
@@ -1178,6 +1203,9 @@ export class TextArea extends LitElement implements TextEditing {
    * All of the Edit menu do that while a box is open.
    */
   selectAll(): void {
+    if (this.hasKeysElsewhere()) {
+      return;
+    }
     const { textarea } = this;
     if (textarea) {
       this.select(0, { index: textarea.value.length });
