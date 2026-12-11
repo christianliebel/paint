@@ -16,6 +16,11 @@ import { inlineStyle } from '../helpers/inline-style';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import type { InlineStyle } from '../helpers/replace-inline-style';
 import {
+  getGrownTextBoxHeight,
+  getOpenTextBox,
+  getTextBoxBottom,
+} from '../helpers/text-box';
+import {
   breakTextLines,
   getCaretPlace,
   type TextLine,
@@ -26,12 +31,24 @@ import {
   type TextFont,
 } from '../helpers/text-metrics';
 import { updateContext } from '../helpers/update-context';
+import { getVisiblePicture } from '../helpers/visible-picture';
 
 /**
  * How long the caret shows and how long it is hidden when it blinks, in
  * milliseconds: the time Windows takes unless it is set otherwise.
  */
 const CARET_BLINK_TIME = 530;
+
+/**
+ * The text of the field and where its selection was before a key.
+ */
+interface TextBefore {
+  value: string;
+  selectionStart: number;
+  selectionEnd: number;
+  selectionDirection: HTMLTextAreaElement['selectionDirection'];
+  lines: number;
+}
 
 /**
  * The box in which a text is typed. The text itself shows in the preview of
@@ -62,6 +79,11 @@ export class TextArea extends LitElement {
 
   @query('textarea') textarea?: HTMLTextAreaElement;
   @query('div.caret') private readonly caret?: HTMLDivElement;
+
+  /**
+   * The text before the key that is being typed.
+   */
+  private textBefore?: TextBefore;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -132,7 +154,9 @@ export class TextArea extends LitElement {
     }
 
     const textarea = this.textarea;
-    textarea.addEventListener('input', () => {
+    textarea.addEventListener('beforeinput', () => this.keepTextBefore());
+    textarea.addEventListener('input', (event) => {
+      this.growTextBox(event as InputEvent);
       requestAnimationFrame(() => (textarea.scrollTop = 0));
       this.drawPreview();
     });
@@ -171,6 +195,61 @@ export class TextArea extends LitElement {
     const isFree = !relatedTarget && !isDialogOpen();
     if (this.drawingContext.text.active && isFree) {
       this.textarea?.focus({ preventScroll: true });
+    }
+  }
+
+  /**
+   * Keeps the text as it is before a key, so the key can be refused.
+   */
+  private keepTextBefore(): void {
+    const { textarea } = this;
+    if (!textarea) {
+      return;
+    }
+
+    const { value, selectionStart, selectionEnd, selectionDirection } =
+      textarea;
+    const lines = this.countLines();
+    this.textBefore = {
+      value,
+      selectionStart,
+      selectionEnd,
+      selectionDirection,
+      lines,
+    };
+  }
+
+  /**
+   * Lets the box grow downwards when the key has put something on a line
+   * below its last one, or takes the key back if the box cannot grow that
+   * far, see getGrownTextBoxHeight().
+   */
+  private growTextBox({ isComposing }: InputEvent): void {
+    const { textBefore: before, textarea } = this;
+    this.textBefore = undefined;
+    const { canvas, element, text } = this.drawingContext;
+    const box = getOpenTextBox(text);
+    if (!before || !textarea || !canvas || !box || isComposing) {
+      return;
+    }
+
+    const height = getGrownTextBoxHeight(
+      box,
+      before.lines,
+      this.countLines(),
+      this.getFont().pitch,
+      getTextBoxBottom(canvas, getVisiblePicture(this.drawingContext)),
+    );
+    if (height === undefined) {
+      textarea.value = before.value;
+      textarea.setSelectionRange(
+        before.selectionStart,
+        before.selectionEnd,
+        before.selectionDirection,
+      );
+    } else if (height !== box.height) {
+      text.height = height;
+      updateContext(element);
     }
   }
 
@@ -255,6 +334,13 @@ export class TextArea extends LitElement {
 
     const pitch = getLinePitch(text.size);
     return { font: '', pixels: pitch, pitch, baseline: pitch };
+  }
+
+  /**
+   * Returns how many lines the text takes: none while it is empty.
+   */
+  private countLines(): number {
+    return this.textarea?.value ? this.getLines().length : 0;
   }
 
   /**
