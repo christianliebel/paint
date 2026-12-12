@@ -294,6 +294,21 @@ describe('TextTool with an open box', () => {
     expect(drawingContext.text.width).toBe(120);
   });
 
+  test('keeps the size of the box while it is moved', () => {
+    // Not measured: the box grew while its frame was held, which the keys
+    // cannot do (Windows 95 Paint takes no letter then).
+    const { tool, drawingContext } = openBox();
+    tool.onPointerDown(130, 98, drawingContext);
+    drawingContext.text.height = 57;
+    tool.onPointerMove(140, 108, drawingContext);
+    expect(placeOf(drawingContext)).toEqual({
+      x: 110,
+      y: 110,
+      width: 120,
+      height: 57,
+    });
+  });
+
   // Measured in Windows 95 Paint: Esc puts the box back as it was before
   // the drag; the other button changes nothing.
   test('takes the drag back when it is cancelled', () => {

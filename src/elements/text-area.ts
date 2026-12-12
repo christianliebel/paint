@@ -13,7 +13,6 @@ import { isDialogOpen } from '../helpers/dialog';
 import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
-import { isPointerHeld } from '../helpers/is-pointer-held';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import type { InlineStyle } from '../helpers/replace-inline-style';
 import {
@@ -212,10 +211,14 @@ export class TextArea extends LitElement {
     });
     // A dialog lies in front of the box: its Esc is not for the text. While
     // the frame of the box is dragged, Esc takes back the drag, see the
-    // Text tool.
+    // Text tool, and Enter ends it, see releaseTextBox().
     textarea.addEventListener('keydown', (event) => {
-      const isHeld = isPointerHeld(this.drawingContext);
-      if (event.key === 'Escape' && !isDialogOpen() && !isHeld) {
+      const { element } = this.drawingContext;
+      const isHeld = !!element?.holdsTextBox;
+      if (isHeld && event.key === 'Enter') {
+        event.preventDefault();
+        element?.releaseTextBox?.();
+      } else if (event.key === 'Escape' && !isDialogOpen() && !isHeld) {
         this.discardTextBox();
       }
     });
@@ -274,8 +277,9 @@ export class TextArea extends LitElement {
    */
   private keepTextBefore(event: InputEvent): void {
     // A dialog lies in front of the box: what is typed while it shows is
-    // not for the text.
-    if (isDialogOpen()) {
+    // not for the text. Measured in Windows 95 Paint: nor is what is typed
+    // while the frame of the box is held.
+    if (isDialogOpen() || this.drawingContext.element?.holdsTextBox) {
       event.preventDefault();
       return;
     }
