@@ -10,10 +10,13 @@ export const LIST_ROWS = 5;
  * if the key does not move the highlight.
  *
  * Measured in Windows 95 Paint in the list of sizes (8, 9, 10, 11, 12, 14,
- * ...): Down moves to the next entry and stays on the last one, PgDn moves
- * four entries on, one less than the list shows (8, 12, 20, 28), Home goes
- * to the first entry and End to the last one. In the list of fonts, Up
- * moved from the last entry to the one before it.
+ * ...): Down moves to the next entry and stays on the last one, Up moves to
+ * the one before (28 to 26), PgDn moves four entries on, one less than the
+ * list shows (8, 12, 20, 28), PgUp four back (28 to 20). In the list of
+ * fonts, Home goes to the first entry, End to the last one, and Up moved
+ * from the last entry to the one before it. (In the size list Home and End
+ * belong to the field's caret, see the combo box.) Not measured: Up and PgUp
+ * near the first entry, which stop there here.
  */
 export function getEntryAfterKey(
   key: string,

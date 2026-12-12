@@ -43,19 +43,34 @@ describe('getEntryAfterKey', () => {
   test.each([
     ['ArrowDown', 8, 9],
     ['ArrowDown', 12, 14],
+    ['ArrowDown', 28, 36],
     ['ArrowDown', 72, 72],
+    ['ArrowUp', 28, 26],
     ['PageDown', 8, 12],
     ['PageDown', 12, 20],
     ['PageDown', 20, 28],
-    ['PageDown', 48, 72],
-    ['Home', 28, 8],
-    ['End', 8, 72],
-    ['ArrowUp', 72, 48],
-    ['ArrowUp', 8, 8],
+    ['PageDown', 28, 72],
     ['PageUp', 28, 20],
-    ['PageUp', 9, 8],
   ])('moves on %s from %d to %d', (key, from, to) => {
     expect(sizeAfter(key, from)).toBe(to);
+  });
+
+  // Not measured: Up and PgUp stop at the first entry.
+  test.each([
+    ['ArrowUp', 8, 8],
+    ['PageUp', 9, 8],
+  ])('stops on %s from %d at %d', (key, from, to) => {
+    expect(sizeAfter(key, from)).toBe(to);
+  });
+
+  // Measured in Windows 95 Paint in the list of fonts.
+  test.each([
+    ['Home', 'Times New Roman', 'Abadi MT Condensed Light'],
+    ['End', 'Arial', 'Wingdings'],
+    ['ArrowUp', 'Wingdings', 'Times New Roman'],
+  ])('moves on %s from %s to %s', (key, from, to) => {
+    const index = getEntryAfterKey(key, FONTS.indexOf(from), FONTS.length);
+    expect(index === undefined ? undefined : FONTS[index]).toBe(to);
   });
 
   it('ignores other keys and empty lists', () => {
@@ -115,5 +130,9 @@ describe('getFirstShownEntry', () => {
     ['keeps the list full at its end', 12, 12, 11],
   ])('%s', (_case, index, first, shown) => {
     expect(getFirstShownEntry(index, first, 16)).toBe(shown);
+  });
+
+  it('shows a list shorter than five entries from its first one', () => {
+    expect(getFirstShownEntry(2, 0, 3)).toBe(0);
   });
 });

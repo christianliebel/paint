@@ -10,11 +10,16 @@ export type FontSizeEntry =
  * loses the focus.
  *
  * Measured in Windows 95 Paint: the text is read as a number from its start,
- * after spaces, with a sign, as far as it has digits: "12a" gave 12, " 24"
- * gave 24, and sizes that are not in the list are taken as well (1, 13, 15,
- * 100, 1000). A size below 1 gave the text of a size of 1 ("-5"). An empty
- * field keeps the size. A text that gives 0 ("0", "abc", "a12") makes Paint
- * say "The font size must be a numeric value." and keep the size.
+ * after spaces, as far as it has digits: "12a" gave 12, " 24" gave 24,
+ * "12.9" gave 12, and sizes that are not in the list are taken as well (1,
+ * 13, 15, 100, 1000; "99999999999999999999999" brought no message, and the
+ * text no longer showed). A size below 1 gave the text of a size of 1
+ * ("-5"). An empty field keeps the size. A text that gives 0 ("0", "abc",
+ * "a12") makes Paint say "The font size must be a numeric value." and keep
+ * the size. Not measured: a plus sign, read like the minus sign here.
+ *
+ * For the page: a size is at most the largest whole number the page counts
+ * exactly, so that it is never written with an exponent.
  */
 export function readFontSize(text: string): FontSizeEntry {
   if (text === '') {
@@ -27,5 +32,6 @@ export function readFontSize(text: string): FontSizeEntry {
     return { invalid: true };
   }
 
-  return { size: match?.[1] === '-' ? 1 : value };
+  const size = Math.min(value, Number.MAX_SAFE_INTEGER);
+  return { size: match?.[1] === '-' ? 1 : size };
 }

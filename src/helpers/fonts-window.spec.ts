@@ -12,6 +12,21 @@ import {
  */
 const PICTURE = { x: 66, y: 47 };
 
+/**
+ * The page of the measurements: the screen of 800 by 600 pixels.
+ */
+const PAGE = { width: 800, height: 600 };
+
+/**
+ * Returns where the window shows, given where it was ([x, y]) and the box
+ * ([x, y, width, height] in the picture).
+ */
+const placeFor = (last: number[], box: number[]): Point => {
+  const [x, y, width, height] = box;
+  const screenBox = { x: PICTURE.x + x, y: PICTURE.y + y, width, height };
+  return getFontsWindowPlace({ x: last[0], y: last[1] }, screenBox);
+};
+
 describe('getFontsWindowPlace', () => {
   it('is as large as measured', () => {
     expect(FONTS_WINDOW_SIZE).toEqual({ width: 343, height: 51 });
@@ -25,50 +40,34 @@ describe('getFontsWindowPlace', () => {
     ['a box at (300, 30)', [145, 92], [300, 30, 100, 40], [145, 22]],
     ['a box at (100, 10)', [145, 22], [100, 10, 100, 40], [145, 2]],
     ['a box at the first row', [145, 12], [300, 0, 200, 60], [145, -8]],
-    [
-      'a box on the dragged window',
-      [400, 300],
-      [400, 300, 100, 40],
-      [400, 292],
-    ],
+    ['a box on the moved window', [400, 300], [400, 300, 100, 40], [400, 292]],
     ['a box on its last row', [145, 142], [300, 145, 200, 60], [145, 137]],
-    [
-      'a box on its last row again',
-      [145, 137],
-      [300, 140, 200, 60],
-      [145, 132],
-    ],
+    ['a box on its last row, 2', [145, 137], [300, 140, 200, 60], [145, 132]],
     ['a box on its last column', [145, 132], [421, 100, 200, 60], [145, 92]],
   ])('moves out of the way of %s', (_case, last, box, place) => {
-    const [x, y, width, height] = box;
-    const screenBox = { x: PICTURE.x + x, y: PICTURE.y + y, width, height };
-    expect(
-      getFontsWindowPlace({ x: last[0], y: last[1] }, screenBox),
-    ).toEqual<Point>({ x: place[0], y: place[1] });
+    expect(placeFor(last, box)).toEqual<Point>({ x: place[0], y: place[1] });
   });
 
+  // Measured in Windows 95 Paint, except the last three cases: a box that
+  // touches the window's first column or row from the left or from above,
+  // or begins right after its last row, was not measured (only the column
+  // after its last one was: a box there left it).
   test.each<[string, number[], number[]]>([
     ['below its last row', [145, 142], [300, 146, 100, 40]],
     ['further below', [145, 137], [300, 144, 200, 60]],
     ['after its last column', [145, 132], [422, 100, 200, 60]],
     ['to its right', [145, 92], [650, 20, 100, 40]],
     ['below it', [145, 2], [100, 300, 100, 40]],
-    ['beside the dragged window', [145, 200], [500, 150, 200, 60]],
+    ['beside the moved window', [145, 200], [500, 150, 200, 60]],
+    ['ending at its first column', [145, 300], [0, 280, 79, 40]],
+    ['ending at its first row', [145, 300], [300, 213, 100, 40]],
+    ['beginning after its last row', [145, 300], [300, 304, 100, 40]],
   ])('stays where it is for a box %s', (_case, last, box) => {
-    const [x, y, width, height] = box;
-    const screenBox = { x: PICTURE.x + x, y: PICTURE.y + y, width, height };
-    const place = { x: last[0], y: last[1] };
-    expect(getFontsWindowPlace(place, screenBox)).toEqual<Point>(place);
+    expect(placeFor(last, box)).toEqual<Point>({ x: last[0], y: last[1] });
   });
 
   it('comes back onto the screen for the next box', () => {
-    const box = {
-      x: PICTURE.x + 100,
-      y: PICTURE.y + 200,
-      width: 200,
-      height: 60,
-    };
-    expect(getFontsWindowPlace({ x: 145, y: -8 }, box)).toEqual<Point>({
+    expect(placeFor([145, -8], [100, 200, 200, 60])).toEqual<Point>({
       x: 145,
       y: 0,
     });
@@ -76,32 +75,51 @@ describe('getFontsWindowPlace', () => {
 });
 
 describe('moveFontsWindowForBox', () => {
-  const textAt = (x: number, y: number): TextContext => ({
-    active: true,
-    font: 'Arial',
-    size: 12,
-    showToolbar: false,
-    bold: false,
-    italic: false,
-    underline: false,
-    x,
-    y,
-    width: 100,
-    height: 40,
-  });
+  /**
+   * Makes a box of 100 by 40 at the given place of the picture, with the
+   * window where it was last, if given, and returns where the window lies.
+   */
+  const moveFor = (x: number, y: number, fontsWindow?: Point): Point => {
+    const text: TextContext = {
+      active: true,
+      font: 'Arial',
+      size: 12,
+      showToolbar: false,
+      bold: false,
+      italic: false,
+      underline: false,
+      x,
+      y,
+      width: 100,
+      height: 40,
+      fontsWindow,
+    };
+    moveFontsWindowForBox(text, PICTURE, PAGE);
+    return text.fontsWindow ?? { x: NaN, y: NaN };
+  };
 
   // Measured in Windows 95 Paint: the window at (145, 92) with the picture
   // at (66, 47), the place the reference installation had kept; a box at
-  // (100, 10) moved it to row 2.
-  it('begins where the reference had it and moves for a box in its way', () => {
-    const text = textAt(100, 10);
-    moveFontsWindowForBox(text, PICTURE);
-    expect(text.fontsWindow).toEqual<Point>({ x: 145, y: 2 });
+  // (100, 10) moved it to row 2, one at (300, 200) left it there. The box
+  // at (10, 50) reaches under the window only with its width.
+  test.each([
+    [100, 10, 2],
+    [300, 200, 92],
+    [10, 50, 42],
+  ])('begins where the reference had it, box at (%d, %d)', (x, y, row) => {
+    expect(moveFor(x, y)).toEqual<Point>({ x: 145, y: row });
   });
 
-  it('stays where it is for a box out of its way', () => {
-    const text = { ...textAt(300, 200), fontsWindow: { x: 400, y: 300 } };
-    moveFontsWindowForBox(text, PICTURE);
-    expect(text.fontsWindow).toEqual<Point>({ x: 400, y: 300 });
+  // Not measured: Windows 95 has the whole screen around Paint. A window
+  // that lies completely off the page goes back to its first place; one
+  // that shows a few pixels stays.
+  test.each([
+    ['out of the way', 400, 100, 400, 100],
+    ['left of the page', -343, 100, 145, 92],
+    ['right of the page', 800, 100, 145, 92],
+    ['below the page', 145, 600, 145, 92],
+    ['nearly off the page', -342, 599, -342, 599],
+  ])('lies where it should when it was %s', (_case, x, y, x2, y2) => {
+    expect(moveFor(300, 300, { x, y })).toEqual<Point>({ x: x2, y: y2 });
   });
 });
