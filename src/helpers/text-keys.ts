@@ -70,6 +70,12 @@ const COMMANDS: Record<string, TextKeyCommand['type']> = {
  *
  * Ctrl+Backspace inserts a character that shows as an empty rectangle in
  * Windows 95 Paint, which is not done here: it does nothing.
+ *
+ * Keys that Windows 95 does not know and that are left to the browser here:
+ * Option with Delete, Backspace or the caret keys and the Ctrl bindings of
+ * a Mac. What they change in the text arrives as an input like a typed key,
+ * so a change that the box cannot take is refused and Undo takes it back.
+ * Option+Tab is kept from the browser: it would take the keys from the box.
  */
 export function getTextKeyCommand({
   key,
@@ -84,7 +90,8 @@ export function getTextKeyCommand({
     if (key === 'Backspace') {
       return { type: 'undo' };
     }
-    return key === 'Enter' ? { type: 'ignore' } : undefined;
+    // Option+Tab of a Mac would move the focus out of the box.
+    return key === 'Enter' || key === 'Tab' ? { type: 'ignore' } : undefined;
   }
 
   if (key in MOVES) {
@@ -92,7 +99,7 @@ export function getTextKeyCommand({
   }
 
   if (isCtrl) {
-    return getCtrlKeyCommand(key);
+    return getCtrlKeyCommand(key, shiftKey);
   }
 
   if (shiftKey && key === 'Delete') {
@@ -135,7 +142,10 @@ function getMoveCommand(
  * Returns what a key with Ctrl does in an open box for a text, see
  * getTextKeyCommand().
  */
-function getCtrlKeyCommand(key: string): TextKeyCommand | undefined {
+function getCtrlKeyCommand(
+  key: string,
+  shiftKey: boolean,
+): TextKeyCommand | undefined {
   switch (key) {
     case 'Enter':
       return { type: 'insert', text: '\n' };
@@ -147,7 +157,10 @@ function getCtrlKeyCommand(key: string): TextKeyCommand | undefined {
       return { type: 'ignore' };
   }
 
-  const command = COMMANDS[key.toLowerCase()];
+  // Caps Lock gives the letters in upper case. Paint's shortcuts for these
+  // commands are without Shift, so Ctrl+Shift+Z and the like are not taken
+  // here; what they do was not measured.
+  const command = shiftKey ? undefined : COMMANDS[key.toLowerCase()];
   return command ? ({ type: command } as TextKeyCommand) : undefined;
 }
 

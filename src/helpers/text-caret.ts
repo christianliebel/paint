@@ -87,11 +87,12 @@ function getCaretInCell(
   measure: Measure,
 ): Caret {
   const { start, text } = lines[line];
-  for (let index = start; index < start + text.length; index++) {
-    const next = getCaretColumn(lines[line], index + 1, measure);
-    if (column < next) {
+  for (let index = start; index < start + text.length;) {
+    const next = getCharacterEnd(lines[line], index);
+    if (column < getCaretColumn(lines[line], next, measure)) {
       return { index };
     }
+    index = next;
   }
   return getLineEnd(lines, line);
 }
@@ -105,17 +106,26 @@ function isSpace(character: string | undefined): boolean {
 
 /**
  * Returns whether Ctrl+Left and Ctrl+Right stop before the character at
- * the given place: at the beginning of a word, at the end of a line that
- * ends with a line break, and at the end of the text.
+ * the given place inside the text: at the beginning of a word and at the
+ * end of a line that ends with a line break. Not measured: a tab separates
+ * words like a space here.
  */
 function isWordStop(text: string, index: number): boolean {
   const character = text[index];
   const previous = text[index - 1];
   return (
-    index === text.length ||
     character === '\n' ||
     (!isSpace(character) && (isSpace(previous) || previous === '\n'))
   );
+}
+
+/**
+ * Returns where the character of a line that begins at the given place of
+ * the text ends: a character of two surrogates takes two places, and the
+ * caret never stands between them.
+ */
+function getCharacterEnd({ start, text }: TextLine, index: number): number {
+  return index + ((text.codePointAt(index - start) ?? 0) > 0xffff ? 2 : 1);
 }
 
 /**
@@ -220,7 +230,11 @@ export function getCaretAtPoint(
   const { start, text } = lines[line];
   let best = start;
   let distance = Infinity;
-  for (let index = start; index <= start + text.length; index++) {
+  for (
+    let index = start;
+    index <= start + text.length;
+    index = getCharacterEnd(lines[line], index)
+  ) {
     const away = Math.abs(getCaretColumn(lines[line], index, measure) - x);
     if (away < distance) {
       best = index;
@@ -238,10 +252,12 @@ export function getCaretAtPoint(
  */
 function getCharacterAt(line: TextLine, x: number, measure: Measure): number {
   const { start, text } = line;
-  for (let index = start; index < start + text.length; index++) {
-    if (x < getCaretColumn(line, index + 1, measure)) {
+  for (let index = start; index < start + text.length;) {
+    const next = getCharacterEnd(line, index);
+    if (x < getCaretColumn(line, next, measure)) {
       return index;
     }
+    index = next;
   }
   return start + text.length;
 }

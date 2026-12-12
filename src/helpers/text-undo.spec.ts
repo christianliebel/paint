@@ -140,6 +140,44 @@ describe('Undo in a box for a text', () => {
     },
   );
 
+  // Measured in Windows 95 Paint, `part-e/g4-undo-ctrldel`: "abcdef" Enter
+  // "xyz", the caret after "ab"; one Ctrl+Z brought all of it back,
+  // selected. (Del at the end of a line leaves a character there in
+  // Windows 95 Paint; here it joins the lines.)
+  test.each([
+    ['Del Ctrl+Del', 'ab[cdef]\nxyz', 'abdef\nxyz 2|ab\nxyz 2'],
+    ['Ctrl+Del Del', 'ab[cdef\n]xyz', 'ab\nxyz 2|abxyz 2'],
+    ['Backspace Ctrl+Del', 'a[bcdef]\nxyz', 'acdef\nxyz 2|a\nxyz 1'],
+  ])('takes back %s at once', (_keys, result, steps) => {
+    const { text, undo } = play(
+      'abcdef\nxyz',
+      steps.split('|').map((step) => {
+        const [after, start] = step.split(' ');
+        return [after, Number(start)];
+      }),
+    );
+    expect(undoTimes(text, undo!, 1)).toEqual([result]);
+  });
+
+  // Not measured: a deletion after a key that replaced a selection is a
+  // change of its own.
+  test('does not join a deletion with a typed key before it', () => {
+    const { text, undo } = play('abcd', [
+      ['aXd', 1],
+      ['Xd', 1],
+    ]);
+    expect(undoTimes(text, undo!, 1)).toEqual(['[a]Xd']);
+  });
+
+  // Not measured: a key typed after deletions is a change of its own.
+  test('does not join a typed key with the deletions before it', () => {
+    const { text, undo } = play('abc', [
+      ['ab', 3],
+      ['abX', 2],
+    ]);
+    expect(undoTimes(text, undo!, 1)).toEqual(['ab[]']);
+  });
+
   test('takes back a paste, and brings it back selected', () => {
     const { text, undo } = play('abc def', [['abc defdef', 7]]);
     expect(undoTimes(text, undo!, 3)).toEqual([

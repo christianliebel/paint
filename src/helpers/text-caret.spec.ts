@@ -176,3 +176,132 @@ describe('getSelectionRuns', () => {
     expect(getSelectionRuns(LINES, 19, 20, measure)).toEqual([]);
   });
 });
+
+describe('the caret at the edges of what was measured', () => {
+  // Measured in Windows 95 Paint, `more2/e-01-caret`: the space after "two"
+  // covers columns 57 to 61, the "t" of "three" begins at 62. Up from a
+  // caret in column 61 goes before the space, from column 62 before the "t".
+  test.each([
+    ['oooooor', 57],
+    ['oooooov', 62],
+  ])('goes up from the end of %j to column %i', (second, column) => {
+    const text = `one two three\n${second}`;
+    const lines = breakTextLines(text, 298, measure);
+    const caret = moveCaret(text, lines, { index: text.length }, 'up', measure);
+    const { start, text: first } = lines[0];
+    expect(1 + measure(first.slice(0, caret.index - start))).toBe(column);
+  });
+
+  test('ends a line with a line break without standing at its end', () => {
+    expect(moveCaret(TEXT, LINES, { index: 0 }, 'lineEnd', measure)).toEqual({
+      index: 19,
+      atLineEnd: false,
+    });
+  });
+
+  // Not keys or clicks can make these carets; the line they show in stays.
+  test.each([
+    [{ index: 3, atLineEnd: true }, 1],
+    [{ index: 0, atLineEnd: true }, 0],
+  ])('keeps %j after a line break in its own line %i', (caret, line) => {
+    expect(getCaretLine(breakTextLines('ab\ncd', 100, measure), caret)).toBe(
+      line,
+    );
+  });
+
+  test('stays at the beginning and the end of the text', () => {
+    expect(moveCaret(TEXT, LINES, { index: 0 }, 'left', measure)).toEqual({
+      index: 0,
+    });
+    expect(
+      moveCaret(TEXT, LINES, { index: TEXT.length }, 'right', measure),
+    ).toEqual({ index: TEXT.length });
+  });
+
+  // A drag that leaves the box above it still selects in the first line.
+  test('takes the first line for a place above the box', () => {
+    expect(where(getCaretAtPoint(LINES, 20, -5, PITCH, measure))).toEqual([
+      0, 19,
+    ]);
+  });
+
+  // Not measured: a click exactly between two places goes to the first.
+  test('puts the caret before a character for a click in its middle', () => {
+    // The "t" of "two" lies between the places 33 and 37.
+    expect(where(getCaretAtPoint(LINES, 35, 5, PITCH, measure))).toEqual([
+      0, 33,
+    ]);
+  });
+
+  test('rounds the width of the characters before the caret', () => {
+    const half = (part: string): number => part.length * 4.6;
+    expect(
+      getSelectionRuns(breakTextLines('qq', 100, half), 0, 1, half),
+    ).toEqual([{ line: 0, left: 1, right: 6 }]);
+  });
+
+  // Not measured: a tab separates words like a space.
+  test('stops at a word after a tab', () => {
+    const text = 'a\tb';
+    const lines = breakTextLines(text, 100, measure);
+    expect(moveCaret(text, lines, { index: 0 }, 'wordRight', measure)).toEqual({
+      index: 2,
+    });
+  });
+
+  test('never puts the caret between the halves of a character', () => {
+    const text = 'a\u{1F600}\u{1F600}\u{1F600}b';
+    const lines = breakTextLines(text, 200, measure);
+    for (let x = 0; x < 50; x++) {
+      const { index } = getCaretAtPoint(lines, x, 5, PITCH, measure);
+      expect([0, 1, 3, 5, 7, 8]).toContain(index);
+    }
+    const two = `${text}\n${text}`;
+    const twoLines = breakTextLines(two, 200, measure);
+    for (const index of [1, 3, 5, 7]) {
+      const { index: up } = moveCaret(
+        two,
+        twoLines,
+        { index: index + text.length + 1 },
+        'up',
+        measure,
+      );
+      expect([0, 1, 3, 5, 7, 8]).toContain(up);
+    }
+  });
+});
+
+describe('getWordAtPoint at the edges of what was measured', () => {
+  // Measured in Windows 95 Paint: the "t" of "three" begins at column 62,
+  // and a double click there selects "three ".
+  test('takes the word that begins at the column of the click', () => {
+    const { start, end } = getWordAtPoint(TEXT, LINES, 62, 5, PITCH, measure);
+    expect(TEXT.slice(start, end)).toBe('three ');
+  });
+
+  // As "five" at the end of the text: a word at the end of a line keeps
+  // to its line.
+  test('selects the last word of a line without the next line', () => {
+    const { start, end } = getWordAtPoint(TEXT, LINES, 120, 5, PITCH, measure);
+    expect(TEXT.slice(start, end)).toBe('seven');
+  });
+});
+
+describe('the caret and words beyond the measured cases', () => {
+  // Not keys or clicks can make this caret: one that stands inside a line
+  // shows in that line.
+  test('shows a caret inside a line in that line', () => {
+    const lines = breakTextLines('aaa bbb', 40, measure);
+    expect(getCaretLine(lines, { index: 5, atLineEnd: true })).toBe(1);
+  });
+
+  // Not measured: a double click on a space at the beginning of a line
+  // selects the spaces there, not the word at the end of the line before.
+  test('keeps a double click on a space to its line', () => {
+    const text = 'aaa bbb ccc     x';
+    const lines = breakTextLines(text, 113, measure);
+    expect(lines.map((line) => line.text)).toEqual(['aaa bbb ccc    ', ' x']);
+    const { start, end } = getWordAtPoint(text, lines, 2, 24, PITCH, measure);
+    expect(text.slice(start, end)).toBe(' ');
+  });
+});
