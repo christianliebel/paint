@@ -21,6 +21,7 @@ import {
   getTextBoxBottom,
   getTextBoxHeightWithoutRoom,
   hasRoomForText,
+  isTooNarrowForText,
 } from '../helpers/text-box';
 import {
   breakTextLines,
@@ -509,6 +510,7 @@ export class TextArea extends LitElement {
     caret.hidden =
       !this.drawingContext.text.active ||
       !this.hasRoom ||
+      this.isTooNarrowForCaret() ||
       !hasFocus ||
       selectionStart !== selectionEnd;
     if (caret.hidden) {
@@ -529,6 +531,25 @@ export class TextArea extends LitElement {
     for (const animation of caret.getAnimations()) {
       animation.currentTime = 0;
     }
+  }
+
+  /**
+   * Returns whether the box is too narrow for the caret, see
+   * isTooNarrowForText(), whether it has room for text or not.
+   *
+   * Measured in Windows 95 Paint: a box of 5 pixels that a handle had made
+   * wide enough for text and Esc made as narrow again showed a letter typed
+   * then, but no caret.
+   */
+  private isTooNarrowForCaret(): boolean {
+    const { previewContext, text } = this.drawingContext;
+    return (
+      !!previewContext &&
+      isTooNarrowForText(
+        text.width ?? 0,
+        getAverageCharacterWidth(previewContext, text),
+      )
+    );
   }
 
   /**
