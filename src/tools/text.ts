@@ -141,7 +141,11 @@ export class TextTool implements Tool {
     Object.assign(text, box, { active: true, reach });
     this.made = { width: box.width, height: box.height };
     const picture = canvas.getBoundingClientRect();
-    moveFontsWindowForBox(text, { x: picture.left, y: picture.top });
+    moveFontsWindowForBox(
+      text,
+      { x: picture.left, y: picture.top },
+      { width: globalThis.innerWidth, height: globalThis.innerHeight },
+    );
     evaluateTextToolbarVisibility(drawingContext);
     updateContext(element);
   }

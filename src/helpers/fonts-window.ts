@@ -64,20 +64,39 @@ export function getFontsWindowPlace(last: Point, box: Box): Point {
 const FIRST_PLACE: Readonly<Point> = { x: 79, y: 45 };
 
 /**
+ * Returns whether the Fonts window at the given place lies completely left
+ * of, right of or below the page. (A window above the page comes back to its
+ * first row, see getFontsWindowPlace().)
+ */
+function isOffPage({ x, y }: Point, page: Size): boolean {
+  return (
+    x + FONTS_WINDOW_SIZE.width <= 0 || x >= page.width || y >= page.height
+  );
+}
+
+/**
  * Moves the Fonts window out of the way of the box that has just been made,
  * see getFontsWindowPlace(). The picture's first pixel lies at the given
- * place of the browser's window.
+ * place of the browser's window, and the page has the given size.
  *
  * Measured in Windows 95 Paint: the window moves also while it is hidden.
  * With Text Toolbar off and the window at the screen's row 92, a box at the
  * picture's (100, 10), 57 rows below the screen's top, moved it to row 2,
  * and View > Text Toolbar then showed it there.
+ *
+ * Not measured, for the page only: Windows 95 has the whole screen around
+ * Paint, the page has nothing around it. A window that was dragged off the
+ * page, or that the page left behind when it became smaller, goes back to
+ * its first place for the next box, so that it can be reached again.
  */
-export function moveFontsWindowForBox(text: TextContext, picture: Point): void {
-  const last = text.fontsWindow ?? {
-    x: picture.x + FIRST_PLACE.x,
-    y: picture.y + FIRST_PLACE.y,
-  };
+export function moveFontsWindowForBox(
+  text: TextContext,
+  picture: Point,
+  page: Size,
+): void {
+  const first = { x: picture.x + FIRST_PLACE.x, y: picture.y + FIRST_PLACE.y };
+  const kept = text.fontsWindow;
+  const last = kept && !isOffPage(kept, page) ? kept : first;
   const box = {
     x: picture.x + (text.x ?? 0),
     y: picture.y + (text.y ?? 0),
