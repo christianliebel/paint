@@ -48,7 +48,8 @@ export function isMenuEntryEnabled(
  * menu stays open.
  *
  * Measured in Windows 95 Paint, in the menu of a box for a text, which
- * shows no mnemonics: a letter chooses the first entry that begins with it.
+ * shows no mnemonics: a letter that begins one entry chooses it ("t", "s",
+ * "u", "p"); one that begins several closes the menu ("c").
  */
 export function getMenuKeyResult(
   entries: (MenuEntry | MenuSeparator)[],
@@ -80,14 +81,21 @@ export function getMenuKeyResult(
   const getLetter = hasMnemonics
     ? ({ mnemonic }: MenuEntry): string => mnemonic ?? ''
     : ({ caption }: MenuEntry): string => caption.charAt(0);
-  const index = entries.findIndex(
-    (entry) =>
-      !('separator' in entry) &&
-      getLetter(entry).toLowerCase() === key.toLowerCase(),
+  const matches = entries.flatMap((entry, index) =>
+    !('separator' in entry) &&
+    getLetter(entry).toLowerCase() === key.toLowerCase()
+      ? [index]
+      : [],
   );
-  return index < 0
+  // Measured in the menu of a box for a text (`part-e/g3b-menu-letters`):
+  // "c", which begins Cut, Copy and Clear Selection, closed the menu and
+  // chose none of them, with and without selected text.
+  if (!hasMnemonics && matches.length > 1) {
+    return { type: 'close' };
+  }
+  return matches.length === 0
     ? { type: 'none' }
-    : choose(entries[index], index, isEnabled);
+    : choose(entries[matches[0]], matches[0], isEnabled);
 }
 
 /**
