@@ -55,6 +55,17 @@ describe('getEntryAfterKey', () => {
     expect(sizeAfter(key, from)).toBe(to);
   });
 
+  // Measured in Windows 95 Paint: the list opened at a size that is not in
+  // it (13, 5, 100), then one key.
+  test.each([
+    ['ArrowDown', 8],
+    ['ArrowUp', 8],
+    ['PageDown', 12],
+    ['PageUp', 8],
+  ])('moves on %s from no entry to %d', (key, to) => {
+    expect(FONT_SIZES[getEntryAfterKey(key, -1, count) ?? -1]).toBe(to);
+  });
+
   // Not measured: Up and PgUp stop at the first entry.
   test.each([
     ['ArrowUp', 8, 8],

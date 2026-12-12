@@ -419,7 +419,8 @@ export class ComboBox extends LitElement {
     this.keepFocus(event);
     if (this.open) {
       // Measured in Windows 95 Paint: the size list closed with its arrow
-      // without a key leaves the size field empty.
+      // without a key leaves the size field empty, also after the pointer
+      // has moved over its entries.
       const input = this.field;
       if (input instanceof HTMLInputElement && !this.keyed) {
         input.value = '';
@@ -506,7 +507,12 @@ export class ComboBox extends LitElement {
    * closes the list, and the size shown is taken like a typed one.
    */
   private onKeyDown(event: KeyboardEvent): void {
-    if (!this.open || event.altKey || event.ctrlKey || event.metaKey) {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    if (!this.open) {
+      this.onClosedKey(event);
       return;
     }
 
@@ -532,6 +538,26 @@ export class ComboBox extends LitElement {
 
     event.preventDefault();
     event.stopPropagation();
+  }
+
+  /**
+   * The keys of a field that cannot be typed into while its list is closed.
+   *
+   * Measured in Windows 95 Paint in the font field: Down chose the next font
+   * and Up the one before, "t" the first font with T, and the text took them
+   * at once, as in the open list.
+   */
+  private onClosedKey(event: KeyboardEvent): void {
+    if (this.editable) {
+      return;
+    }
+
+    this.highlighted = this.entries.indexOf(this.value);
+    const index = this.getEntryAfter(event.key);
+    if (index !== undefined) {
+      this.highlight(index);
+      event.preventDefault();
+    }
   }
 
   /**
