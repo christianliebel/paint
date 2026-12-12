@@ -20,11 +20,12 @@ function withoutMnemonic(entry: MenuEntry): MenuEntry {
  * The entries of the menu of an open box for a text, with the commands,
  * the help texts and the grey entries of the Edit and the View menu.
  *
- * Measured in Windows 95 Paint, `s32-clip2`, `more3/t2-01-boxmenu`: a right
+ * Measured in Windows 95 Paint: a right
  * click in the box opens a menu at the pointer with Undo; Cut, Copy, Paste,
  * Clear Selection, Select All; Text Toolbar, checked while it is on. It
- * shows no mnemonics, and a letter chooses the first entry that begins
- * with it. Cut, Copy and Clear Selection are grey without selected text.
+ * shows no mnemonics: a letter that begins one entry chooses it, one that
+ * begins several closes the menu, see getMenuKeyResult(). Cut, Copy and
+ * Clear Selection are grey without selected text.
  */
 export const TEXT_BOX_MENU_ENTRIES: (MenuEntry | MenuSeparator)[] = [
   withoutMnemonic(undoEntry),

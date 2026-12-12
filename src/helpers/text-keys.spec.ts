@@ -17,7 +17,7 @@ function keyOf(name: string): TextKey {
 }
 
 describe('getTextKeyCommand', () => {
-  // Measured in Windows 95 Paint, `more2/e-01-caret`, `e-02-shift`.
+  // Measured in Windows 95 Paint.
   test.each([
     'ArrowLeft left',
     'ArrowRight right',
@@ -41,7 +41,7 @@ describe('getTextKeyCommand', () => {
     });
   });
 
-  // Measured in Windows 95 Paint, `more2/e-03` to `e-09`, `e-08-commands`.
+  // Measured in Windows 95 Paint.
   test.each([
     ['Enter Ctrl+Enter Shift+Enter', { type: 'insert', text: '\n' }],
     ['Tab', { type: 'insert', text: '\t' }],

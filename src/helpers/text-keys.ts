@@ -54,12 +54,12 @@ const COMMANDS: Record<string, TextKeyCommand['type']> = {
  * not the box's: the shortcuts of Paint's menus and the keys of the menu
  * bar. The Command key of a Mac counts as Ctrl, as for the shortcuts.
  *
- * Measured in Windows 95 Paint, `more2/e-01` to `e-09`:
+ * Measured in Windows 95 Paint:
  * - The caret keys, see moveCaret(); with Shift they select. PgUp and PgDn
  *   do nothing, also with Shift.
  * - Enter, Ctrl+Enter and Shift+Enter begin a new line; Alt+Enter does
  *   nothing. Tab and Shift+Tab insert a tab. Ctrl+Del deletes to the end of
- *   the line. Ctrl+Up and Ctrl+Down do nothing (`part-e/f1-softwrap`).
+ *   the line. Ctrl+Up and Ctrl+Down do nothing.
  *   Insert does nothing (there is no overwrite mode).
  * - Ctrl+Z and Alt+Backspace are Undo; Ctrl+X and Shift+Del cut, Ctrl+C and
  *   Ctrl+Insert copy, Ctrl+V and Shift+Insert paste; Ctrl+L selects all of

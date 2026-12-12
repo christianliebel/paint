@@ -122,8 +122,7 @@ describe('getMenuKeyResult in a menu without mnemonics', () => {
     metaKey: false,
   });
 
-  // Measured in Windows 95 Paint, in the menu of a box for a text
-  // (`s32-clip2`, `more3/t2-01-boxmenu`, `part-e/g3b-menu-letters`): "t"
+  // Measured in Windows 95 Paint, in the menu of a box for a text: "t"
   // switched Text Toolbar, "u" chose Undo, "p" Paste, "s" Select All.
   test.each([
     ['t', 8],
