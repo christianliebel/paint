@@ -83,8 +83,11 @@ const FRAME_REACH = 3;
  * handle of its frame was dragged by the given number of pixels of the
  * picture. The box cannot become smaller than the given size, the one it
  * was made with, and stays inside the given part of the picture that the
- * window shows; where the window cuts the picture, its frame stays inside
- * that part as well.
+ * window shows. Where the window cuts the picture at the right or the lower
+ * side, the frame of the box stays inside that part as well. At the left
+ * and the upper side of a picture that is scrolled, the box stops with its
+ * first pixel on the first column or row that shows, and its frame lies
+ * outside: that side is not measured.
  *
  * Measured in Windows 95 Paint, box (200, 200) of 200 by 80 pixels: a handle
  * moves the sides it lies on and leaves the others where they are, so the
