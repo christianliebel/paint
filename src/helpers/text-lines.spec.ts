@@ -8,7 +8,7 @@ import {
 
 /**
  * Measures a part of a line: every letter is five pixels wide, a space two
- * and an "l" two, as in Abadi MT Condensed Light at 8 points.
+ * and an "l" two (the "l" as in Abadi MT Condensed Light at 8 points).
  */
 function measure(part: string): number {
   return Array.from(part).reduce(
@@ -51,6 +51,12 @@ describe('breakTextLines', () => {
     ],
   ])('breaks %j between words', (text, lines) => {
     expect(linesOf(text, 64)).toEqual(lines);
+  });
+
+  // The same text fills the line of a box of 63 pixels to the last pixel.
+  test('keeps words that fill a line exactly on that line', () => {
+    expect(linesOf('aaa bbb ccc dd', 63)).toEqual(['aaa bbb ccc dd']);
+    expect(linesOf('aaa bbb ccc dd', 62)).toEqual(['aaa bbb ccc ', 'dd']);
   });
 
   // Measured in Windows 95 Paint: four spaces after "aaa bbb ccc" stayed on
