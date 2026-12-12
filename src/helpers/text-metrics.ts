@@ -86,7 +86,9 @@ export function getFontPixels(
   const fits = (pixels: number): boolean =>
     Math.round(ascent * pixels) + Math.round(descent * pixels) <= pitch;
   let pixels = Math.floor(pitch / (ascent + descent)) + 1;
-  while (pixels > 1 && !fits(pixels)) {
+  // Beyond the whole numbers the page counts exactly, a step down changes
+  // nothing: the search ends there.
+  while (pixels > 1 && !fits(pixels) && pixels - 1 < pixels) {
     pixels--;
   }
   return Math.max(1, pixels);
