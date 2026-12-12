@@ -13,6 +13,7 @@ import { isDialogOpen } from '../helpers/dialog';
 import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { inlineStyle } from '../helpers/inline-style';
+import { isPointerHeld } from '../helpers/is-pointer-held';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import type { InlineStyle } from '../helpers/replace-inline-style';
 import {
@@ -212,14 +213,14 @@ export class TextArea extends LitElement {
     });
     // A dialog lies in front of the box: its Esc is not for the text. While
     // the frame of the box is dragged, Esc takes back the drag, see the
-    // Text tool, and Enter ends it, see releaseTextBox().
+    // Text tool, and Enter ends it, see releaseTextBox(). While a button is
+    // held, Esc ends the text only after such an Enter.
     textarea.addEventListener('keydown', (event) => {
       const { element } = this.drawingContext;
-      const isHeld = !!element?.holdsTextBox;
-      if (isHeld && event.key === 'Enter') {
+      if (element?.holdsTextBox && event.key === 'Enter') {
         event.preventDefault();
-        element?.releaseTextBox?.();
-      } else if (event.key === 'Escape' && !isDialogOpen() && !isHeld) {
+        element.releaseTextBox?.();
+      } else if (event.key === 'Escape' && this.mayDiscardOnEscape()) {
         this.discardTextBox();
       }
     });
@@ -232,6 +233,17 @@ export class TextArea extends LitElement {
       this.keepKeys(event);
       this.updateCaret();
     });
+  }
+
+  /**
+   * Returns whether Esc ends the text, see discardTextBox(): not behind a
+   * dialog, and not while a button is held, unless Enter has ended the drag
+   * of the frame meanwhile.
+   */
+  private mayDiscardOnEscape(): boolean {
+    const { element } = this.drawingContext;
+    const isHeld = isPointerHeld(this.drawingContext);
+    return !isDialogOpen() && (!isHeld || !!element?.endedTextBoxDrag);
   }
 
   /**

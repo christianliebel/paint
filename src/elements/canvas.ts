@@ -90,6 +90,14 @@ export class Canvas extends LitElement {
   }
 
   /**
+   * Whether Enter has ended the drag of the frame of an open box for a text
+   * while the button is still held, see releaseTextBox().
+   */
+  get endedTextBoxDrag(): boolean {
+    return this.textBoxEnded;
+  }
+
+  /**
    * How far the picture is scrolled, in whole pixels of the picture.
    */
   get scrollPosition(): Point {
@@ -117,6 +125,12 @@ export class Canvas extends LitElement {
    * until every button is released.
    */
   private textBoxHeld = false;
+
+  /**
+   * Whether Enter has ended the drag of the frame of an open box for a text
+   * while the button is still held.
+   */
+  private textBoxEnded = false;
   /**
    * Whether what the tool was doing has been cancelled and a button is still
    * held since then.
@@ -1121,7 +1135,7 @@ export class Canvas extends LitElement {
     // is still held. The browser tells of that release only by a move.
     if (this.textBoxHeld && (event.buttons & 1) === 0) {
       this.setLastPointerPosition(event);
-      this.releaseTextBox();
+      this.endTextBoxDrag(event.buttons !== 0);
       return;
     }
 
@@ -1529,6 +1543,7 @@ export class Canvas extends LitElement {
   }
 
   private endCancel(): void {
+    this.textBoxEnded = false;
     if (this.cancelled) {
       this.cancelled = false;
       this.updateCursor();
@@ -1789,13 +1804,28 @@ export class Canvas extends LitElement {
 
   /**
    * Ends the drag of the frame of an open box for a text where the box is
-   * now. Nothing follows the pointer until every button is released.
+   * now, for Enter typed while the frame is held. Nothing follows the
+   * pointer until every button is released.
    *
-   * Measured in Windows 95 Paint: Enter typed while the frame is held does
-   * that, and so does the release of the left button while the right one is
-   * still held.
+   * Measured in Windows 95 Paint: Enter ends the drag as a release would,
+   * and Esc typed afterwards, the button still held, ends the text.
    */
   releaseTextBox(): void {
+    if (this.textBoxHeld) {
+      this.endTextBoxDrag(true);
+      this.textBoxEnded = true;
+    }
+  }
+
+  /**
+   * Ends the drag of the frame of an open box for a text where the box is
+   * now. If a button is still held, nothing follows the pointer until it is
+   * released.
+   *
+   * Measured in Windows 95 Paint: the release of the left button ends the
+   * drag also while the right one is still held.
+   */
+  private endTextBoxDrag(isButtonHeld: boolean): void {
     const position = this.lastPointerPosition;
     if (!this.textBoxHeld || !position) {
       return;
@@ -1808,7 +1838,7 @@ export class Canvas extends LitElement {
     );
     this.pointerDown = false;
     this.textBoxHeld = false;
-    this.cancelled = true;
+    this.cancelled = isButtonHeld;
     this.updateCursor();
   }
 
