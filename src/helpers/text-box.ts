@@ -81,9 +81,8 @@ export function getTextBoxBottom(picture: Size, visible?: Box): number {
  * pixels high at row 390, did not take a third line when the window showed
  * the rows up to 430. A key that adds no line is taken, also when the box
  * cannot grow as far as its text needs, as after a larger size was chosen.
- * So is the first line of a box that is lower than a line, see
- * hasRoomForText(): a box of 10 rows at the lower edge of the picture
- * showed its letter, cut.
+ * The first line of a box is never refused either: a box of 10 rows at the
+ * lower edge of the picture, see hasRoomForText(), showed its letter, cut.
  */
 export function getGrownTextBoxHeight(
   { y, height }: Box,
@@ -93,7 +92,7 @@ export function getGrownTextBoxHeight(
   bottom: number,
 ): number | undefined {
   const needed = linesAfter * pitch;
-  if (needed <= height || linesAfter <= 1) {
+  if (needed <= height) {
     return height;
   }
 
@@ -102,7 +101,7 @@ export function getGrownTextBoxHeight(
     return grown;
   }
 
-  return linesAfter > linesBefore ? undefined : height;
+  return linesAfter > linesBefore && linesAfter > 1 ? undefined : height;
 }
 
 /**
@@ -192,14 +191,16 @@ export function isTooNarrowForText(width: number, average: number): boolean {
  *
  * A box that small shows its text all the same if the drag that made it
  * reached far enough, see getDragReach(): at least one column and eight
- * rows, with both fonts. Drags by 30 columns and 3 to 7 rows at the right
- * edge of the picture gave a box of 5 columns that showed nothing, drags by
- * 8 rows and more one that showed its letter; a drag pressed on the column
- * before the picture's last one showed the letter, one pressed on the last
- * column did not; at the lower edge a drag pressed 8 rows before the
- * picture's last row showed it, one pressed 7 rows before it did not.
- * What Windows 95 Paint does with more text than the first line of such a
- * box holds is not rebuilt: here it is a box like any other.
+ * rows. Drags by 30 columns and 3 to 7 rows at the right edge of the
+ * picture gave a box of 5 columns that showed nothing, drags by 8 rows and
+ * more one that showed its letter, with both fonts. A drag pressed on the
+ * column before the picture's last one showed the letter, one pressed on
+ * the last column did not, and neither did a drag straight down for 9
+ * rows. At the lower edge of the picture and of what the window shows, a
+ * drag pressed 8 rows before the last row showed the letter, one pressed 7
+ * rows before it did not. What Windows 95 Paint does with more text than
+ * the first line of such a box holds is not rebuilt: here it is a box like
+ * any other.
  */
 export function hasRoomForText(
   { width, height }: Size,
@@ -214,9 +215,9 @@ export function hasRoomForText(
 }
 
 /**
- * Returns how many columns and rows a drag reached from its press to where
- * the pointer was held at its release, see holdPointer(): the pointer does
- * not leave the picture, although the box ends one column and row after it.
+ * Returns how many columns and rows a drag reached from its press: up to
+ * the last pixel of the picture that the window shows, although the box
+ * may end one column and row after it.
  */
 export function getDragReach(
   press: Point,
@@ -224,10 +225,13 @@ export function getDragReach(
   picture: Size,
   visible?: Box,
 ): Size {
-  const held = holdPointer(release, picture, visible);
+  // All of the picture shows unless another part is given.
+  const shown = visible ?? { x: 0, y: 0, ...picture };
+  const reach = (from: number, to: number, start: number, size: number) =>
+    Math.abs(Math.max(start, Math.min(start + size - 1, to)) - from);
   return {
-    width: Math.abs(held.x - press.x),
-    height: Math.abs(held.y - press.y),
+    width: reach(press.x, release.x, shown.x, shown.width),
+    height: reach(press.y, release.y, shown.y, shown.height),
   };
 }
 

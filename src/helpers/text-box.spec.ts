@@ -218,6 +218,10 @@ describe('getGrownTextBoxHeight', () => {
     '80 40 2 3 14 121 -',
     // The first line of a box of 10 rows at the lower edge.
     '111 10 0 1 14 121 10',
+    // One line of a larger size in a box that was made for a smaller one:
+    // the next key lets the box grow by the new pitch.
+    '20 19 1 1 35 201 54',
+    '100 20 1 1 35 768 55',
     // Not measured: a box whose new line ends exactly where it may end at
     // the latest grows, one row further down it does not.
     '389 28 2 3 14 431 42',
@@ -314,6 +318,8 @@ describe('hasRoomForText for a box that was dragged', () => {
     // At the lower edge, pressed 7 and 8 rows before the last row.
     [60, 9, 60, 7, false],
     [60, 10, 60, 8, true],
+    // Dragged straight down for 9 rows.
+    [20, 10, 0, 9, false],
     // A click.
     [5, 14, 0, 0, false],
     [20, 6, 0, 0, false],
@@ -350,16 +356,44 @@ describe('getDragReach', () => {
     });
   });
 
-  // Where the window cuts the picture, the pointer is held one pixel after
-  // what shows, see holdPointer().
-  test('measures a drag beyond what the window shows up to its edge', () => {
+  // Measured in Windows 95 Paint where the window showed the rows up to
+  // 430 of a larger picture: a drag pressed on row 422 and released below
+  // the window reached 8 rows (its letter showed), one pressed on row 423
+  // reached 7 (it did not). So the last pixel that shows counts there too.
+  test.each([
+    [422, 8],
+    [423, 7],
+  ])(
+    'measures a drag from row %i beyond what the window shows as %i rows',
+    (row, rows) => {
+      const reach = getDragReach(
+        { x: 300, y: row },
+        { x: 360, y: row + 30 },
+        { width: 1024, height: 768 },
+        { x: 0, y: 0, width: 712, height: 431 },
+      );
+      expect(reach).toEqual({ width: 60, height: rows });
+    },
+  );
+
+  test('measures a drag beyond the right side of what the window shows', () => {
     const reach = getDragReach(
       { x: 700, y: 400 },
-      { x: 900, y: 600 },
+      { x: 900, y: 410 },
       { width: 1024, height: 768 },
       { x: 0, y: 0, width: 712, height: 431 },
     );
-    expect(reach).toEqual({ width: 12, height: 31 });
+    expect(reach).toEqual({ width: 11, height: 10 });
+  });
+
+  test('measures a drag within a scrolled view from its first pixel', () => {
+    const reach = getDragReach(
+      { x: 520, y: 620 },
+      { x: 400, y: 500 },
+      { width: 3000, height: 2000 },
+      { x: 500, y: 600, width: 700, height: 500 },
+    );
+    expect(reach).toEqual({ width: 20, height: 20 });
   });
 });
 
