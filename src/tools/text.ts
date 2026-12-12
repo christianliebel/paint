@@ -229,8 +229,10 @@ export class TextTool implements Tool {
 
     const by = { x: x - drag.press.x, y: y - drag.press.y };
     const visible = getVisiblePicture(drawingContext);
+    // A move never changes the size, whatever happened to it meanwhile.
+    const { width = drag.box.width, height = drag.box.height } = text;
     const box = movesBox(drag.handle)
-      ? moveTextBox(drag.box, by, visible)
+      ? moveTextBox({ ...drag.box, width, height }, by, visible)
       : resizeTextBox(
           drag.box,
           drag.handle,

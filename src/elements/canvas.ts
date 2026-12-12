@@ -83,6 +83,13 @@ export class Canvas extends LitElement {
   }
 
   /**
+   * Whether the frame of an open box for a text is being dragged.
+   */
+  get holdsTextBox(): boolean {
+    return this.textBoxHeld;
+  }
+
+  /**
    * How far the picture is scrolled, in whole pixels of the picture.
    */
   get scrollPosition(): Point {
@@ -1769,6 +1776,30 @@ export class Canvas extends LitElement {
         new CustomEvent('coordinate', { bubbles: true, composed: true }),
       );
     }
+  }
+
+  /**
+   * Ends the drag of the frame of an open box for a text where the box is
+   * now. Nothing follows the pointer until every button is released.
+   *
+   * Measured in Windows 95 Paint: Enter typed while the frame is held does
+   * that.
+   */
+  releaseTextBox(): void {
+    const position = this.lastPointerPosition;
+    if (!this.textBoxHeld || !position) {
+      return;
+    }
+
+    const { x, y } = this.getCoordinates(position);
+    this.tool?.onPointerUp?.(
+      ...this.getToolEventArgs(x, y),
+      this.getScreenPosition(position),
+    );
+    this.pointerDown = false;
+    this.textBoxHeld = false;
+    this.cancelled = true;
+    this.updateCursor();
   }
 
   /**
