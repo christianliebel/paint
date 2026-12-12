@@ -298,6 +298,8 @@ export class TextArea extends LitElement implements TextEditing {
     // Text tool, and Enter ends it, see releaseTextBox(). While a button is
     // held, Esc ends the text only after such an Enter.
     textarea.addEventListener('keydown', (event) => {
+      // The box's own keys first: while the frame is held they do nothing.
+      this.onKeyDown(event);
       const { element } = this.drawingContext;
       if (element?.holdsTextBox && event.key === 'Enter') {
         event.preventDefault();
@@ -305,7 +307,6 @@ export class TextArea extends LitElement implements TextEditing {
       } else if (event.key === 'Escape' && this.mayDiscardOnEscape()) {
         this.discardTextBox();
       }
-      this.onKeyDown(event);
     });
     this.listenToPointer(textarea);
     // The caret follows the field's own, which the browser hides.
@@ -930,6 +931,14 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     event.stopPropagation();
+    // Measured in Windows 95 Paint: while the frame of the box is held, what
+    // is typed does not reach the text; Enter ends the drag, see the
+    // listener of the keys.
+    if (this.drawingContext.element?.holdsTextBox) {
+      event.preventDefault();
+      return;
+    }
+
     const isNative =
       command.type === 'native' ||
       (command.type === 'paste' && isNativePasteKey(event, isMac()));
