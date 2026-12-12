@@ -13,6 +13,8 @@ export interface TextEditing {
   clearSelection(): void;
   selectAll(): void;
   releaseKeys(): void;
+  blockKeys(): void;
+  selectAllWithoutKeys(): void;
 }
 
 let textEditing: TextEditing | undefined;

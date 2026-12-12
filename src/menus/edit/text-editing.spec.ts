@@ -32,6 +32,8 @@ function openBox(hasSelection: boolean): {
     clearSelection: jest.fn(),
     selectAll: jest.fn(),
     releaseKeys: jest.fn(),
+    blockKeys: jest.fn(),
+    selectAllWithoutKeys: jest.fn(),
   };
   setTextEditing(editing);
   const history = { undo: jest.fn(), redo: jest.fn() };
@@ -106,8 +108,9 @@ describe('the Edit menu with a box for a text open', () => {
 });
 
 describe('the box for a text without the keys', () => {
-  // Measured in Windows 95 Paint, `more3/t2-02-pastefrom`, `t2-04-zoom`:
-  // after the dialog was cancelled, the box no longer took the keys.
+  // Measured in Windows 95 Paint, `more3/t2-02-pastefrom`, `t2-04-zoom`,
+  // `part-e/g1-lost-zoom`: after the dialog was cancelled, the box no longer
+  // took the keys; after Custom Zoom Paint's shortcuts still acted on it.
   test('loses the keys when Paste From is cancelled', async () => {
     const { editing, drawingContext } = openBox(false);
 
@@ -115,7 +118,7 @@ describe('the box for a text without the keys', () => {
       new PasteFromAction().execute(drawingContext),
     ).rejects.toThrow();
 
-    expect(editing.releaseKeys).toHaveBeenCalledTimes(1);
+    expect(editing.blockKeys).toHaveBeenCalledTimes(1);
   });
 
   test('loses the keys when Custom Zoom is cancelled', async () => {
@@ -136,7 +139,7 @@ describe('the box for a text without the keys', () => {
 
     await new ViewBitmapAction().execute(drawingContext);
 
-    expect(editing.releaseKeys).toHaveBeenCalledTimes(1);
+    expect(editing.blockKeys).toHaveBeenCalledTimes(1);
     expect(requestFullscreen).toHaveBeenCalledTimes(1);
   });
 });

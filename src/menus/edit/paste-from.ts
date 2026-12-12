@@ -17,7 +17,7 @@ export class PasteFromAction implements MenuAction {
     } catch (error) {
       // Measured in Windows 95 Paint: a box for a text that is open when
       // the dialog is cancelled loses the keys until it is clicked.
-      getTextEditing(context)?.releaseKeys();
+      getTextEditing(context)?.blockKeys();
       throw error;
     }
     const image = await getImageFromBlob(blob);

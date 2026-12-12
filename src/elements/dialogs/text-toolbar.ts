@@ -320,9 +320,10 @@ export class TextToolbarDialog extends LitElement {
    * drawn at 24. A text that is no size brings up the message "The font
    * size must be a numeric value." instead, and the click does not end the
    * text. After the message the field shows the size before, the whole
-   * text of the box is selected (navy), and the keys reach neither the box
-   * nor the window until the box is clicked, which puts the caret there
-   * (`part-d/d2-sizes`, `more3/t3-02-keys`).
+   * text of the box is selected (navy) with a caret at its start, and the
+   * keys reach neither the box, nor the window, nor Paint's shortcuts until
+   * the box is clicked, which puts the caret there (`part-d/d2-sizes`,
+   * `more3/t3-02-keys`, `part-e/g2-lost-size`).
    */
   private commitSize(text: string): boolean {
     // A text that has ended takes nothing from the field any more, and the
@@ -352,9 +353,7 @@ export class TextToolbarDialog extends LitElement {
       'Paint',
     ).then(() => {
       this.sizeField?.reset();
-      const editing = getTextEditing(this.drawingContext);
-      editing?.releaseKeys();
-      editing?.selectAll();
+      getTextEditing(this.drawingContext)?.selectAllWithoutKeys();
     });
     return false;
   }

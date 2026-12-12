@@ -162,6 +162,18 @@ export class TextArea extends LitElement implements TextEditing {
   private hasLostKeys = false;
 
   /**
+   * Whether no key reaches the box, not even Paint's shortcuts, until it is
+   * clicked, see blockKeys().
+   */
+  private hasKeysWithNobody = false;
+
+  /**
+   * Whether the caret shows although the box has lost the keys, see
+   * selectAllWithoutKeys().
+   */
+  private showsCaretWithoutKeys = false;
+
+  /**
    * Where the selection began that a drag of the mouse makes, while the
    * button is held.
    */
@@ -580,7 +592,7 @@ export class TextArea extends LitElement implements TextEditing {
     if (!this.editingActive && text.active) {
       // A new box begins without a text.
       this.forgetText();
-      this.hasLostKeys = false;
+      this.giveKeysBack();
       this.measureRoom();
     } else if (text.active) {
       this.measureRoomAgain();
@@ -636,7 +648,7 @@ export class TextArea extends LitElement implements TextEditing {
       !this.drawingContext.text.active ||
       !this.hasRoom ||
       this.isTooNarrowForCaret() ||
-      !hasFocus;
+      (!hasFocus && !this.showsCaretWithoutKeys);
     if (caret.hidden) {
       return;
     }
@@ -1056,16 +1068,58 @@ export class TextArea extends LitElement implements TextEditing {
    * reach it, and the caret does not show. The text stays open, and Esc
    * still discards it.
    *
-   * Measured in Windows 95 Paint, `more3/t2-02-pastefrom`, `t2-03-viewbitmap`,
-   * `t2-04-zoom`: after the dialog of Paste From or of Custom Zoom was
-   * cancelled, and after View Bitmap was left with a key or a click, the box
-   * showed its text and its frame without a caret, an "X" typed did not
-   * reach it, and a click into the box gave it the keys back.
+   * Measured in Windows 95 Paint, `more3/t2-04-zoom`, `part-e/g1-lost-zoom`:
+   * after the dialog of Custom Zoom was cancelled, the box showed its text,
+   * its selection and its frame without a caret; a letter typed and
+   * Backspace did not reach it, the right button and its menu did not give
+   * the keys back, a click into the box did. Paint's shortcuts still acted
+   * on the text: Del deleted the selection, Ctrl+Z, Ctrl+L, Ctrl+X and
+   * Ctrl+V did what they do, and so do the Edit commands here.
    */
   releaseKeys(): void {
     this.hasLostKeys = true;
     this.textarea?.blur();
     this.updateCaret();
+  }
+
+  /**
+   * Takes the keys from the box until it is clicked, as releaseKeys() does,
+   * and keeps Paint's shortcuts from its text as well.
+   *
+   * Measured in Windows 95 Paint, `part-e/g2-lost-size`: after the message
+   * about a font size that is not a number, Del, Ctrl+Z and Backspace
+   * changed nothing. After a cancelled Paste From and after View Bitmap
+   * (`more3/t2-02-pastefrom`, `t2-03-viewbitmap`) a letter typed did not
+   * reach the box and a click gave the keys back; what the shortcuts do
+   * there was not measured, so they leave the text alone here.
+   */
+  blockKeys(): void {
+    this.releaseKeys();
+    this.hasKeysWithNobody = true;
+  }
+
+  /**
+   * Selects the whole text of a box that keeps no keys, see blockKeys(),
+   * with the caret at its beginning. Measured in Windows 95 Paint after
+   * the message about the font size (`part-d/d2-sizes`, `part-e/g2-lost-size`):
+   * the whole text navy, a caret at its start, inverted.
+   */
+  selectAllWithoutKeys(): void {
+    const { textarea } = this;
+    this.blockKeys();
+    this.showsCaretWithoutKeys = true;
+    if (textarea) {
+      this.select(textarea.value.length, { index: 0 });
+    }
+  }
+
+  /**
+   * Lets the keys reach the box again, as a click into it does.
+   */
+  private giveKeysBack(): void {
+    this.hasLostKeys = false;
+    this.hasKeysWithNobody = false;
+    this.showsCaretWithoutKeys = false;
   }
 
   /**
@@ -1075,7 +1129,7 @@ export class TextArea extends LitElement implements TextEditing {
    * reach the box.
    */
   private hasKeysElsewhere(): boolean {
-    return hasFontsWindowFocus();
+    return hasFontsWindowFocus() || this.hasKeysWithNobody;
   }
 
   /**
@@ -1144,9 +1198,25 @@ export class TextArea extends LitElement implements TextEditing {
       return;
     }
     this.takeKeys();
+    await this.writeSelection();
+  }
+
+  /**
+   * Puts the selected part of the text on the clipboard, and returns whether
+   * it is there: the browser may refuse to write to the clipboard.
+   */
+  private async writeSelection(): Promise<boolean> {
     const selected = this.getSelectedText();
-    if (selected) {
+    if (!selected) {
+      return false;
+    }
+
+    try {
       await navigator.clipboard.writeText(selected);
+      return true;
+    } catch {
+      // The clipboard keeps what it holds, and the text stays as it is.
+      return false;
     }
   }
 
@@ -1157,8 +1227,8 @@ export class TextArea extends LitElement implements TextEditing {
     if (this.hasKeysElsewhere()) {
       return;
     }
-    if (this.hasSelection()) {
-      await this.copy();
+    this.takeKeys();
+    if (await this.writeSelection()) {
       this.clearSelection();
     }
   }
@@ -1278,7 +1348,9 @@ export class TextArea extends LitElement implements TextEditing {
 
     if (event.button === 2) {
       event.preventDefault();
-      textarea.focus({ preventScroll: true });
+      // Measured in Windows 95 Paint (`part-e/g1-lost-zoom`): the right button
+      // does not give a box that has lost the keys its keys back.
+      this.takeKeys();
       this.menuPosition = { x: event.clientX, y: event.clientY };
     } else if (event.button === 0) {
       textarea.setPointerCapture(event.pointerId);
@@ -1295,7 +1367,7 @@ export class TextArea extends LitElement implements TextEditing {
       return;
     }
 
-    this.hasLostKeys = false;
+    this.giveKeysBack();
     textarea.focus({ preventScroll: true });
     if (event.detail === 2) {
       const { x, y } = this.getPointInBox(event);
