@@ -99,6 +99,17 @@ describe('getFontPixels', () => {
     expect(getFontPixels(pitch, ascent, descent)).toBe(pixels);
   });
 
+  // A size typed as a very large number must not keep the search from
+  // ending either.
+  test.each([Number.MAX_SAFE_INTEGER, 1e23])(
+    'ends the search for a size of %d points',
+    (points) => {
+      const { ascent, descent } = ARIAL_HEIGHT;
+      const pitch = getLinePitch(points);
+      expect(getFontPixels(pitch, ascent, descent)).toBeGreaterThan(1e15);
+    },
+  );
+
   test('gives a font of at least one pixel', () => {
     expect(getFontPixels(1, 2, 1)).toBe(1);
   });
