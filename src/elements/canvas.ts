@@ -1116,6 +1116,15 @@ export class Canvas extends LitElement {
       return;
     }
 
+    // Measured in Windows 95 Paint: the release of the left button ends the
+    // drag of the frame of an open box for a text, also while the right one
+    // is still held. The browser tells of that release only by a move.
+    if (this.textBoxHeld && (event.buttons & 1) === 0) {
+      this.setLastPointerPosition(event);
+      this.releaseTextBox();
+      return;
+    }
+
     // A button that is pressed while another one is held arrives as a move of
     // the pointer, not as a press. It must not get lost in the throttling.
     if (
@@ -1783,7 +1792,8 @@ export class Canvas extends LitElement {
    * now. Nothing follows the pointer until every button is released.
    *
    * Measured in Windows 95 Paint: Enter typed while the frame is held does
-   * that.
+   * that, and so does the release of the left button while the right one is
+   * still held.
    */
   releaseTextBox(): void {
     const position = this.lastPointerPosition;
