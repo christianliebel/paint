@@ -122,7 +122,9 @@ function isWordStop(text: string, index: number): boolean {
 /**
  * Returns where the character of a line that begins at the given place of
  * the text ends: a character of two surrogates takes two places, and the
- * caret never stands between them.
+ * caret never stands between them. A whole character is one code point
+ * here: a flag of two code points or a letter with a combining mark can
+ * still be split, characters that Windows 95 does not know.
  */
 function getCharacterEnd({ start, text }: TextLine, index: number): number {
   return index + ((text.codePointAt(index - start) ?? 0) > 0xffff ? 2 : 1);
@@ -153,7 +155,7 @@ function getNextIndex(text: string, index: number, step: 1 | -1): number {
  *   beginning of the text it changes nothing.
  *
  * And in a box 60 pixels wide with Abadi MT Condensed Light 8, line 1
- * "aaa bbb ccc " broken before line 2 "ddd eee" (`part-e/f1-softwrap`): End
+ * "aaa bbb ccc " broken before line 2 "ddd eee": End
  * on line 1 put the caret at the end of line 1 (column 49, after the space),
  * and Home then at the beginning of line 1; Left from there went before the
  * space (46), and Right from there to the beginning of line 2 (1).
@@ -217,7 +219,7 @@ function getWordStop(text: string, index: number, forward: boolean): number {
  * right of a line went to the end of that line, and a click below the last
  * line to the place in the last line below it. Right of a line that is
  * broken because the next word no longer fits, the caret stood at the end
- * of that line, not at the beginning of the next one (`part-e/f1-softwrap`).
+ * of that line, not at the beginning of the next one.
  */
 export function getCaretAtPoint(
   lines: TextLine[],

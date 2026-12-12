@@ -59,7 +59,7 @@ function at(line: number, column: number): Caret {
 }
 
 describe('moveCaret', () => {
-  // Measured in Windows 95 Paint, `more2/e-01-caret`, as line:column.
+  // Measured in Windows 95 Paint, as line:column.
   test.each([
     '1:60 left 1:51',
     '1:51 right 1:60',
@@ -105,7 +105,7 @@ describe('moveCaret', () => {
     });
   });
 
-  // Measured in Windows 95 Paint, `part-e/f1-softwrap`: End on a line that
+  // Measured in Windows 95 Paint: End on a line that
   // is broken because the next word no longer fits put the caret at its end,
   // Home went back to its beginning, and Right from its last character went
   // to the beginning of the next line.
@@ -143,7 +143,7 @@ describe('getCaretAtPoint', () => {
 });
 
 describe('getWordAtPoint', () => {
-  // Measured in Windows 95 Paint, `more2/e-07-mouse`.
+  // Measured in Windows 95 Paint.
   test.each([
     [70, 5, 'three '],
     [5, 5, 'one '],
@@ -178,7 +178,7 @@ describe('getSelectionRuns', () => {
 });
 
 describe('the caret at the edges of what was measured', () => {
-  // Measured in Windows 95 Paint, `more2/e-01-caret`: the space after "two"
+  // Measured in Windows 95 Paint: the space after "two"
   // covers columns 57 to 61, the "t" of "three" begins at 62. Up from a
   // caret in column 61 goes before the space, from column 62 before the "t".
   test.each([
@@ -218,7 +218,8 @@ describe('the caret at the edges of what was measured', () => {
     ).toEqual({ index: TEXT.length });
   });
 
-  // A drag that leaves the box above it still selects in the first line.
+  // Not measured: a drag that leaves the box above it still selects in the
+  // first line.
   test('takes the first line for a place above the box', () => {
     expect(where(getCaretAtPoint(LINES, 20, -5, PITCH, measure))).toEqual([
       0, 19,
@@ -233,6 +234,7 @@ describe('the caret at the edges of what was measured', () => {
     ]);
   });
 
+  // Not measured: how widths that are not whole are rounded.
   test('rounds the width of the characters before the caret', () => {
     const half = (part: string): number => part.length * 4.6;
     expect(
@@ -303,5 +305,29 @@ describe('the caret and words beyond the measured cases', () => {
     expect(lines.map((line) => line.text)).toEqual(['aaa bbb ccc    ', ' x']);
     const { start, end } = getWordAtPoint(text, lines, 2, 24, PITCH, measure);
     expect(text.slice(start, end)).toBe(' ');
+  });
+});
+
+describe('characters of two surrogates in a line after the first', () => {
+  // Every code unit five pixels wide: a character of two surrogates is ten.
+  const units = (part: string): number => part.length * 5;
+
+  test('puts the caret for a click on the second line only between characters', () => {
+    const text = 'ab\na\u{1F600}\u{1F600}b';
+    const lines = breakTextLines(text, 200, units);
+    for (let x = 0; x < 40; x++) {
+      const { index } = getCaretAtPoint(lines, x, 24, PITCH, units);
+      expect([3, 4, 6, 8, 9]).toContain(index);
+    }
+  });
+
+  test('goes up into the cell of a character of two surrogates', () => {
+    const text = '\u{1F600}b\nab';
+    const lines = breakTextLines(text, 200, units);
+    // Column 6 lies after the "a" of line 2 and in the cell 1..10 of the
+    // character on line 1.
+    expect(moveCaret(text, lines, { index: 5 }, 'up', units)).toEqual({
+      index: 0,
+    });
   });
 });
