@@ -9,6 +9,7 @@ import {
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import { FONT_SIZES } from '../../data/font-sizes';
+import { isDialogOpen } from '../../helpers/dialog';
 import { evaluateTextToolbarVisibility } from '../../helpers/evaluate-text-toolbar-visibility';
 import { getFonts, requestLocalFonts } from '../../helpers/font-cache';
 import { readFontSize } from '../../helpers/font-size-field';
@@ -47,6 +48,36 @@ export class TextToolbarDialog extends LitElement {
 
   @state() fonts: string[] = [];
   @state() private active = false;
+
+  /**
+   * The button of a style that is held down, and whether the pointer is on
+   * it.
+   */
+  @state() private held?: Style;
+  @state() private heldOver = false;
+
+  /**
+   * The text typed for the size that was taken last: the field keeps
+   * showing it.
+   */
+  @state() private typedSize?: { text: string; size: number };
+
+  /**
+   * Takes a size typed into the size field before a press elsewhere goes
+   * on, see commitSize().
+   */
+  private readonly pressElsewhere = (event: PointerEvent): void => {
+    const field = this.sizeField;
+    if (!field || event.composedPath().includes(field)) {
+      return;
+    }
+
+    const text = field.takeText();
+    if (text !== undefined && !this.commitSize(text)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
   readonly fontSizes = FONT_SIZES.map(String);
 
   @query('paint-window') private readonly window?: Window;
@@ -106,9 +137,11 @@ export class TextToolbarDialog extends LitElement {
        * and the left, white at the bottom and the right and in the two other
        * corners, grey and silver inside that, and a checker of white and
        * silver within, white where the column and the row in the window add
-       * up to an even number. A button that is held down looks as before.
+       * up to an even number. A button held down with the pointer on it has
+       * the same edges and is silver within.
        */
-      .style.on {
+      .style.on,
+      .style.pressed {
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-darker),
@@ -123,6 +156,10 @@ export class TextToolbarDialog extends LitElement {
         background-size: 2px 2px;
       }
 
+      .style.pressed {
+        background-image: none;
+      }
+
       .italic.on {
         background-position: 1px 0;
       }
@@ -134,7 +171,8 @@ export class TextToolbarDialog extends LitElement {
         shape-rendering: crispEdges;
       }
 
-      .style.on svg {
+      .style.on svg,
+      .style.pressed svg {
         margin: 7px 0 0 8px;
       }
 
@@ -162,6 +200,9 @@ export class TextToolbarDialog extends LitElement {
     super.firstUpdated(_changedProperties);
 
     this.placeWindow();
+    document.addEventListener('pointerdown', this.pressElsewhere, {
+      capture: true,
+    });
     this.addEventListener('close', () => {
       this.drawingContext.text.showToolbar = false;
       evaluateTextToolbarVisibility(this.drawingContext);
@@ -177,6 +218,9 @@ export class TextToolbarDialog extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    document.removeEventListener('pointerdown', this.pressElsewhere, {
+      capture: true,
+    });
     if (this.window) {
       this.drawingContext.text.fontsWindow = { ...this.window.position };
     }
@@ -208,6 +252,13 @@ export class TextToolbarDialog extends LitElement {
    * ends the text without drawing it, as Esc in the box does.
    */
   private onKeyDown(event: KeyboardEvent): void {
+    // The keys typed into the fields stay there. Measured in Windows 95
+    // Paint: a command with Ctrl works (Ctrl+A in the size field hid the
+    // colour box).
+    if (!event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.stopPropagation();
+    }
+
     if (event.key === 'Tab') {
       event.preventDefault();
       const { fontList } = this;
@@ -253,45 +304,97 @@ export class TextToolbarDialog extends LitElement {
 
   /**
    * Takes the size typed into the size field when it loses the focus, see
-   * readFontSize().
+   * readFontSize(), and returns whether it was a size or empty. The field
+   * keeps showing the text typed.
    *
    * Measured in Windows 95 Paint: Enter does not apply it, Tab or a click
-   * into the box does. After the message about a size that is not a number,
-   * the field shows the size before. (Windows 95 Paint also selects the
-   * whole text of the box then, and the keys reach neither the box nor the
-   * window until the box is clicked; that is not done here.)
+   * into the box does, and so does a click on the picture outside of the
+   * box, before it ends the text: 24 typed and not yet taken, the text was
+   * drawn at 24. A text that is no size brings up the message "The font
+   * size must be a numeric value." instead, the click does not end the
+   * text, and the field shows the size before. (Windows 95 Paint also
+   * selects the whole text of the box then, and the keys reach neither the
+   * box nor the window until the box is clicked; that is not done here.)
    */
-  private async commitSize(text: string): Promise<void> {
+  private commitSize(text: string): boolean {
+    // A text that has ended takes nothing from the field any more, and the
+    // field loses the focus to the message about it as well.
+    if (!this.drawingContext.text.active) {
+      return true;
+    }
+    if (isDialogOpen()) {
+      return false;
+    }
+
     const entry = readFontSize(text);
     if ('size' in entry) {
+      this.typedSize = { text, size: entry.size };
       this.updateSize(entry.size);
-      return;
+      return true;
     }
 
     if ('keep' in entry) {
       this.sizeField?.reset();
-      return;
+      return true;
     }
 
-    await showMessageBox(
+    void showMessageBox(
       'The font size must be a numeric value.',
       'warning',
       'Paint',
-    );
-    this.sizeField?.reset();
+    ).then(() => this.sizeField?.reset());
+    return false;
   }
 
   /**
-   * Turns a style on or off. The font field has the focus afterwards.
+   * Returns what the size field shows: the text typed for the size, or the
+   * size.
    */
-  private toggle(event: PointerEvent, key: Style): void {
+  private getSizeText(): string {
+    const { size } = this.drawingContext.text;
+    const typed = this.typedSize;
+    return typed?.size === size ? typed.text : String(size);
+  }
+
+  /**
+   * Holds the button of a style down.
+   *
+   * Measured in Windows 95 Paint: the button looks pressed while it is held
+   * with the pointer on it, and the text changes at the release on the
+   * button; released elsewhere, nothing changes. The font field has the
+   * focus afterwards.
+   */
+  private press(event: PointerEvent, key: Style): void {
     event.preventDefault();
     if (event.button !== 0) {
       return;
     }
 
-    this.drawingContext.text[key] = !this.drawingContext.text[key];
-    updateContext(this);
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    this.held = key;
+    this.heldOver = true;
+  }
+
+  private moveHeld(event: PointerEvent): void {
+    if (this.held) {
+      const { left, right, top, bottom } = (
+        event.currentTarget as HTMLElement
+      ).getBoundingClientRect();
+      const { clientX: x, clientY: y } = event;
+      this.heldOver = x >= left && x < right && y >= top && y < bottom;
+    }
+  }
+
+  private release(key: Style): void {
+    if (this.held !== key) {
+      return;
+    }
+
+    if (this.heldOver) {
+      this.drawingContext.text[key] = !this.drawingContext.text[key];
+      updateContext(this);
+    }
+    this.held = undefined;
     this.fontList?.focus();
   }
 
@@ -300,7 +403,7 @@ export class TextToolbarDialog extends LitElement {
       return html``;
     }
 
-    const { font, size } = this.drawingContext.text;
+    const { font } = this.drawingContext.text;
     return html`
       <paint-window
         caption="Fonts"
@@ -326,7 +429,7 @@ export class TextToolbarDialog extends LitElement {
             class="font-sizes"
             editable
             .entries="${this.fontSizes}"
-            .value="${String(size)}"
+            .value="${this.getSizeText()}"
             @entry-choose="${(event: CustomEvent<string>) =>
               this.updateSize(Number(event.detail))}"
             @field-commit="${(event: CustomEvent<string>) =>
@@ -341,10 +444,14 @@ export class TextToolbarDialog extends LitElement {
   }
 
   private renderStyle(key: Style, width: number, path: string): TemplateResult {
-    const on = this.drawingContext.text[key];
+    const pressed = this.held === key && this.heldOver;
+    const on = this.drawingContext.text[key] && !pressed;
     return html`<div
-      class="style ${key} ${on ? 'on' : ''}"
-      @pointerdown="${(event: PointerEvent) => this.toggle(event, key)}"
+      class="style ${key} ${on ? 'on' : ''} ${pressed ? 'pressed' : ''}"
+      @pointerdown="${(event: PointerEvent) => this.press(event, key)}"
+      @pointermove="${this.moveHeld}"
+      @pointerup="${() => this.release(key)}"
+      @pointercancel="${() => (this.held = undefined)}"
     >
       <svg viewBox="0 0 ${width} 9" width="${width}" height="9">
         <path d="${path}" />

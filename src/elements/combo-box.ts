@@ -49,9 +49,15 @@ export class ComboBox extends LitElement {
   @property({ type: Boolean, reflect: true }) symbol = false;
   @property({ type: Number }) rowHeight = 13;
 
-  @state() private open = false;
+  @property({ type: Boolean, reflect: true }) open = false;
   @state() private highlighted = -1;
   @state() private first = 0;
+
+  /**
+   * Whether a key has moved the highlight since the list opened, so that
+   * the field shows the highlighted entry.
+   */
+  private keyed = false;
 
   @query('.field') private readonly field?: HTMLElement;
 
@@ -125,11 +131,26 @@ export class ComboBox extends LitElement {
         padding-left: 1px;
       }
 
-      div.field:focus .text {
-        border: 1px dotted var(--button-darker);
-        background-color: var(--highlight);
+      /*
+       * Measured in Windows 95 Paint: the field with the focus is navy with a
+       * dotted frame whose pixels are black and inverted navy in turn,
+       * inverted where the column and the row in the window add up to an
+       * even number; while its list is open it is plain. The highlighted
+       * entry of the font list has the same frame.
+       */
+      :host(:not([open])) div.field:focus .text,
+      :host(:not([editable])) .entry.highlighted {
+        border: 1px solid transparent;
+        background:
+          linear-gradient(var(--highlight), var(--highlight)) padding-box,
+          conic-gradient(
+              black 25%,
+              rgb(255 255 0) 0 50%,
+              black 0 75%,
+              rgb(255 255 0) 0
+            )
+            0 0 / 2px 2px border-box;
         color: var(--highlight-text);
-        background-clip: padding-box;
       }
 
       svg {
@@ -186,12 +207,13 @@ export class ComboBox extends LitElement {
         min-width: 0;
       }
 
+      /* Measured in Windows 95 Paint: a symbol lies 4 pixels into its entry. */
       .entry {
         box-sizing: border-box;
         display: flex;
         align-items: center;
         border: 1px solid transparent;
-        padding-left: 2px;
+        padding-left: 3px;
         white-space: nowrap;
         overflow: hidden;
       }
@@ -205,11 +227,6 @@ export class ComboBox extends LitElement {
       /* Measured in Windows 95 Paint: a size lies 6 pixels into its entry. */
       :host([editable]) .entry {
         padding-left: 5px;
-      }
-
-      :host(:not([editable])) .entry.highlighted {
-        border: 1px dotted var(--button-darker);
-        background-clip: padding-box;
       }
 
       paint-scroll-bar {
@@ -230,7 +247,25 @@ export class ComboBox extends LitElement {
    * Gives the field the focus.
    */
   focus(): void {
-    this.field?.focus({ preventScroll: true });
+    const { field } = this;
+    field?.focus({ preventScroll: true });
+    // Measured in Windows 95 Paint: Tab selects the text of the size field.
+    if (field instanceof HTMLInputElement) {
+      field.select();
+    }
+  }
+
+  /**
+   * Returns the text typed into a field that can be typed into, if it is
+   * not the entry the field was given.
+   */
+  takeText(): string | undefined {
+    const input = this.field;
+    if (!(input instanceof HTMLInputElement) || input.value === this.value) {
+      return undefined;
+    }
+
+    return input.value;
   }
 
   /**
@@ -241,6 +276,29 @@ export class ComboBox extends LitElement {
     if (input instanceof HTMLInputElement) {
       input.value = this.value;
     }
+  }
+
+  /**
+   * The highlight and the first entry that shows follow their entries by
+   * name when the entries change, as when the fonts arrive late.
+   */
+  protected willUpdate(changedProperties: PropertyValues): void {
+    super.willUpdate(changedProperties);
+    const before = changedProperties.get('entries') as
+      readonly string[] | undefined;
+    if (!before || !this.open) {
+      return;
+    }
+
+    const follow = (index: number): number =>
+      index < 0 ? index : this.entries.indexOf(before[index]);
+    this.highlighted = follow(this.highlighted);
+    const first = Math.max(0, follow(this.first));
+    this.first = getFirstShownEntry(
+      Math.max(0, this.highlighted),
+      first,
+      this.entries.length,
+    );
   }
 
   protected updated(changedProperties: PropertyValues): void {
@@ -360,6 +418,12 @@ export class ComboBox extends LitElement {
 
     this.keepFocus(event);
     if (this.open) {
+      // Measured in Windows 95 Paint: the size list closed with its arrow
+      // without a key leaves the size field empty.
+      const input = this.field;
+      if (input instanceof HTMLInputElement && !this.keyed) {
+        input.value = '';
+      }
       this.closeList();
     } else {
       this.openList();
@@ -369,6 +433,7 @@ export class ComboBox extends LitElement {
   private openList(): void {
     const index = this.entries.indexOf(this.value);
     this.highlighted = this.editable ? -1 : index;
+    this.keyed = false;
     const input = this.field;
     if (input instanceof HTMLInputElement) {
       input.select();
@@ -401,6 +466,7 @@ export class ComboBox extends LitElement {
     }
 
     this.highlighted = index;
+    this.keyed = true;
     this.first = getFirstShownEntry(index, this.first, this.entries.length);
     this.showEntry(index);
     if (!this.editable) {
@@ -457,11 +523,7 @@ export class ComboBox extends LitElement {
         this.choose(this.highlighted);
       }
     } else {
-      const index =
-        getEntryAfterKey(key, this.highlighted, this.entries.length) ??
-        (key.length === 1 && !this.editable
-          ? getEntryByLetter(this.entries, this.highlighted, key)
-          : undefined);
+      const index = this.getEntryAfter(key);
       if (index === undefined) {
         return;
       }
@@ -473,10 +535,44 @@ export class ComboBox extends LitElement {
   }
 
   /**
-   * A field that can be typed into tells its text when it loses the focus.
+   * Returns which entry a key highlights in the open list, see
+   * getEntryAfterKey() and getEntryByLetter(), or undefined if the key is
+   * not for the list.
+   *
+   * Measured in Windows 95 Paint: in the size list Home goes to the field's
+   * caret, and the keys go on from the size in the field.
    */
-  private onInputBlur(event: FocusEvent): void {
+  private getEntryAfter(key: string): number | undefined {
+    const { editable, entries, field, highlighted } = this;
+    if (editable && (key === 'Home' || key === 'End')) {
+      return undefined;
+    }
+
+    const from =
+      highlighted < 0 && field instanceof HTMLInputElement
+        ? entries.indexOf(field.value)
+        : highlighted;
+    const byLetter = key.length === 1 && !editable;
+    return (
+      getEntryAfterKey(key, from, entries.length) ??
+      (byLetter ? getEntryByLetter(entries, from, key) : undefined)
+    );
+  }
+
+  /**
+   * A field that can be typed into tells its text when it loses the focus
+   * to another part of the page. A field that is taken away, or a page that
+   * loses the focus, tells nothing.
+   */
+  private onInputBlur(): void {
     this.closeList();
-    this.tell('field-commit', (event.target as HTMLInputElement).value);
+    if (!this.isConnected || !document.hasFocus()) {
+      return;
+    }
+
+    const text = this.takeText();
+    if (text !== undefined) {
+      this.tell('field-commit', text);
+    }
   }
 }
