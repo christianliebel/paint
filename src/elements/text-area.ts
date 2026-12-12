@@ -442,9 +442,12 @@ export class TextArea extends LitElement {
       return;
     }
 
-    // A change that a dialog in front of the box could not keep away
-    // beforehand is taken back as well.
-    const height = isDialogOpen()
+    // A change that a dialog in front of the box, or the frame of the box
+    // that is held, could not keep away beforehand is taken back as well: a
+    // composed character, for example.
+    const isKeptAway =
+      isDialogOpen() || !!this.drawingContext.element?.holdsTextBox;
+    const height = isKeptAway
       ? undefined
       : this.getGrownHeight(before.lines, this.countLines());
     if (height === undefined) {
