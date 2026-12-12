@@ -58,7 +58,7 @@ export function getTextChange(
  * typed, also when the characters came fast ("hello" -> "hell"), a whole
  * paste, a deleted selection, and both characters of two Backspaces, as
  * well as a Del and a Backspace after it. So deletions that follow each
- * other at the same place are one change. And in `part-e/f2-undo`, caret
+ * other at the same place are one change. And with the caret
  * in "abcdef": three Del, Backspace and Del, Del and Backspace, two
  * Backspaces and Del, two Del and Backspace each came back at once,
  * selected.

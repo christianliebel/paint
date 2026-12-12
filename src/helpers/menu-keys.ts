@@ -87,7 +87,7 @@ export function getMenuKeyResult(
       ? [index]
       : [],
   );
-  // Measured in the menu of a box for a text (`part-e/g3b-menu-letters`):
+  // Measured in the menu of a box for a text:
   // "c", which begins Cut, Copy and Clear Selection, closed the menu and
   // chose none of them, with and without selected text.
   if (!hasMnemonics && matches.length > 1) {

@@ -4,7 +4,7 @@ import { TEXT_BOX_MENU_ENTRIES } from './text-box';
 import { viewMenu } from './view';
 
 describe('TEXT_BOX_MENU_ENTRIES', () => {
-  // Measured in Windows 95 Paint, `s32-clip2`: Undo; Cut, Copy, Paste,
+  // Measured in Windows 95 Paint: Undo; Cut, Copy, Paste,
   // Clear Selection, Select All; Text Toolbar, without mnemonics.
   test('holds the entries of the menu of an open box for a text', () => {
     expect(

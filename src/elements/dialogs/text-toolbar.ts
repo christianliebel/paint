@@ -322,8 +322,7 @@ export class TextToolbarDialog extends LitElement {
    * text. After the message the field shows the size before, the whole
    * text of the box is selected (navy) with a caret at its start, and the
    * keys reach neither the box, nor the window, nor Paint's shortcuts until
-   * the box is clicked, which puts the caret there (`part-d/d2-sizes`,
-   * `more3/t3-02-keys`, `part-e/g2-lost-size`).
+   * the box is clicked, which puts the caret there.
    */
   private commitSize(text: string): boolean {
     // A text that has ended takes nothing from the field any more, and the

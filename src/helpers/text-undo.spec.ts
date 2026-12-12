@@ -53,7 +53,7 @@ describe('getTextChange', () => {
 });
 
 describe('Undo in a box for a text', () => {
-  // Measured in Windows 95 Paint, `more2/e-10-undo` and `s30-undo`.
+  // Measured in Windows 95 Paint.
   test('takes back the last character typed, and brings it back selected', () => {
     const { text, undo } = play('', [
       ['h', 0],
@@ -86,7 +86,7 @@ describe('Undo in a box for a text', () => {
     expect(undoTimes(text, undo!, 1)).toEqual(['one tw[o\n]three']);
   });
 
-  // Measured in Windows 95 Paint, `part-e/f2-undo`: "abcdef", the caret
+  // Measured in Windows 95 Paint: "abcdef", the caret
   // after "c" (at the start for three Del), and the keys given here.
   test.each([
     [
@@ -140,7 +140,7 @@ describe('Undo in a box for a text', () => {
     },
   );
 
-  // Measured in Windows 95 Paint, `part-e/g4-undo-ctrldel`: "abcdef" Enter
+  // Measured in Windows 95 Paint: "abcdef" Enter
   // "xyz", the caret after "ab"; one Ctrl+Z brought all of it back,
   // selected. (Del at the end of a line leaves a character there in
   // Windows 95 Paint; here it joins the lines.)
