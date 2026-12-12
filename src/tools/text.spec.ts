@@ -295,8 +295,9 @@ describe('TextTool with an open box', () => {
   });
 
   test('keeps the size of the box while it is moved', () => {
-    // Not measured: the box grew while its frame was held, which the keys
-    // cannot do (Windows 95 Paint takes no letter then).
+    // Not measured: the box grew while its frame was held. The box takes
+    // back what is typed then (Windows 95 Paint takes no letter), but its
+    // size must not depend on that.
     const { tool, drawingContext } = openBox();
     tool.onPointerDown(130, 98, drawingContext);
     drawingContext.text.height = 57;
