@@ -89,6 +89,26 @@ describe('TextTool', () => {
     expect(statusBar.area).toEqual({ width: 121, height: 41 });
   });
 
+  // The picture of the stage is 300 by 200 pixels: a drag beyond it reaches
+  // its last pixel.
+  test('keeps how far a drag reached within the picture', () => {
+    const { tool, drawingContext } = createStage();
+    tool.onPointerDown(290, 190, drawingContext);
+    tool.onPointerUp(350, 260, drawingContext);
+    expect(drawingContext.text.reach).toEqual({ width: 9, height: 9 });
+  });
+
+  test('keeps how far a drag reached within what the window shows', () => {
+    const { tool, drawingContext } = createStage();
+    Object.assign(drawingContext.element ?? {}, {
+      viewSize: { width: 103, height: 83 },
+      scrollPosition: { x: 0, y: 0 },
+    });
+    tool.onPointerDown(90, 70, drawingContext);
+    tool.onPointerUp(150, 140, drawingContext);
+    expect(drawingContext.text.reach).toEqual({ width: 9, height: 9 });
+  });
+
   // Measured in Windows 95 Paint: a click with Arial 12 makes a box of 40
   // by 19 pixels, and the status bar shows 1x1.
   test('opens the smallest box for a click', () => {
