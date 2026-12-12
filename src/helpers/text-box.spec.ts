@@ -218,8 +218,10 @@ describe('getGrownTextBoxHeight', () => {
     '80 40 2 3 14 121 -',
     // The first line of a box of 10 rows at the lower edge.
     '111 10 0 1 14 121 10',
-    // One line of a larger size in a box that was made for a smaller one:
-    // the next key lets the box grow by the new pitch.
+    // A larger size chosen in a box of 25 by 14 pixels: the next key lets
+    // it grow for the four lines its text then has.
+    '150 14 3 4 35 768 154',
+    // Not measured, by the same rule: a single line of a larger size.
     '20 19 1 1 35 201 54',
     '100 20 1 1 35 768 55',
     // Not measured: a box whose new line ends exactly where it may end at
@@ -376,6 +378,7 @@ describe('getDragReach', () => {
     },
   );
 
+  // Not measured at the right side: taken to be as at the lower one.
   test('measures a drag beyond the right side of what the window shows', () => {
     const reach = getDragReach(
       { x: 700, y: 400 },
