@@ -353,6 +353,12 @@ export class TextToolbarDialog extends LitElement {
       'Paint',
     ).then(() => {
       this.sizeField?.reset();
+      // The window does not keep the keys either.
+      let active = this.shadowRoot?.activeElement;
+      while (active?.shadowRoot?.activeElement) {
+        active = active.shadowRoot.activeElement;
+      }
+      (active as HTMLElement | null | undefined)?.blur();
       getTextEditing(this.drawingContext)?.selectAllWithoutKeys();
     });
     return false;
