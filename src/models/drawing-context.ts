@@ -187,9 +187,10 @@ export interface DrawingContext {
    * button is held in the picture {@see isPointerHeld} and how far the
    * picture is scrolled {@see getScrollPosition} and how large the area is
    * that shows it (viewSize, in pixels of the screen), which ends a text that
-   * is being typed, which tells whether the frame of its box is held and
-   * lets go of it (holdsTextBox, releaseTextBox), and which forgets the tool that was chosen when a command
-   * chooses another one {@see chooseSelectTool}.
+   * is being typed, which tells whether the frame of its box is held, lets
+   * go of it and tells whether Enter has done so (holdsTextBox,
+   * releaseTextBox, endedTextBoxDrag), and which forgets the tool that was
+   * chosen when a command chooses another one {@see chooseSelectTool}.
    */
   element:
     | (HTMLElement & {
@@ -200,6 +201,7 @@ export interface DrawingContext {
         endText?: () => void;
         holdsTextBox?: boolean;
         releaseTextBox?: () => void;
+        endedTextBoxDrag?: boolean;
         forgetTool?: () => void;
       })
     | null;
