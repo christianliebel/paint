@@ -108,6 +108,41 @@ describe('hitTextBoxFrame', () => {
       hitTextBoxFrame(boxAt(10, 10, 20, 14), 4, { x: 40, y: 40 }),
     ).toBeUndefined();
   });
+
+  it('takes the pixel of the screen under the pointer, not the nearest one', () => {
+    // Not measured: a picture enlarged four times, where the pointer is in
+    // the last pixel of the screen before the box.
+    const box = boxAt(10, 10, 20, 14);
+    const moves = handle('middle', 'middle');
+    expect(hitTextBoxFrame(box, 4, { x: 39, y: 41 })).toEqual(moves);
+    expect(hitTextBoxFrame(box, 4, { x: 41, y: 39 })).toEqual(moves);
+  });
+});
+
+describe('moveTextBox in a scrolled picture', () => {
+  // Not measured: the window shows the columns 100 to 399 and the rows 50
+  // to 249 of a larger picture.
+  const shown = boxAt(100, 50, 300, 200);
+  const small = boxAt(150, 100, 60, 30);
+
+  test.each<[Point, Point]>([
+    [
+      { x: -500, y: -500 },
+      { x: 100, y: 50 },
+    ],
+    [
+      { x: 500, y: 500 },
+      { x: 340, y: 220 },
+    ],
+  ])('holds the box inside what shows when moved by %o', (by, place) => {
+    expect(moveTextBox(small, by, shown)).toEqual({ ...small, ...place });
+  });
+
+  it('never moves a box back against the drag at the left and the top', () => {
+    // A box that begins before what shows.
+    const before = boxAt(95, 45, 60, 30);
+    expect(moveTextBox(before, { x: -5, y: -5 }, shown)).toEqual(before);
+  });
 });
 
 describe('moveTextBox', () => {
@@ -267,6 +302,50 @@ describe('resizeTextBox', () => {
     expect(resizeTextBox(low, bottom, by, low, view, large)).toEqual(
       boxAt(300, 390, 60, 38),
     );
+  });
+
+  it('resizes a box in a scrolled picture', () => {
+    // Not measured: the window shows the columns 100 to 399 and the rows 50
+    // to 249 of a larger picture.
+    const shown = boxAt(100, 50, 300, 200);
+    const small = boxAt(150, 100, 60, 30);
+    const far = { x: 500, y: 500 };
+    const back = { x: -500, y: -500 };
+    expect(
+      resizeTextBox(small, handle('right', 'bottom'), far, small, shown, large),
+    ).toEqual(boxAt(150, 100, 247, 147));
+    expect(
+      resizeTextBox(small, handle('left', 'top'), back, small, shown, large),
+    ).toEqual(boxAt(100, 50, 110, 80));
+    // A box that begins before what shows is not moved back.
+    const before = boxAt(95, 45, 60, 30);
+    expect(
+      resizeTextBox(
+        before,
+        handle('left', 'top'),
+        { x: -5, y: -5 },
+        { width: 20, height: 14 },
+        shown,
+        large,
+      ),
+    ).toEqual(before);
+  });
+
+  it('does not shrink a grown box that reaches beyond the edge', () => {
+    // Not measured: a box made 20 by 14 pixels at the lower edge of a
+    // picture of 200 by 120 pixels and grown to 40 rows beyond it.
+    const picture = boxAt(0, 0, 200, 120);
+    const grown = boxAt(100, 100, 20, 40);
+    expect(
+      resizeTextBox(
+        grown,
+        handle('middle', 'bottom'),
+        { x: 0, y: 5 },
+        { width: 20, height: 14 },
+        picture,
+        picture,
+      ),
+    ).toEqual(grown);
   });
 
   it('leaves a box that reaches beyond the edge as it is', () => {
