@@ -122,16 +122,34 @@ describe('getMenuKeyResult in a menu without mnemonics', () => {
     metaKey: false,
   });
 
-  // Measured in Windows 95 Paint, in the menu of a box for a text: "t"
-  // switched Text Toolbar.
+  // Measured in Windows 95 Paint, in the menu of a box for a text
+  // (`s32-clip2`, `more3/t2-01-boxmenu`, `part-e/g3b-menu-letters`): "t"
+  // switched Text Toolbar, "u" chose Undo, "p" Paste, "s" Select All.
   test.each([
     ['t', 8],
-    ['C', 2],
+    ['U', 0],
+    ['p', 4],
     ['s', 6],
-  ])('chooses with %s the first entry that begins with it', (key, index) => {
+  ])('chooses with %s the one entry that begins with it', (key, index) => {
     expect(getMenuKeyResult(entries, -1, menuKey(key), () => true)).toEqual({
       type: 'choose',
       index,
+    });
+  });
+
+  // Measured there: "c" closed the menu and changed nothing, with and
+  // without selected text.
+  test('closes the menu with a letter that begins several entries', () => {
+    expect(getMenuKeyResult(entries, -1, menuKey('c'), () => true)).toEqual({
+      type: 'close',
+    });
+  });
+
+  // Not measured: a letter that begins no entry does nothing, as in the
+  // menu of a selection.
+  test('does nothing with a letter that begins no entry', () => {
+    expect(getMenuKeyResult(entries, -1, menuKey('z'), () => true)).toEqual({
+      type: 'none',
     });
   });
 });
