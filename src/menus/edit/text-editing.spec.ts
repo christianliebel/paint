@@ -34,6 +34,7 @@ function openBox(hasSelection: boolean): {
     releaseKeys: jest.fn(),
     blockKeys: jest.fn(),
     selectAllWithoutKeys: jest.fn(),
+    keepsShortcuts: jest.fn(() => false),
   };
   setTextEditing(editing);
   const history = { undo: jest.fn(), redo: jest.fn() };
@@ -58,7 +59,7 @@ jest.mock('../../helpers/dialog', () => ({
 afterEach(() => setTextEditing(undefined));
 
 describe('the Edit menu with a box for a text open', () => {
-  // Measured in Windows 95 Paint, `more2/e-12-editmenu`: they act on the
+  // Measured in Windows 95 Paint: they act on the
   // text like their keys, and the picture stays as it is.
   test.each<[string, MenuAction, keyof TextEditing]>([
     ['Undo', new UndoAction(), 'undo'],
@@ -76,7 +77,7 @@ describe('the Edit menu with a box for a text open', () => {
     expect(history.undo).not.toHaveBeenCalled();
   });
 
-  // Measured in Windows 95 Paint, `more2/e-11-menus`: Cut, Copy and Clear
+  // Measured in Windows 95 Paint: Cut, Copy and Clear
   // Selection are grey without selected text; Undo, Paste and Select All
   // are enabled; Repeat and Clear Image are grey.
   test.each<[string, MenuAction, boolean, boolean]>([
@@ -108,9 +109,9 @@ describe('the Edit menu with a box for a text open', () => {
 });
 
 describe('the box for a text without the keys', () => {
-  // Measured in Windows 95 Paint, `more3/t2-02-pastefrom`, `t2-04-zoom`,
-  // `part-e/g1-lost-zoom`: after the dialog was cancelled, the box no longer
-  // took the keys; after Custom Zoom Paint's shortcuts still acted on it.
+  // Measured in Windows 95 Paint: after the dialog was cancelled, the box
+  // no longer took the keys; after Custom Zoom Paint's shortcuts still acted
+  // on it.
   test('loses the keys when Paste From is cancelled', async () => {
     const { editing, drawingContext } = openBox(false);
 
@@ -129,7 +130,7 @@ describe('the box for a text without the keys', () => {
     expect(editing.releaseKeys).toHaveBeenCalledTimes(1);
   });
 
-  // Measured in Windows 95 Paint, `more3/t2-03-viewbitmap`.
+  // Measured in Windows 95 Paint.
   test('loses the keys when View Bitmap shows the picture', async () => {
     const { editing, drawingContext } = openBox(false);
     const requestFullscreen = jest.fn(async () => undefined);
