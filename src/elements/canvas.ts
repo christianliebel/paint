@@ -1100,6 +1100,9 @@ export class Canvas extends LitElement {
     );
 
     document.addEventListener('pointerup', (event) => this.onPointerUp(event));
+    document.addEventListener('pointercancel', () =>
+      this.onTextBoxPointerCancel(),
+    );
 
     // Not hotkeys('esc'): that would not fire while Shift is held to keep a
     // line straight, or with any other modifier key.
@@ -1815,6 +1818,23 @@ export class Canvas extends LitElement {
       this.endTextBoxDrag(true);
       this.textBoxEnded = true;
     }
+  }
+
+  /**
+   * Ends the drag of the frame of an open box for a text whose pointer the
+   * browser has taken away, a touch that became a gesture of the browser,
+   * for example. The box stays where it is, as after a release; the last
+   * place the pointer was seen at counts, not the place of the event, which
+   * may tell none.
+   *
+   * Not measured: a pointer is never taken away in Windows 95. Of the ways
+   * a drag of the frame ends there, the release, Enter and the left button
+   * let go first all leave the box where it is; only Esc puts it back,
+   * which is a choice of the user. What other tools do with such a pointer
+   * does not change.
+   */
+  private onTextBoxPointerCancel(): void {
+    this.endTextBoxDrag(false);
   }
 
   /**
