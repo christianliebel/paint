@@ -15,8 +15,10 @@ export const LIST_ROWS = 5;
  * list shows (8, 12, 20, 28), PgUp four back (28 to 20). In the list of
  * fonts, Home goes to the first entry, End to the last one, and Up moved
  * from the last entry to the one before it. (In the size list Home and End
- * belong to the field's caret, see the combo box.) Not measured: Up and PgUp
- * near the first entry, which stop there here.
+ * belong to the field's caret, see the combo box.) With no entry, as for a
+ * size that is not in the list (13, 5, 100, given as -1), Down, Up and PgUp
+ * go to the first entry and PgDn to the fifth (8 and 12). Not measured: Up
+ * and PgUp near the first entry, which stop there here.
  */
 export function getEntryAfterKey(
   key: string,
@@ -27,7 +29,7 @@ export function getEntryAfterKey(
   const steps: Record<string, number> = {
     ArrowDown: index + 1,
     ArrowUp: index - 1,
-    PageDown: index + page,
+    PageDown: Math.max(index, 0) + page,
     PageUp: index - page,
     Home: 0,
     End: count - 1,
