@@ -1143,20 +1143,27 @@ export class TextArea extends LitElement implements TextEditing {
 
   /**
    * Returns whether the commands that change the text leave it alone: while
-   * the Fonts window has the keys (measured in Windows 95 Paint after a
-   * click on B: what was typed did not reach the box), and while the box
-   * keeps the keys from everybody, see TextBoxKeys.
+   * the box keeps the keys from everybody, see TextBoxKeys.
+   *
+   * Measured in Windows 95 Paint with the keys in the Fonts window's size
+   * field: Ctrl+V pasted into the box's text, Ctrl+Z took that back there,
+   * and Del was Paint's Clear Selection, while letters and Backspace stayed
+   * in the field. With the keys in the font field or after B, I or U this
+   * was not measured; the commands act on the text there as well, as they
+   * are the same commands of Paint.
    */
   private hasKeysElsewhere(): boolean {
-    return hasFontsWindowFocus() || this.keys.isWithNobody;
+    return this.keys.isWithNobody;
   }
 
   /**
    * Gives the field the keys after a command of a menu, unless the box has
-   * lost them until it is clicked, see releaseKeys().
+   * lost them until it is clicked, see releaseKeys(), or the Fonts window
+   * has them. Measured in Windows 95 Paint: after Ctrl+V and Ctrl+Z in the
+   * size field, Backspace still deleted in the field.
    */
   private takeKeys(): void {
-    if (!this.keys.isLost) {
+    if (!this.keys.isLost && !hasFontsWindowFocus()) {
       this.textarea?.focus({ preventScroll: true });
     }
   }
