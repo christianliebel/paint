@@ -8,7 +8,7 @@ function keyOf(name: string): TextKey {
   const key = parts.pop() || '+';
   return {
     key,
-    code: key === 'Add' ? 'NumpadAdd' : '',
+    code: { Add: 'NumpadAdd', Subtract: 'NumpadSubtract' }[key] ?? '',
     ctrlKey: parts.includes('Ctrl'),
     metaKey: parts.includes('Cmd'),
     shiftKey: parts.includes('Shift'),
@@ -45,7 +45,7 @@ describe('getTextKeyCommand', () => {
   test.each([
     ['Enter Ctrl+Enter Shift+Enter', { type: 'insert', text: '\n' }],
     ['Tab', { type: 'insert', text: '\t' }],
-    ['Alt+Enter Insert PageUp Shift+PageDown Add', { type: 'ignore' }],
+    ['Alt+Enter Insert PageUp Shift+PageDown Add Subtract', { type: 'ignore' }],
     ['Ctrl+ArrowUp Ctrl+ArrowDown', { type: 'ignore' }],
     ['Shift+Tab', { type: 'insert', text: '\t' }],
     ['Ctrl+Backspace', { type: 'ignore' }],
@@ -82,6 +82,37 @@ describe('isNativePasteKey', () => {
     ['Cmd+v', false, false],
   ])(
     'tells for %s (Mac: %s) that the browser pastes: %s',
+    (name, isMac, native) => {
+      expect(isNativePasteKey(keyOf(name), isMac)).toBe(native);
+    },
+  );
+});
+
+describe('getTextKeyCommand with keys that were not measured', () => {
+  // Caps Lock gives the letters in upper case: Ctrl+Z is still Undo.
+  test('takes a letter in upper case without Shift', () => {
+    expect(getTextKeyCommand(keyOf('Ctrl+Z'))).toEqual({ type: 'undo' });
+  });
+
+  // Paint's shortcuts for these commands are without Shift; what
+  // Ctrl+Shift+Z and the like do in the box was not measured.
+  test.each(['Ctrl+Shift+Z', 'Ctrl+Shift+X', 'Ctrl+Shift+C', 'Ctrl+Shift+V'])(
+    'leaves %s to others',
+    (name) => {
+      expect(getTextKeyCommand(keyOf(name))).toBeUndefined();
+    },
+  );
+
+  // Option+Tab of a Mac would take the keys from the box.
+  test('keeps Alt+Tab from the browser', () => {
+    expect(getTextKeyCommand(keyOf('Alt+Tab'))).toEqual({ type: 'ignore' });
+  });
+
+  test.each([
+    ['Cmd+V', true, true],
+    ['Ctrl+V', false, true],
+  ])(
+    'pastes natively with %s in upper case (Mac: %s): %s',
     (name, isMac, native) => {
       expect(isNativePasteKey(keyOf(name), isMac)).toBe(native);
     },

@@ -67,7 +67,7 @@ export function addTextChange(
   undo: TextUndo | undefined,
   change: TextChange,
 ): TextUndo {
-  const isDeletion = !change.inserted && !!change.removed;
+  const isDeletion = !change.inserted;
   if (undo?.canJoin && !undo.inserted && isDeletion) {
     // A Backspace before what was deleted, or a Del at the same place.
     if (change.start + change.removed.length === undo.start) {
