@@ -15,6 +15,7 @@ export interface TextEditing {
   releaseKeys(): void;
   blockKeys(): void;
   selectAllWithoutKeys(): void;
+  keepsShortcuts(): boolean;
 }
 
 let textEditing: TextEditing | undefined;
@@ -30,7 +31,7 @@ export function setTextEditing(editing: TextEditing | undefined): void {
  * Returns the box for a text if one is open, so that the commands of the
  * Edit menu act on its text.
  *
- * Measured in Windows 95 Paint, `more2/e-11-menus`, `e-12-editmenu`: with a
+ * Measured in Windows 95 Paint: with a
  * box open, Undo, Cut, Copy, Paste, Clear Selection and Select All of the
  * Edit menu act on the text like their keys.
  */

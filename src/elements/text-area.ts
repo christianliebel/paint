@@ -26,6 +26,13 @@ import {
   type Measure,
   moveCaret,
 } from '../helpers/text-caret';
+import {
+  KEYS_AFTER_SIZE_MESSAGE,
+  KEYS_BLOCKED,
+  KEYS_IN_BOX,
+  KEYS_RELEASED,
+  type TextBoxKeys,
+} from '../helpers/text-box-keys';
 import { setTextEditing, type TextEditing } from '../helpers/text-editing';
 import {
   getTextKeyCommand,
@@ -156,22 +163,9 @@ export class TextArea extends LitElement implements TextEditing {
   private caretAtLineEnd?: number;
 
   /**
-   * Whether the box has lost the keys until it is clicked, see
-   * releaseKeys().
+   * Where the keys go, see TextBoxKeys.
    */
-  private hasLostKeys = false;
-
-  /**
-   * Whether no key reaches the box, not even Paint's shortcuts, until it is
-   * clicked, see blockKeys().
-   */
-  private hasKeysWithNobody = false;
-
-  /**
-   * Whether the caret shows although the box has lost the keys, see
-   * selectAllWithoutKeys().
-   */
-  private showsCaretWithoutKeys = false;
+  private keys: TextBoxKeys = KEYS_IN_BOX;
 
   /**
    * Where the selection began that a drag of the mouse makes, while the
@@ -258,6 +252,9 @@ export class TextArea extends LitElement implements TextEditing {
 
     const textarea = this.textarea;
     setTextEditing(this);
+    // The keys can go to the Fonts window, which hides a caret that shows
+    // without them.
+    document.addEventListener('focusin', () => this.updateCaret());
     // The box has an Undo of its own, see undo().
     textarea.addEventListener('beforeinput', (event) => {
       if (event.inputType === 'historyUndo') {
@@ -296,12 +293,19 @@ export class TextArea extends LitElement implements TextEditing {
     // A dialog lies in front of the box: its Esc is not for the text. While
     // the frame of the box is dragged, Esc takes back the drag, see the
     // Text tool, and Enter ends it, see releaseTextBox(). While a button is
-    // held, Esc ends the text only after such an Enter.
+    // held, Esc ends the text only after such an Enter. Enter with Ctrl,
+    // Shift or Alt was not measured there: it does nothing.
     textarea.addEventListener('keydown', (event) => {
       // The box's own keys first: while the frame is held they do nothing.
       this.onKeyDown(event);
       const { element } = this.drawingContext;
-      if (element?.holdsTextBox && event.key === 'Enter') {
+      const isPlainEnter =
+        event.key === 'Enter' &&
+        !event.ctrlKey &&
+        !event.shiftKey &&
+        !event.altKey &&
+        !event.metaKey;
+      if (element?.holdsTextBox && isPlainEnter) {
         event.preventDefault();
         element.releaseTextBox?.();
       } else if (event.key === 'Escape' && this.mayDiscardOnEscape()) {
@@ -357,7 +361,7 @@ export class TextArea extends LitElement implements TextEditing {
    * takes none does not give them back.
    */
   private keepKeys({ relatedTarget }: FocusEvent): void {
-    const isFree = !relatedTarget && !isDialogOpen() && !this.hasLostKeys;
+    const isFree = !relatedTarget && !isDialogOpen() && !this.keys.isLost;
     if (this.drawingContext.text.active && isFree) {
       this.textarea?.focus({ preventScroll: true });
     }
@@ -567,9 +571,9 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     this.keepUndo(before);
-    // Measured in Windows 95 Paint, `part-e/f3-undo-grow`: after the key
-    // that made the box grow ("d" moved "ddd" to a new line), Ctrl+Z
-    // changed nothing, twice; without growing it took the key back.
+    // Measured in Windows 95 Paint: after the key that made the box grow
+    // ("d" moved "ddd" to a new line), Ctrl+Z changed nothing, twice;
+    // without growing it took the key back.
     if (height > (text.height ?? 0)) {
       this.textUndo = undefined;
     }
@@ -601,7 +605,7 @@ export class TextArea extends LitElement implements TextEditing {
     this.editingActive = text.active;
     // The keys stay with the Fonts window once it has them, and away from a
     // box that has lost them, see releaseKeys().
-    const mayTakeKeys = !hasFontsWindowFocus() && !this.hasLostKeys;
+    const mayTakeKeys = !hasFontsWindowFocus() && !this.keys.isLost;
     if (context && previewContext && text.active && mayTakeKeys) {
       // The field still lies where the box before it was: the window must
       // not scroll there, nor to the new box.
@@ -645,11 +649,14 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     const hasFocus = this.shadowRoot?.activeElement === textarea;
+    // The caret that shows without the keys goes once the Fonts window has
+    // them.
+    const showsWithoutKeys = this.keys.showsCaret && !hasFontsWindowFocus();
     caret.hidden =
       !this.drawingContext.text.active ||
       !this.hasRoom ||
       this.isTooNarrowForCaret() ||
-      (!hasFocus && !this.showsCaretWithoutKeys);
+      (!hasFocus && !showsWithoutKeys);
     if (caret.hidden) {
       return;
     }
@@ -1002,8 +1009,8 @@ export class TextArea extends LitElement implements TextEditing {
    * Paint: Ctrl+Del at the beginning of a line left it empty, after the "t"
    * of "two" it left "one t", and the line break stayed. At the beginning
    * of a line that is broken because the next word no longer fits, it
-   * deleted that line ("aaa bbb ccc ") and left the next one ("ddd eee",
-   * `part-e/f1-softwrap`).
+   * deleted that line ("aaa bbb ccc ") and left the next one ("ddd
+   * eee").
    */
   private deleteToLineEnd(): void {
     const lines = this.getLines();
@@ -1077,7 +1084,7 @@ export class TextArea extends LitElement implements TextEditing {
    * reach it, and the caret does not show. The text stays open, and Esc
    * still discards it.
    *
-   * Measured in Windows 95 Paint, `more3/t2-04-zoom`, `part-e/g1-lost-zoom`:
+   * Measured in Windows 95 Paint:
    * after the dialog of Custom Zoom was cancelled, the box showed its text,
    * its selection and its frame without a caret; a letter typed and
    * Backspace did not reach it, the right button and its menu did not give
@@ -1086,37 +1093,42 @@ export class TextArea extends LitElement implements TextEditing {
    * Ctrl+V did what they do, and so do the Edit commands here.
    */
   releaseKeys(): void {
-    this.hasLostKeys = true;
+    this.loseKeys(KEYS_RELEASED);
+  }
+
+  /**
+   * Takes the keys from the box in the given way.
+   */
+  private loseKeys(keys: TextBoxKeys): void {
+    this.keys = keys;
     this.textarea?.blur();
     this.updateCaret();
   }
 
   /**
    * Takes the keys from the box until it is clicked, as releaseKeys() does,
-   * and keeps Paint's shortcuts from its text as well.
+   * and keeps the commands that change the text from it: Undo, Cut, Copy,
+   * Paste, Clear Selection and Select All, by key and from the menus. The
+   * other shortcuts of Paint act, see KEYS_BLOCKED.
    *
-   * Measured in Windows 95 Paint, `part-e/g2-lost-size`: after the message
-   * about a font size that is not a number, Del, Ctrl+Z and Backspace
-   * changed nothing. After a cancelled Paste From and after View Bitmap
-   * (`more3/t2-02-pastefrom`, `t2-03-viewbitmap`) a letter typed did not
-   * reach the box and a click gave the keys back; what the shortcuts do
-   * there was not measured, so they leave the text alone here.
+   * Measured in Windows 95 Paint: after a cancelled Paste From and after
+   * View Bitmap a letter typed did not reach the box, no caret showed, and
+   * a click gave the keys back. What the shortcuts do there was not
+   * measured.
    */
   blockKeys(): void {
-    this.releaseKeys();
-    this.hasKeysWithNobody = true;
+    this.loseKeys(KEYS_BLOCKED);
   }
 
   /**
    * Selects the whole text of a box that keeps no keys, see blockKeys(),
    * with the caret at its beginning. Measured in Windows 95 Paint after
-   * the message about the font size (`part-d/d2-sizes`, `part-e/g2-lost-size`):
+   * the message about the font size:
    * the whole text navy, a caret at its start, inverted.
    */
   selectAllWithoutKeys(): void {
     const { textarea } = this;
-    this.blockKeys();
-    this.showsCaretWithoutKeys = true;
+    this.loseKeys(KEYS_AFTER_SIZE_MESSAGE);
     if (textarea) {
       this.select(textarea.value.length, { index: 0 });
     }
@@ -1126,19 +1138,17 @@ export class TextArea extends LitElement implements TextEditing {
    * Lets the keys reach the box again, as a click into it does.
    */
   private giveKeysBack(): void {
-    this.hasLostKeys = false;
-    this.hasKeysWithNobody = false;
-    this.showsCaretWithoutKeys = false;
+    this.keys = KEYS_IN_BOX;
   }
 
   /**
-   * Returns whether the Fonts window has the keys: the shortcuts of the
-   * menus then leave the text alone. Measured in Windows 95 Paint, after a
-   * click on B: the Fonts window had the keys, and what was typed did not
-   * reach the box.
+   * Returns whether the commands that change the text leave it alone: while
+   * the Fonts window has the keys (measured in Windows 95 Paint after a
+   * click on B: what was typed did not reach the box), and while the box
+   * keeps the keys from everybody, see TextBoxKeys.
    */
   private hasKeysElsewhere(): boolean {
-    return hasFontsWindowFocus() || this.hasKeysWithNobody;
+    return hasFontsWindowFocus() || this.keys.isWithNobody;
   }
 
   /**
@@ -1146,9 +1156,16 @@ export class TextArea extends LitElement implements TextEditing {
    * lost them until it is clicked, see releaseKeys().
    */
   private takeKeys(): void {
-    if (!this.hasLostKeys) {
+    if (!this.keys.isLost) {
       this.textarea?.focus({ preventScroll: true });
     }
+  }
+
+  /**
+   * Returns whether no shortcut of Paint may act, see TextBoxKeys.
+   */
+  keepsShortcuts(): boolean {
+    return this.keys.keepsShortcuts;
   }
 
   hasSelection(): boolean {
@@ -1341,7 +1358,7 @@ export class TextArea extends LitElement implements TextEditing {
   }
 
   /**
-   * Measured in Windows 95 Paint, `more2/e-07-mouse`: a click puts the
+   * Measured in Windows 95 Paint: a click puts the
    * caret, see getCaretAtPoint(); a drag selects from the press to the
    * pointer while the button is held; Shift and a click select from the
    * caret to the click; a double click selects a word, see
@@ -1357,7 +1374,7 @@ export class TextArea extends LitElement implements TextEditing {
 
     if (event.button === 2) {
       event.preventDefault();
-      // Measured in Windows 95 Paint (`part-e/g1-lost-zoom`): the right button
+      // Measured in Windows 95 Paint: the right button
       // does not give a box that has lost the keys its keys back.
       this.takeKeys();
       this.menuPosition = { x: event.clientX, y: event.clientY };

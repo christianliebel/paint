@@ -18,6 +18,7 @@ import {
   getSelectionScaleStep,
   scaleSelection,
 } from '../helpers/scale-selection';
+import { getTextEditing } from '../helpers/text-editing';
 import { updateContext } from '../helpers/update-context';
 import { menus } from '../menus/all';
 import { SELECTION_MENU_ENTRIES } from '../menus/selection';
@@ -228,9 +229,12 @@ export class App extends LitElement {
             // nothing while a mouse button is held in the picture. A dialog
             // takes the keys as well: Ctrl+I with a button of it in focus
             // must not invert the picture behind it.
+            // An open box for a text can keep them back as well, see
+            // TextBoxKeys.
             if (
               !isDialogOpen() &&
               !isPointerHeld(this.drawingContext) &&
+              !getTextEditing(this.drawingContext)?.keepsShortcuts() &&
               this.canActionExecute(entry, this.drawingContext)
             ) {
               this.dispatchEvent(
