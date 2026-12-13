@@ -108,8 +108,10 @@ export class ThumbnailDialog extends LitElement {
           inset 2px 2px var(--button-darker);
       }
 
+      /* One pixel of the picture on whole pixels of the screen, never blurred. */
       canvas {
         display: block;
+        image-rendering: pixelated;
       }
     `;
   }
