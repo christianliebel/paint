@@ -7,6 +7,7 @@ import { StatusBarAction } from './status-bar';
 import { ToolBoxAction } from './tool-box';
 import { ColorBoxAction } from './color-box';
 import { ShowGridAction } from './show-grid';
+import { ShowThumbnailAction } from './show-thumbnail';
 import type { MenuEntry } from '../../models/menu';
 
 // The menu of a box for a text shows this entry as well.
@@ -84,7 +85,7 @@ export const viewMenu: MenuEntry = {
           caption: 'Show Thumbnail',
           mnemonic: 'h',
           helpText: 'Shows or hides the thumbnail view of the picture.',
-          // TODO: checked by default
+          instance: new ShowThumbnailAction(),
         },
       ],
     },
