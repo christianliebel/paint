@@ -1,0 +1,190 @@
+import type { Box } from '../models/selection';
+import {
+  getThumbnailPart,
+  getThumbnailViewSize,
+  getThumbnailWindow,
+  hitThumbnailFrame,
+  resizeThumbnailWindow,
+  THUMBNAIL_FIRST_SIZE,
+  THUMBNAIL_MIN_SIZE,
+} from './thumbnail';
+
+/**
+ * Where the picture's first pixel lay on the screen of Windows 95 Paint in
+ * the measurements, and the screen of 800 by 600 pixels as the page.
+ */
+const PICTURE = { x: 66, y: 47 };
+const PAGE = { width: 800, height: 600 };
+
+const toBox = ([x, y, width, height]: number[]): Box => ({
+  x,
+  y,
+  width,
+  height,
+});
+
+describe('the thumbnail window', () => {
+  it('has the measured sizes', () => {
+    expect(THUMBNAIL_FIRST_SIZE).toEqual({ width: 120, height: 120 });
+    expect(THUMBNAIL_MIN_SIZE).toEqual({ width: 64, height: 64 });
+  });
+
+  // Measured in Windows 95 Paint: the window's size and its view's size.
+  test.each([
+    [120, 120, 108, 92],
+    [270, 220, 258, 192],
+    [220, 180, 208, 152],
+    [64, 64, 52, 36],
+  ])('of %i by %i pixels has a view of %i by %i', (w, h, viewW, viewH) => {
+    expect(getThumbnailViewSize({ width: w, height: h })).toEqual({
+      width: viewW,
+      height: viewH,
+    });
+  });
+});
+
+/**
+ * Returns what the view shows as [x, y, width, height] of the picture and
+ * [x, y] in the view, given the scroll position, the picture's size and the
+ * view's size as [x, y, width, height, width, height].
+ */
+const partFor = (input: number[]): number[] => {
+  const [scrollX, scrollY, pictureW, pictureH, viewW, viewH] = input;
+  const { source, target } = getThumbnailPart(
+    { x: scrollX, y: scrollY },
+    { width: pictureW, height: pictureH },
+    { width: viewW, height: viewH },
+  );
+  return [source.x, source.y, source.width, source.height, target.x, target.y];
+};
+
+describe('getThumbnailPart', () => {
+  // Measured in Windows 95 Paint, at 400 % (800 % for the second case): the
+  // scroll position of the main view, the picture's size, the view's size,
+  // and what the view showed: the box of the picture and where it began.
+  test.each<[string, number[], number[]]>([
+    ['not scrolled', [0, 0, 1024, 768, 108, 92], [0, 0, 105, 89, 3, 3]],
+    ['at 800 %', [0, 0, 1024, 768, 208, 152], [0, 0, 205, 149, 3, 3]],
+    ['scrolled right', [176, 0, 1024, 768, 108, 92], [176, 0, 108, 89, 0, 3]],
+    [
+      'scrolled down',
+      [176, 108, 1024, 768, 108, 92],
+      [176, 108, 108, 92, 0, 0],
+    ],
+    [
+      'larger, at its start',
+      [0, 0, 300, 200, 258, 192],
+      [0, 0, 255, 189, 3, 3],
+    ],
+    [
+      'larger, at its end',
+      [124, 94, 300, 200, 258, 192],
+      [42, 8, 258, 192, 0, 0],
+    ],
+    ['smaller', [0, 0, 200, 150, 258, 192], [0, 0, 200, 150, 0, 0]],
+    ['smaller, scrolled', [0, 44, 200, 150, 258, 192], [0, 0, 200, 150, 0, 0]],
+    ['without scroll bars', [0, 0, 100, 60, 258, 192], [0, 0, 100, 60, 0, 0]],
+  ])('%s', (_case, input, expected) => {
+    expect(partFor(input)).toEqual(expected);
+  });
+
+  // Not measured: a picture larger than the view in one direction only, and
+  // one as large as the view.
+  test.each<[number[], number[]]>([
+    [
+      [50, 0, 1024, 100, 258, 192],
+      [50, 0, 258, 100, 0, 0],
+    ],
+    [
+      [0, 0, 258, 192, 258, 192],
+      [0, 0, 258, 192, 0, 0],
+    ],
+  ])('for %j shows %j', (input, expected) => {
+    expect(partFor(input)).toEqual(expected);
+  });
+});
+
+describe('getThumbnailWindow', () => {
+  // Measured in Windows 95 Paint: at (75, 56), 120 by 120 pixels.
+  test('shows first near the picture', () => {
+    expect(getThumbnailWindow(undefined, PICTURE, PAGE)).toEqual(
+      toBox([75, 56, 120, 120]),
+    );
+  });
+
+  // Measured in Windows 95 Paint: shown again where it was, as large as it
+  // was.
+  test('shows again where it was', () => {
+    const kept = toBox([75, 56, 220, 180]);
+    expect(getThumbnailWindow(kept, PICTURE, PAGE)).toEqual(kept);
+  });
+
+  // Not measured: the page has nothing around it.
+  test.each([
+    [-120, 56],
+    [75, -120],
+    [800, 56],
+    [75, 600],
+  ])('shows near the picture if it was off the page at (%i, %i)', (x, y) => {
+    const kept = toBox([x, y, 120, 120]);
+    expect(getThumbnailWindow(kept, PICTURE, PAGE)).toEqual(
+      toBox([75, 56, 120, 120]),
+    );
+  });
+});
+
+describe('hitThumbnailFrame', () => {
+  // Measured in Windows 95 Paint on a window at (5, 8) to (361, 240): the
+  // pixel of the screen and the pointer that showed there.
+  const SIZE = { width: 357, height: 233 };
+  test.each<[number, number, string | undefined]>([
+    [5, 120, 'left middle'],
+    [8, 120, 'left middle'],
+    [9, 120, undefined],
+    [180, 8, 'middle top'],
+    [180, 11, 'middle top'],
+    [180, 12, undefined],
+    [358, 120, 'right middle'],
+    [180, 237, 'middle bottom'],
+    [361, 240, 'right bottom'],
+    [5, 8, 'left top'],
+    [5, 26, 'left top'],
+    [5, 28, 'left middle'],
+    [9, 8, 'left top'],
+    [20, 8, 'left top'],
+    [24, 8, 'middle top'],
+    [180, 20, undefined],
+    [180, 120, undefined],
+  ])('at (%i, %i) is %s', (x, y, expected) => {
+    const handle = hitThumbnailFrame({ x: x - 5, y: y - 8 }, SIZE);
+    expect(handle && `${handle.horizontal} ${handle.vertical}`).toBe(expected);
+  });
+
+  test('is nothing outside of the window', () => {
+    expect(hitThumbnailFrame({ x: -1, y: 120 }, SIZE)).toBeUndefined();
+    expect(hitThumbnailFrame({ x: 120, y: 233 }, SIZE)).toBeUndefined();
+  });
+});
+
+describe('resizeThumbnailWindow', () => {
+  // Measured in Windows 95 Paint: the window, the handle dragged, how far,
+  // and the window afterwards. The last case was not measured.
+  test.each<[number[], string, number[], number[]]>([
+    [[5, 8, 357, 233], 'left middle', [30, 0], [35, 8, 327, 233]],
+    [[35, 8, 327, 233], 'middle top', [0, 20], [35, 28, 327, 213]],
+    [[250, 200, 120, 120], 'right bottom', [60, 40], [250, 200, 180, 160]],
+    [[250, 200, 180, 160], 'right bottom', [-60, -40], [250, 200, 120, 120]],
+    [[75, 56, 120, 120], 'right bottom', [100, 60], [75, 56, 220, 180]],
+    [[75, 56, 120, 120], 'right bottom', [-200, -154], [75, 56, 64, 64]],
+    [[75, 56, 120, 120], 'left top', [100, 100], [131, 112, 64, 64]],
+  ])('%j at %s by %j gives %j', (box, handle, by, expected) => {
+    const [horizontal, vertical] = handle.split(' ');
+    expect(
+      resizeThumbnailWindow(
+        toBox(box),
+        { horizontal, vertical } as Parameters<typeof resizeThumbnailWindow>[1],
+        { x: by[0], y: by[1] },
+      ),
+    ).toEqual(toBox(expected));
+  });
+});
