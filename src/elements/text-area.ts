@@ -250,9 +250,11 @@ export class TextArea extends LitElement implements TextEditing {
 
     const textarea = this.textarea;
     setTextEditing(this);
-    // The Fonts window taking the keys ends where they went before, and the
-    // caret follows every move of the focus, also to nothing.
-    document.addEventListener('focusin', () => this.takeKeysToFontsWindow());
+    // The caret follows every move of the focus, also to nothing. The Fonts
+    // window tells when it takes the keys, see takeKeysToFontsWindow(). The
+    // element is made once with the canvas, so its listeners are not
+    // removed.
+    document.addEventListener('focusin', () => this.updateCaret());
     document.addEventListener('focusout', () =>
       requestAnimationFrame(() => this.updateCaret()),
     );
@@ -1101,6 +1103,12 @@ export class TextArea extends LitElement implements TextEditing {
    */
   private loseKeys(keys: TextBoxKeys): void {
     this.keys = keys;
+    // A field of the Fonts window that has the keys loses them as well: the
+    // later event wins (after View Bitmap typed in the size field, not
+    // measured; after the size message measured).
+    if (hasFontsWindowFocus()) {
+      blurFocusedElement();
+    }
     this.textarea?.blur();
     this.updateCaret();
   }
@@ -1143,9 +1151,10 @@ export class TextArea extends LitElement implements TextEditing {
 
   /**
    * Ends where the keys went before once the Fonts window takes them, see
-   * KEYS_IN_FONTS_WINDOW, and shows the caret as that state wants it.
+   * KEYS_IN_FONTS_WINDOW, and shows the caret as that state wants it. The
+   * window calls this whenever one of its fields gets the focus.
    */
-  private takeKeysToFontsWindow(): void {
+  takeKeysToFontsWindow(): void {
     if (this.drawingContext.text.active && hasFontsWindowFocus()) {
       this.keys = getTextBoxKeys('fontsWindow');
     }
@@ -1480,6 +1489,17 @@ export class TextArea extends LitElement implements TextEditing {
     }
     context.restore();
   }
+}
+
+/**
+ * Takes the focus from the element that has it, also inside shadow roots.
+ */
+function blurFocusedElement(): void {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  (active as HTMLElement | null)?.blur();
 }
 
 /**

@@ -35,6 +35,7 @@ function openBox(hasSelection: boolean): {
     blockKeys: jest.fn(),
     selectAllWithoutKeys: jest.fn(),
     keepsShortcuts: jest.fn(() => false),
+    takeKeysToFontsWindow: jest.fn(),
   };
   setTextEditing(editing);
   const history = { undo: jest.fn(), redo: jest.fn() };

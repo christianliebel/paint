@@ -16,6 +16,7 @@ export interface TextEditing {
   blockKeys(): void;
   selectAllWithoutKeys(): void;
   keepsShortcuts(): boolean;
+  takeKeysToFontsWindow(): void;
 }
 
 let textEditing: TextEditing | undefined;
