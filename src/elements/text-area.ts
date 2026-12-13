@@ -237,8 +237,19 @@ export class TextArea extends LitElement {
 
   /**
    * Returns whether Esc ends the text, see discardTextBox(): not behind a
-   * dialog, and not while a button is held, unless Enter has ended the drag
-   * of the frame meanwhile.
+   * dialog, and not while the canvas knows of a button that is held, unless
+   * Enter has ended the drag of the frame meanwhile.
+   *
+   * Measured in Windows 95 Paint: Esc during a drag of the frame takes the
+   * drag back (the canvas does that) and keeps the text; Esc after Enter has
+   * ended such a drag ends the text, the button still held.
+   *
+   * Not measured, and what the code does: a second Esc, or the key held
+   * down, after Esc took the drag back keeps the text; Esc while a handle of
+   * the picture is pressed keeps the text as well and only cancels the
+   * handle's drag (it used to end the text). The canvas does not know of
+   * the right button held on the frame, nor of the left button held in the
+   * text while it selects: Esc ends the text there.
    */
   private mayDiscardOnEscape(): boolean {
     const { element } = this.drawingContext;
@@ -291,7 +302,10 @@ export class TextArea extends LitElement {
   private keepTextBefore(event: InputEvent): void {
     // A dialog lies in front of the box: what is typed while it shows is
     // not for the text. Measured in Windows 95 Paint: nor is what is typed
-    // while the frame of the box is held.
+    // while the frame of the box is held. Not measured: a composition that
+    // begins while the frame is held and ends after the release is taken,
+    // and the box grows as usual; after Esc took the drag back, the button
+    // still held, Enter makes a new line and letters are typed.
     if (isDialogOpen() || this.drawingContext.element?.holdsTextBox) {
       event.preventDefault();
       return;
@@ -445,8 +459,7 @@ export class TextArea extends LitElement {
     // A change that a dialog in front of the box, or the frame of the box
     // that is held, could not keep away beforehand is taken back as well: a
     // composed character, for example.
-    const isKeptAway =
-      isDialogOpen() || !!this.drawingContext.element?.holdsTextBox;
+    const isKeptAway = isDialogOpen() || !!element?.holdsTextBox;
     const height = isKeptAway
       ? undefined
       : this.getGrownHeight(before.lines, this.countLines());
