@@ -502,9 +502,10 @@ export class ComboBox extends LitElement {
   }
 
   /**
-   * The keys of the open list. Tab and Esc close it, and go on to the
-   * application. Enter chooses the highlighted font; in the size field it
-   * closes the list, and the size shown is taken like a typed one.
+   * The keys of the field and of its open list, see onClosedKey() for a
+   * closed list. Tab and Esc close the list, and go on to the application.
+   * Enter chooses the highlighted font; in the size field it closes the
+   * list, and the size shown is taken like a typed one.
    */
   private onKeyDown(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey) {
@@ -545,7 +546,8 @@ export class ComboBox extends LitElement {
    *
    * Measured in Windows 95 Paint in the font field: Down chose the next font
    * and Up the one before, "t" the first font with T, and the text took them
-   * at once, as in the open list.
+   * at once, as in the open list. Not measured: Home, End, PgUp and PgDn,
+   * which do here what they do in the open list.
    */
   private onClosedKey(event: KeyboardEvent): void {
     if (this.editable) {
@@ -561,9 +563,9 @@ export class ComboBox extends LitElement {
   }
 
   /**
-   * Returns which entry a key highlights in the open list, see
-   * getEntryAfterKey() and getEntryByLetter(), or undefined if the key is
-   * not for the list.
+   * Returns which entry a key highlights in the open list, or in the font
+   * field while its list is closed, see getEntryAfterKey() and
+   * getEntryByLetter(), or undefined if the key is not for the list.
    *
    * Measured in Windows 95 Paint: in the size list Home goes to the field's
    * caret, and the keys go on from the size in the field.

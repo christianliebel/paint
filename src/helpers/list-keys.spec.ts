@@ -55,8 +55,8 @@ describe('getEntryAfterKey', () => {
     expect(sizeAfter(key, from)).toBe(to);
   });
 
-  // Measured in Windows 95 Paint: the list opened at a size that is not in
-  // it (13, 5, 100), then one key.
+  // Measured in Windows 95 Paint: the list opened at 13, a size that is not
+  // in it, then one key (Down from 5 and Up from 100 went to 8 as well).
   test.each([
     ['ArrowDown', 8],
     ['ArrowUp', 8],
