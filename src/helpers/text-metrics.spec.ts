@@ -99,16 +99,58 @@ describe('getFontPixels', () => {
     expect(getFontPixels(pitch, ascent, descent)).toBe(pixels);
   });
 
-  // A size typed as a very large number must not keep the search from
-  // ending either.
-  test.each([Number.MAX_SAFE_INTEGER, 1e23])(
-    'ends the search for a size of %d points',
-    (points) => {
+  describe('with very large sizes', () => {
+    /**
+     * Counts the steps of the search through Math.round, which it calls
+     * twice per step, and fails at once instead of hanging if the search
+     * goes on and on.
+     */
+    let calls = 0;
+    beforeEach(() => {
+      calls = 0;
+      const round = Math.round.bind(Math);
+      jest.spyOn(Math, 'round').mockImplementation((value) => {
+        calls++;
+        if (calls > 1000) {
+          throw new Error('The search for the pixels does not end.');
+        }
+        return round(value);
+      });
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    // A size typed as a very large number must not keep the search from
+    // ending: beyond the whole numbers counted exactly, a step down changes
+    // nothing, and the search ends with the size it began with.
+    test.each([Number.MAX_SAFE_INTEGER, 1e23])(
+      'ends the search for a size of %d points',
+      (points) => {
+        const { ascent, descent } = ARIAL_HEIGHT;
+        const pitch = getLinePitch(points);
+        const first = Math.floor(pitch / (ascent + descent)) + 1;
+        expect(getFontPixels(pitch, ascent, descent)).toBe(first);
+      },
+    );
+
+    // Up to the last whole number counted exactly, the search goes on: a
+    // font as high as its size fits lines of 2^53 - 1 pixels at that size,
+    // and Arial fits lines of 2 * 10^15 pixels at the largest size that fits.
+    test('steps down to the last whole number counted exactly', () => {
+      expect(getFontPixels(Number.MAX_SAFE_INTEGER, 1, 0)).toBe(
+        Number.MAX_SAFE_INTEGER,
+      );
+    });
+
+    test('steps down for lines of 2 * 10^15 pixels', () => {
       const { ascent, descent } = ARIAL_HEIGHT;
-      const pitch = getLinePitch(points);
-      expect(getFontPixels(pitch, ascent, descent)).toBeGreaterThan(1e15);
-    },
-  );
+      const pixels = getFontPixels(2e15, ascent, descent);
+      const height = (size: number): number =>
+        Math.round(ascent * size) + Math.round(descent * size);
+      expect(height(pixels)).toBeLessThanOrEqual(2e15);
+      expect(height(pixels + 1)).toBeGreaterThan(2e15);
+    });
+  });
 
   test('gives a font of at least one pixel', () => {
     expect(getFontPixels(1, 2, 1)).toBe(1);
