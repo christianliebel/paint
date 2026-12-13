@@ -248,9 +248,9 @@ export class TextArea extends LitElement {
    * Not measured, and what the code does: a second Esc, or the key held
    * down, after Esc took the drag back keeps the text; Esc while a handle of
    * the picture is pressed keeps the text as well and only cancels the
-   * handle's drag (it used to end the text). The canvas does not know of
-   * the right button held on the frame, nor of the left button held in the
-   * text while it selects: Esc ends the text there.
+   * handle's drag. The canvas does not know of the right button held on the
+   * frame, nor of the left button held in the text while it selects: Esc
+   * ends the text there.
    */
   private mayDiscardOnEscape(): boolean {
     const { element } = this.drawingContext;

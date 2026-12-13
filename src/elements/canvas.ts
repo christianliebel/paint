@@ -123,13 +123,15 @@ export class Canvas extends LitElement {
   /**
    * Whether the frame of an open box for a text is being dragged: from the
    * press on it until the release, Enter, Esc, the release of the left
-   * button while the right one is held, or the cancel of its pointer.
+   * button while the right one is held, the cancel of its pointer, or the
+   * choice of another tool.
    */
   private textBoxHeld = false;
 
   /**
    * The pointer that pressed the frame of an open box for a text, until it
-   * is released or cancelled, also after the drag itself has ended.
+   * is released or cancelled or the next press takes its place, also after
+   * the drag itself has ended.
    */
   private textBoxPointer?: number;
 
