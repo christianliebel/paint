@@ -233,6 +233,41 @@ export function changeUnit(
 }
 
 /**
+ * The most characters the text of a field may have.
+ */
+export const MAX_FIELD_LENGTH = 5;
+
+/**
+ * Returns the first field, Width before Height, whose text has more than
+ * five characters, or nothing if both are short enough.
+ *
+ * Measured in Windows 95 Paint: OK with "000300" or "3.1250" as the width
+ * brought "Please enter no more than 5 characters." and kept the dialog open
+ * with Width focused and its text selected; with only the height too long,
+ * Height had the focus; with both, Width. Five characters ("00300") were
+ * taken. A text that was not typed counts the same: 4000 by 4000 pixels show
+ * "105.54" by "105.26" cm, and OK brought the message.
+ */
+export function findTooLongField(fields: SizeFields): Side | undefined {
+  return (['width', 'height'] as const).find(
+    (side) => fields[side].length > MAX_FIELD_LENGTH,
+  );
+}
+
+/**
+ * Returns how many times OK shows the message about more than five
+ * characters, one after the other.
+ *
+ * Measured in Windows 95 Paint: twice whenever a field had been typed into
+ * (each closed with a click on its OK or with Esc), once for the 4000 by
+ * 4000 pixels shown in Cm with nothing typed (one reading). This is Windows
+ * 95 Paint's own result.
+ */
+export function countTooLongMessages(fields: SizeFields): number {
+  return fields.edited ? 2 : 1;
+}
+
+/**
  * The key under which the unit of Image > Attributes is remembered.
  */
 export const ATTRIBUTES_UNIT_KEY = 'paint.attributesUnit';

@@ -9,7 +9,9 @@ import {
 import { customElement, state } from 'lit/decorators.js';
 import {
   changeUnit,
+  countTooLongMessages,
   editField,
+  findTooLongField,
   readFields,
   showDefaultSize,
   showSize,
@@ -18,6 +20,7 @@ import {
   type Side,
 } from '../../helpers/attributes-units';
 import { getNextStop } from '../../helpers/get-next-stop';
+import { showMessageBox } from '../../helpers/message-box';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 
 type Color = 'black-and-white' | 'colors';
@@ -64,6 +67,17 @@ export class Attributes extends LitElement {
    */
   @state() fields: SizeFields = showSize({ width: 0, height: 0 }, 'pels');
   @state() color: Color = 'colors';
+
+  /**
+   * Keeps the unit for the next opening of the dialog. OK keeps the unit it
+   * was pressed with also when the dialog stays open.
+   */
+  keepUnit: (unit: AttributesUnit) => void = () => undefined;
+
+  /**
+   * Whether a message box of the dialog is shown. It takes the keys then.
+   */
+  private showsMessage = false;
 
   readonly units = [
     { value: 'inches', label: 'Inches', mnemonic: 'I' },
@@ -156,9 +170,9 @@ export class Attributes extends LitElement {
   private readonly mnemonics: Record<string, () => void> = {
     W: () => this.focusField('width'),
     H: () => this.focusField('height'),
-    I: () => this.chooseUnit('inches', true),
-    M: () => this.chooseUnit('cm', true),
-    P: () => this.chooseUnit('pels', true),
+    I: () => void this.chooseUnit('inches', true),
+    M: () => void this.chooseUnit('cm', true),
+    P: () => void this.chooseUnit('pels', true),
     D: () => this.onDefault(),
   };
 
@@ -205,7 +219,7 @@ export class Attributes extends LitElement {
                     name="unit"
                     value="${value}"
                     .checked="${this.fields.unit === value}"
-                    @change="${() => this.chooseUnit(value)}"
+                    @change="${() => void this.chooseUnit(value)}"
                   />
                   ${renderMnemonic(label, mnemonic)}</label
                 >
@@ -263,16 +277,52 @@ export class Attributes extends LitElement {
   /**
    * Shows the size in another unit, and gives the focus to its radio button
    * if asked to.
+   *
+   * Measured in Windows 95 Paint: with a typed text of more than five
+   * characters, another unit brings "Please enter no more than 5
+   * characters." once, and then the unit is changed anyway and the fields
+   * are converted from that text ("000300" by "200" in Pels showed "3.13" by
+   * "2.8" in Inches); the field that is too long has the focus with the caret
+   * at the start of its text. Without typing, another unit brings no message
+   * (4000 by 4000 pixels shown in Cm as "105.54" by "105.26", then Pels).
    */
-  private chooseUnit(unit: AttributesUnit, focus = false): void {
+  private async chooseUnit(unit: AttributesUnit, focus = false): Promise<void> {
+    const tooLong =
+      unit !== this.fields.unit && this.fields.edited
+        ? findTooLongField(this.fields)
+        : undefined;
+    if (tooLong) {
+      await this.showTooLongMessage(1);
+    }
+
     this.fields = changeUnit(this.fields, unit);
-    if (focus) {
-      void this.updateComplete.then(() =>
-        this.shadowRoot
-          ?.querySelector<HTMLInputElement>(`input[value="${unit}"]`)
-          ?.focus(),
+    await this.updateComplete;
+    if (tooLong) {
+      const input = this.getField(tooLong);
+      input?.focus();
+      input?.setSelectionRange(0, 0);
+    } else if (focus) {
+      this.shadowRoot
+        ?.querySelector<HTMLInputElement>(`input[value="${unit}"]`)
+        ?.focus();
+    }
+  }
+
+  /**
+   * Shows the message about a text of more than five characters, as often
+   * as asked, one after the other. The dialog does not take the keys
+   * meanwhile.
+   */
+  private async showTooLongMessage(count: number): Promise<void> {
+    this.showsMessage = true;
+    for (let shown = 0; shown < count; shown++) {
+      await showMessageBox(
+        'Please enter no more than 5 characters.',
+        'warning',
+        'Paint',
       );
     }
+    this.showsMessage = false;
   }
 
   /**
@@ -287,7 +337,7 @@ export class Attributes extends LitElement {
     const index = this.units.findIndex(({ value }) => value === current);
     const next = this.units[index + step];
     if (index >= 0 && next) {
-      this.chooseUnit(next.value, true);
+      void this.chooseUnit(next.value, true);
     }
   }
 
@@ -295,14 +345,22 @@ export class Attributes extends LitElement {
    * Gives the focus to a field and selects its text.
    */
   private focusField(side: Side): void {
-    const input = this.shadowRoot?.querySelector<HTMLInputElement>(
-      `input[name="${side}"]`,
-    );
+    const input = this.getField(side);
     input?.focus();
     input?.select();
   }
 
+  private getField(side: Side): HTMLInputElement | null | undefined {
+    return this.shadowRoot?.querySelector<HTMLInputElement>(
+      `input[name="${side}"]`,
+    );
+  }
+
   private onKeyDown(event: KeyboardEvent): void {
+    if (this.showsMessage) {
+      return;
+    }
+
     const target = event.composedPath()[0];
     const step = ARROW_STEPS[event.key];
     if (event.key === 'Escape') {
@@ -315,7 +373,7 @@ export class Attributes extends LitElement {
         target instanceof HTMLElement && target.tagName === 'PAINT-BUTTON'
       )) {
         event.preventDefault();
-        this.onOk();
+        void this.onOk();
       }
     } else if (event.key === 'Tab') {
       event.preventDefault();
@@ -364,9 +422,30 @@ export class Attributes extends LitElement {
    * Closes the dialog with the size the fields stand for. A size of less
    * than one pixel is refused by whoever opened the dialog, after it has
    * closed.
+   *
+   * Measured in Windows 95 Paint: a text of more than five characters brings
+   * "Please enter no more than 5 characters." while the dialog stays open,
+   * twice if a field was typed into and once if not, and nothing changes;
+   * then the first field that is too long has the focus with its text
+   * selected. The unit OK was pressed with is kept even so: Inches chosen,
+   * "3.1250" typed, OK, the messages, Esc, and the dialog opened again with
+   * Inches.
    */
-  onOk(): void {
+  async onOk(): Promise<void> {
+    // A message box of the dialog is in front of it and is answered first.
+    if (this.showsMessage) {
+      return;
+    }
+
     const { fields, color } = this;
+    const tooLong = findTooLongField(fields);
+    if (tooLong) {
+      this.keepUnit(fields.unit);
+      await this.showTooLongMessage(countTooLongMessages(fields));
+      this.focusField(tooLong);
+      return;
+    }
+
     this.dispatchEvent(
       new CustomEvent<AttributesResult>('close', {
         detail: { ...readFields(fields), unit: fields.unit, color },
