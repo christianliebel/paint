@@ -1,4 +1,10 @@
 import {
+  getStoredAttributesUnit,
+  showSize,
+  storeAttributesUnit,
+  type AttributesUnit,
+} from '../../helpers/attributes-units';
+import {
   isSupportedCanvasSize,
   showCanvasSizeError,
 } from '../../helpers/canvas-size';
@@ -11,6 +17,12 @@ import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
 export class AttributesAction implements MenuAction {
+  /**
+   * The unit the dialog was last left with by OK, once the dialog was
+   * opened.
+   */
+  private unit?: AttributesUnit;
+
   async execute(drawingContext: DrawingContext): Promise<void> {
     finishDrawing(drawingContext);
 
@@ -20,10 +32,12 @@ export class AttributesAction implements MenuAction {
     }
 
     const { canvas } = context;
+    this.unit ??= getStoredAttributesUnit();
     const result = await showDialog('paint-dialog-attributes', {
-      width: canvas.width.toString(),
-      height: canvas.height.toString(),
-      unit: 'pels',
+      fields: showSize(
+        { width: canvas.width, height: canvas.height },
+        this.unit,
+      ),
       color: 'colors',
     });
 
@@ -31,8 +45,14 @@ export class AttributesAction implements MenuAction {
       return;
     }
 
-    const newWidth = parseInt(result.width, 10);
-    const newHeight = parseInt(result.height, 10);
+    // Measured in Windows 95 Paint: the unit chosen when OK is pressed is
+    // the one the dialog opens with the next time, also after File > New and
+    // after a restart, and also when OK brought the message about the size
+    // (Inches, width 0). A unit chosen and then cancelled is not kept.
+    this.unit = result.unit;
+    storeAttributesUnit(result.unit);
+
+    const { width: newWidth, height: newHeight } = result;
     if (!this.isValidValue(newWidth) || !this.isValidValue(newHeight)) {
       await showMessageBox(
         'Bitmaps must be greater than one pixel on a side.',

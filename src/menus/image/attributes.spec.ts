@@ -1,8 +1,10 @@
+import { ATTRIBUTES_UNIT_KEY, showSize } from '../../helpers/attributes-units';
 import { showDialog } from '../../helpers/dialog';
 import { showMessageBox } from '../../helpers/message-box';
 import { resizePicture } from '../../helpers/resize-picture';
 import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import type { DrawingContext } from '../../models/drawing-context';
+import { useOwnLocalStorage } from '../../testing/storage';
 import { AttributesAction } from './attributes';
 
 jest.mock('../../helpers/canvas-size', () => ({
@@ -14,6 +16,7 @@ jest.mock('../../helpers/finish-drawing', () => ({ finishDrawing: jest.fn() }));
 jest.mock('../../helpers/message-box', () => ({ showMessageBox: jest.fn() }));
 jest.mock('../../helpers/resize-picture', () => ({ resizePicture: jest.fn() }));
 jest.mock('../../helpers/stored-canvas-size', () => ({
+  ...jest.requireActual('../../helpers/stored-canvas-size'),
   storeCanvasSize: jest.fn(),
 }));
 
@@ -23,6 +26,7 @@ const resizePictureMock = jest.mocked(resizePicture);
 const storeCanvasSizeMock = jest.mocked(storeCanvasSize);
 
 describe('AttributesAction', () => {
+  const storage = useOwnLocalStorage();
   let commit: jest.Mock;
   let drawingContext: DrawingContext;
 
@@ -38,29 +42,78 @@ describe('AttributesAction', () => {
   });
 
   /**
-   * Lets the dialog be left with OK and the given numbers in its fields.
+   * Lets the dialog be left with OK and the given size in pixels.
    */
-  function answer(width: string, height: string): void {
-    showDialogMock.mockResolvedValue({ width, height });
+  function answer(width: number, height: number, unit = 'pels'): void {
+    showDialogMock.mockResolvedValue({ width, height, unit });
   }
 
-  test('shows the size of the picture in the dialog', async () => {
+  /**
+   * Returns the fields the dialog was opened with the last time.
+   */
+  function shownFields(): unknown {
+    return (showDialogMock.mock.lastCall as [string, { fields: unknown }])[1]
+      .fields;
+  }
+
+  test('shows the size of the picture in Pels at first', async () => {
     showDialogMock.mockResolvedValue(undefined);
 
     await new AttributesAction().execute(drawingContext);
 
-    expect(showDialogMock).toHaveBeenCalledWith(
-      'paint-dialog-attributes',
-      expect.objectContaining({ width: '1024', height: '768' }),
+    expect(shownFields()).toEqual(
+      showSize({ width: 1024, height: 768 }, 'pels'),
     );
     expect(resizePictureMock).not.toHaveBeenCalled();
+  });
+
+  test('shows the size in the unit of the last visit', async () => {
+    storage().setItem(ATTRIBUTES_UNIT_KEY, 'cm');
+    showDialogMock.mockResolvedValue(undefined);
+
+    await new AttributesAction().execute(drawingContext);
+
+    expect(shownFields()).toEqual(showSize({ width: 1024, height: 768 }, 'cm'));
+  });
+
+  // Measured in Windows 95 Paint: the unit chosen when OK was pressed is the
+  // one the dialog opens with the next time, also when the size did not
+  // change or OK brought the message about the size; a unit chosen and then
+  // cancelled is not kept.
+  test.each([
+    ['the size did not change', 1024, 768],
+    ['the size was refused', 0, 768],
+  ])(
+    'keeps the unit of OK for the next opening if %s',
+    async (_, width, height) => {
+      const action = new AttributesAction();
+      answer(width, height, 'inches');
+      await action.execute(drawingContext);
+      showDialogMock.mockResolvedValue(undefined);
+
+      await action.execute(drawingContext);
+      await action.execute(drawingContext);
+
+      expect(shownFields()).toEqual(
+        showSize({ width: 1024, height: 768 }, 'inches'),
+      );
+      expect(storage().getItem(ATTRIBUTES_UNIT_KEY)).toBe('inches');
+    },
+  );
+
+  test('keeps the unit for the next visit only with OK', async () => {
+    showDialogMock.mockResolvedValue(undefined);
+
+    await new AttributesAction().execute(drawingContext);
+
+    expect(storage().getItem(ATTRIBUTES_UNIT_KEY)).toBeNull();
   });
 
   // Measured in Windows 95 Paint: OK with the size the picture has records
   // no step, and the next new picture gets the size it would have got
   // before, not the size of the picture that is open.
   test('changes nothing if the size stays as it is', async () => {
-    answer('1024', '768');
+    answer(1024, 768);
 
     await new AttributesAction().execute(drawingContext);
 
@@ -70,13 +123,14 @@ describe('AttributesAction', () => {
   });
 
   test.each([
-    ['300', '200', 300, 200],
-    ['1024', '200', 1024, 200],
-    ['300', '768', 300, 768],
+    [300, 200],
+    [1024, 200],
+    [300, 768],
+    [1, 1],
   ])(
-    'gives the picture the size %s by %s as a step and remembers it',
-    async (typedWidth, typedHeight, width, height) => {
-      answer(typedWidth, typedHeight);
+    'gives the picture the size %d by %d as a step and remembers it',
+    async (width, height) => {
+      answer(width, height);
 
       await new AttributesAction().execute(drawingContext);
 
@@ -90,20 +144,17 @@ describe('AttributesAction', () => {
     },
   );
 
-  test.each(['0', '', 'a', '-5'])(
-    'refuses the size "%s" with a message',
-    async (typed) => {
-      answer(typed, '768');
+  test.each([0, -5])('refuses the width %d with a message', async (width) => {
+    answer(width, 768);
 
-      await new AttributesAction().execute(drawingContext);
+    await new AttributesAction().execute(drawingContext);
 
-      expect(showMessageBoxMock).toHaveBeenCalledWith(
-        'Bitmaps must be greater than one pixel on a side.',
-        'warning',
-        'Paint',
-      );
-      expect(resizePictureMock).not.toHaveBeenCalled();
-      expect(storeCanvasSizeMock).not.toHaveBeenCalled();
-    },
-  );
+    expect(showMessageBoxMock).toHaveBeenCalledWith(
+      'Bitmaps must be greater than one pixel on a side.',
+      'warning',
+      'Paint',
+    );
+    expect(resizePictureMock).not.toHaveBeenCalled();
+    expect(storeCanvasSizeMock).not.toHaveBeenCalled();
+  });
 });
