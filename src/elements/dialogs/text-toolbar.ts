@@ -252,10 +252,16 @@ export class TextToolbarDialog extends LitElement {
    * ends the text without drawing it, as Esc in the box does.
    */
   private onKeyDown(event: KeyboardEvent): void {
-    // The keys typed into the fields stay there. Measured in Windows 95
-    // Paint: a command with Ctrl works (Ctrl+A in the size field hid the
-    // colour box).
-    if (!event.ctrlKey && !event.altKey && !event.metaKey) {
+    // The keys typed into the fields stay there, but for those with Ctrl,
+    // Cmd or Alt and Del: the application takes those that are commands of
+    // its own and keeps them from the field, the others do what they do
+    // without the window. Measured in Windows 95 Paint, in the size field:
+    // Ctrl+A hid the colour box, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+Z acted on
+    // the text, not on the field, and Del deleted nothing in the field;
+    // Backspace and letters went into it, and F4 did nothing. The other keys
+    // were not measured.
+    const isModified = event.ctrlKey || event.metaKey || event.altKey;
+    if (!isModified && event.key !== 'Delete') {
       event.stopPropagation();
     }
 
