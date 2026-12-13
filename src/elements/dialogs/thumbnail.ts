@@ -70,6 +70,17 @@ export class ThumbnailDialog extends LitElement {
 
   private resize?: { handle: FrameHandle; start: Point; box: Box };
   private frame = 0;
+  /**
+   * The colour of the view where the picture does not reach: silver, the
+   * colour of the window's face.
+   */
+  private face = '';
+  private readonly colorScheme = globalThis.matchMedia?.(
+    '(prefers-color-scheme: dark)',
+  );
+  private readonly readFace = (): void => {
+    this.face = getComputedStyle(this).getPropertyValue('--button-face');
+  };
 
   private readonly pressElsewhere = (event: PointerEvent): void => {
     const { window } = this;
@@ -123,6 +134,8 @@ export class ThumbnailDialog extends LitElement {
     document.addEventListener('pointerdown', this.pressElsewhere, {
       capture: true,
     });
+    this.readFace();
+    this.colorScheme?.addEventListener('change', this.readFace);
     this.frame = requestAnimationFrame(() => this.draw());
   }
 
@@ -131,6 +144,7 @@ export class ThumbnailDialog extends LitElement {
     document.removeEventListener('pointerdown', this.pressElsewhere, {
       capture: true,
     });
+    this.colorScheme?.removeEventListener('change', this.readFace);
     cancelAnimationFrame(this.frame);
     this.keepPlace();
   }
@@ -185,9 +199,11 @@ export class ThumbnailDialog extends LitElement {
 
   /**
    * Draws what the view shows, once for every frame of the screen while the
-   * window is open: the picture with what is drawn over it until the button
-   * is released, such as a shape being dragged or a selected box being
-   * moved.
+   * window is open: the picture with what is drawn over it, see
+   * showsPreviewInThumbnail(). A canvas gives no notice when something is
+   * drawn into it, and tools draw into the picture and into the layer over
+   * it while the button is held, so the view is drawn anew for every frame;
+   * that copies no more than the view's own size.
    */
   private draw(): void {
     this.frame = requestAnimationFrame(() => this.draw());
@@ -203,8 +219,7 @@ export class ThumbnailDialog extends LitElement {
       { width: canvas.width, height: canvas.height },
       { width: view.width, height: view.height },
     );
-    context.fillStyle =
-      getComputedStyle(this).getPropertyValue('--button-face');
+    context.fillStyle = this.face;
     context.fillRect(0, 0, view.width, view.height);
     const layers = showsPreviewInThumbnail(this.drawingContext)
       ? [canvas, previewCanvas]
