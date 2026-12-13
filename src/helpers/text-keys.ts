@@ -76,6 +76,10 @@ const COMMANDS: Record<string, TextKeyCommand['type']> = {
  * a Mac. What they change in the text arrives as an input like a typed key,
  * so a change that the box cannot take is refused and Undo takes it back.
  * Option+Tab is kept from the browser: it would take the keys from the box.
+ *
+ * These keys are the box's only while it has the keys. Typed into the
+ * Fonts window, Shift+Del and Shift+Insert do nothing to the box (not
+ * measured; Paint's commands there are the Ctrl keys and Del).
  */
 export function getTextKeyCommand({
   key,
