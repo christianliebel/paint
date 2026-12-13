@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../../models/drawing-context';
+import { useOwnLocalStorage } from '../../testing/storage';
 import { ShowThumbnailAction } from './show-thumbnail';
 
 /**
@@ -14,6 +15,8 @@ function createContext(magnifierSize: number, thumbnail: boolean) {
 }
 
 describe('View > Zoom > Show Thumbnail', () => {
+  const getStorage = useOwnLocalStorage();
+
   // Measured in Windows 95 Paint, in the open View > Zoom menu: grey at
   // 100 %, enabled at 200, 400, 600 and 800 %; checked while the window
   // shows.
@@ -44,8 +47,10 @@ describe('View > Zoom > Show Thumbnail', () => {
 
     action.execute(drawingContext);
     expect(drawingContext.view.thumbnail).toBe(true);
+    expect(getStorage().getItem('paint.showThumbnail')).toBe('true');
 
     action.execute(drawingContext);
     expect(drawingContext.view.thumbnail).toBe(false);
+    expect(getStorage().getItem('paint.showThumbnail')).toBe('false');
   });
 });

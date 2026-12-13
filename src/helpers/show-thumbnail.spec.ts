@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { createStorage, createThrowingStorage } from '../testing/storage';
 import {
   getStoredThumbnailShown,
   hideThumbnailAtNormalSize,
@@ -6,17 +7,6 @@ import {
   setThumbnailShown,
   SHOW_THUMBNAIL_KEY,
 } from './show-thumbnail';
-
-/**
- * Returns a storage that keeps its values in a map.
- */
-function createStorage(values: Record<string, string> = {}): Storage {
-  const map = new Map(Object.entries(values));
-  return {
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => map.set(key, value),
-  } as unknown as Storage;
-}
 
 /**
  * A drawing context whose picture is enlarged that many times, with the
@@ -74,6 +64,13 @@ describe('getStoredThumbnailShown', () => {
   test('reads nothing as off', () => {
     expect(getStoredThumbnailShown(createStorage())).toBe(false);
     expect(getStoredThumbnailShown(null)).toBe(false);
+    expect(getStoredThumbnailShown(createThrowingStorage())).toBe(false);
+  });
+
+  test('turns the thumbnail on although the storage throws', () => {
+    const drawingContext = createContext(4, false);
+    setThumbnailShown(drawingContext, true, createThrowingStorage());
+    expect(drawingContext.view.thumbnail).toBe(true);
   });
 });
 
@@ -95,5 +92,11 @@ describe('hideThumbnailAtNormalSize', () => {
 
     expect(drawingContext.view.thumbnail).toBe(on);
     expect(getStoredThumbnailShown(storage)).toBe(on);
+  });
+
+  test('writes nothing when the thumbnail is off already', () => {
+    const storage = createStorage();
+    hideThumbnailAtNormalSize(createContext(1, false), 4, storage);
+    expect(storage.getItem(SHOW_THUMBNAIL_KEY)).toBeNull();
   });
 });

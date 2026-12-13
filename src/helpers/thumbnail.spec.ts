@@ -116,7 +116,10 @@ describe('getThumbnailWindow', () => {
   // was.
   test('shows again where it was', () => {
     const kept = toBox([75, 56, 220, 180]);
-    expect(getThumbnailWindow(kept, PICTURE, PAGE)).toEqual(kept);
+    const shown = getThumbnailWindow(kept, PICTURE, PAGE);
+    expect(shown).toEqual(kept);
+    // The window that shows changes its own box, not the one kept.
+    expect(shown).not.toBe(kept);
   });
 
   // Not measured: the page has nothing around it.
@@ -160,9 +163,27 @@ describe('hitThumbnailFrame', () => {
     expect(handle && `${handle.horizontal} ${handle.vertical}`).toBe(expected);
   });
 
-  test('is nothing outside of the window', () => {
-    expect(hitThumbnailFrame({ x: -1, y: 120 }, SIZE)).toBeUndefined();
-    expect(hitThumbnailFrame({ x: 120, y: 233 }, SIZE)).toBeUndefined();
+  test.each([
+    [-1, 120],
+    [120, -1],
+    [357, 120],
+    [120, 233],
+    [-0.5, 120],
+  ])('is nothing outside of the window, at (%d, %d)', (x, y) => {
+    expect(hitThumbnailFrame({ x, y }, SIZE)).toBeUndefined();
+  });
+
+  // Not measured: the pointer lies between the pixels of the page. A pixel
+  // counts from its first edge to the next one.
+  test.each<[number, number, string | undefined]>([
+    [3.9, 120.5, 'left middle'],
+    [4.1, 120.5, undefined],
+    [356.6, 120.5, 'right middle'],
+    [180.5, 3.7, 'middle top'],
+    [0.5, 18.9, 'left top'],
+  ])('at (%d, %d) of the window is %s', (x, y, expected) => {
+    const handle = hitThumbnailFrame({ x, y }, SIZE);
+    expect(handle && `${handle.horizontal} ${handle.vertical}`).toBe(expected);
   });
 });
 
