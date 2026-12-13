@@ -95,13 +95,42 @@ export class Button extends LitElement {
     `;
   }
 
+  /**
+   * Whether the space bar went down while the button had the focus and has
+   * not come up yet.
+   */
+  private spaceHeld = false;
+
+  /**
+   * Lets both Enter keys and the space bar press the button that has the
+   * focus. Neither key goes on to what has the focus once the button has
+   * done its work, so that it never types into a field there.
+   *
+   * Measured in Windows 95 Paint, on the OK button of a message: Enter
+   * presses it when it goes down, the space bar when it comes up again; the
+   * message stays while the space bar is held. The text of the field that
+   * gets the focus afterwards stays as it was.
+   */
   constructor() {
     super();
-    // The space bar and both Enter keys press the button that has the focus.
     this.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (['Space', 'Enter', 'NumpadEnter'].includes(e.code)) {
+      if (['Enter', 'NumpadEnter'].includes(e.code)) {
+        e.preventDefault();
+        this.dispatchEvent(new MouseEvent('click'));
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        this.spaceHeld = true;
+      }
+    });
+    this.addEventListener('keyup', (e: KeyboardEvent) => {
+      if (e.code === 'Space' && this.spaceHeld) {
+        e.preventDefault();
+        this.spaceHeld = false;
         this.dispatchEvent(new MouseEvent('click'));
       }
+    });
+    this.addEventListener('blur', () => {
+      this.spaceHeld = false;
     });
   }
 
