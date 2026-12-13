@@ -310,6 +310,32 @@ describe('TextTool with an open box', () => {
     });
   });
 
+  test('is done with the frame once the button is released', () => {
+    const { tool, drawingContext } = openBox();
+    tool.onPointerDown(130, 98, drawingContext);
+    tool.onPointerUp(140, 108, drawingContext);
+    // The text ends, and the next drag makes a new box.
+    drawingContext.text.active = false;
+    tool.onPointerDown(20, 150, drawingContext);
+    tool.onPointerMove(60, 180, drawingContext);
+    expect(drawingContext.text).toMatchObject({ x: 110, y: 110 });
+    expect(tool.keepsDragOnOtherButton()).toBe(false);
+  });
+
+  // Measured in Windows 95 Paint: where the window cuts the picture, a box
+  // resized beyond the edge stops 3 pixels before the last pixel that shows.
+  test('keeps the frame of a resized box inside what the window shows', () => {
+    const { tool, drawingContext } = openBox();
+    // The window shows 250 by 150 pixels of the picture of 300 by 200 and
+    // the strip of three pixels before it.
+    Object.assign(drawingContext.element as object, {
+      viewSize: { width: 253, height: 153 },
+    });
+    tool.onPointerDown(221, 120, drawingContext);
+    tool.onPointerUp(290, 120, drawingContext);
+    expect(drawingContext.text.width).toBe(147);
+  });
+
   // Measured in Windows 95 Paint: Esc puts the box back as it was before
   // the drag; the other button changes nothing.
   test('takes the drag back when it is cancelled', () => {
