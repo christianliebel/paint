@@ -32,6 +32,7 @@ describe('MagnifierTool', () => {
       previousMagnifierSize: 4,
       tool: magnifier,
       previousEditingTool: pencil,
+      view: { thumbnail: false },
     } as unknown as DrawingContext;
     (element as unknown as { drawingContext: DrawingContext }).drawingContext =
       drawingContext;

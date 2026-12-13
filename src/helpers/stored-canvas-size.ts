@@ -60,7 +60,7 @@ export function storeCanvasSize(
  * Returns the local storage of the browser. Reading it throws if the browser
  * does not allow the page to store anything.
  */
-function getLocalStorage(): Storage | null {
+export function getLocalStorage(): Storage | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {

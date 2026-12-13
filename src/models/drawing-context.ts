@@ -2,7 +2,7 @@ import type { History } from '../helpers/history';
 import type { Brush } from './brush';
 import type { FillStyle } from './fill-style';
 import type { Point } from './point';
-import type { Selection } from './selection';
+import type { Box, Selection } from './selection';
 import type { Size } from './size';
 import type { TextContext } from './text-context';
 import type { ToolDefinition } from './tool-definition';
@@ -142,6 +142,16 @@ export interface DrawingContext {
      * {@see TextContext}
      */
     textToolbar: boolean;
+    /**
+     * Determines if the thumbnail is turned on. It shows only while the
+     * picture is enlarged {@see isThumbnailShown}.
+     */
+    thumbnail: boolean;
+    /**
+     * Where the thumbnail window was and how large it was when it was
+     * hidden, in pixels of the page, if it has shown before.
+     */
+    thumbnailWindow?: Box;
   };
 
   /**

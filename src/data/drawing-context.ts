@@ -1,3 +1,4 @@
+import { getStoredThumbnailShown } from '../helpers/show-thumbnail';
 import type { DrawingContext } from '../models/drawing-context';
 import { PENCIL } from '../tools/all';
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from './colors';
@@ -34,6 +35,7 @@ export const DRAWING_CONTEXT: DrawingContext = {
     colorBox: true,
     toolBox: true,
     textToolbar: false,
+    thumbnail: getStoredThumbnailShown(),
   },
   document: {
     title: 'untitled',
