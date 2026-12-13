@@ -210,6 +210,12 @@ export class TextToolbarDialog extends LitElement {
       updateContext(this);
     });
     this.addEventListener('focusin', () => (this.active = true));
+    // The box for the text learns that the window has the keys. Heard on the
+    // window's own root: a move of the focus from one of its fields to
+    // another one does not reach the document.
+    this.renderRoot.addEventListener('focusin', () =>
+      getTextEditing(this.drawingContext)?.takeKeysToFontsWindow(),
+    );
     this.addEventListener('focusout', () => {
       // The focus may only move to another field of the window.
       setTimeout(() => (this.active = this.matches(':focus-within')));
@@ -352,12 +358,7 @@ export class TextToolbarDialog extends LitElement {
       'Paint',
     ).then(() => {
       this.sizeField?.reset();
-      // The window does not keep the keys either.
-      let active = this.shadowRoot?.activeElement;
-      while (active?.shadowRoot?.activeElement) {
-        active = active.shadowRoot.activeElement;
-      }
-      (active as HTMLElement | null | undefined)?.blur();
+      // The window does not keep the keys either, see selectAllWithoutKeys().
       getTextEditing(this.drawingContext)?.selectAllWithoutKeys();
     });
     return false;
