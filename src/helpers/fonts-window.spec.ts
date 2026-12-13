@@ -100,8 +100,9 @@ describe('moveFontsWindowForBox', () => {
 
   // Measured in Windows 95 Paint: the window at (145, 92) with the picture
   // at (66, 47), the place the reference installation had kept; a box at
-  // (100, 10) moved it to row 2, one at (300, 200) left it there. The box
-  // at (10, 50) reaches under the window only with its width.
+  // (100, 10) moved it to row 2, one at (300, 200) left it there. Not
+  // measured: the box at (10, 50), which reaches under the window only with
+  // its width, follows the measured rule.
   test.each([
     [100, 10, 2],
     [300, 200, 92],
@@ -119,6 +120,7 @@ describe('moveFontsWindowForBox', () => {
     ['right of the page', 800, 100, 145, 92],
     ['below the page', 145, 600, 145, 92],
     ['nearly off the page', -342, 599, -342, 599],
+    ['right, within the page', 700, 100, 700, 100],
   ])('lies where it should when it was %s', (_case, x, y, x2, y2) => {
     expect(moveFor(300, 300, { x, y })).toEqual<Point>({ x: x2, y: y2 });
   });
