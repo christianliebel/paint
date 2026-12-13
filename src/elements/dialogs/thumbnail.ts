@@ -65,6 +65,7 @@ export class ThumbnailDialog extends LitElement {
 
   @query('paint-window') private readonly window?: Window;
   @query('canvas') private readonly view?: HTMLCanvasElement;
+  @query('.edge') private readonly edge?: HTMLElement;
 
   private resize?: { handle: FrameHandle; start: Point; box: Box };
   private frame = 0;
@@ -243,14 +244,25 @@ export class ThumbnailDialog extends LitElement {
   }
 
   /**
-   * Takes hold of the frame where it is pressed. The window becomes active
-   * with a press of either button anywhere in it, and the press neither
-   * draws nor scrolls.
+   * Makes the window active with a press of either button anywhere in it,
+   * which neither draws nor scrolls, and takes hold of the frame where the
+   * left button presses it. Only the left button moves the window by its
+   * title. Heard before the title hears of the press.
+   *
+   * Measured in Windows 95 Paint: the right button pressed on the title
+   * makes the window active, and a drag of it there does not move the
+   * window. Released without a move, it opens the window's system menu
+   * (Move, Size, Close), which is not built here.
    */
   private onPointerDown(event: PointerEvent): void {
     this.active = true;
+    if (event.button !== 0) {
+      event.stopPropagation();
+      return;
+    }
+
     const handle = hitThumbnailFrame(this.getPointInWindow(event), this.size);
-    if (event.button !== 0 || !handle || !this.window) {
+    if (!handle || !this.window) {
       return;
     }
 
@@ -292,13 +304,19 @@ export class ThumbnailDialog extends LitElement {
   }
 
   /**
-   * Opens the menu of the window. Measured in Windows 95 Paint: at the
-   * pointer, with its upper left corner there.
+   * Opens the menu of the view when the right button clicks into it.
+   *
+   * Measured in Windows 95 Paint: at the pointer, with its upper left corner
+   * there. On the title the right button opens another menu (see
+   * onPointerDown()), on the frame none. Not measured: the sunken
+   * edge around the view, which counts as part of it here.
    */
   private onContextMenu(event: MouseEvent): void {
     event.preventDefault();
-    this.active = true;
-    this.menuPosition = { x: event.clientX, y: event.clientY };
+    const { edge } = this;
+    if (edge && event.composedPath().includes(edge)) {
+      this.menuPosition = { x: event.clientX, y: event.clientY };
+    }
   }
 
   render(): TemplateResult {
@@ -318,7 +336,10 @@ export class ThumbnailDialog extends LitElement {
           height: `${height}px`,
           cursor: this.cursor,
         })}"
-        @pointerdown="${this.onPointerDown}"
+        @pointerdown="${{
+          handleEvent: (event: PointerEvent) => this.onPointerDown(event),
+          capture: true,
+        }}"
         @pointermove="${this.onPointerMove}"
         @pointerup="${this.endResize}"
         @lostpointercapture="${this.endResize}"
