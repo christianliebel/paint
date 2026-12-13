@@ -38,21 +38,35 @@ const PIXELS_PER_HUNDRED: Record<AttributesUnit, Record<Side, number>> = {
  * number WITHOUT a leading zero: 1.05 inches (101 pixels) show "1.5", 0.01
  * inches (1 pixel) "0.1", 2.08 inches (200 pixels) "2.8", 27.02 cm (1024
  * pixels wide) "27.2", while 1.10 shows "1.10", 2.50 "2.50" and 8.00 "8". So
- * "1.5" stands for 1.05 and "1.50" for 1.50. This is Windows 95 Paint's own
- * result, odd as it is, and the application shows the same.
+ * "1.5" stands for 1.05 and "1.50" for 1.50.
+ *
+ * A negative number of pixels, from a typed "-5" or "-100" pels, is rounded
+ * the same way but with the division cut toward zero, and the whole number
+ * and the hundredths keep their own minus signs: -5 pixels showed "0.-4" in
+ * Inches (-904 / 192 = -4.7, cut to -4) and "0.-12" in Cm, -100 pixels showed
+ * "-1.-3" in Inches and "-2.-63" in Cm, and "-5" and "-100" in Pels. This
+ * is Windows 95 Paint's own result, odd as it is, and the application shows
+ * the same.
  */
 export function formatSide(
   pixels: number,
   unit: AttributesUnit,
   side: Side,
 ): string {
+  // Pels show the number of pixels as it is, also a negative one.
+  if (unit === 'pels') {
+    return `${pixels}`;
+  }
+
   const perHundred = PIXELS_PER_HUNDRED[unit][side];
-  // Hundredths of the unit, rounded half up, in whole numbers only.
-  const hundredths = Math.floor(
+  // Hundredths of the unit, rounded half up, in whole numbers only; the
+  // divisions cut toward zero, and the rest keeps the sign of the number.
+  const hundredths = Math.trunc(
     (pixels * 20000 + perHundred) / (2 * perHundred),
   );
-  const whole = Math.floor(hundredths / 100);
+  const whole = Math.trunc(hundredths / 100);
   const fraction = hundredths % 100;
+  // A whole number of -0 is written "0".
   return fraction === 0 ? `${whole}` : `${whole}.${fraction}`;
 }
 
@@ -67,13 +81,15 @@ export function formatSide(
  * characters after the first "." are read the same way as hundredths: "2.5"
  * inches is 2.05 (196 pixels), "1.50" is 1.50, "1.075" and "1.7" are 1.07,
  * "1.123" is 1.12, ".5" is 0.05, "1.a5" and "1." are 1, "1.5.7" is 1.05. A
- * minus sign counts for the whole number only: "-1" inches gave the message
- * about the size, "-0.5" gave 4 pixels (0.05 inches). Then the size is
- * multiplied with the pixels of the unit and the fraction is dropped, not
- * rounded: 1.01 inches are 96 pixels (96.96), 1.33 cm are 50 pixels wide
- * (50.41) and 50 high (50.54), 1.31 cm are 49 pixels high (49.78), and 0.01
- * inches are 0 pixels, which brought the message. This is Windows 95 Paint's
- * own result, and the application reads the text the same way.
+ * minus sign before the "." counts for the whole number only: "-1" inches
+ * gave the message about the size, "-0.5" gave 4 pixels (0.05 inches); one
+ * after it counts for the hundredths: "1.-5" gave 91 pixels (0.95 inches).
+ * Then the size is multiplied with the pixels of the unit and the fraction
+ * is dropped, not rounded: 1.01 inches are 96 pixels (96.96), 1.33 cm are 50
+ * pixels wide (50.41) and 50 high (50.54), 1.31 cm are 49 pixels high
+ * (49.78), and 0.01 inches are 0 pixels, which brought the message. This is
+ * Windows 95 Paint's own result, and the application reads the text the
+ * same way.
  */
 export function readSide(
   text: string,
