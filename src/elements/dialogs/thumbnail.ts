@@ -22,6 +22,7 @@ import {
   hitThumbnailFrame,
   resizeThumbnailWindow,
 } from '../../helpers/thumbnail';
+import { showsPreviewInThumbnail } from '../../helpers/thumbnail-preview';
 import { updateContext } from '../../helpers/update-context';
 import { PICTURE_MARGIN } from '../../helpers/visible-picture';
 import { THUMBNAIL_MENU_ENTRIES } from '../../menus/thumbnail';
@@ -205,21 +206,22 @@ export class ThumbnailDialog extends LitElement {
     context.fillStyle =
       getComputedStyle(this).getPropertyValue('--button-face');
     context.fillRect(0, 0, view.width, view.height);
-    if (source.width > 0 && source.height > 0) {
-      for (const layer of [canvas, previewCanvas]) {
-        if (layer) {
-          context.drawImage(
-            layer,
-            source.x,
-            source.y,
-            source.width,
-            source.height,
-            target.x,
-            target.y,
-            source.width,
-            source.height,
-          );
-        }
+    const layers = showsPreviewInThumbnail(this.drawingContext)
+      ? [canvas, previewCanvas]
+      : [canvas];
+    for (const layer of layers) {
+      if (layer) {
+        context.drawImage(
+          layer,
+          source.x,
+          source.y,
+          source.width,
+          source.height,
+          target.x,
+          target.y,
+          source.width,
+          source.height,
+        );
       }
     }
   }
