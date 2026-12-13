@@ -250,6 +250,35 @@ describe('the fields of Image > Attributes', () => {
     expect(readFields(changeUnit(typed, 'cm'))).toEqual(SIZE_1024);
   });
 
+  // Measured in Windows 95 Paint: 105 by 101 pixels in Inches, the height
+  // retyped as "1.5", Inches chosen again: the texts stayed, OK gave 104 by
+  // 100; "0050" typed in Pels stayed "0050" with Pels chosen again.
+  test.each([
+    ['inches', { width: 105, height: 101 }, 'height', '1.5', ['1.9', '1.5']],
+    ['pels', { width: 300, height: 200 }, 'width', '0050', ['0050', '200']],
+  ] as const)(
+    'changes nothing if %s is chosen again',
+    (unit, size, side, text, texts) => {
+      const fields = editField(showSize(size, unit), side, text);
+
+      expect(changeUnit(fields, unit)).toBe(fields);
+      expect([fields.width, fields.height]).toEqual(texts);
+    },
+  );
+
+  it('reads the text at OK after the unit was chosen again', () => {
+    const fields = editField(
+      showSize({ width: 105, height: 101 }, 'inches'),
+      'height',
+      '1.5',
+    );
+
+    expect(readFields(changeUnit(fields, 'inches'))).toEqual({
+      width: 104,
+      height: 100,
+    });
+  });
+
   // Measured in Windows 95 Paint: "a" typed as the width in Pels showed "0"
   // in Inches and 0 in Pels.
   it('converts a text that is no number as 0', () => {

@@ -218,12 +218,18 @@ export function readFields(fields: SizeFields): Size {
  * again (13.19 cm read from the text would be 499 pixels); "a" typed as the
  * width in Pels showed "0" in Inches and 0 in Pels. Choosing a unit is no
  * typing: 1024 by 768 typed in Pels, Cm chosen and OK kept 1024 by 768.
+ *
+ * The unit that is chosen, chosen again, changes nothing: with 105 by 101
+ * pixels in Inches and the height retyped as "1.5", Alt+I, a click on
+ * Inches and the arrow keys at Inches left "1.9" by "1.5", and OK then gave
+ * 104 by 100, read from the text; "0050" typed in Pels stayed "0050" the
+ * same way.
  */
 export function changeUnit(
   fields: SizeFields,
   unit: AttributesUnit,
 ): SizeFields {
-  return showSize(readFields(fields), unit);
+  return unit === fields.unit ? fields : showSize(readFields(fields), unit);
 }
 
 /**
