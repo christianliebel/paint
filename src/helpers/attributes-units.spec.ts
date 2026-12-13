@@ -70,6 +70,18 @@ describe('formatSide', () => {
   )('shows in %s the %s %p for %d pixels', (unit, side, text, px) => {
     expect(formatSide(px, unit, side)).toBe(text);
   });
+
+  // Measured in Windows 95 Paint: "-5" and "-100" typed as the width in
+  // Pels, then Inches, Cm and Pels chosen.
+  test.each(
+    cases([
+      ['inches', 'width', '0.-4=-5;-1.-3=-100'],
+      ['cm', 'width', '0.-12=-5;-2.-63=-100'],
+      ['pels', 'width', '-5=-5;-100=-100'],
+    ]),
+  )('shows in %s the %s %p for %d pixels', (unit, side, text, px) => {
+    expect(formatSide(px, unit, side)).toBe(text);
+  });
 });
 
 describe('readSide', () => {
@@ -82,7 +94,7 @@ describe('readSide', () => {
         'width',
         '2.5=196;1.50=144;1.075=102;1.123=107;1.005=96;1.01=96;1.9=104;' +
           '2=192;1.5a=100;1,5=96;+1.5=100; 1.5=100;1.=96;1.a5=96;1e2=96;' +
-          '-0.5=4;1.5.7=100',
+          '-0.5=4;1.5.7=100;1.-5=91',
       ],
       [
         'inches',
