@@ -1,4 +1,5 @@
 import { ATTRIBUTES_UNIT_KEY, showSize } from '../../helpers/attributes-units';
+import { showCanvasSizeError } from '../../helpers/canvas-size';
 import { showDialog } from '../../helpers/dialog';
 import { showMessageBox } from '../../helpers/message-box';
 import { resizePicture } from '../../helpers/resize-picture';
@@ -8,7 +9,7 @@ import { useOwnLocalStorage } from '../../testing/storage';
 import { AttributesAction } from './attributes';
 
 jest.mock('../../helpers/canvas-size', () => ({
-  isSupportedCanvasSize: jest.fn(() => true),
+  ...jest.requireActual('../../helpers/canvas-size'),
   showCanvasSizeError: jest.fn(),
 }));
 jest.mock('../../helpers/dialog', () => ({ showDialog: jest.fn() }));
@@ -22,6 +23,7 @@ jest.mock('../../helpers/stored-canvas-size', () => ({
 
 const showDialogMock = jest.mocked(showDialog) as unknown as jest.Mock;
 const showMessageBoxMock = jest.mocked(showMessageBox);
+const showCanvasSizeErrorMock = jest.mocked(showCanvasSizeError);
 const resizePictureMock = jest.mocked(resizePicture);
 const storeCanvasSizeMock = jest.mocked(storeCanvasSize);
 
@@ -100,6 +102,19 @@ describe('AttributesAction', () => {
       expect(storage().getItem(ATTRIBUTES_UNIT_KEY)).toBe('inches');
     },
   );
+
+  // Not measured: a size too large for the application (Windows 95 Paint
+  // took 4000 by 4000 without a message). It keeps the unit as Windows 95
+  // Paint does when OK brings its message about the size.
+  test('keeps the unit of OK if the size is too large', async () => {
+    answer(20000, 768, 'cm');
+
+    await new AttributesAction().execute(drawingContext);
+
+    expect(showCanvasSizeErrorMock).toHaveBeenCalledTimes(1);
+    expect(resizePictureMock).not.toHaveBeenCalled();
+    expect(storage().getItem(ATTRIBUTES_UNIT_KEY)).toBe('cm');
+  });
 
   test('keeps the unit for the next visit only with OK', async () => {
     showDialogMock.mockResolvedValue(undefined);
