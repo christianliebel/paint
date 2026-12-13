@@ -259,12 +259,28 @@ export function findTooLongField(fields: SizeFields): Side | undefined {
  * characters, one after the other.
  *
  * Measured in Windows 95 Paint: twice whenever a field had been typed into
- * (each closed with a click on its OK or with Esc), once for the 4000 by
- * 4000 pixels shown in Cm with nothing typed (one reading). This is Windows
- * 95 Paint's own result.
+ * (each closed with a click on its OK, with Esc, Enter or the space bar),
+ * once for the 4000 by 4000 pixels shown in Cm with nothing typed (one
+ * reading), and once for every OK after one that was refused, see
+ * forgetTyping(). This is Windows 95 Paint's own result.
  */
 export function countTooLongMessages(fields: SizeFields): number {
   return fields.edited ? 2 : 1;
+}
+
+/**
+ * Returns the fields after OK was refused for a text of more than five
+ * characters: they keep their texts but no longer count as typed into.
+ *
+ * Measured in Windows 95 Paint: on 1024 by 768 pixels with "000300" typed
+ * as the width, OK brought the message twice; OK again brought it once; and
+ * Inches then brought no message and showed "10.67" by "8", the size of the
+ * picture, not "3.13" from the text. So Enter, which closes a message when
+ * it goes down, brings the message again with every further press that
+ * reaches the dialog's OK. This is Windows 95 Paint's own result.
+ */
+export function forgetTyping(fields: SizeFields): SizeFields {
+  return { ...fields, edited: false };
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   countTooLongMessages,
   editField,
   findTooLongField,
+  forgetTyping,
   formatSide,
   getStoredAttributesUnit,
   readFields,
@@ -333,6 +334,7 @@ describe('the length of the fields', () => {
     ['000300', '0000200', 'pels', 'width', 2],
     ['3.1250', '2.8', 'inches', 'width', 2],
     ['003.13', '2.8', 'inches', 'width', 2],
+    ['0000000300', '200', 'pels', 'width', 2],
   ] as const)(
     'finds %p by %p in %s too long in the %s, %d times',
     (width, height, unit, side, count) => {
@@ -372,6 +374,26 @@ describe('the length of the fields', () => {
       findTooLongField(fields),
       countTooLongMessages(fields),
     ]).toEqual(['105.54', 'width', 1]);
+  });
+});
+
+// Measured in Windows 95 Paint: 1024 by 768 pixels, "000300" typed as the
+// width, OK refused twice; OK again brought the message once, and Inches
+// showed "10.67" by "8", converted from the size of the picture.
+describe('forgetTyping', () => {
+  it('keeps the texts but no longer counts them as typed', () => {
+    const typed = editField(showSize(SIZE_1024, 'pels'), 'width', '000300');
+    const refused = forgetTyping(typed);
+
+    expect([refused.width, countTooLongMessages(refused)]).toEqual([
+      '000300',
+      1,
+    ]);
+    expect(describeFields(changeUnit(refused, 'inches'))).toEqual([
+      '10.67',
+      '8',
+      SIZE_1024,
+    ]);
   });
 });
 
