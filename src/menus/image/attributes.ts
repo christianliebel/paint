@@ -39,18 +39,14 @@ export class AttributesAction implements MenuAction {
         this.unit,
       ),
       color: 'colors',
+      keepUnit: (unit) => this.keepUnit(unit),
     });
 
     if (!result) {
       return;
     }
 
-    // Measured in Windows 95 Paint: the unit chosen when OK is pressed is
-    // the one the dialog opens with the next time, also after File > New and
-    // after a restart, and also when OK brought the message about the size
-    // (Inches, width 0). A unit chosen and then cancelled is not kept.
-    this.unit = result.unit;
-    storeAttributesUnit(result.unit);
+    this.keepUnit(result.unit);
 
     const { width: newWidth, height: newHeight } = result;
     if (!this.isValidValue(newWidth) || !this.isValidValue(newHeight)) {
@@ -79,6 +75,20 @@ export class AttributesAction implements MenuAction {
     drawingContext.history?.commit();
     // The next visit starts with a picture of this size.
     storeCanvasSize({ width: newWidth, height: newHeight });
+  }
+
+  /**
+   * Keeps the unit the dialog opens with the next time, also after a reload.
+   *
+   * Measured in Windows 95 Paint: the unit chosen when OK is pressed is the
+   * one the dialog opens with the next time, also after File > New and after
+   * a restart, and also when OK brought the message about the size (Inches,
+   * width 0) or kept the dialog open with the message about more than five
+   * characters. A unit chosen and then cancelled is not kept.
+   */
+  private keepUnit(unit: AttributesUnit): void {
+    this.unit = unit;
+    storeAttributesUnit(unit);
   }
 
   private isValidValue(value: number) {

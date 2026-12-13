@@ -2,7 +2,9 @@ import { createStorage, createThrowingStorage } from '../testing/storage';
 import {
   ATTRIBUTES_UNIT_KEY,
   changeUnit,
+  countTooLongMessages,
   editField,
+  findTooLongField,
   formatSide,
   getStoredAttributesUnit,
   readFields,
@@ -319,6 +321,57 @@ describe('the fields of Image > Attributes', () => {
       '6.25',
       { width: 799, height: 600 },
     ]);
+  });
+});
+
+describe('the length of the fields', () => {
+  // Measured in Windows 95 Paint: the texts confirmed with OK, the field
+  // that had the focus after the message, and how often it showed.
+  test.each([
+    ['000300', '200', 'pels', 'width', 2],
+    ['300', '0000200', 'pels', 'height', 2],
+    ['000300', '0000200', 'pels', 'width', 2],
+    ['3.1250', '2.8', 'inches', 'width', 2],
+    ['003.13', '2.8', 'inches', 'width', 2],
+  ] as const)(
+    'finds %p by %p in %s too long in the %s, %d times',
+    (width, height, unit, side, count) => {
+      const shown = showSize({ width: 300, height: 200 }, unit);
+      const fields = editField(
+        editField(shown, 'width', width),
+        'height',
+        height,
+      );
+
+      expect([findTooLongField(fields), countTooLongMessages(fields)]).toEqual([
+        side,
+        count,
+      ]);
+    },
+  );
+
+  // Measured in Windows 95 Paint: "00300" by "0200" was taken.
+  it('takes five characters', () => {
+    const shown = showSize({ width: 300, height: 200 }, 'pels');
+    const fields = editField(
+      editField(shown, 'width', '00300'),
+      'height',
+      '0200',
+    );
+
+    expect(findTooLongField(fields)).toBeUndefined();
+  });
+
+  // Measured in Windows 95 Paint: 4000 by 4000 pixels in Cm, nothing typed,
+  // OK brought the message once.
+  it('counts a text that was not typed once', () => {
+    const fields = showSize({ width: 4000, height: 4000 }, 'cm');
+
+    expect([
+      fields.width,
+      findTooLongField(fields),
+      countTooLongMessages(fields),
+    ]).toEqual(['105.54', 'width', 1]);
   });
 });
 

@@ -116,6 +116,29 @@ describe('AttributesAction', () => {
     expect(storage().getItem(ATTRIBUTES_UNIT_KEY)).toBe('cm');
   });
 
+  // Measured in Windows 95 Paint: Inches chosen, "3.1250" typed, OK brought
+  // the message about more than five characters, Esc; the dialog opened
+  // again with Inches.
+  test('keeps the unit the dialog hands over before it is cancelled', async () => {
+    const action = new AttributesAction();
+    showDialogMock.mockImplementation(
+      async (_, { keepUnit }: { keepUnit: (unit: string) => void }) => {
+        keepUnit('inches');
+        return undefined;
+      },
+    );
+    await action.execute(drawingContext);
+    showDialogMock.mockResolvedValue(undefined);
+
+    await action.execute(drawingContext);
+
+    expect(shownFields()).toEqual(
+      showSize({ width: 1024, height: 768 }, 'inches'),
+    );
+    expect(storage().getItem(ATTRIBUTES_UNIT_KEY)).toBe('inches');
+    expect(resizePictureMock).not.toHaveBeenCalled();
+  });
+
   test('keeps the unit for the next visit only with OK', async () => {
     showDialogMock.mockResolvedValue(undefined);
 
