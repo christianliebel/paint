@@ -3,6 +3,7 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
+import { hideThumbnailAtNormalSize } from './show-thumbnail';
 
 /**
  * Returns the part of the picture that the Magnifier shows enlarged if it is
@@ -67,12 +68,17 @@ export function getMagnifiedScrollPosition(frame: Box): Point {
  * options box, Large Size (Ctrl+PgDn) or Custom Zoom (200 % after Custom
  * Zoom, 400 % after 800 % and then Large Size). The entry 1x of the options
  * box and Normal Size do not change it.
+ *
+ * Back at the normal size, the thumbnail is turned off, see
+ * hideThumbnailAtNormalSize().
  */
 export function setMagnifierSize(
   drawingContext: DrawingContext,
   magnifierSize: number,
 ): void {
+  const previousSize = drawingContext.magnifierSize;
   drawingContext.magnifierSize = magnifierSize;
+  hideThumbnailAtNormalSize(drawingContext, previousSize);
   if (magnifierSize !== 1) {
     drawingContext.previousMagnifierSize = magnifierSize;
   }
@@ -102,10 +108,13 @@ export function scrollPictureTo(
  * picture shows at its normal size and is not scrolled, whether it was
  * enlarged before (400 % and 200 %, scrolled) or not (100 %, scrolled). The
  * frame of the Magnifier has the size of 400 % again, also if the last zoom
- * factor was another one.
+ * factor was another one. The thumbnail is turned off, see
+ * hideThumbnailAtNormalSize().
  */
 export function resetView(drawingContext: DrawingContext): void {
+  const previousSize = drawingContext.magnifierSize;
   drawingContext.magnifierSize = 1;
+  hideThumbnailAtNormalSize(drawingContext, previousSize);
   drawingContext.previousMagnifierSize = DEFAULT_MAGNIFIER_SIZE;
   scrollPictureTo(drawingContext, { x: 0, y: 0 });
 }

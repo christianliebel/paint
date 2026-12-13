@@ -41,6 +41,7 @@ describe('NewAction', () => {
           },
         },
       },
+      view: { thumbnail: false },
     } as unknown as DrawingContext;
 
     resizePictureMock.mockReset();

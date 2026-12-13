@@ -44,6 +44,7 @@ describe('openDocument', () => {
       history: history as unknown as History,
       element: null,
       tool: {},
+      view: { thumbnail: false },
     } as DrawingContext;
 
     handleUnsavedChangesMock.mockReset();

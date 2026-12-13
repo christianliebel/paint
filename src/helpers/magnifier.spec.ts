@@ -221,12 +221,16 @@ describe('resetView', () => {
       const { drawingContext, events } = createContext({
         magnifierSize,
         previousMagnifierSize,
+        view: { thumbnail: true } as DrawingContext['view'],
       });
 
       resetView(drawingContext);
 
       expect(drawingContext.magnifierSize).toBe(1);
       expect(drawingContext.previousMagnifierSize).toBe(4);
+      // Measured in Windows 95 Paint: File > New at 400 % hid the thumbnail.
+      // Not measured: File > New at 100 % with the thumbnail turned on.
+      expect(drawingContext.view.thumbnail).toBe(magnifierSize === 1);
       expect(events).toEqual([
         { type: 'scroll-picture', detail: { x: 0, y: 0 } },
       ]);
