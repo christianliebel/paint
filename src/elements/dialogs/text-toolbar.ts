@@ -361,8 +361,8 @@ export class TextToolbarDialog extends LitElement {
    *
    * Measured in Windows 95 Paint: the button looks pressed while it is held
    * with the pointer on it, and the text changes at the release on the
-   * button; released elsewhere, nothing changes. The font field has the
-   * focus afterwards.
+   * button; released elsewhere, nothing changes. From the press on, the
+   * window is active and its font field has the focus.
    */
   private press(event: PointerEvent, key: Style): void {
     event.preventDefault();
@@ -373,6 +373,7 @@ export class TextToolbarDialog extends LitElement {
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     this.held = key;
     this.heldOver = true;
+    this.fontList?.focus();
   }
 
   private moveHeld(event: PointerEvent): void {
@@ -395,7 +396,6 @@ export class TextToolbarDialog extends LitElement {
       updateContext(this);
     }
     this.held = undefined;
-    this.fontList?.focus();
   }
 
   render(): TemplateResult {
