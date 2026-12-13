@@ -331,7 +331,7 @@ describe('TextTool with an open box', () => {
     const { tool, drawingContext } = openBox();
     tool.onPointerDown(130, 98, drawingContext);
     tool.onPointerUp(140, 108, drawingContext);
-    // The text ends, and the next drag makes a new box.
+    // The text ends: the next drag is no longer one of the frame.
     drawingContext.text.active = false;
     tool.onPointerDown(20, 150, drawingContext);
     tool.onPointerMove(60, 180, drawingContext);
