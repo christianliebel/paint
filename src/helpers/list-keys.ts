@@ -5,9 +5,10 @@
 export const LIST_ROWS = 5;
 
 /**
- * Returns which entry of an open list is highlighted after a key, given the
+ * Returns which entry of a list is highlighted after a key, given the
  * entry highlighted before and how many entries the list has, or undefined
- * if the key does not move the highlight.
+ * if the key does not move the highlight. The open lists take these keys,
+ * and so does the font field while its list is closed.
  *
  * Measured in Windows 95 Paint in the list of sizes (8, 9, 10, 11, 12, 14,
  * ...): Down moves to the next entry and stays on the last one, Up moves to
@@ -15,10 +16,11 @@ export const LIST_ROWS = 5;
  * list shows (8, 12, 20, 28), PgUp four back (28 to 20). In the list of
  * fonts, Home goes to the first entry, End to the last one, and Up moved
  * from the last entry to the one before it. (In the size list Home and End
- * belong to the field's caret, see the combo box.) With no entry, as for a
- * size that is not in the list (13, 5, 100, given as -1), Down, Up and PgUp
- * go to the first entry and PgDn to the fifth (8 and 12). Not measured: Up
- * and PgUp near the first entry, which stop there here.
+ * belong to the field's caret, see the combo box.) With no entry, given as
+ * -1, as for a size that is not in the list: from 13, Down, Up and PgUp went
+ * to the first entry (8) and PgDn to the fifth (12); from 5 Down went to 8,
+ * from 100 Up went to 8. Not measured: Up and PgUp near the first entry,
+ * which stop there here.
  */
 export function getEntryAfterKey(
   key: string,
