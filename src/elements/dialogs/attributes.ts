@@ -12,6 +12,7 @@ import {
   countTooLongMessages,
   editField,
   findTooLongField,
+  forgetTyping,
   readFields,
   showDefaultSize,
   showSize,
@@ -282,9 +283,14 @@ export class Attributes extends LitElement {
    * characters, another unit brings "Please enter no more than 5
    * characters." once, and then the unit is changed anyway and the fields
    * are converted from that text ("000300" by "200" in Pels showed "3.13" by
-   * "2.8" in Inches); the field that is too long has the focus with the caret
-   * at the start of its text. Without typing, another unit brings no message
-   * (4000 by 4000 pixels shown in Cm as "105.54" by "105.26", then Pels).
+   * "2.8" in Inches); the first field that is too long has the focus with
+   * the caret at the start of its text (Width, also with both too long).
+   * Without typing, another unit brings no message (4000 by 4000 pixels shown
+   * in Cm as "105.54" by "105.26", then Pels), and neither does the unit that
+   * is chosen, chosen again with a long text. Esc afterwards keeps no unit:
+   * the dialog opened again with Pels after Inches had been chosen that way.
+   * Not measured: whether the radio button that was clicked shows as chosen
+   * while the message is up (the message covers it); here it does.
    */
   private async chooseUnit(unit: AttributesUnit, focus = false): Promise<void> {
     const tooLong =
@@ -427,9 +433,9 @@ export class Attributes extends LitElement {
    * "Please enter no more than 5 characters." while the dialog stays open,
    * twice if a field was typed into and once if not, and nothing changes;
    * then the first field that is too long has the focus with its text
-   * selected. The unit OK was pressed with is kept even so: Inches chosen,
-   * "3.1250" typed, OK, the messages, Esc, and the dialog opened again with
-   * Inches.
+   * selected, and the fields no longer count as typed into. The unit OK was
+   * pressed with is kept even so: Inches chosen, "3.1250" typed, OK, the
+   * messages, Esc, and the dialog opened again with Inches.
    */
   async onOk(): Promise<void> {
     // A message box of the dialog is in front of it and is answered first.
@@ -442,6 +448,8 @@ export class Attributes extends LitElement {
     if (tooLong) {
       this.keepUnit(fields.unit);
       await this.showTooLongMessage(countTooLongMessages(fields));
+      this.fields = forgetTyping(fields);
+      await this.updateComplete;
       this.focusField(tooLong);
       return;
     }
