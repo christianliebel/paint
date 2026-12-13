@@ -21,6 +21,7 @@ import {
   getThumbnailWindow,
   hitThumbnailFrame,
   resizeThumbnailWindow,
+  THUMBNAIL_FIRST_SIZE,
 } from '../../helpers/thumbnail';
 import { showsPreviewInThumbnail } from '../../helpers/thumbnail-preview';
 import { updateContext } from '../../helpers/update-context';
@@ -57,7 +58,7 @@ export class ThumbnailDialog extends LitElement {
    * of its title and a drag of its frame make it active.
    */
   @state() private active = false;
-  @state() private size = { width: 0, height: 0 };
+  @state() private size = { ...THUMBNAIL_FIRST_SIZE };
   @state() private cursor = '';
   /**
    * Where the menu of the window is open, in pixels of the page.

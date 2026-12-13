@@ -48,12 +48,13 @@ const FIRST_PLACE: Readonly<Point> = { x: 9, y: 9 };
  * one row below it, and a sunken edge of 2 pixels around the view. A window
  * of 120 by 120 pixels has a view of 108 by 92 pixels, one of 270 by 220
  * pixels a view of 258 by 192 pixels, the smallest one of 64 by 64 pixels a
- * view of 52 by 36 pixels.
+ * view of 52 by 36 pixels. The window is never smaller, see
+ * THUMBNAIL_MIN_SIZE.
  */
 export function getThumbnailViewSize({ width, height }: Size): Size {
   return {
-    width: Math.max(0, width - 2 * (FRAME_WIDTH + 2)),
-    height: Math.max(0, height - 2 * (FRAME_WIDTH + 2) - 16),
+    width: width - 2 * (FRAME_WIDTH + 2),
+    height: height - 2 * (FRAME_WIDTH + 2) - 16,
   };
 }
 
@@ -120,7 +121,9 @@ function getPartSpan(
   const first = picture <= view ? 0 : getFirstShown(scrolled, picture, view);
   const start = Math.max(0, first);
   const target = start - first;
-  return [start, target, Math.max(0, Math.min(picture - start, view - target))];
+  // The view is at least 36 pixels, wider than the strip, and the first
+  // column or row shown lies in the picture.
+  return [start, target, Math.min(picture - start, view - target)];
 }
 
 /**
