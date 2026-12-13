@@ -121,10 +121,17 @@ export class Canvas extends LitElement {
   private pointerDown = false;
 
   /**
-   * Whether the frame of an open box for a text is held, from the press
-   * until every button is released.
+   * Whether the frame of an open box for a text is being dragged: from the
+   * press on it until the release, Enter, Esc, the release of the left
+   * button while the right one is held, or the cancel of its pointer.
    */
   private textBoxHeld = false;
+
+  /**
+   * The pointer that pressed the frame of an open box for a text, until it
+   * is released or cancelled, also after the drag itself has ended.
+   */
+  private textBoxPointer?: number;
 
   /**
    * Whether Enter has ended the drag of the frame of an open box for a text
@@ -1100,8 +1107,8 @@ export class Canvas extends LitElement {
     );
 
     document.addEventListener('pointerup', (event) => this.onPointerUp(event));
-    document.addEventListener('pointercancel', () =>
-      this.onTextBoxPointerCancel(),
+    document.addEventListener('pointercancel', (event) =>
+      this.onTextBoxPointerCancel(event),
     );
 
     // Not hotkeys('esc'): that would not fire while Shift is held to keep a
@@ -1228,6 +1235,7 @@ export class Canvas extends LitElement {
     }
 
     this.textBoxHeld = holdsTextBox;
+    this.textBoxPointer = holdsTextBox ? event.pointerId : undefined;
     if (this.drawingContext.text.active && !holdsTextBox) {
       this.endCancel();
       this.setLastPointerPosition(event);
@@ -1298,13 +1306,15 @@ export class Canvas extends LitElement {
       return;
     }
 
+    if (event.pointerId === this.textBoxPointer) {
+      this.textBoxPointer = undefined;
+    }
+
     if (!this.pointerDown) {
       if (this.cancelled) {
         this.setLastPointerPosition(event);
         this.endCancel();
       }
-      this.textBoxHeld = false;
-      this.updateCursor();
       return;
     }
 
@@ -1832,9 +1842,19 @@ export class Canvas extends LitElement {
    * let go first all leave the box where it is; only Esc puts it back,
    * which is a choice of the user. What other tools do with such a pointer
    * does not change.
+   *
+   * No release follows the cancel, so it also clears what a release would
+   * clear when Esc or Enter has ended the drag before. Only the pointer that
+   * pressed the frame counts.
    */
-  private onTextBoxPointerCancel(): void {
+  private onTextBoxPointerCancel({ pointerId }: PointerEvent): void {
+    if (pointerId !== this.textBoxPointer) {
+      return;
+    }
+
+    this.textBoxPointer = undefined;
     this.endTextBoxDrag(false);
+    this.endCancel();
   }
 
   /**
