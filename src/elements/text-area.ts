@@ -27,10 +27,8 @@ import {
   moveCaret,
 } from '../helpers/text-caret';
 import {
-  KEYS_AFTER_SIZE_MESSAGE,
-  KEYS_BLOCKED,
+  getTextBoxKeys,
   KEYS_IN_BOX,
-  KEYS_RELEASED,
   type TextBoxKeys,
 } from '../helpers/text-box-keys';
 import { setTextEditing, type TextEditing } from '../helpers/text-editing';
@@ -252,9 +250,12 @@ export class TextArea extends LitElement implements TextEditing {
 
     const textarea = this.textarea;
     setTextEditing(this);
-    // The keys can go to the Fonts window, which hides a caret that shows
-    // without them.
-    document.addEventListener('focusin', () => this.updateCaret());
+    // The Fonts window taking the keys ends where they went before, and the
+    // caret follows every move of the focus, also to nothing.
+    document.addEventListener('focusin', () => this.takeKeysToFontsWindow());
+    document.addEventListener('focusout', () =>
+      requestAnimationFrame(() => this.updateCaret()),
+    );
     // The box has an Undo of its own, see undo().
     textarea.addEventListener('beforeinput', (event) => {
       if (event.inputType === 'historyUndo') {
@@ -294,7 +295,9 @@ export class TextArea extends LitElement implements TextEditing {
     // the frame of the box is dragged, Esc takes back the drag, see the
     // Text tool, and Enter ends it, see releaseTextBox(). While a button is
     // held, Esc ends the text only after such an Enter. Enter with Ctrl,
-    // Shift or Alt was not measured there: it does nothing.
+    // Shift or Alt was not measured there: it does nothing. Not measured
+    // either: Enter while the box has lost the keys; the field does not hear
+    // it then, and it does not end the drag.
     textarea.addEventListener('keydown', (event) => {
       // The box's own keys first: while the frame is held they do nothing.
       this.onKeyDown(event);
@@ -649,14 +652,11 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     const hasFocus = this.shadowRoot?.activeElement === textarea;
-    // The caret that shows without the keys goes once the Fonts window has
-    // them.
-    const showsWithoutKeys = this.keys.showsCaret && !hasFontsWindowFocus();
     caret.hidden =
       !this.drawingContext.text.active ||
       !this.hasRoom ||
       this.isTooNarrowForCaret() ||
-      (!hasFocus && !showsWithoutKeys);
+      (!hasFocus && !this.keys.showsCaret);
     if (caret.hidden) {
       return;
     }
@@ -1093,7 +1093,7 @@ export class TextArea extends LitElement implements TextEditing {
    * Ctrl+V did what they do, and so do the Edit commands here.
    */
   releaseKeys(): void {
-    this.loseKeys(KEYS_RELEASED);
+    this.loseKeys(getTextBoxKeys('released'));
   }
 
   /**
@@ -1107,9 +1107,9 @@ export class TextArea extends LitElement implements TextEditing {
 
   /**
    * Takes the keys from the box until it is clicked, as releaseKeys() does,
-   * and keeps the commands that change the text from it: Undo, Cut, Copy,
-   * Paste, Clear Selection and Select All, by key and from the menus. The
-   * other shortcuts of Paint act, see KEYS_BLOCKED.
+   * and keeps the commands of the Edit menu that act on the text from it:
+   * Undo, Cut, Copy, Paste, Clear Selection and Select All, by key and from
+   * the menus. The other shortcuts of Paint act, see KEYS_BLOCKED.
    *
    * Measured in Windows 95 Paint: after a cancelled Paste From and after
    * View Bitmap a letter typed did not reach the box, no caret showed, and
@@ -1117,7 +1117,7 @@ export class TextArea extends LitElement implements TextEditing {
    * measured.
    */
   blockKeys(): void {
-    this.loseKeys(KEYS_BLOCKED);
+    this.loseKeys(getTextBoxKeys('blocked'));
   }
 
   /**
@@ -1128,7 +1128,7 @@ export class TextArea extends LitElement implements TextEditing {
    */
   selectAllWithoutKeys(): void {
     const { textarea } = this;
-    this.loseKeys(KEYS_AFTER_SIZE_MESSAGE);
+    this.loseKeys(getTextBoxKeys('sizeMessage'));
     if (textarea) {
       this.select(textarea.value.length, { index: 0 });
     }
@@ -1138,12 +1138,26 @@ export class TextArea extends LitElement implements TextEditing {
    * Lets the keys reach the box again, as a click into it does.
    */
   private giveKeysBack(): void {
-    this.keys = KEYS_IN_BOX;
+    this.keys = getTextBoxKeys('click');
   }
 
   /**
-   * Returns whether the commands that change the text leave it alone: while
-   * the box keeps the keys from everybody, see TextBoxKeys.
+   * Ends where the keys went before once the Fonts window takes them, see
+   * KEYS_IN_FONTS_WINDOW, and shows the caret as that state wants it.
+   */
+  private takeKeysToFontsWindow(): void {
+    if (this.drawingContext.text.active && hasFontsWindowFocus()) {
+      this.keys = getTextBoxKeys('fontsWindow');
+    }
+    this.updateCaret();
+  }
+
+  /**
+   * Returns whether the commands of the Edit menu that act on the text leave
+   * it alone, see TextBoxKeys. Their entries stay enabled in the menus as
+   * they are otherwise: measured in Windows 95 Paint after the size message,
+   * the Edit menu showed Cut, Copy and Clear Selection enabled; what they do
+   * when chosen there was not measured, and here they do nothing.
    *
    * Measured in Windows 95 Paint with the keys in the Fonts window's size
    * field: Ctrl+V pasted into the box's text, Ctrl+Z took that back there,
@@ -1152,8 +1166,8 @@ export class TextArea extends LitElement implements TextEditing {
    * was not measured; the commands act on the text there as well, as they
    * are the same commands of Paint.
    */
-  private hasKeysElsewhere(): boolean {
-    return this.keys.isWithNobody;
+  private blocksTextCommands(): boolean {
+    return this.keys.blocksTextCommands;
   }
 
   /**
@@ -1185,7 +1199,7 @@ export class TextArea extends LitElement implements TextEditing {
    * undoTextChange().
    */
   undo(): void {
-    if (this.hasKeysElsewhere()) {
+    if (this.blocksTextCommands()) {
       return;
     }
     const { textarea, textUndo } = this;
@@ -1227,7 +1241,7 @@ export class TextArea extends LitElement implements TextEditing {
    * holds.
    */
   async copy(): Promise<void> {
-    if (this.hasKeysElsewhere()) {
+    if (this.blocksTextCommands()) {
       return;
     }
     this.takeKeys();
@@ -1257,7 +1271,7 @@ export class TextArea extends LitElement implements TextEditing {
    * Puts the selected part of the text on the clipboard and deletes it.
    */
   async cut(): Promise<void> {
-    if (this.hasKeysElsewhere()) {
+    if (this.blocksTextCommands()) {
       return;
     }
     this.takeKeys();
@@ -1272,7 +1286,7 @@ export class TextArea extends LitElement implements TextEditing {
    * changes.
    */
   async paste(): Promise<void> {
-    if (this.hasKeysElsewhere()) {
+    if (this.blocksTextCommands()) {
       return;
     }
     const { textarea } = this;
@@ -1292,7 +1306,7 @@ export class TextArea extends LitElement implements TextEditing {
   }
 
   clearSelection(): void {
-    if (this.hasKeysElsewhere()) {
+    if (this.blocksTextCommands()) {
       return;
     }
     const { textarea } = this;
@@ -1306,7 +1320,7 @@ export class TextArea extends LitElement implements TextEditing {
    * All of the Edit menu do that while a box is open.
    */
   selectAll(): void {
-    if (this.hasKeysElsewhere()) {
+    if (this.blocksTextCommands()) {
       return;
     }
     const { textarea } = this;
@@ -1381,9 +1395,12 @@ export class TextArea extends LitElement implements TextEditing {
 
     if (event.button === 2) {
       event.preventDefault();
-      // Measured in Windows 95 Paint: the right button
-      // does not give a box that has lost the keys its keys back.
-      this.takeKeys();
+      // Measured in Windows 95 Paint: the right button does not give a box
+      // that has lost the keys its keys back. Otherwise the box's own menu
+      // gives the box the keys, also from the Fonts window (not measured).
+      if (!this.keys.isLost) {
+        textarea.focus({ preventScroll: true });
+      }
       this.menuPosition = { x: event.clientX, y: event.clientY };
     } else if (event.button === 0) {
       textarea.setPointerCapture(event.pointerId);
