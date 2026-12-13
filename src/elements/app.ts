@@ -18,6 +18,7 @@ import {
   getSelectionScaleStep,
   scaleSelection,
 } from '../helpers/scale-selection';
+import { isThumbnailShown } from '../helpers/show-thumbnail';
 import { getTextEditing } from '../helpers/text-editing';
 import { updateContext } from '../helpers/update-context';
 import { menus } from '../menus/all';
@@ -302,6 +303,11 @@ export class App extends LitElement {
         ? html` <paint-dialog-text-toolbar
             .drawingContext="${this.drawingContext}"
           ></paint-dialog-text-toolbar>`
+        : ''}
+      ${isThumbnailShown(this.drawingContext)
+        ? html` <paint-dialog-thumbnail
+            .drawingContext="${this.drawingContext}"
+          ></paint-dialog-thumbnail>`
         : ''}
       <paint-context-menu
         label="Selection"
