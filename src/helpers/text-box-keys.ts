@@ -76,6 +76,10 @@ export const KEYS_AFTER_SIZE_MESSAGE: TextBoxKeys = {
  * Measured in Windows 95 Paint with the keys in the size field: Paint's
  * Ctrl commands acted on the text of the box. The box takes the keys back
  * when it is clicked, as it always does.
+ *
+ * Not measured: the window loses the keys to nothing, by a click on the
+ * grey area for example. The state stays this one then, and the box takes
+ * the keys and shows its caret again the next time it is drawn.
  */
 export const KEYS_IN_FONTS_WINDOW: TextBoxKeys = {
   isLost: false,
@@ -94,8 +98,8 @@ const STATES: Record<TextBoxKeysEvent, TextBoxKeys> = {
 
 /**
  * Returns where the keys go after the given event. The later event wins:
- * the state does not depend on the one before it, so nothing of an
- * earlier state is left.
+ * the state depends on the event alone, not on the state before it, so
+ * nothing of an earlier state can be left.
  */
 export function getTextBoxKeys(event: TextBoxKeysEvent): TextBoxKeys {
   return STATES[event];
