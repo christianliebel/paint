@@ -11,6 +11,7 @@ import {
   setMagnifierSize,
 } from './magnifier';
 import { getMaxPosition, getScrollMetrics } from './scroll-bar';
+import { useOwnLocalStorage } from '../testing/storage';
 
 /**
  * The area of the window that shows a picture on the screen of 800 by 600
@@ -163,6 +164,8 @@ describe('getMagnifiedScrollPosition', () => {
 });
 
 describe('setMagnifierSize', () => {
+  const getStorage = useOwnLocalStorage();
+
   test.each<[number, number, number]>([
     [2, 4, 2],
     [8, 4, 8],
@@ -179,6 +182,25 @@ describe('setMagnifierSize', () => {
       expect(drawingContext.previousMagnifierSize).toBe(expectedPrevious);
     },
   );
+
+  // Measured in Windows 95 Paint: back at 100 % from 400 %, by Normal Size,
+  // Custom 100 %, the Magnifier and the entry 1x of its options box, the
+  // thumbnail was turned off; Custom 800 % kept it.
+  test.each([
+    [4, 1, false],
+    [4, 8, true],
+  ])('from %ix to %ix keeps the thumbnail on: %s', (from, to, on) => {
+    const drawingContext = {
+      magnifierSize: from,
+      previousMagnifierSize: 4,
+      view: { thumbnail: true },
+    } as DrawingContext;
+    setMagnifierSize(drawingContext, to);
+    expect(drawingContext.view.thumbnail).toBe(on);
+    expect(getStorage().getItem('paint.showThumbnail')).toBe(
+      on ? null : 'false',
+    );
+  });
 });
 
 /**
@@ -210,6 +232,8 @@ describe('scrollPictureTo', () => {
 });
 
 describe('resetView', () => {
+  useOwnLocalStorage();
+
   // Measured in Windows 95 Paint: a new picture shows at its normal size and
   // is not scrolled, and the frame of the Magnifier has the size of 400 %.
   test.each<[number, number]>([
