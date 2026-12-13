@@ -61,8 +61,9 @@ export function getStoredThumbnailShown(
  * an enlarged one.
  *
  * Measured in Windows 95 Paint: Normal Size, View > Zoom > Custom 100 %, a
- * click of the Magnifier at 400 % and File > New hid it, and it did not show
- * again when the picture was enlarged once more; the entry was unchecked.
+ * click of the Magnifier at 400 %, the entry 1x of its options box, File >
+ * New and File > Open hid it, and it did not show again when the picture
+ * was enlarged once more; the entry was unchecked.
  * Not measured: File > New at 100 % with the thumbnail turned on, which can
  * only happen after a restart; it stays on here.
  */
