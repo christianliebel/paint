@@ -150,6 +150,17 @@ describe('getLineColor', () => {
     expect(getLineColor(grey, 1, BW)).toBe(color);
   });
 
+  // Measured in Windows 95 Paint: greys typed into Edit Colors, a line each.
+  test.each([
+    ['#808080', '#000000'],
+    ...[129, 130, 131, 132, 133, 134, 135, 136].map((grey) => [
+      `rgb(${grey} ${grey} ${grey})`,
+      '#FFFFFF',
+    ]),
+  ])('draws a line of the typed grey %s in %s', (grey, color) => {
+    expect(getLineColor(grey, 1, BW)).toBe(color);
+  });
+
   test('draws a line of 6496C8 in white', () => {
     expect(getLineColor('#6496C8', 1, BW)).toBe('#FFFFFF');
   });
@@ -178,6 +189,17 @@ describe('getBlackAndWhitePalette', () => {
     expect(result.slice(1)).toEqual(BLACK_AND_WHITE_PALETTE.slice(1));
   });
 
+  test('keeps a well that differs in blue only', () => {
+    const palette = [...DEFAULT_PALETTE];
+    palette[0] = '#000001';
+    expect(getBlackAndWhitePalette(palette)[0]).toBe('#000001');
+  });
+
+  test('gives a well that a short palette lacks its grey', () => {
+    const palette = DEFAULT_PALETTE.slice(0, 27);
+    expect(getBlackAndWhitePalette(palette)).toEqual(BLACK_AND_WHITE_PALETTE);
+  });
+
   test('takes a well written another way as unchanged', () => {
     const palette = DEFAULT_PALETTE.map((color) => color.toLowerCase());
     expect(getBlackAndWhitePalette(palette)).toEqual(BLACK_AND_WHITE_PALETTE);
@@ -185,6 +207,10 @@ describe('getBlackAndWhitePalette', () => {
 });
 
 describe('getPixelColor', () => {
+  test('gives black for a text that is not a color', () => {
+    expect(getPixelColor('white', COLORS)(0, 0)).toEqual(rgb('000000'));
+  });
+
   test('gives the color itself in colors', () => {
     expect(getPixelColor('#525252', COLORS)(3, 4)).toEqual(rgb('525252'));
   });
@@ -202,6 +228,8 @@ describe('getPixelColor', () => {
 describe('parseColor', () => {
   test.each([
     ['#Ff0080', { r: 255, g: 0, b: 128 }],
+    ['#ff008080', undefined],
+    ['x#ff0080', undefined],
     ['rgb(1 2 3)', { r: 1, g: 2, b: 3 }],
     ['rgb(1, 2, 3)', { r: 1, g: 2, b: 3 }],
     ['white', undefined],

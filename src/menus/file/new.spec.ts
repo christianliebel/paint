@@ -74,6 +74,55 @@ describe('NewAction', () => {
     ]);
   });
 
+  // Measured in Windows 95 Paint: after black and white, the new picture is
+  // filled with the secondary color of before, in colors, and the colors
+  // are black and white again.
+  test('fills a new picture after black and white with the secondary color', async () => {
+    const filled: string[] = [];
+    const context = {
+      fillStyle: '',
+      fillRect() {
+        filled.push(String(this.fillStyle));
+      },
+    };
+    Object.assign(drawingContext, {
+      canvas: { width: 10, height: 10 },
+      context,
+      blackAndWhite: true,
+      palette: [],
+      colors: { primary: '#2E2E2E', secondary: '#D4D4D4' },
+    });
+
+    await new NewAction().execute(drawingContext);
+
+    expect(filled).toEqual(['#D4D4D4']);
+    expect(drawingContext.blackAndWhite).toBe(false);
+    expect(drawingContext.palette).toEqual(DEFAULT_PALETTE);
+    expect(drawingContext.colors).toEqual({
+      primary: '#000000',
+      secondary: '#FFFFFF',
+    });
+  });
+
+  test('fills a new picture in colors with white', async () => {
+    const filled: string[] = [];
+    Object.assign(drawingContext, {
+      canvas: { width: 10, height: 10 },
+      context: {
+        fillStyle: '',
+        fillRect() {
+          filled.push(String(this.fillStyle));
+        },
+      },
+      blackAndWhite: false,
+      colors: { primary: '#FF0000', secondary: '#00FF00' },
+    });
+
+    await new NewAction().execute(drawingContext);
+
+    expect(filled).toEqual(['#FFFFFF']);
+  });
+
   test('starts an untitled document without unsaved changes', async () => {
     await new NewAction().execute(drawingContext);
 

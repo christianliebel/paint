@@ -1,5 +1,5 @@
 import { DEFAULT_PALETTE } from '../data/colors';
-import type { Rgb } from './color-to-rgb';
+import { RGB_FUNCTION, type Rgb } from './color-to-rgb';
 
 /**
  * The colors of the color box in black and white, in the order of its wells:
@@ -53,7 +53,7 @@ export const PATTERN_PIXELS = 64;
  * pixels each.
  *
  * Measured in Windows 95 Paint, pixel by pixel, for every level from 0 to 64
- * (the 28 wells and 39 greys typed into Edit Colors, each drawn as a filled
+ * (the 28 wells and 40 greys typed into Edit Colors, each drawn as a filled
  * rectangle): all of them but two follow this order, see
  * SPECIAL_PATTERNS.
  */
@@ -200,9 +200,10 @@ export function convertToBlackAndWhite(data: Uint8ClampedArray): void {
  * the Rectangle, Polygon, Ellipse and Rounded Rectangle, and for the letters
  * of the Text tool. With each of the 28 wells, the lines were black for the
  * greys up to 128 (808080, the ninth well of the lower row) and white for
- * 137 and lighter; an outline of the color 6496C8 (brightness 140) was
- * white. Lines of 2 to 5 pixels, outlines of 3 pixels, and everything that
- * is filled, take the pattern.
+ * 137 and lighter; greys typed into Edit Colors gave black for 128 and
+ * white for 129 to 136; an outline of the color 6496C8 (brightness 140) was
+ * white. Lines of 2 to 5 pixels, outlines of 2 to 5 pixels, Curves of 2 to
+ * 5 pixels, and everything that is filled, take the pattern.
  */
 export function getLineColor(
   color: string,
@@ -220,7 +221,6 @@ export function getLineColor(
 }
 
 const RGB_HEX = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i;
-const RGB_FUNCTION = /^rgb\((\d+)[ ,]+(\d+)[ ,]+(\d+)\)$/;
 
 /**
  * Returns the parts of a color written as "#rrggbb" or "rgb(r g b)", the
