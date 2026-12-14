@@ -159,9 +159,14 @@ export class StretchSkew extends LitElement {
         top: 187px;
       }
 
+      /*
+       * A wider caption widens its control up to the field beside it (the
+       * app's own, for fonts wider than the original's).
+       */
       .option-button {
         left: 74px;
         min-width: 69px;
+        max-width: 78px;
       }
 
       input[type='text'] {
@@ -208,6 +213,7 @@ export class StretchSkew extends LitElement {
 
       .option-button.stretchHorizontal {
         top: 44px;
+        max-width: 79px;
       }
 
       input.stretchVertical {

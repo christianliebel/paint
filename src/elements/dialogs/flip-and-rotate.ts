@@ -74,7 +74,8 @@ export class FlipAndRotate extends LitElement {
        * vertical and Rotate by angle (108 pixels wide) are 15 pixels high, one
        * every 21 pixels; the angles are 16 pixels high and 45, 47 and 50
        * pixels wide, 54 pixels further right, from 65 pixels below Flip
-       * horizontal, one every 21 pixels.
+       * horizontal, one every 21 pixels. A wider caption widens its control up to its neighbour or the
+       * group's edge (the app's own, for fonts wider than the original's).
        */
       .options {
         position: relative;
@@ -90,20 +91,24 @@ export class FlipAndRotate extends LitElement {
       .flip-horizontal {
         top: 0;
         min-width: 116px;
+        max-width: 183px;
       }
 
       .flip-vertical {
         top: 21px;
         min-width: 108px;
+        max-width: 183px;
       }
 
       .rotate {
         top: 42px;
         min-width: 108px;
+        max-width: 183px;
       }
 
       .options > .degree {
         left: 54px;
+        max-width: 129px;
       }
 
       .degree-90 {

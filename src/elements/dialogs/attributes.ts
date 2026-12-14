@@ -168,7 +168,8 @@ export class Attributes extends LitElement {
        * row of 16 pixels, Inches 51 pixels wide, Cm 41 pixels wide from 67
        * pixels right of Inches, Pels 42 pixels wide from 123 pixels right of
        * Inches; Black and white 96 pixels wide, Colors 51 pixels wide from 112
-       * pixels right of it.
+       * pixels right of it. A wider caption widens its control up to its neighbour or the
+       * group's edge (the app's own, for fonts wider than the original's).
        */
       div.options {
         position: relative;
@@ -183,26 +184,31 @@ export class Attributes extends LitElement {
       .inches {
         left: 0;
         min-width: 51px;
+        max-width: 67px;
       }
 
       .cm {
         left: 67px;
         min-width: 41px;
+        max-width: 56px;
       }
 
       .pels {
         left: 123px;
         min-width: 42px;
+        max-width: 57px;
       }
 
       .black-and-white {
         left: 0;
         min-width: 96px;
+        max-width: 112px;
       }
 
       .colors {
         left: 112px;
         min-width: 51px;
+        max-width: 68px;
       }
 
       div.container > div.buttons {
