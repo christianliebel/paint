@@ -1,6 +1,12 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 
+/**
+ * The cross of the close button, 8 by 9 pixels.
+ */
+const CLOSE_CROSS =
+  'M0,1h2v1h1v1h2V2h1V1h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V7H5V6H3v1H2v1H0V7h1V6h1V5h1V4H2V3H1V2H0V1z';
+
 @customElement('paint-window-title-bar-button')
 export class TitleBarButton extends LitElement {
   @property({ type: Boolean }) help = false;
@@ -10,6 +16,12 @@ export class TitleBarButton extends LitElement {
    * the Fonts window: 13 by 11 pixels, with a cross of 6 by 5 pixels.
    */
   @property({ type: Boolean, reflect: true }) small = false;
+  /**
+   * A button that cannot be pressed. Measured in Windows 95 Paint, on the
+   * close button of a question: the cross is dark grey with a white copy
+   * one pixel to the right and below, and the button does not move.
+   */
+  @property({ type: Boolean, reflect: true }) disabled = false;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -52,6 +64,30 @@ export class TitleBarButton extends LitElement {
 
       path {
         fill: currentColor;
+      }
+
+      :host([disabled]:active:hover) {
+        border: 1px solid var(--button-light);
+        border-bottom-color: var(--button-darker);
+        border-right-color: var(--button-darker);
+      }
+
+      :host([disabled]:active:hover) div.wrapper {
+        border: 1px solid transparent;
+        border-bottom-color: var(--button-dark);
+        border-right-color: var(--button-dark);
+      }
+
+      :host([disabled]:active:hover) svg {
+        margin: 0;
+      }
+
+      :host([disabled]) path.shadow {
+        fill: var(--button-light);
+      }
+
+      :host([disabled]) path {
+        fill: var(--button-dark);
       }
 
       /*
@@ -99,6 +135,10 @@ export class TitleBarButton extends LitElement {
 
     this.addEventListener('pointerdown', (evt) => {
       evt.stopPropagation();
+      // A button that cannot be pressed leaves the focus where it is.
+      if (this.disabled) {
+        evt.preventDefault();
+      }
     });
   }
 
@@ -126,12 +166,19 @@ export class TitleBarButton extends LitElement {
       `;
     }
 
+    if (this.close && this.disabled) {
+      return html`
+        <svg viewBox="0 0 9 10" width="9" height="10">
+          <path class="shadow" transform="translate(1 1)" d="${CLOSE_CROSS}" />
+          <path d="${CLOSE_CROSS}" />
+        </svg>
+      `;
+    }
+
     if (this.close) {
       return html`
         <svg viewBox="0 0 8 9" width="8" height="9">
-          <path
-            d="M0,1h2v1h1v1h2V2h1V1h2v1H7v1H6v1H5v1h1v1h1v1h1v1H6V7H5V6H3v1H2v1H0V7h1V6h1V5h1V4H2V3H1V2H0V1z"
-          />
+          <path d="${CLOSE_CROSS}" />
         </svg>
       `;
     }

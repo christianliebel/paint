@@ -9,6 +9,7 @@ import {
 import { customElement, property, query } from 'lit/decorators.js';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { getNextStop } from '../../helpers/get-next-stop';
+import { inlineStyle } from '../../helpers/inline-style';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import { Window } from '../window/window';
 
@@ -22,6 +23,16 @@ export class MessageBox extends LitElement {
   @property({ type: String }) title = '';
   @property({ type: String }) icon: MessageBoxIcon = null;
   @property({ type: String }) layout: DialogLayout = 'ok';
+  /**
+   * Whether the close button of the title bar is greyed and does nothing,
+   * for a question that has to be answered.
+   */
+  @property({ type: Boolean }) closeDisabled = false;
+  /**
+   * The width of the message box in pixels, for one that is wider than
+   * usual, or undefined.
+   */
+  @property({ type: Number }) width?: number;
 
   @query('paint-window') window?: Window;
 
@@ -159,6 +170,9 @@ export class MessageBox extends LitElement {
    */
   private onWindowClose(event: Event): void {
     event.stopPropagation();
+    if (this.closeDisabled) {
+      return;
+    }
     this.onClose();
   }
 
@@ -167,6 +181,10 @@ export class MessageBox extends LitElement {
       <paint-window
         caption="${this.title}"
         close
+        ?closeDisabled="${this.closeDisabled}"
+        style="${inlineStyle(
+          this.width ? { width: `${this.width}px`, 'max-width': 'none' } : {},
+        )}"
         role="alertdialog"
         aria-describedby="prompt"
         @close="${this.onWindowClose}"
