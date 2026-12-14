@@ -85,16 +85,16 @@ export class TitleBarButton extends LitElement {
         fill: currentColor;
       }
 
+      /*
+       * Measured in Windows 95 Paint, on the greyed close button of the
+       * question about black and white: held, it has the lines it has at
+       * rest, corners included.
+       */
       :host([disabled]:active:hover) {
-        border: 1px solid var(--button-light);
-        border-bottom-color: var(--button-darker);
-        border-right-color: var(--button-darker);
-      }
-
-      :host([disabled]:active:hover) div.wrapper {
-        border: 1px solid transparent;
-        border-bottom-color: var(--button-dark);
-        border-right-color: var(--button-dark);
+        box-shadow:
+          inset -1px -1px var(--button-darker),
+          inset 1px 1px var(--button-light),
+          inset -2px -2px var(--button-dark);
       }
 
       :host([disabled]:active:hover) svg {
