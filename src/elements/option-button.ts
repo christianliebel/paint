@@ -1,7 +1,12 @@
 import { css, html, TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { ref } from 'lit/directives/ref.js';
 import { inlineStyle } from '../helpers/inline-style';
-import { getOptionButtonLayout, staysAtEnd } from '../helpers/option-button';
+import {
+  getOptionButtonLayout,
+  getTextBoxWidth,
+  staysAtEnd,
+} from '../helpers/option-button';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 
 /**
@@ -168,9 +173,34 @@ export function renderOptionButton({
         d="M4,2h4v1H4zM3,3h6v1H3zM2,4h8v4H2zM3,8h6v1H3zM4,9h4v1H4z"
       />
       <path class="dot" d="M5,4h2v1H5zM4,5h4v2H4zM5,7h2v1H5z" /></svg
-    ><span class="text">${renderMnemonic(caption, mnemonic)}</span></label
+    ><span class="text"
+      ><span class="caption-text" ${ref(fitCaption)}
+        >${renderMnemonic(caption, mnemonic)}</span
+      ></span
+    ></label
   >`;
 }
+
+/**
+ * Keeps the box of a caption, and with it the dotted rectangle of the focus
+ * and the control, as wide as the caption rounded up to whole pixels, also
+ * when the caption's font arrives later.
+ */
+function fitCaption(caption?: Element): void {
+  if (!caption || observedCaptions.has(caption)) {
+    return;
+  }
+
+  observedCaptions.add(caption);
+  new ResizeObserver(() => {
+    const box = caption.parentElement;
+    if (box) {
+      box.style.width = `${getTextBoxWidth(caption.getBoundingClientRect().width)}px`;
+    }
+  }).observe(caption);
+}
+
+const observedCaptions = new WeakSet<Element>();
 
 /**
  * The look of the option buttons of `renderOptionButton`.
@@ -303,23 +333,33 @@ export const optionButtonStyles = css`
    * corner, cut to its edge, that turns light grey black and black light
    * grey.
    */
+  .option-button span.caption-text {
+    display: inline-block;
+  }
+
   .option-button span.text::after {
     content: '';
     position: absolute;
-    inset: 0 auto 0 0;
-    /* Whole pixels also around a caption of a width between them. */
-    width: round(up, 100%, 1px);
+    inset: 0;
     display: none;
-    box-sizing: border-box;
     background: repeating-conic-gradient(
         transparent 0 25%,
         var(--button-face) 0 50%
       )
-      border-box 0 0 / 2px 2px;
-    border: 1px solid transparent;
-    mask:
-      linear-gradient(black, black) padding-box exclude,
-      linear-gradient(black, black) border-box;
+      0 0 / 2px 2px;
+    clip-path: polygon(
+      evenodd,
+      0 0,
+      100% 0,
+      100% 100%,
+      0 100%,
+      0 0,
+      1px 1px,
+      1px calc(100% - 1px),
+      calc(100% - 1px) calc(100% - 1px),
+      calc(100% - 1px) 1px,
+      1px 1px
+    );
     mix-blend-mode: difference;
   }
 

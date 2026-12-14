@@ -70,3 +70,16 @@ export function staysAtEnd(key: string, index: number, count: number): boolean {
   const step = ARROW_KEY_STEPS[key];
   return (step === -1 && index === 0) || (step === 1 && index === count - 1);
 }
+
+/**
+ * Returns the width of the box of a caption, in whole pixels: the caption,
+ * rounded up, and one pixel on each side for the dotted rectangle of the
+ * focus.
+ *
+ * Measured in Windows 95 Paint: the rectangle begins one pixel left of the
+ * text and ends one pixel beyond its width ("Flip horizontal", 64 pixels
+ * wide from x 93: the rectangle from x 92 to x 157).
+ */
+export function getTextBoxWidth(captionWidth: number): number {
+  return Math.ceil(captionWidth) + 2;
+}
