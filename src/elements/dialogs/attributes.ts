@@ -55,7 +55,6 @@ function showTooLongMessageBox(): ReturnType<typeof showMessageBox> {
   );
 }
 
-// TODO: Form fields in Win95 UI
 // TODO: Pixel-perfectness
 
 /**
