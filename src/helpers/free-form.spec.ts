@@ -1,12 +1,19 @@
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import { Picture } from '../testing/picture';
+import { setSolidFillStyle } from './pattern-fill';
 import {
   drawPathLine,
   getFreeFormSelection,
   getPathLine,
   getPathLineColor,
 } from './free-form';
+
+jest.mock('./pattern-fill', () => {
+  const actual =
+    jest.requireActual<typeof import('./pattern-fill')>('./pattern-fill');
+  return { ...actual, setSolidFillStyle: jest.fn(actual.setSolidFillStyle) };
+});
 
 /**
  * Returns the selected pixels of the area of a path as rows of its box: "#"
@@ -174,9 +181,15 @@ describe('getPathLineColor', () => {
   });
 
   // Not measured: other colors in black and white, as in a file of one bit.
-  test('keeps the colors of the table for other colors in black and white', () => {
-    expect(getPathLineColor(0, 0, 255, true)).toBe(getPathLineColor(0, 0, 255));
-  });
+  test.each<[number, number, number]>([
+    [0, 0, 255],
+    [128, 128, 128],
+  ])(
+    'keeps the color of the table over %i, %i, %i in black and white',
+    (r, g, b) => {
+      expect(getPathLineColor(r, g, b, true)).toBe(getPathLineColor(r, g, b));
+    },
+  );
 });
 
 describe('drawPathLine', () => {
@@ -209,5 +222,23 @@ describe('drawPathLine', () => {
 
     // White over black, grey over white.
     expect(preview.rows).toEqual(['..??', '..??']);
+  });
+
+  // Measured in Windows 95 Paint, in black and white: white over black,
+  // black over white. The line keeps its own colors: no patterns.
+  test('draws the line in black and white in black and white', () => {
+    const picture = new Picture(['##..', '##..']);
+    const preview = new Picture(['    ', '    ']);
+    const drawingContext = {
+      canvas: picture,
+      context: picture,
+      previewContext: preview,
+      blackAndWhite: true,
+    } as unknown as DrawingContext;
+
+    drawPathLine({ x: 1, y: 1 }, { x: 3, y: 1 }, drawingContext);
+
+    expect(preview.rows).toEqual(['..##', '..##']);
+    expect(setSolidFillStyle).toHaveBeenCalledWith(preview, '#000000');
   });
 });

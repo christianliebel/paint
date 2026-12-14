@@ -5,6 +5,7 @@ import {
 } from '../../helpers/canvas-size';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
+import { isPatternBlack } from '../../helpers/black-and-white';
 import { getFreeFormSelection } from '../../helpers/free-form';
 import { resizePicture } from '../../helpers/resize-picture';
 import { storeCanvasSize } from '../../helpers/stored-canvas-size';
@@ -257,6 +258,82 @@ describe('StretchSkewAction', () => {
     expect(finishDrawingMock).toHaveBeenCalledWith(drawingContext);
     expect(resizePictureMock).not.toHaveBeenCalled();
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  describe('in black and white', () => {
+    /**
+     * Returns where a skew of 45 degrees of a picture of 2 by 2 pixels, or
+     * of a box of that size, puts the pattern of the secondary color: the
+     * pixels of the skewed box (one value per pixel, 1 for black) where no
+     * pixel of the box lies, as the pattern of the grey 212 has them at
+     * these pixels, counted from the box's corner.
+     */
+    function getWedges(pixels: ImageData): string {
+      return [0, 3, 6, 7]
+        .map((pixel) => (pixels.data[4 * pixel] === 0 ? 1 : 0))
+        .join('');
+    }
+
+    const wedges = [
+      [0, 0],
+      [3, 0],
+      [2, 1],
+      [3, 1],
+    ]
+      .map(([x, y]) => (isPatternBlack(53, x, y) ? 1 : 0))
+      .join('');
+
+    // Measured in Windows 95 Paint: a picture of 200 pixels stretched to
+    // 300 columns in black and white took its columns with another offset.
+    test.each([
+      [false, '##.##.'],
+      [true, '#..#..'],
+    ])(
+      'stretches the columns of a picture (black and white: %p)',
+      async (blackAndWhite, row) => {
+        const { drawingContext, picture } = createContext(['#.#.']);
+        drawingContext.blackAndWhite = blackAndWhite;
+        showDialogMock.mockResolvedValue({ ...RESULT, percent: 150 });
+
+        await action.execute(drawingContext);
+
+        expect(picture.rows).toEqual([row]);
+      },
+    );
+
+    // Measured in Windows 95 Paint: the new parts of a skewed picture have
+    // the secondary color's pattern from the picture's corner.
+    test('fills the new parts of a skewed picture with the pattern', async () => {
+      const { drawingContext, picture } = createContext(['##', '##']);
+      Object.assign(drawingContext, {
+        blackAndWhite: true,
+        colors: { primary: '#000000', secondary: '#D4D4D4' },
+      });
+      showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
+
+      await action.execute(drawingContext);
+
+      expect(getWedges(picture.getImageData(0, 0, 4, 2) as ImageData)).toBe(
+        wedges,
+      );
+    });
+
+    // Measured in Windows 95 Paint: the wedges of a skewed selection have
+    // the pattern from the corner of its skewed box.
+    test('fills the wedges of a skewed box with the pattern', async () => {
+      const { drawingContext } = createContext(['......', '.##...', '.##...']);
+      Object.assign(drawingContext, {
+        blackAndWhite: true,
+        colors: { primary: '#000000', secondary: '#D4D4D4' },
+        selection: { x: 1, y: 1, width: 2, height: 2 },
+      });
+      showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
+
+      await action.execute(drawingContext);
+
+      const pixels = drawingContext.selection?.pixels as ImageData;
+      expect(getWedges(pixels)).toBe(wedges);
+    });
   });
 
   describe('with a selected box', () => {
