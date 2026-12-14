@@ -163,6 +163,20 @@ describe('getPathLineColor', () => {
       expect(getPathLineColor(r, g, b)).toBe(color);
     },
   );
+
+  // Measured in Windows 95 Paint, in black and white: the line is black over
+  // white and white over black.
+  test.each<[[number, number, number], string]>([
+    [[255, 255, 255], '#000000'],
+    [[0, 0, 0], '#ffffff'],
+  ])('in black and white, over %p is %s', ([r, g, b], color) => {
+    expect(getPathLineColor(r, g, b, true)).toBe(color);
+  });
+
+  // Not measured: other colors in black and white, as in a file of one bit.
+  test('keeps the colors of the table for other colors in black and white', () => {
+    expect(getPathLineColor(0, 0, 255, true)).toBe(getPathLineColor(0, 0, 255));
+  });
 });
 
 describe('drawPathLine', () => {

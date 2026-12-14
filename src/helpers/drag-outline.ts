@@ -1,5 +1,6 @@
 import type { Point } from '../models/point';
 import { clearContext } from './clear-context';
+import { setSolidFillStyle } from './pattern-fill';
 
 /**
  * Returns whether a pixel of a side of the outline is dark, by its column on
@@ -112,7 +113,14 @@ export function drawDragOutline(
     if (side && isInside(point, 0, 0, pictureWidth, pictureHeight)) {
       const index = 4 * (point.x - side.x + (point.y - side.y) * side.width);
       const [red, green, blue] = side.data.slice(index, index + 3);
-      previewContext.fillStyle = `rgb(${255 - red} ${255 - green} ${255 - blue})`;
+      // Measured in Windows 95 Paint, in black and white: the box of a
+      // new selection is dotted in black on white, as in colors. Not
+      // measured: pixels that are neither black nor white, as in a file of
+      // one bit; they keep the colors they have in colors.
+      setSolidFillStyle(
+        previewContext,
+        `rgb(${255 - red} ${255 - green} ${255 - blue})`,
+      );
       previewContext.fillRect(point.x, point.y, 1, 1);
     }
   }
