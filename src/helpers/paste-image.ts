@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { convertToBlackAndWhite } from './black-and-white';
 import { isSupportedCanvasSize, showCanvasSizeError } from './canvas-size';
 import { chooseSelectTool } from './choose-select-tool';
 import { getCurrentContext } from './current-context';
@@ -101,6 +102,14 @@ export async function pasteImage(
     resizePicture(current, enlarged.width, enlarged.height);
     // The larger picture is a step of its own.
     current.history?.commit();
+  }
+
+  // Measured in Windows 95 Paint: a picture in colors pasted while the
+  // picture is black and white arrives black and white by the cut of the
+  // conversion, while it floats and after it is let go; the clipboard keeps
+  // its colors. Not measured: Paste From, which pastes the same way here.
+  if (current.blackAndWhite) {
+    convertToBlackAndWhite(pixels.data);
   }
 
   chooseSelectTool(current);
