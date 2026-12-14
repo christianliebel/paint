@@ -5,8 +5,11 @@ import type { Size } from '../models/size';
  * Returns where the pointer is taken to be while something is dragged: at
  * the given place, but never beyond the page's first and last pixel.
  *
- * Measured in Windows 95 Paint: the pointer stops on the screen's last
- * pixel, column 799 of 800.
+ * Measured in Windows 95: the pointer stops on the screen's last pixel.
+ * Moved from (600, 400) by (400, 300) and back by (-50, -50), it was at
+ * (749, 549) of the screen of 800 by 600 pixels, so it had stopped at
+ * (799, 599); moved past the upper left corner and back by (30, 40), it was
+ * at (30, 40).
  *
  * The application's own rule, not measured: on the screen of Windows 95 the
  * pointer stops at the screen's edge, in a browser it can leave the page,
