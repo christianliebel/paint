@@ -459,6 +459,10 @@ export class StretchSkew extends LitElement {
   }
 
   /**
+   * Handles the keys of the dialog: the keys every dialog with fields shares
+   * go to the shared helper {@see handleDialogKey}, and the others are this
+   * dialog's mnemonics.
+   *
    * Measured in Windows 95 Paint: Tab goes from the chosen radio button of
    * Stretch to its field, to the chosen radio button of Skew and its field,
    * then to OK and to Cancel. A field that Tab reaches has its text

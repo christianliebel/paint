@@ -42,6 +42,12 @@ const GREY = createPart('INPUT', {
   disabled: true,
 });
 const OK = createPart('PAINT-BUTTON');
+// A part that is not an input stops Tab whatever its other properties say.
+const GREY_BUTTON = createPart('PAINT-BUTTON', { disabled: true });
+const UNCHOSEN_BUTTON = createPart('PAINT-BUTTON', {
+  type: 'radio',
+  checked: false,
+});
 const PARTS = [WIDTH, OTHER, CHOSEN, GREY, OK];
 
 describe('isTabStop', () => {
@@ -51,6 +57,12 @@ describe('isTabStop', () => {
     ['another radio button', OTHER, false],
     ['a radio button that cannot be chosen', GREY, false],
     ['a button', OK, true],
+    ['a part that is not an input but has disabled set', GREY_BUTTON, true],
+    [
+      'a part that is not an input but looks like a radio',
+      UNCHOSEN_BUTTON,
+      true,
+    ],
   ])('says for %s: %p', (_, part, stop) => {
     expect(isTabStop(part)).toBe(stop);
   });
@@ -64,6 +76,8 @@ describe('focusNextStop', () => {
 
     expect(CHOSEN.focus).toHaveBeenCalled();
     expect(OTHER.focus).not.toHaveBeenCalled();
+    // Only the text of a field is selected, not a radio button.
+    expect(CHOSEN.select).not.toHaveBeenCalled();
   });
 
   test('goes from the first part back to the last one', () => {
@@ -107,6 +121,7 @@ describe('handleDialogKey', () => {
 
     expect(press(event)).toBe(true);
     expect(cancel).toHaveBeenCalledTimes(1);
+    expect(event.preventDefault).toHaveBeenCalled();
     expect(event.stopPropagation).toHaveBeenCalled();
   });
 
@@ -134,6 +149,8 @@ describe('handleDialogKey', () => {
 
     expect(press(event)).toBe(true);
     expect(next.focus).toHaveBeenCalled();
+    // Otherwise the browser would move the focus a second time.
+    expect(event.preventDefault).toHaveBeenCalled();
   });
 
   test('leaves other keys to the dialog', () => {
