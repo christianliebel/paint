@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../../models/drawing-context';
+import { setBarShown } from '../../helpers/stored-bars';
 import { updateContext } from '../../helpers/update-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -8,7 +9,7 @@ export class ColorBoxAction implements MenuAction {
   }
 
   execute(drawingContext: DrawingContext): void {
-    drawingContext.view.colorBox = !drawingContext.view.colorBox;
+    setBarShown(drawingContext, 'colorBox', !drawingContext.view.colorBox);
     updateContext(drawingContext.element);
   }
 }

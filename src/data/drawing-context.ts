@@ -1,5 +1,5 @@
-import { FIRST_BAR_PLACES } from '../helpers/floating-bars';
 import { getStoredThumbnailShown } from '../helpers/show-thumbnail';
+import { getStoredBars } from '../helpers/stored-bars';
 import type { DrawingContext } from '../models/drawing-context';
 import { PENCIL } from '../tools/all';
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from './colors';
@@ -34,12 +34,9 @@ export const DRAWING_CONTEXT: DrawingContext = {
   selection: null,
   view: {
     statusBar: true,
-    colorBox: true,
-    toolBox: true,
     textToolbar: false,
     thumbnail: getStoredThumbnailShown(),
-    toolBoxPlace: FIRST_BAR_PLACES.toolBox,
-    colorBoxPlace: FIRST_BAR_PLACES.colorBox,
+    ...getStoredBars(),
   },
   document: {
     title: 'untitled',
