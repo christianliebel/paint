@@ -1,3 +1,4 @@
+import { FIRST_BAR_PLACE } from '../helpers/floating-bars';
 import { getStoredThumbnailShown } from '../helpers/show-thumbnail';
 import type { DrawingContext } from '../models/drawing-context';
 import { PENCIL } from '../tools/all';
@@ -36,6 +37,8 @@ export const DRAWING_CONTEXT: DrawingContext = {
     toolBox: true,
     textToolbar: false,
     thumbnail: getStoredThumbnailShown(),
+    toolBoxPlace: FIRST_BAR_PLACE,
+    colorBoxPlace: FIRST_BAR_PLACE,
   },
   document: {
     title: 'untitled',
