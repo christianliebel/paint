@@ -171,7 +171,7 @@ export class FlipAndRotate extends LitElement {
         <div class="content">
           <div>
             <fieldset>
-              <legend>Flip and Rotate</legend>
+              <legend>Flip or rotate</legend>
               <div class="options">
                 ${this.modes.map((mode) =>
                   renderOptionButton({
