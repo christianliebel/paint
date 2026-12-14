@@ -103,8 +103,9 @@ function onMouseDown(event: MouseEvent): void {
  * option button, one pixel outside of it does not. The press gives it the
  * focus; the release chooses it if the pointer is still on it, and leaves it
  * focused but not chosen otherwise. A double click chooses it as a click
- * does, a click on the chosen one gives it the focus. A disabled option
- * button does nothing.
+ * does, a click on the chosen one gives it the focus. A press on a disabled
+ * option button chooses nothing and leaves the focus where it was: it lands
+ * on the control, and the dialog keeps the focus (`keepFocus`).
  */
 export function renderOptionButton({
   name,
@@ -205,6 +206,14 @@ export const optionButtonStyles = css`
   .option-button svg.circle,
   .option-button span.text {
     position: absolute;
+    pointer-events: none;
+  }
+
+  /*
+   * A press on a disabled option button lands on the control, so that the
+   * dialog sees it and can leave the focus where it is.
+   */
+  .option-button input:disabled {
     pointer-events: none;
   }
 
