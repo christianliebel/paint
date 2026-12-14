@@ -65,9 +65,19 @@ const WINDOW_FRAME = { left: 3, top: 19, right: 3, bottom: 3 };
  * further left and stayed thick at column 6; the first outline's left edge
  * is column 3. The colour box's outline turned thin when it covered row 545
  * (bottom at 545 or top at 545) and stayed thick with its bottom at 543 or
- * its top at 547; the first outline's bottom edge is row 543.
+ * its top at 547; the first outline's bottom edge is row 543. Not measured:
+ * the colour box's outline with its bottom at 544 or its top at 546.
  */
 const DOCK_LINE = 2;
+
+/**
+ * How many rows above its docked outline a docked bar's own place begins,
+ * see getBarOutline().
+ */
+const OWN_PLACE_ABOVE: Readonly<Record<Bar, number>> = {
+  toolBox: 1,
+  colorBox: 0,
+};
 
 /**
  * Returns the outline of a docked bar, given where its dock begins: the
@@ -78,9 +88,9 @@ const DOCK_LINE = 2;
  * Measured in Windows 95 Paint: the line of grey and white at the top of the
  * tool box's column lies on rows 42 and 43 from column 4, the outline at the
  * first place begins one column left of it and one row below its first row,
- * at (3, 43). The colour box's row begins with the same line at row 494, its
- * outline at (3, 495). A bar docked further along its edge keeps the other
- * coordinate.
+ * at (3, 43). The colour box's row begins at row 494 (silver there, white
+ * on row 495), its outline at (3, 495). A bar docked further along its edge
+ * keeps the other coordinate.
  */
 export function getDockedOutline(bar: Bar, dock: Point, offset: number): Box {
   const along = bar === 'toolBox' ? { x: 0, y: offset } : { x: offset, y: 0 };
@@ -148,25 +158,31 @@ export interface BarOutline {
 
 /**
  * Returns the outline of a bar that is dragged, for the pointer at the given
- * place. With `floatOnly` (the Ctrl key held) the bar does not dock.
+ * place. With `floatOnly` (the Ctrl key pressed during the drag) the bar
+ * does not dock.
  *
  * Measured in Windows 95 Paint:
  * - The outline shows at the press and keeps its place relative to the
  *   pointer.
  * - From a docked bar, the outline is thin while it overlaps the bar's own
- *   place, taken here as its outline one row higher: the tool box moved
- *   right by 58 pixels showed a thin outline, by 59 a thick one; moved down
- *   by 270 a thick one; the colour box moved up by 48 a thin one, by 50 a
- *   thick one. The thick outline is the window around the thin one, see
+ *   place: the tool box's outline one row higher, the colour box's outline
+ *   itself. The tool box moved right by 58 pixels showed a thin outline, by
+ *   59 a thick one; moved down by 269 a thin one, by 270 a thick one; the
+ *   colour box moved up by 48 a thin one, by 49 and 50 a thick one. The
+ *   thick outline is the window around the thin one, see
  *   getFloatingWindow().
  * - From a floating bar dragged by its title, the thick outline is the
  *   window moved with the pointer, and the thin one lies 3 columns inside
- *   the window's left edge and one row below the pointer: the tool box with
- *   the pointer at (26, 135) showed (5, 136) to (63, 406), the colour box
- *   with the pointer at (300, 496) showed (203, 497) to (459, 545). It is
- *   thin where it reaches the line of the missing bar, see DOCK_LINE.
- * - Ctrl held while the button is held made the outline thick, and the
- *   release made the bar float.
+ *   the window's left edge and one row below the pointer, wherever the
+ *   title was pressed: the tool box with the pointer at (26, 135) showed
+ *   (5, 136) to (63, 406); pressed on the title's first row and moved to
+ *   (4, 200), and pressed on its last row and moved to (44, 200), it showed
+ *   its top at row 201; the colour box with the pointer at (300, 496)
+ *   showed (203, 497) to (459, 545). It is thin where it reaches the line of
+ *   the missing bar, see DOCK_LINE.
+ * - Ctrl pressed while the button is held made the outline thick, and
+ *   released thin again; the release with Ctrl held made the bar float.
+ *   Ctrl held already at the press changed nothing.
  */
 export function getBarOutline(
   { bar, dock, place, pointer }: BarDragStart,
@@ -177,7 +193,7 @@ export function getBarOutline(
   if (place.docked) {
     const outline = getDockedOutline(bar, dock, place.offset);
     const box = { ...outline, x: outline.x + move.x, y: outline.y + move.y };
-    const own = { ...outline, y: outline.y - 1 };
+    const own = { ...outline, y: outline.y - OWN_PLACE_ABOVE[bar] };
     return !floatOnly && overlaps(box, own)
       ? { box, docks: true }
       : { box: getFloatingWindow(box), docks: false };
@@ -206,7 +222,7 @@ export function getBarOutline(
  * has along its edge.
  *
  * Measured in Windows 95 Paint: the tool box released with the thin outline
- * at (5, 136) docked with its outline at (3, 136), the colour box released
+ * at (-1, 136) docked with its outline at (3, 136), the colour box released
  * with the outline at (203, 497) docked with it at (203, 495). A docked bar
  * dragged before its first place docked at its first place: the tool box
  * with the outline at row 36, the colour box with its outline 200 pixels
@@ -224,13 +240,73 @@ export function getReleasedBarPlace(
   }
 
   const first = getDockedOutline(bar, dock, 0);
-  const [offset, length] =
-    bar === 'toolBox'
-      ? [box.y - first.y, BAR_SIZE.toolBox.height]
-      : [box.x - first.x, BAR_SIZE.colorBox.width];
+  const offset = bar === 'toolBox' ? box.y - first.y : box.x - first.x;
+  return { docked: true, offset: fitDockedOffset(bar, offset, room) };
+}
+
+/**
+ * Returns how far along its edge a docked bar lies so that it stays within
+ * its dock, which has `room` pixels along the edge: at most as far as its
+ * dock leaves room for it, at least at its first place.
+ *
+ * Measured in Windows 95 Paint: a docked bar dragged before its first place
+ * docked at its first place. Not measured: how far along its edge a bar can
+ * dock, also after the page becomes smaller (the screen of Windows 95 does
+ * not); the application keeps the whole bar within its dock.
+ */
+export function fitDockedOffset(
+  bar: Bar,
+  offset: number,
+  room: number,
+): number {
+  const length =
+    bar === 'toolBox' ? BAR_SIZE.toolBox.height : BAR_SIZE.colorBox.width;
+  return Math.max(0, Math.min(offset, room - length));
+}
+
+/**
+ * Where a floating bar's window has its title bar and its close button,
+ * counted in pixels from the window's top edge and from its right edge, and
+ * how many columns of the title bar before the close button stay on the
+ * page so that the title can be held.
+ *
+ * Measured in Windows 95 Paint: the Tools window at (296, 124), 65 pixels
+ * wide, has its title bar on the rows 128 to 142 and its close button at
+ * (342, 130) to (354, 140).
+ */
+const TITLE_BAR = { top: 4, bottom: 18 };
+const CLOSE_BUTTON = { left: 19, right: 7 };
+const TITLE_TO_HOLD = 8;
+
+/**
+ * Returns where a floating bar's window lies so that it can be reached: its
+ * title bar's rows, its close button and the columns of the title bar
+ * before it on the page. A window that is placed beyond that is moved by
+ * the least amount needed.
+ *
+ * The application's own rule, not measured: on the screen of Windows 95 the
+ * pointer cannot leave the screen and the screen does not shrink, while the
+ * page can become smaller than the place of the window. The window may
+ * still reach past the page's edges, as it can past the screen's edges in
+ * Windows 95 (measured: the tool box floated at x -4).
+ */
+export function fitFloatingWindow(
+  { x, y, width, height }: Box,
+  page: Size,
+): Box {
+  // The last column of the close button and the last row of the title bar
+  // lie on the page, and so do the first column of the close button, less
+  // the columns of the title to hold, and the first row of the title bar.
+  const right = page.width - 1 - (width - CLOSE_BUTTON.right);
+  const bottom = page.height - 1 - TITLE_BAR.bottom;
   return {
-    docked: true,
-    offset: Math.max(0, Math.min(offset, room - length)),
+    x: Math.max(
+      TITLE_TO_HOLD - (width - CLOSE_BUTTON.left),
+      Math.min(x, right),
+    ),
+    y: Math.max(-TITLE_BAR.top, Math.min(y, bottom)),
+    width,
+    height,
   };
 }
 
@@ -240,15 +316,19 @@ export function getReleasedBarPlace(
  */
 function reachesDock(bar: Bar, box: Box, first: Box): boolean {
   if (bar === 'toolBox') {
-    const line = first.x + DOCK_LINE;
-    return box.x <= line && box.x + box.width > line;
+    // The outline cannot lie wholly left of the line: the pointer, on the
+    // title, stops at the page's edge, see stopAtPageEdge().
+    return box.x <= first.x + DOCK_LINE;
   }
   const line = first.y + first.height - 1 + DOCK_LINE;
   return box.y <= line && box.y + box.height > line;
 }
 
 /**
- * Returns whether two boxes have a pixel in common.
+ * Returns whether two boxes have a pixel in common. A docked bar's outline
+ * cannot leave its own place to the left or upwards before the pointer
+ * stops at the page's edge, except the tool box pressed low and moved up:
+ * those sides were not measured.
  */
 function overlaps(a: Box, b: Box): boolean {
   return (
@@ -257,4 +337,23 @@ function overlaps(a: Box, b: Box): boolean {
     a.y < b.y + b.height &&
     b.y < a.y + a.height
   );
+}
+
+/**
+ * Returns where a bar shows so that it can be reached, see fitDockedOffset()
+ * and fitFloatingWindow(): its dock has `room` pixels along its edge.
+ */
+export function keepBarReachable(
+  bar: Bar,
+  place: BarPlace,
+  room: number,
+  page: Size,
+): BarPlace {
+  if (place.docked) {
+    return { docked: true, offset: fitDockedOffset(bar, place.offset, room) };
+  }
+
+  const size = getFloatingWindow({ x: 0, y: 0, ...BAR_SIZE[bar] });
+  const { x, y } = fitFloatingWindow({ ...size, x: place.x, y: place.y }, page);
+  return { docked: false, x, y };
 }
