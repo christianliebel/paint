@@ -33,13 +33,21 @@ export class TitleBarButton extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      /*
+       * Measured in Windows 95 Paint, on the question-mark button and the
+       * close button of a dialog: a white line above and left, a black one
+       * below and right that covers the corners they share, and a grey
+       * line inside it below and right.
+       */
       :host {
         box-sizing: border-box;
         width: 16px;
         height: 14px;
-        border: 1px solid var(--button-light);
-        border-bottom-color: var(--button-darker);
-        border-right-color: var(--button-darker);
+        padding: 1px;
+        box-shadow:
+          inset -1px -1px var(--button-darker),
+          inset 1px 1px var(--button-light),
+          inset -2px -2px var(--button-dark);
         background-color: var(--button-face);
         color: var(--button-text);
       }
@@ -48,8 +56,6 @@ export class TitleBarButton extends LitElement {
         box-sizing: border-box;
         height: 12px;
         border: 1px solid transparent;
-        border-bottom-color: var(--button-dark);
-        border-right-color: var(--button-dark);
         display: flex;
         justify-content: center;
       }
@@ -63,18 +69,11 @@ export class TitleBarButton extends LitElement {
        */
       :host(:active:hover),
       :host([pressed]) {
-        border: 0;
-        padding: 1px;
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-darker),
           inset -2px -2px var(--button-face),
           inset 2px 2px var(--button-dark);
-      }
-
-      :host(:active:hover) div.wrapper,
-      :host([pressed]) div.wrapper {
-        border-color: transparent;
       }
 
       :host(:active:hover) svg,
@@ -118,7 +117,7 @@ export class TitleBarButton extends LitElement {
       :host([small]:active:hover) {
         width: 13px;
         height: 11px;
-        border: 0;
+        padding: 0;
         box-shadow:
           inset -1px -1px var(--button-darker),
           inset 1px 1px var(--button-light),
