@@ -20,7 +20,7 @@ import {
   type SizeFields,
   type Side,
 } from '../../helpers/attributes-units';
-import { getNextStop } from '../../helpers/get-next-stop';
+import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 
@@ -376,28 +376,23 @@ export class Attributes extends LitElement {
       return;
     }
 
+    const handled = handleDialogKey(event, this.shadowRoot, {
+      ok: () => void this.onOk(),
+      cancel: () => this.onCancel(),
+    });
+    if (!handled) {
+      this.onOtherKey(event);
+    }
+  }
+
+  /**
+   * Lets the arrow keys choose a unit, and Alt with an underlined letter do
+   * what its mnemonic does.
+   */
+  private onOtherKey(event: KeyboardEvent): void {
     const target = event.composedPath()[0];
     const step = ARROW_STEPS[event.key];
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      this.onCancel();
-    } else if (event.key === 'Enter') {
-      // A button that has the focus takes Enter itself.
-      if (!(
-        target instanceof HTMLElement && target.tagName === 'PAINT-BUTTON'
-      )) {
-        event.preventDefault();
-        void this.onOk();
-      }
-    } else if (event.key === 'Tab') {
-      event.preventDefault();
-      this.focusNextStop(event.shiftKey ? -1 : 1);
-    } else if (
-      step &&
-      target instanceof HTMLInputElement &&
-      target.name === 'unit'
-    ) {
+    if (step && target instanceof HTMLInputElement && target.name === 'unit') {
       event.preventDefault();
       this.chooseNextUnit(target.value, step);
     } else if (event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -408,28 +403,6 @@ export class Attributes extends LitElement {
         event.preventDefault();
         action();
       }
-    }
-  }
-
-  /**
-   * Gives the focus to the next part of the dialog that Tab stops at, or to
-   * the one before, and goes on at the other end: the focus stays in the
-   * dialog, as nothing behind it can be reached.
-   */
-  private focusNextStop(step: 1 | -1): void {
-    const stops = [
-      ...(this.shadowRoot?.querySelectorAll<HTMLElement>(
-        'input, paint-button',
-      ) ?? []),
-    ].filter(
-      (stop) =>
-        !(stop instanceof HTMLInputElement) ||
-        (!stop.disabled && (stop.type !== 'radio' || stop.checked)),
-    );
-    const stop = getNextStop(stops, this.shadowRoot?.activeElement, step);
-    stop?.focus();
-    if (stop instanceof HTMLInputElement && stop.type === 'text') {
-      stop.select();
     }
   }
 
