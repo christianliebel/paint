@@ -240,6 +240,7 @@ describe('keepBarReachable', () => {
     ${'a docked bar within its dock'} | ${'toolBox'}  | ${{ docked: true, offset: 100 }}      | ${400} | ${{ docked: true, offset: 100 }}
     ${'a docked bar past its dock'}   | ${'toolBox'}  | ${{ docked: true, offset: 350 }}      | ${300} | ${{ docked: true, offset: 29 }}
     ${'a dock too short for a bar'}   | ${'colorBox'} | ${{ docked: true, offset: 40 }}       | ${200} | ${{ docked: true, offset: 0 }}
+    ${'colours within their dock'}    | ${'colorBox'} | ${{ docked: true, offset: 100 }}      | ${300} | ${{ docked: true, offset: 43 }}
   `(
     'keeps $case',
     ({
