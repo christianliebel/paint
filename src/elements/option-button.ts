@@ -388,8 +388,10 @@ export const optionButtonStyles = css`
  * line is 15 pixels high); the rows begin 9 pixels right of the frame's left
  * edge.
  *
- * Measured in Windows 95 Paint: the first option button of every group lies
- * 9 pixels right of the group's left edge.
+ * Measured in Windows 95 Paint, in Image > Attributes, Flip and Rotate and
+ * Custom Zoom (Stretch and Skew lays out its groups itself): the first
+ * option button of every group lies 9 pixels right of the group's left
+ * edge.
  */
 export const optionGroupStyles = css`
   fieldset {
