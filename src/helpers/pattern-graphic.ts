@@ -19,8 +19,11 @@ export function renderPattern(
     return undefined;
   }
 
-  const size = frameSize - inset;
-  const path = getFramedPatternPath(getPatternLevel(rgb), frameSize, inset);
+  const { path, size } = getFramedPatternPath(
+    getPatternLevel(rgb),
+    frameSize,
+    inset,
+  );
   return html`<svg
     width="${size}"
     height="${size}"

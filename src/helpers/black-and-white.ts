@@ -171,13 +171,10 @@ export function becomesWhite(color: Rgb): boolean {
 
 /**
  * Converts the pixels of a picture, as getImageData() returns them, to
- * black and white, see becomesWhite(). A pixel that is more than half
- * transparent, on a layer above the picture, becomes transparent, and any
- * other opaque.
+ * black and white, see becomesWhite().
  */
 export function convertToBlackAndWhite(data: Uint8ClampedArray): void {
   for (let index = 0; index < data.length; index += 4) {
-    data[index + 3] = data[index + 3] < 128 ? 0 : 255;
     const value = becomesWhite({
       r: data[index],
       g: data[index + 1],
@@ -307,9 +304,10 @@ const WHITE: Rgb = { r: 255, g: 255, b: 255 };
 
 /**
  * Returns the black pixels of a pattern inside a black frame, as a path of
- * squares of one pixel. The frame is a square of the given size; the graphic
- * leaves out the given number of its upper rows and left columns (the part
- * of the frame that the element around the graphic draws itself).
+ * squares of one pixel, and the size of the graphic. The frame is a square
+ * of the given size; the graphic leaves out the given number of its upper
+ * rows and left columns (the part of the frame that the element around the
+ * graphic draws itself).
  *
  * Measured in Windows 95 Paint, in black and white: a well of the color box
  * is a black frame of 13 by 13 pixels around 11 by 11 pixels of its pattern,
@@ -323,7 +321,7 @@ export function getFramedPatternPath(
   level: number,
   frameSize: number,
   inset: number,
-): string {
+): { path: string; size: number } {
   const last = frameSize - 1;
   let path = '';
   for (let y = inset; y < frameSize; y++) {
@@ -334,5 +332,28 @@ export function getFramedPatternPath(
       }
     }
   }
-  return path;
+  return { path, size: frameSize - inset };
+}
+
+/**
+ * Puts the letters of a layer onto pixels of the picture, in black and
+ * white: each pixel of the layer, as getImageData() returns them, that is
+ * covered more than half gives the pixel of the picture below it the color
+ * of the letters, fully opaque. The other pixels stay as they are.
+ *
+ * Measured in Windows 95 Paint: in black and white, the letters of a text
+ * are plain black or white. The pixels around them stay as they are, as with
+ * any transparent box (not measured in black and white with pixels of
+ * other colors, as in a file of one bit).
+ */
+export function stampLetters(
+  layer: Uint8ClampedArray,
+  pixels: Uint8ClampedArray,
+  { r, g, b }: Rgb,
+): void {
+  for (let index = 0; index < layer.length; index += 4) {
+    if (layer[index + 3] >= 128) {
+      pixels.set([r, g, b, 255], index);
+    }
+  }
 }
