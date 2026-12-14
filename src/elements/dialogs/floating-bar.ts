@@ -13,6 +13,7 @@ import {
   getFloatingWindow,
 } from '../../helpers/floating-bars';
 import { inlineStyle } from '../../helpers/inline-style';
+import { setBarShown } from '../../helpers/stored-bars';
 import { updateContext } from '../../helpers/update-context';
 
 /**
@@ -130,7 +131,7 @@ export class FloatingBarDialog extends LitElement {
    * Hides the bar, which keeps its place for the next time it shows.
    */
   private hide(): void {
-    this.drawingContext.view[this.bar] = false;
+    setBarShown(this.drawingContext, this.bar, false);
     updateContext(this);
   }
 

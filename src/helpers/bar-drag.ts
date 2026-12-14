@@ -23,6 +23,7 @@ import {
   LATE_EVENT_TIME,
 } from './bar-drag-step';
 import { stopAtPageEdge } from './page-edge';
+import { storeBars } from './stored-bars';
 import { updateContext } from './update-context';
 
 /**
@@ -270,6 +271,7 @@ export function startBarDrag(
         released.docked ? docks[released.side].room : 0,
         getPage(),
       );
+      storeBars(host.drawingContext.view);
       updateContext(host);
     }
     cancel();
