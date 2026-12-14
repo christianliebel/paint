@@ -8,6 +8,7 @@ import { DEFAULT_MAGNIFIER_SIZE } from './magnifier-sizes';
 export const DRAWING_CONTEXT: DrawingContext = {
   lineWidth: 1,
   colors: { ...DEFAULT_COLORS },
+  blackAndWhite: false,
   palette: [...DEFAULT_PALETTE],
   selectedPaletteIndex: 0,
   previewColor: null,

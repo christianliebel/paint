@@ -21,6 +21,7 @@ import {
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { finishDrawing } from '../helpers/finish-drawing';
 import { inlineStyle } from '../helpers/inline-style';
+import { fillWithPatterns } from '../helpers/pattern-fill';
 import {
   getMiddleHandleOffset,
   getResizedPictureSize,
@@ -1096,6 +1097,10 @@ export class Canvas extends LitElement {
     }
 
     context.imageSmoothingEnabled = false;
+    // In black and white, what is filled takes the pattern of its color.
+    for (const target of [context, previewContext]) {
+      fillWithPatterns(target, () => this.drawingContext.blackAndWhite);
+    }
     this.drawingContext.canvas = canvas;
     this.drawingContext.context = context;
     this.drawingContext.previewCanvas = previewCanvas;

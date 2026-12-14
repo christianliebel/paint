@@ -2,8 +2,14 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { inlineStyle } from '../helpers/inline-style';
+import { renderPattern } from '../helpers/pattern-graphic';
 import { chooseSecondaryColor } from '../helpers/selection';
 import { updateContext } from '../helpers/update-context';
+
+/**
+ * The size of the part of a well that shows its color, in pixels.
+ */
+const WELL_SIZE = 12;
 
 @customElement('paint-color-picker')
 export class ColorPicker extends LitElement {
@@ -67,6 +73,8 @@ export class ColorPicker extends LitElement {
         border-top-color: var(--button-darker);
         border-left-color: var(--button-darker);
         height: 100%;
+        position: relative;
+        overflow: hidden;
       }
 
       input {
@@ -108,10 +116,16 @@ export class ColorPicker extends LitElement {
   }
 
   render(): TemplateResult {
+    // In black and white, a well shows the pattern of its color.
+    const pattern = this.drawingContext.blackAndWhite
+      ? renderPattern(this.color, WELL_SIZE, WELL_SIZE)
+      : undefined;
     return html`<div
         class="frame"
         style="${inlineStyle({ 'background-color': this.color })}"
-      ></div>
+      >
+        ${pattern}
+      </div>
       <input type="color" .value="${this.color}" @change="${this.onChange}" />`;
   }
 }

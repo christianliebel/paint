@@ -58,6 +58,13 @@ export interface DrawingContext {
   colors: { primary: string; secondary: string };
 
   /**
+   * Whether the picture is black and white (Image > Attributes). Everything
+   * that is filled then takes the pattern of its color, and thin lines are
+   * black or white {@see fillWithPatterns}.
+   */
+  blackAndWhite: boolean;
+
+  /**
    * Contains the colors of the color palette in hex (e.g., #abcdef).
    */
   palette: string[];

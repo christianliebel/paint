@@ -1,11 +1,18 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { inlineStyle } from '../helpers/inline-style';
+import { renderPattern } from '../helpers/pattern-graphic';
+
+/**
+ * The size of the part of a box that shows its color, in pixels.
+ */
+const BOX_SIZE = 11;
 
 @customElement('paint-color-switcher')
 export class ColorSwitcher extends LitElement {
   @property() primaryColor = '';
   @property() secondaryColor = '';
+  @property({ type: Boolean }) blackAndWhite = false;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -48,6 +55,8 @@ export class ColorSwitcher extends LitElement {
         box-sizing: border-box;
         border: 1px solid var(--button-face);
         height: 100%;
+        position: relative;
+        overflow: hidden;
       }
     `;
   }
@@ -58,16 +67,29 @@ export class ColorSwitcher extends LitElement {
         <div class="color primary">
           <div
             style="${inlineStyle({ 'background-color': this.primaryColor })}"
-          ></div>
+          >
+            ${this.renderPattern(this.primaryColor)}
+          </div>
         </div>
         <div class="color secondary">
           <div
             style="${inlineStyle({
               'background-color': this.secondaryColor,
             })}"
-          ></div>
+          >
+            ${this.renderPattern(this.secondaryColor)}
+          </div>
         </div>
       </div>
     `;
+  }
+
+  /**
+   * In black and white, a box shows the pattern of its color.
+   */
+  private renderPattern(color: string): TemplateResult | undefined {
+    return this.blackAndWhite
+      ? renderPattern(color, BOX_SIZE, BOX_SIZE)
+      : undefined;
   }
 }
