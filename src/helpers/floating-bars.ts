@@ -288,7 +288,9 @@ const TITLE_TO_HOLD = 8;
  * pointer cannot leave the screen and the screen does not shrink, while the
  * page can become smaller than the place of the window. The window may
  * still reach past the page's edges, as it can past the screen's edges in
- * Windows 95 (measured: the tool box floated at x -4).
+ * Windows 95 (measured: the tool box floated at x -4). Not measured either:
+ * two windows put at the same place of a small page cover each other, the
+ * colour box's window over the tool box's, until one of them is moved.
  */
 export function fitFloatingWindow(
   { x, y, width, height }: Box,
