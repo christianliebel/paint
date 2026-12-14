@@ -51,7 +51,7 @@ const ARROW_STEPS: Partial<Record<string, 1 | -1>> = {
  * Shows the message about a text of more than five characters and returns
  * when it was closed.
  */
-function showTooLongMessageBox(): Promise<unknown> {
+function showTooLongMessageBox(): ReturnType<typeof showMessageBox> {
   return showMessageBox(
     'Please enter no more than 5 characters.',
     'warning',
