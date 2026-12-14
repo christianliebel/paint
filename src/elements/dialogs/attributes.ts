@@ -47,6 +47,18 @@ const ARROW_STEPS: Partial<Record<string, 1 | -1>> = {
   ArrowUp: -1,
 };
 
+/**
+ * Shows the message about a text of more than five characters and returns
+ * when it was closed.
+ */
+function showTooLongMessageBox(): Promise<unknown> {
+  return showMessageBox(
+    'Please enter no more than 5 characters.',
+    'warning',
+    'Paint',
+  );
+}
+
 // TODO: Form fields and radio buttons in Win95 UI
 // TODO: Pixel-perfectness
 
@@ -315,18 +327,15 @@ export class Attributes extends LitElement {
   }
 
   /**
-   * Shows the message about a text of more than five characters, as often
-   * as asked, one after the other. The dialog does not take the keys
-   * meanwhile.
+   * Shows the message about a text of more than five characters once or
+   * twice, the second only after the first was closed. The dialog does not
+   * take the keys meanwhile.
    */
-  private async showTooLongMessage(count: number): Promise<void> {
+  private async showTooLongMessage(count: 1 | 2): Promise<void> {
     this.showsMessage = true;
-    for (let shown = 0; shown < count; shown++) {
-      await showMessageBox(
-        'Please enter no more than 5 characters.',
-        'warning',
-        'Paint',
-      );
+    await showTooLongMessageBox();
+    if (count === 2) {
+      await showTooLongMessageBox();
     }
     this.showsMessage = false;
   }

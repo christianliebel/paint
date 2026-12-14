@@ -264,7 +264,7 @@ export function findTooLongField(fields: SizeFields): Side | undefined {
  * reading), and once for every OK after one that was refused, see
  * forgetTyping(). This is Windows 95 Paint's own result.
  */
-export function countTooLongMessages(fields: SizeFields): number {
+export function countTooLongMessages(fields: SizeFields): 1 | 2 {
   return fields.edited ? 2 : 1;
 }
 
