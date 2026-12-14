@@ -106,20 +106,21 @@ test.each(readFixture('win95-stretch-skew.txt'))(
 test('fills the new parts with the color given for each pixel', () => {
   const source = new Picture(['##', '##']);
   const pixels = source.getImageData(0, 0, 2, 2);
-  const checkerboard = (x: number, y: number) =>
-    (x + y) % 2 === 0 ? { r: 255, g: 0, b: 0 } : { r: 0, g: 0, b: 255 };
+  // Red only at the fourth pixel of the first row.
+  const color = (x: number, y: number) =>
+    x === 3 && y === 0 ? { r: 255, g: 0, b: 0 } : { r: 0, g: 0, b: 255 };
 
   const changed = skewPixels(
     source as unknown as CanvasRenderingContext2D,
     pixels as ImageData,
     true,
     45,
-    checkerboard,
+    color,
   );
 
   const target = new Picture(
     Array.from({ length: changed.height }, () => ' '.repeat(changed.width)),
   );
   target.putImageData(changed, 0, 0);
-  expect(target.rows).toEqual(['r##b', '##br']);
+  expect(target.rows).toEqual(['b##r', '##bb']);
 });

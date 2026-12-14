@@ -1,6 +1,13 @@
 import type { Point } from '../models/point';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { drawDragOutline, getDragOutline } from './drag-outline';
+import { setSolidFillStyle } from './pattern-fill';
+
+jest.mock('./pattern-fill', () => {
+  const actual =
+    jest.requireActual<typeof import('./pattern-fill')>('./pattern-fill');
+  return { ...actual, setSolidFillStyle: jest.fn(actual.setSolidFillStyle) };
+});
 
 /**
  * Returns a point given as "<x>,<y>".
@@ -186,6 +193,24 @@ describe('drawDragOutline', () => {
     drawDragOutline(start, end, context, previewContext);
 
     expect(preview).toEqual(getInverted([{ x: 100, y: 101 }]));
+  });
+
+  // Measured in Windows 95 Paint, in black and white: the box is dotted in
+  // black on white, as in colors: its colors take no patterns.
+  test('keeps its own colors in black and white', () => {
+    const { context, previewContext } = createStage();
+
+    drawDragOutline(
+      { x: 20, y: 30 },
+      { x: 81, y: 52 },
+      context,
+      previewContext,
+    );
+
+    expect(setSolidFillStyle).toHaveBeenCalledWith(
+      previewContext,
+      expect.stringMatching(/^rgb\(/),
+    );
   });
 
   test('shows only the outline of the last move', () => {

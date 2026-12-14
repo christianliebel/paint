@@ -171,3 +171,23 @@ test('takes the columns of a picture in black and white as measured', () => {
     10, 10, 11, 12, 12, 13, 14, 14, 15,
   ]);
 });
+
+test('stretches the pixels of a picture in black and white as measured', () => {
+  const picture = new Picture(['#.#.']);
+  const pixels = picture.getImageData(0, 0, 4, 1) as ImageData;
+  const stretch = (blackAndWhite: boolean) => {
+    const stretched = stretchPixels(
+      picture as unknown as CanvasRenderingContext2D,
+      pixels,
+      6,
+      1,
+      blackAndWhite,
+    );
+    const target = new Picture(['      ']);
+    target.putImageData(stretched, 0, 0);
+    return target.rows[0];
+  };
+
+  expect(stretch(false)).toBe('##.##.');
+  expect(stretch(true)).toBe('#..#..');
+});
