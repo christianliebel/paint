@@ -7,9 +7,10 @@ import { chooseSecondaryColor } from '../helpers/selection';
 import { updateContext } from '../helpers/update-context';
 
 /**
- * The size of the part of a well that shows its color, in pixels.
+ * The size of a well's black frame in black and white, in pixels. Its upper
+ * and left line is the frame of the well itself.
  */
-const WELL_SIZE = 12;
+const WELL_FRAME = 13;
 
 @customElement('paint-color-picker')
 export class ColorPicker extends LitElement {
@@ -118,7 +119,7 @@ export class ColorPicker extends LitElement {
   render(): TemplateResult {
     // In black and white, a well shows the pattern of its color.
     const pattern = this.drawingContext.blackAndWhite
-      ? renderPattern(this.color, WELL_SIZE, WELL_SIZE)
+      ? renderPattern(this.color, WELL_FRAME, 1)
       : undefined;
     return html`<div
         class="frame"

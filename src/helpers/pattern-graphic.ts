@@ -1,43 +1,34 @@
 import { html, type TemplateResult } from 'lit';
-import { getPatternLevel, isPatternBlack, parseColor } from './black-and-white';
+import {
+  getFramedPatternPath,
+  getPatternLevel,
+  parseColor,
+} from './black-and-white';
 
 /**
- * Returns a graphic of the given size that shows the pattern of a color in
- * black and white, for a well of the color box or a box of the indicator,
- * or undefined if the text is not a color.
- *
- * Measured in Windows 95 Paint: a well shows its pattern from the corner of
- * its black frame, which lies one pixel outside of the part that shows the
- * color: the first pixel of that part is the pattern's second pixel of its
- * second row. The boxes of the indicator do the same.
+ * Returns a graphic of the pattern of a color in its black frame, see
+ * getFramedPatternPath(), or undefined if the text is not a color.
  */
 export function renderPattern(
   color: string,
-  width: number,
-  height: number,
+  frameSize: number,
+  inset: number,
 ): TemplateResult | undefined {
   const rgb = parseColor(color);
   if (!rgb) {
     return undefined;
   }
 
-  const level = getPatternLevel(rgb);
-  let path = '';
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (isPatternBlack(level, x + 1, y + 1)) {
-        path += `M${x} ${y}h1v1h-1z`;
-      }
-    }
-  }
+  const size = frameSize - inset;
+  const path = getFramedPatternPath(getPatternLevel(rgb), frameSize, inset);
   return html`<svg
-    width="${width}"
-    height="${height}"
-    viewBox="0 0 ${width} ${height}"
+    width="${size}"
+    height="${size}"
+    viewBox="0 0 ${size} ${size}"
     shape-rendering="crispEdges"
     style="position: absolute; left: 0; top: 0; display: block"
   >
-    <rect width="${width}" height="${height}" fill="#fff" />
+    <rect width="${size}" height="${size}" fill="#fff" />
     <path d="${path}" fill="#000" />
   </svg>`;
 }
