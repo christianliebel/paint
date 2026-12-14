@@ -24,7 +24,7 @@ import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 
-type Color = 'black-and-white' | 'colors';
+export type AttributesColor = 'black-and-white' | 'colors';
 
 export interface AttributesResult {
   /**
@@ -33,7 +33,7 @@ export interface AttributesResult {
   width: number;
   height: number;
   unit: AttributesUnit;
-  color: Color;
+  color: AttributesColor;
 }
 
 /**
@@ -68,9 +68,8 @@ function showTooLongMessageBox(): ReturnType<typeof showMessageBox> {
  * Measured in Windows 95 Paint: the dialog opens with the focus in Width and
  * its whole text selected. Tab goes from Width to Height, to the chosen
  * radio button of Units and of Colors, to OK, Cancel and Default, and then to
- * Width again; a field that Tab reaches has its text selected. (The radio
- * buttons of Colors cannot be chosen here yet, and Tab passes them.) Alt
- * and the underlined letter go to a field or choose a radio button or press
+ * Width again; a field that Tab reaches has its text selected. Alt and the
+ * underlined letter go to a field or choose a radio button or press
  * Default. Enter is OK and Esc is Cancel.
  */
 @customElement('paint-dialog-attributes')
@@ -79,7 +78,7 @@ export class Attributes extends LitElement {
    * What the fields hold, in the unit that is chosen.
    */
   @state() fields: SizeFields = showSize({ width: 0, height: 0 }, 'pels');
-  @state() color: Color = 'colors';
+  @state() color: AttributesColor = 'colors';
 
   /**
    * Keeps the unit for the next opening of the dialog. OK keeps the unit it
@@ -186,6 +185,8 @@ export class Attributes extends LitElement {
     I: () => void this.chooseUnit('inches', true),
     M: () => void this.chooseUnit('cm', true),
     P: () => void this.chooseUnit('pels', true),
+    B: () => this.chooseColor('black-and-white'),
+    L: () => this.chooseColor('colors'),
     D: () => this.onDefault(),
   };
 
@@ -251,7 +252,6 @@ export class Attributes extends LitElement {
                     value="${value}"
                     .checked="${this.color === value}"
                     @change="${() => (this.color = value)}"
-                    disabled
                   />
                   ${renderMnemonic(label, mnemonic)}</label
                 >
@@ -338,6 +338,16 @@ export class Attributes extends LitElement {
       await showTooLongMessageBox();
     }
     this.showsMessage = false;
+  }
+
+  /**
+   * Chooses black and white or colors and gives the radio button the focus.
+   */
+  private chooseColor(color: AttributesColor): void {
+    this.color = color;
+    this.shadowRoot
+      ?.querySelector<HTMLInputElement>(`input[value="${color}"]`)
+      ?.focus();
   }
 
   /**

@@ -14,7 +14,7 @@ import { Window } from '../window/window';
 
 export type MessageBoxIcon = 'warning' | 'question' | 'error' | null;
 export type MessageBoxResult = 'ok' | 'yes' | 'no' | 'cancel';
-export type DialogLayout = 'ok' | 'yes-no-cancel';
+export type DialogLayout = 'ok' | 'yes-no' | 'yes-no-cancel';
 
 @customElement('paint-dialog-message-box')
 export class MessageBox extends LitElement {
@@ -122,7 +122,9 @@ export class MessageBox extends LitElement {
 
   /**
    * Lets Esc close the message box: as Cancel where it has that button, and
-   * as its only button otherwise. Enter and the space bar press the button
+   * as its only button where it has one. A message box with Yes and No has
+   * to be answered: Windows 95 Paint greys its close button (Esc not
+   * measured). Enter and the space bar press the button
    * that has the focus. Tab goes from button to button and stays in the
    * message box: nothing behind it can be reached with the keyboard either.
    */
@@ -130,7 +132,9 @@ export class MessageBox extends LitElement {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopImmediatePropagation();
-      this.onClose(this.layout === 'ok' ? 'ok' : 'cancel');
+      if (this.layout !== 'yes-no') {
+        this.onClose(this.layout === 'ok' ? 'ok' : 'cancel');
+      }
     } else if (event.key === 'Tab') {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -213,14 +217,21 @@ export class MessageBox extends LitElement {
       </paint-button>`;
     }
 
+    const yesNo = html`
+      <paint-button @click="${() => this.onClose('yes')}" tabindex="0"
+        >${renderMnemonic('Yes', 'Y')}
+      </paint-button>
+      <paint-button @click="${() => this.onClose('no')}" tabindex="0"
+        >${renderMnemonic('No', 'N')}
+      </paint-button>
+    `;
+    if (this.layout === 'yes-no') {
+      return yesNo;
+    }
+
     if (this.layout === 'yes-no-cancel') {
       return html`
-        <paint-button @click="${() => this.onClose('yes')}" tabindex="0"
-          >${renderMnemonic('Yes', 'Y')}
-        </paint-button>
-        <paint-button @click="${() => this.onClose('no')}" tabindex="0"
-          >${renderMnemonic('No', 'N')}
-        </paint-button>
+        ${yesNo}
         <paint-button @click="${() => this.onClose('cancel')}" tabindex="0"
           >Cancel
         </paint-button>

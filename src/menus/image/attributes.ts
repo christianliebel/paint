@@ -5,14 +5,20 @@ import {
   type AttributesUnit,
 } from '../../helpers/attributes-units';
 import {
+  turnBlackAndWhite,
+  turnColors,
+} from '../../helpers/black-and-white-mode';
+import {
   isSupportedCanvasSize,
   showCanvasSizeError,
 } from '../../helpers/canvas-size';
+import { getCurrentContext } from '../../helpers/current-context';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { showMessageBox } from '../../helpers/message-box';
 import { resizePicture } from '../../helpers/resize-picture';
 import { storeCanvasSize } from '../../helpers/stored-canvas-size';
+import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -38,7 +44,7 @@ export class AttributesAction implements MenuAction {
         { width: canvas.width, height: canvas.height },
         this.unit,
       ),
-      color: 'colors',
+      color: drawingContext.blackAndWhite ? 'black-and-white' : 'colors',
       keepUnit: (unit) => this.keepUnit(unit),
     });
 
@@ -63,18 +69,30 @@ export class AttributesAction implements MenuAction {
       return;
     }
 
+    const convert =
+      result.color === 'black-and-white' && !drawingContext.blackAndWhite;
+    const answer = convert ? await askToConvert() : undefined;
+
     // Measured in Windows 95 Paint: OK with the size the picture has changes
     // nothing. No step is recorded, the picture does not count as changed,
     // and the size of the next new picture stays as it was: after a file was
-    // opened, that is another size than the one of the picture.
-    if (newWidth === canvas.width && newHeight === canvas.height) {
-      return;
+    // opened, that is another size than the one of the picture. A size typed
+    // in the same OK as Black and white is applied also when the question is
+    // answered with No.
+    if (newWidth !== canvas.width || newHeight !== canvas.height) {
+      resizePicture(drawingContext, newWidth, newHeight);
+      drawingContext.history?.commit();
+      // The next visit starts with a picture of this size.
+      storeCanvasSize({ width: newWidth, height: newHeight });
     }
 
-    resizePicture(drawingContext, newWidth, newHeight);
-    drawingContext.history?.commit();
-    // The next visit starts with a picture of this size.
-    storeCanvasSize({ width: newWidth, height: newHeight });
+    const current = getCurrentContext(drawingContext);
+    if (answer === 'yes') {
+      turnBlackAndWhite(current);
+    } else if (result.color === 'colors' && current.blackAndWhite) {
+      turnColors(current);
+    }
+    updateContext(current.element);
   }
 
   /**
@@ -94,4 +112,23 @@ export class AttributesAction implements MenuAction {
   private isValidValue(value: number) {
     return isFinite(value) && value > 0;
   }
+}
+
+/**
+ * Asks whether the picture is to be converted to black and white, and
+ * returns the answer.
+ *
+ * Measured in Windows 95 Paint: the question comes after OK, with the
+ * exclamation icon, Yes (focused) and No, and the close button greyed. No
+ * converts nothing.
+ */
+function askToConvert(): ReturnType<typeof showMessageBox> {
+  return showMessageBox(
+    'Converting to black and white cannot be undone.  This action affects ' +
+      'the current file and may cause some loss of color information.\n' +
+      'Do you want to continue?',
+    'warning',
+    'Paint',
+    'yes-no',
+  );
 }

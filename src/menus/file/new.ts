@@ -23,8 +23,17 @@ export class NewAction implements MenuAction {
       // replaced in the drawing context of now, and the application hears
       // of all of it at the end.
       const current = getCurrentContext(drawingContext);
+      // Measured in Windows 95 Paint: after black and white, the new
+      // picture was filled with the secondary color of before, a grey, and
+      // then the colors were black and white. (On the screen of 256 colors
+      // it was measured with, the grey showed as the nearest color of the
+      // palette: 212 as C0C0C0, 159 as 808080.)
+      const background = current.blackAndWhite
+        ? current.colors.secondary
+        : DEFAULT_COLORS.secondary;
+      current.blackAndWhite = false;
       current.palette = [...DEFAULT_PALETTE];
-      current.colors = { ...DEFAULT_COLORS };
+      current.colors = { ...DEFAULT_COLORS, secondary: background };
       resetView(current);
       // Measured in Windows 95 Paint: the new picture gets the size that was
       // remembered last, not the size of the picture that was open. The two
@@ -34,6 +43,7 @@ export class NewAction implements MenuAction {
       resizePicture(current, width, height);
       current.history?.clear();
       new ClearImageAction().execute(current);
+      current.colors = { ...DEFAULT_COLORS };
       current.document.dirty = false;
       updateDocumentContext(undefined, 'untitled', current);
     } catch {

@@ -31,6 +31,7 @@ export class ColorBox extends LitElement {
       <paint-color-switcher
         primaryColor="${this.drawingContext.colors.primary}"
         secondaryColor="${this.drawingContext.colors.secondary}"
+        ?blackAndWhite="${this.drawingContext.blackAndWhite}"
         @pointerdown="${(event: PointerEvent) => this.swapColors(event)}"
       >
       </paint-color-switcher>
