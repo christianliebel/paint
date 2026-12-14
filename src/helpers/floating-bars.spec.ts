@@ -7,6 +7,7 @@ import {
   getFloatingWindow,
   getReleasedBarPlace,
   isInBarDragArea,
+  keepBarReachable,
 } from './floating-bars';
 
 // The cases are readings of Windows 95 Paint on its screen of 800 by 600
@@ -108,9 +109,11 @@ describe('getBarOutline', () => {
     ${'tool box pressed'}         | ${docked('toolBox', 4, 200)}                       | ${4}   | ${200} | ${[3, 43, 59, 271]}    | ${true}
     ${'tool box right by 58'}     | ${docked('toolBox', 4, 200)}                       | ${62}  | ${200} | ${[61, 43, 59, 271]}   | ${true}
     ${'tool box right by 59'}     | ${docked('toolBox', 4, 200)}                       | ${63}  | ${200} | ${[59, 24, 65, 293]}   | ${false}
+    ${'tool box down by 269'}     | ${docked('toolBox', 4, 200)}                       | ${4}   | ${469} | ${[3, 312, 59, 271]}   | ${true}
     ${'tool box down by 270'}     | ${docked('toolBox', 4, 200)}                       | ${4}   | ${470} | ${[0, 294, 65, 293]}   | ${false}
     ${'tool box taken off'}       | ${docked('toolBox', 4, 200)}                       | ${300} | ${300} | ${[296, 124, 65, 293]} | ${false}
     ${'colour box up by 48'}      | ${docked('colorBox', 100, 500)}                    | ${100} | ${452} | ${[3, 447, 257, 49]}   | ${true}
+    ${'colour box up by 49'}      | ${docked('colorBox', 100, 500)}                    | ${100} | ${451} | ${[0, 427, 263, 71]}   | ${false}
     ${'colour box up by 50'}      | ${docked('colorBox', 100, 500)}                    | ${100} | ${450} | ${[0, 426, 263, 71]}   | ${false}
     ${'colour box taken off'}     | ${docked('colorBox', 100, 500)}                    | ${300} | ${300} | ${[200, 276, 263, 71]} | ${false}
     ${'tools to column 5'}        | ${floating('toolBox', TOOLS_FLOATING, 320, 135)}   | ${26}  | ${135} | ${[5, 136, 59, 271]}   | ${true}
@@ -143,7 +146,7 @@ describe('getBarOutline', () => {
     },
   );
 
-  test('shows the window with the Ctrl key held', () => {
+  test('shows the window with the Ctrl key pressed during the drag', () => {
     // Measured: Ctrl pressed while the floating tool box's thin outline
     // showed at the left edge turned it into the thick one.
     const outline = getBarOutline(
@@ -198,4 +201,59 @@ describe('getReleasedBarPlace', () => {
       }),
     ).toEqual({ docked: true, offset: 129 });
   });
+});
+
+describe('getBarOutline with Ctrl', () => {
+  test('shows the window of a docked bar with Ctrl pressed during the drag', () => {
+    // Measured: the docked tool box pressed at (4, 200), moved by (5, 1),
+    // with Ctrl pressed: the thick outline at (5, 25).
+    const outline = getBarOutline(
+      {
+        bar: 'toolBox',
+        dock: DOCKS.toolBox,
+        place: DOCKED,
+        pointer: { x: 4, y: 200 },
+      },
+      { x: 9, y: 201 },
+      true,
+    );
+    expect(outline).toEqual({
+      box: { x: 5, y: 25, width: 65, height: 293 },
+      docks: false,
+    });
+  });
+});
+
+describe('keepBarReachable', () => {
+  // Not measured: the application's own rule for a page that is smaller than
+  // the places of the bars. The page here is 1100 by 713 pixels.
+  const PAGE = { width: 1100, height: 713 };
+  test.each`
+    case                              | bar           | place                                 | room   | kept
+    ${'a window on the page'}         | ${'toolBox'}  | ${{ docked: false, x: 296, y: 124 }}  | ${0}   | ${{ docked: false, x: 296, y: 124 }}
+    ${'its frame past the left'}      | ${'toolBox'}  | ${{ docked: false, x: -4, y: 124 }}   | ${0}   | ${{ docked: false, x: -4, y: 124 }}
+    ${'its title past the left'}      | ${'toolBox'}  | ${{ docked: false, x: -50, y: 124 }}  | ${0}   | ${{ docked: false, x: -38, y: 124 }}
+    ${'its close button past right'}  | ${'toolBox'}  | ${{ docked: false, x: 1245, y: 124 }} | ${0}   | ${{ docked: false, x: 1041, y: 124 }}
+    ${'its title above the page'}     | ${'toolBox'}  | ${{ docked: false, x: 270, y: -287 }} | ${0}   | ${{ docked: false, x: 270, y: -4 }}
+    ${'its title below the page'}     | ${'colorBox'} | ${{ docked: false, x: 500, y: 786 }}  | ${0}   | ${{ docked: false, x: 500, y: 694 }}
+    ${'the colours past the right'}   | ${'colorBox'} | ${{ docked: false, x: 1000, y: -65 }} | ${0}   | ${{ docked: false, x: 843, y: -4 }}
+    ${'a docked bar within its dock'} | ${'toolBox'}  | ${{ docked: true, offset: 100 }}      | ${400} | ${{ docked: true, offset: 100 }}
+    ${'a docked bar past its dock'}   | ${'toolBox'}  | ${{ docked: true, offset: 350 }}      | ${300} | ${{ docked: true, offset: 29 }}
+    ${'a dock too short for a bar'}   | ${'colorBox'} | ${{ docked: true, offset: 40 }}       | ${200} | ${{ docked: true, offset: 0 }}
+  `(
+    'keeps $case',
+    ({
+      bar,
+      place,
+      room,
+      kept,
+    }: {
+      bar: Bar;
+      place: BarPlace;
+      room: number;
+      kept: BarPlace;
+    }) => {
+      expect(keepBarReachable(bar, place, room, PAGE)).toEqual(kept);
+    },
+  );
 });
