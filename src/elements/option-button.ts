@@ -92,12 +92,14 @@ function onMouseDown(event: MouseEvent): void {
  * the focus and the keys, under a circle of whole pixels and the caption.
  * The input lies over the whole control. The dialog includes
  * `optionButtonStyles` in its styles and gives the control its place and
- * width.
+ * its width as the least width: a caption wider than the control widens it.
  *
  * The circle is 12 by 12 pixels with a sunken edge of four tones, dark grey
  * and black above left, white and light grey below right, one path per tone;
  * the inside and the dot are paths of their own. Every path is made of
- * rectangles on whole pixels.
+ * rectangles on whole pixels, so the circle is sharp at whole device scales
+ * (1, 2, 3); at 1.25 or 1.5 the browser smooths it, as it does the app's
+ * other pictures.
  *
  * Measured in Windows 95 Paint: a click anywhere on the control chooses the
  * option button, one pixel outside of it does not. The press gives it the
@@ -182,17 +184,31 @@ export function renderOptionButton({
  * of the focus covers every second pixel, beginning with its upper left
  * corner, and turns the light grey under it black and black light grey. It
  * reaches one pixel beyond the text on the left and on the right, but not
- * beyond the control.
+ * beyond the control; the captions there fit their controls ("800%" reaches
+ * one pixel past its control, and the rectangle is cut there).
+ *
+ * The app's own: the browser's font is wider, and a caption can reach past
+ * its control. The control then widens to the caption, so that every letter
+ * of it takes the pointer, and the rectangle goes round the whole caption,
+ * rounded up to whole pixels, instead of through its letters.
+ *
+ * Not measured: the browser's own menu on the right button (not prevented),
+ * a touch held on an option button (it shows no pressed look), and the dark
+ * colour scheme (the dots of the rectangle are black on a dark face).
  */
 export const optionButtonStyles = css`
   .option-button {
     position: relative;
-    display: block;
+    display: flex;
     box-sizing: border-box;
+    width: max-content;
     white-space: nowrap;
   }
 
-  /* The input lies over the whole control and takes the pointer. */
+  /*
+   * The input lies over the whole control, and over a caption that reaches
+   * past it, and takes the pointer.
+   */
   .option-button input {
     position: absolute;
     inset: 0;
@@ -205,7 +221,6 @@ export const optionButtonStyles = css`
 
   .option-button svg.circle,
   .option-button span.text {
-    position: absolute;
     pointer-events: none;
   }
 
@@ -218,6 +233,7 @@ export const optionButtonStyles = css`
   }
 
   .option-button svg.circle {
+    position: absolute;
     left: var(--circle-left);
     top: var(--circle-top);
     width: 12px;
@@ -266,13 +282,11 @@ export const optionButtonStyles = css`
 
   /*
    * The text with room for the dotted rectangle of the focus around it: one
-   * pixel left and right of the text, as high as the control, but not beyond
-   * the control. A text wider than that is not cut.
+   * pixel left and right of the text, as high as the control.
    */
   .option-button span.text {
-    left: var(--focus-left);
-    top: 0;
-    max-width: calc(100% - var(--focus-left));
+    position: relative;
+    margin-left: var(--focus-left);
     height: 100%;
     box-sizing: border-box;
     padding: var(--text-top) 1px 0 calc(var(--text-left) - var(--focus-left));
@@ -292,26 +306,20 @@ export const optionButtonStyles = css`
   .option-button span.text::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: 0 auto 0 0;
+    /* Whole pixels also around a caption of a width between them. */
+    width: round(up, 100%, 1px);
     display: none;
+    box-sizing: border-box;
     background: repeating-conic-gradient(
         transparent 0 25%,
         var(--button-face) 0 50%
       )
-      0 0 / 2px 2px;
-    clip-path: polygon(
-      evenodd,
-      0 0,
-      100% 0,
-      100% 100%,
-      0 100%,
-      0 0,
-      1px 1px,
-      1px calc(100% - 1px),
-      calc(100% - 1px) calc(100% - 1px),
-      calc(100% - 1px) 1px,
-      1px 1px
-    );
+      border-box 0 0 / 2px 2px;
+    border: 1px solid transparent;
+    mask:
+      linear-gradient(black, black) padding-box exclude,
+      linear-gradient(black, black) border-box;
     mix-blend-mode: difference;
   }
 

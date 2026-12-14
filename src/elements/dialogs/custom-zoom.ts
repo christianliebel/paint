@@ -88,7 +88,7 @@ export class CustomZoom extends LitElement {
 
       div.zoom-levels > .option-button {
         position: absolute;
-        width: 44px;
+        min-width: 44px;
       }
 
       .zoom-1,

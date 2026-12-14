@@ -193,27 +193,27 @@ export class Attributes extends LitElement {
 
       .inches {
         left: 0;
-        width: 51px;
+        min-width: 51px;
       }
 
       .cm {
         left: 67px;
-        width: 41px;
+        min-width: 41px;
       }
 
       .pels {
         left: 123px;
-        width: 42px;
+        min-width: 42px;
       }
 
       .black-and-white {
         left: 0;
-        width: 96px;
+        min-width: 96px;
       }
 
       .colors {
         left: 112px;
-        width: 51px;
+        min-width: 51px;
       }
 
       div.container > div.buttons {
