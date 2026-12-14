@@ -1,4 +1,8 @@
 import { ATTRIBUTES_UNIT_KEY, showSize } from '../../helpers/attributes-units';
+import {
+  turnBlackAndWhite,
+  turnColors,
+} from '../../helpers/black-and-white-mode';
 import { showCanvasSizeError } from '../../helpers/canvas-size';
 import { showDialog } from '../../helpers/dialog';
 import { showMessageBox } from '../../helpers/message-box';
@@ -8,6 +12,10 @@ import type { DrawingContext } from '../../models/drawing-context';
 import { useOwnLocalStorage } from '../../testing/storage';
 import { AttributesAction } from './attributes';
 
+jest.mock('../../helpers/black-and-white-mode', () => ({
+  turnBlackAndWhite: jest.fn(),
+  turnColors: jest.fn(),
+}));
 jest.mock('../../helpers/canvas-size', () => ({
   ...jest.requireActual('../../helpers/canvas-size'),
   showCanvasSizeError: jest.fn(),
@@ -26,6 +34,8 @@ const showMessageBoxMock = jest.mocked(showMessageBox);
 const showCanvasSizeErrorMock = jest.mocked(showCanvasSizeError);
 const resizePictureMock = jest.mocked(resizePicture);
 const storeCanvasSizeMock = jest.mocked(storeCanvasSize);
+const turnBlackAndWhiteMock = jest.mocked(turnBlackAndWhite);
+const turnColorsMock = jest.mocked(turnColors);
 
 describe('AttributesAction', () => {
   const storage = useOwnLocalStorage();
@@ -194,5 +204,118 @@ describe('AttributesAction', () => {
     );
     expect(resizePictureMock).not.toHaveBeenCalled();
     expect(storeCanvasSizeMock).not.toHaveBeenCalled();
+  });
+
+  describe('black and white', () => {
+    // Answers left over from a test that did not ask are not given to the
+    // next one.
+    beforeEach(() => showDialogMock.mockReset());
+
+    /**
+     * Lets the dialog be left with OK, the given size and colors, and the
+     * question be answered as given.
+     */
+    function answerColor(
+      color: 'black-and-white' | 'colors',
+      question?: string,
+      width = 1024,
+      height = 768,
+    ): void {
+      showDialogMock
+        .mockResolvedValueOnce({ width, height, unit: 'pels', color })
+        .mockResolvedValueOnce(question);
+    }
+
+    function question(): unknown {
+      return showDialogMock.mock.calls[1];
+    }
+
+    test('opens the dialog with the colors of the picture', async () => {
+      showDialogMock.mockResolvedValue(undefined);
+      drawingContext.blackAndWhite = true;
+
+      await new AttributesAction().execute(drawingContext);
+
+      expect(showDialogMock.mock.lastCall?.[1]).toEqual(
+        expect.objectContaining({ color: 'black-and-white' }),
+      );
+    });
+
+    // Measured in Windows 95 Paint: the question after OK, with Yes and No
+    // and the close button greyed, in a box 497 pixels wide.
+    test('asks first and converts the picture with Yes', async () => {
+      answerColor('black-and-white', 'yes');
+
+      await new AttributesAction().execute(drawingContext);
+
+      expect(question()).toEqual([
+        'paint-dialog-message-box',
+        expect.objectContaining({
+          prompt: expect.stringContaining(
+            'Converting to black and white cannot be undone.  This action',
+          ),
+          icon: 'warning',
+          title: 'Paint',
+          layout: 'yes-no',
+          closeDisabled: true,
+          width: 497,
+        }),
+      ]);
+      expect(turnBlackAndWhiteMock).toHaveBeenCalledWith(drawingContext);
+      expect(resizePictureMock).not.toHaveBeenCalled();
+    });
+
+    // Measured in Windows 95 Paint: with No, a size typed in the same OK is
+    // applied, and the picture stays in colors.
+    test('applies a typed size with No and converts nothing', async () => {
+      answerColor('black-and-white', 'no', 800, 600);
+
+      await new AttributesAction().execute(drawingContext);
+
+      expect(turnBlackAndWhiteMock).not.toHaveBeenCalled();
+      expect(resizePictureMock).toHaveBeenCalledWith(drawingContext, 800, 600);
+      expect(commit).toHaveBeenCalledTimes(1);
+    });
+
+    test('converts after the size with Yes', async () => {
+      answerColor('black-and-white', 'yes', 800, 600);
+
+      await new AttributesAction().execute(drawingContext);
+
+      expect(resizePictureMock).toHaveBeenCalledWith(drawingContext, 800, 600);
+      expect(turnBlackAndWhiteMock).toHaveBeenCalledTimes(1);
+      expect(resizePictureMock.mock.invocationCallOrder[0]).toBeLessThan(
+        turnBlackAndWhiteMock.mock.invocationCallOrder[0],
+      );
+    });
+
+    // Measured in Windows 95 Paint: back to Colors asks nothing.
+    test('gives the colors back without asking', async () => {
+      drawingContext.blackAndWhite = true;
+      answerColor('colors');
+
+      await new AttributesAction().execute(drawingContext);
+
+      expect(showDialogMock).toHaveBeenCalledTimes(1);
+      expect(turnColorsMock).toHaveBeenCalledWith(drawingContext);
+      expect(turnBlackAndWhiteMock).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      [true, 'black-and-white'],
+      [false, 'colors'],
+    ] as const)(
+      'changes nothing when the colors stay (black and white: %p)',
+      async (blackAndWhite, color) => {
+        drawingContext.blackAndWhite = blackAndWhite;
+        answerColor(color);
+
+        await new AttributesAction().execute(drawingContext);
+
+        expect(showDialogMock).toHaveBeenCalledTimes(1);
+        expect(turnColorsMock).not.toHaveBeenCalled();
+        expect(turnBlackAndWhiteMock).not.toHaveBeenCalled();
+      },
+    );
   });
 });

@@ -21,6 +21,7 @@ import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
+import type { MessageBoxResult } from '../../elements/dialogs/message-box';
 
 export class AttributesAction implements MenuAction {
   /**
@@ -115,20 +116,29 @@ export class AttributesAction implements MenuAction {
 }
 
 /**
+ * The width of the question about black and white, in pixels.
+ */
+const QUESTION_WIDTH = 497;
+
+/**
  * Asks whether the picture is to be converted to black and white, and
  * returns the answer.
  *
  * Measured in Windows 95 Paint: the question comes after OK, with the
- * exclamation icon, Yes (focused) and No, and the close button greyed. No
- * converts nothing.
+ * exclamation icon, Yes (focused) and No, and the close button greyed. The
+ * frame is 497 pixels wide (from 152 to 648 on a screen of 800 pixels), so
+ * that the first sentence and a half fit in one line. No converts nothing.
  */
-function askToConvert(): ReturnType<typeof showMessageBox> {
-  return showMessageBox(
-    'Converting to black and white cannot be undone.  This action affects ' +
+function askToConvert(): Promise<MessageBoxResult | undefined> {
+  return showDialog('paint-dialog-message-box', {
+    prompt:
+      'Converting to black and white cannot be undone.  This action affects ' +
       'the current file and may cause some loss of color information.\n' +
       'Do you want to continue?',
-    'warning',
-    'Paint',
-    'yes-no',
-  );
+    icon: 'warning',
+    title: 'Paint',
+    layout: 'yes-no',
+    closeDisabled: true,
+    width: QUESTION_WIDTH,
+  });
 }

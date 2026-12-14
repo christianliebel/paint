@@ -17,6 +17,10 @@ export class Window extends LitElement {
   @property({ type: Boolean }) help = false;
   @property({ type: Boolean }) close = false;
   /**
+   * Whether the close button is greyed and does nothing.
+   */
+  @property({ type: Boolean }) closeDisabled = false;
+  /**
    * Shows the title bar of a window that does not have the focus.
    */
   @property({ type: Boolean, reflect: true }) inactive = false;
@@ -151,6 +155,7 @@ export class Window extends LitElement {
             ? html`<paint-window-title-bar-button
                 close
                 ?small="${this.hasAttribute('tool')}"
+                ?disabled="${this.closeDisabled}"
                 @click="${this.onClose}"
               ></paint-window-title-bar-button>`
             : ''}
@@ -231,6 +236,9 @@ export class Window extends LitElement {
   }
 
   onClose(): void {
+    if (this.closeDisabled) {
+      return;
+    }
     this.dispatchEvent(
       new CustomEvent('close', { bubbles: true, composed: true }),
     );
