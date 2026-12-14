@@ -10,21 +10,13 @@ import { customElement, property, query } from 'lit/decorators.js';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { getNextStop } from '../../helpers/get-next-stop';
 import { inlineStyle } from '../../helpers/inline-style';
+import { getAnswerByKey } from '../../helpers/message-box-keys';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import { Window } from '../window/window';
 
 export type MessageBoxIcon = 'warning' | 'question' | 'error' | null;
 export type MessageBoxResult = 'ok' | 'yes' | 'no' | 'cancel';
 export type DialogLayout = 'ok' | 'yes-no' | 'yes-no-cancel';
-
-/**
- * The answers of the buttons whose letters are underlined, by the code of
- * the key.
- */
-const LETTER_ANSWERS: Partial<Record<string, MessageBoxResult>> = {
-  KeyY: 'yes',
-  KeyN: 'no',
-};
 
 @customElement('paint-dialog-message-box')
 export class MessageBox extends LitElement {
@@ -143,7 +135,7 @@ export class MessageBox extends LitElement {
   /**
    * Lets Esc close the message box: as Cancel where it has that button, and
    * as its only button where it has one. Y and N press Yes and No, the
-   * buttons whose letters are underlined. Enter and the space bar press the
+   * buttons whose letters are underlined, see getAnswerByKey(). Enter and the space bar press the
    * button that has the focus. Tab goes from button to button and stays in
    * the message box: nothing behind it can be reached with the keyboard
    * either.
@@ -171,14 +163,11 @@ export class MessageBox extends LitElement {
   }
 
   /**
-   * Presses Yes or No for its underlined letter, alone or with Alt, where
-   * the message box has these buttons. Returns whether it did.
+   * Presses Yes or No for its underlined letter, see getAnswerByKey().
+   * Returns whether it did.
    */
   private answerByLetter(event: KeyboardEvent): boolean {
-    if (this.layout === 'ok' || event.ctrlKey || event.metaKey) {
-      return false;
-    }
-    const answer = LETTER_ANSWERS[event.code];
+    const answer = getAnswerByKey(event, this.layout);
     if (answer) {
       this.onClose(answer);
     }

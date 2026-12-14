@@ -93,6 +93,19 @@ describe('pasteImage', () => {
     },
   );
 
+  test('pastes black and white by the drawing context of now', async () => {
+    const colored = {
+      data: new Uint8ClampedArray([255, 0, 0, 255]),
+    } as ImageData;
+    getImagePixelsMock.mockReturnValue(colored);
+    const current = { ...drawingContext, blackAndWhite: true };
+    Object.assign(drawingContext.element ?? {}, { drawingContext: current });
+
+    await pasteImage(createImage(1, 1), drawingContext);
+
+    expect([...colored.data]).toEqual([0, 0, 0, 255]);
+  });
+
   test('pastes an image as a selected box that floats above the picture', async () => {
     await pasteImage(createImage(60, 40), drawingContext);
 
