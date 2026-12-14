@@ -6,6 +6,14 @@ import {
 } from './black-and-white';
 
 /**
+ * The setters of the fill style that bypass the patterns, by context.
+ */
+const solidSetters = new WeakMap<
+  CanvasRenderingContext2D,
+  (value: string) => void
+>();
+
+/**
  * The patterns made for a context so far, by their level.
  */
 const patterns = new WeakMap<
@@ -36,6 +44,10 @@ export function fillWithPatterns(
 
   const setStyle = descriptor.set.bind(context);
   let style: unknown = descriptor.get.call(context);
+  solidSetters.set(context, (value) => {
+    style = value;
+    setStyle(value);
+  });
   Object.defineProperty(context, 'fillStyle', {
     configurable: true,
     get: () => style,
@@ -99,4 +111,21 @@ function createPattern(
   }
   tileContext.putImageData(pixels, 0, 0);
   return context.createPattern(tile, 'repeat');
+}
+
+/**
+ * Sets a color as the fill style that stays a color in black and white:
+ * for what the screen shows while something is dragged or edited, like
+ * the line of the Free-Form Select tool, which is not part of the picture.
+ */
+export function setSolidFillStyle(
+  context: CanvasRenderingContext2D,
+  color: string,
+): void {
+  const setSolid = solidSetters.get(context);
+  if (setSolid) {
+    setSolid(color);
+  } else {
+    context.fillStyle = color;
+  }
 }

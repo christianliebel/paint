@@ -2,6 +2,7 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Selection } from '../models/selection';
 import { colorToRgb } from './color-to-rgb';
+import { setSolidFillStyle } from './pattern-fill';
 import { getPolygonSides } from './polygon';
 import { getShapeRows } from './shape-rows';
 import type { PixelBlock } from './wide-line';
@@ -142,8 +143,21 @@ export function getPathLine(from: Point, to: Point): PixelBlock[] {
  * Measured in Windows 95 Paint for the 28 colors of the color box, see
  * PATH_LINE_COLORS. Not measured: other colors. They get the color of the
  * nearest color of the table.
+ *
+ * Measured in Windows 95 Paint, in black and white: the line is black over
+ * white and white over black, also over the pixels of a pattern. Not
+ * measured: other colors in black and white, as in a file of one bit; they
+ * get the colors they have in colors.
  */
-export function getPathLineColor(r: number, g: number, b: number): string {
+export function getPathLineColor(
+  r: number,
+  g: number,
+  b: number,
+  blackAndWhite = false,
+): string {
+  if (blackAndWhite && r === g && g === b && (r === 0 || r === 255)) {
+    return r === 0 ? '#ffffff' : '#000000';
+  }
   const hex = [r, g, b]
     .map((value) => value.toString(16).padStart(2, '0'))
     .join('');
@@ -160,7 +174,7 @@ export function getPathLineColor(r: number, g: number, b: number): string {
 export function drawPathLine(
   from: Point,
   to: Point,
-  { canvas, context, previewContext }: DrawingContext,
+  { canvas, context, previewContext, blackAndWhite }: DrawingContext,
 ): void {
   if (!canvas || !context || !previewContext) {
     return;
@@ -185,11 +199,13 @@ export function drawPathLine(
   blocks.forEach(({ x, y, width }) => {
     for (let column = x; column < x + width; column++) {
       const index = 4 * ((y - top) * (right - left) + column - left);
-      previewContext.fillStyle = getPathLineColor(
+      const color = getPathLineColor(
         data[index],
         data[index + 1],
         data[index + 2],
+        blackAndWhite,
       );
+      setSolidFillStyle(previewContext, color);
       previewContext.fillRect(column, y, 1, 1);
     }
   });

@@ -12,6 +12,7 @@ import {
   convertToBlackAndWhite,
   getLineColor,
 } from '../helpers/black-and-white';
+import { setSolidFillStyle } from '../helpers/pattern-fill';
 import { TEXT_BOX_MENU_ENTRIES } from '../menus/text-box';
 import { clearContext } from '../helpers/clear-context';
 import { isDialogOpen } from '../helpers/dialog';
@@ -1500,10 +1501,12 @@ export class TextArea extends LitElement implements TextEditing {
       context.beginPath();
       context.rect(x + left, top, right - left, pitch);
       context.clip();
-      context.fillStyle = SELECTION_BACKGROUND;
+      // Measured in Windows 95 Paint: in black and white, selected text is
+      // white on navy as in colors.
+      setSolidFillStyle(context, SELECTION_BACKGROUND);
       context.fillRect(x + left, top, right - left, pitch);
       context.font = font;
-      context.fillStyle = SELECTION_TEXT;
+      setSolidFillStyle(context, SELECTION_TEXT);
       context.fillText(lines[line].text, x + 1, top + baseline);
       context.restore();
     }
