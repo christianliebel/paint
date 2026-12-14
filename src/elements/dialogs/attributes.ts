@@ -23,6 +23,7 @@ import {
 import { keepFocus } from '../../helpers/dialog-focus';
 import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
+import { ARROW_KEY_STEPS } from '../../helpers/option-button';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import {
   optionButtonStyles,
@@ -41,17 +42,6 @@ export interface AttributesResult {
   unit: AttributesUnit;
   color: AttributesColor;
 }
-
-/**
- * The arrow keys, and whether they go to the next radio button of a group or
- * to the one before.
- */
-const ARROW_STEPS: Partial<Record<string, 1 | -1>> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-};
 
 /**
  * Shows the message about a text of more than five characters and returns
@@ -464,7 +454,7 @@ export class Attributes extends LitElement {
    */
   private onOtherKey(event: KeyboardEvent): void {
     const target = event.composedPath()[0];
-    const step = ARROW_STEPS[event.key];
+    const step = ARROW_KEY_STEPS[event.key];
     if (step && target instanceof HTMLInputElement && target.name === 'unit') {
       event.preventDefault();
       this.chooseNextUnit(target.value, step);
