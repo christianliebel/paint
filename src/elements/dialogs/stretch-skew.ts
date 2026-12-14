@@ -9,7 +9,6 @@ import {
 import { customElement, query, queryAll, state } from 'lit/decorators.js';
 import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
-import { renderMnemonic } from '../../helpers/render-mnemonic';
 import {
   checkStretchSkewField,
   getStretchSkewFieldByKey,
@@ -18,6 +17,7 @@ import {
   type StretchSkewFieldName,
 } from '../../helpers/stretch-skew-fields';
 import type { StretchSkew as StretchSkewValues } from '../../helpers/stretch-skew';
+import { optionButtonStyles, renderOptionButton } from '../option-button';
 import { Window } from '../window/window';
 
 export type StretchSkewResult = StretchSkewValues;
@@ -68,6 +68,8 @@ export class StretchSkew extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      ${optionButtonStyles}
+
       /*
        * The dialog covers the whole application, also the parts of it that
        * lie above their surroundings, so that nothing behind it can be
@@ -156,19 +158,9 @@ export class StretchSkew extends LitElement {
         top: 187px;
       }
 
-      label {
+      .option-button {
         left: 74px;
         width: 69px;
-        height: 16px;
-        display: flex;
-        align-items: center;
-        white-space: nowrap;
-      }
-
-      label input {
-        width: 12px;
-        height: 12px;
-        margin: 0 5px 0 1px;
       }
 
       input[type='text'] {
@@ -207,7 +199,7 @@ export class StretchSkew extends LitElement {
         left: 152px;
       }
 
-      label.stretchHorizontal {
+      .option-button.stretchHorizontal {
         top: 44px;
       }
 
@@ -215,7 +207,7 @@ export class StretchSkew extends LitElement {
         top: 81px;
       }
 
-      label.stretchVertical {
+      .option-button.stretchVertical {
         top: 83px;
       }
 
@@ -223,7 +215,7 @@ export class StretchSkew extends LitElement {
         top: 156px;
       }
 
-      label.skewHorizontal {
+      .option-button.skewHorizontal {
         top: 158px;
       }
 
@@ -231,7 +223,7 @@ export class StretchSkew extends LitElement {
         top: 195px;
       }
 
-      label.skewVertical {
+      .option-button.skewVertical {
         top: 197px;
       }
 
@@ -399,15 +391,15 @@ export class StretchSkew extends LitElement {
     ) as StretchSkewField;
     const chosen = this.isHorizontal(group) === horizontal;
     return html`
-      <label class="${field.name}">
-        <input
-          type="radio"
-          name="${group}"
-          aria-label="${field.choice}"
-          .checked="${chosen}"
-          @change="${() => this.choose(group, horizontal)}"
-        />${renderMnemonic(field.caption, field.mnemonic)}
-      </label>
+      ${renderOptionButton({
+        name: group,
+        caption: field.caption,
+        mnemonic: field.mnemonic,
+        checked: chosen,
+        className: field.name,
+        label: field.choice,
+        onChange: () => this.choose(group, horizontal),
+      })}
       <input
         type="text"
         class="${field.name}"
