@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { stopAtPageEdge } from '../../helpers/page-edge';
 import type { Point } from '../../models/point';
 import type { PointerPosition } from '../../models/pointer-position';
 
@@ -199,8 +200,10 @@ export class Window extends LitElement {
 
   onPointerMove({ clientX, clientY }: PointerPosition): void {
     if (this.mousePosition) {
-      clientX = Window.clamp(clientX, 0, innerWidth);
-      clientY = Window.clamp(clientY, 0, innerHeight);
+      ({ x: clientX, y: clientY } = stopAtPageEdge(
+        { x: clientX, y: clientY },
+        { width: innerWidth, height: innerHeight },
+      ));
       const deltaX = clientX - this.mousePosition.clientX;
       const deltaY = clientY - this.mousePosition.clientY;
       this.position.x = this.position.x + deltaX;
@@ -208,10 +211,6 @@ export class Window extends LitElement {
       this.mousePosition = { clientX, clientY };
       this.moveWindow();
     }
-  }
-
-  private static clamp(value: number, min: number, max: number): number {
-    return Math.min(Math.max(value, min), max);
   }
 
   onPointerUp(): void {

@@ -1,11 +1,14 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
-import { type BarHost, startBarDrag } from '../../helpers/bar-drag';
+import {
+  type BarHost,
+  getShownBarPlace,
+  startBarDrag,
+} from '../../helpers/bar-drag';
 import {
   type Bar,
   BAR_SIZE,
-  getBarPlaceKey,
   getFloatingWindow,
 } from '../../helpers/floating-bars';
 import { inlineStyle } from '../../helpers/inline-style';
@@ -66,9 +69,30 @@ export class FloatingBarDialog extends LitElement {
   }
 
   /**
+   * Shows the window anew when the page changes its size: it stays where it
+   * can be reached, see getShownBarPlace().
+   */
+  private readonly resize = (): void => this.requestUpdate();
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    globalThis.addEventListener('resize', this.resize);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    globalThis.removeEventListener('resize', this.resize);
+  }
+
+  /**
    * Starts a drag of the window by its title with the left button, see
    * startBarDrag(), but not on its close button. Heard before the title
-   * hears of the press, which would move the window at once.
+   * hears of the press, which would move the window at once: no other
+   * button moves it.
+   *
+   * Measured in Windows 95 Paint: the right button on the title opens the
+   * window's system menu (Move, Size, Close), which is not built here, and
+   * moves nothing.
    */
   private onPointerDown(event: PointerEvent): void {
     const path = event.composedPath();
@@ -81,10 +105,22 @@ export class FloatingBarDialog extends LitElement {
         target instanceof Element &&
         target.matches('paint-window-title-bar-button'),
     );
-    if (event.button === 0 && onTitle && !onButton) {
-      const host = (this.getRootNode() as ShadowRoot).host as BarHost;
-      startBarDrag(host, this.bar, event);
+    if (!onTitle || onButton) {
+      return;
     }
+
+    if (event.button === 0) {
+      startBarDrag(this.getHost(), this.bar, event);
+    } else {
+      event.stopPropagation();
+    }
+  }
+
+  /**
+   * Returns the application's element, which lays out the bars.
+   */
+  private getHost(): BarHost {
+    return (this.getRootNode() as ShadowRoot).host as BarHost;
   }
 
   /**
@@ -96,7 +132,7 @@ export class FloatingBarDialog extends LitElement {
   }
 
   render(): TemplateResult {
-    const place = this.drawingContext.view[getBarPlaceKey(this.bar)];
+    const place = getShownBarPlace(this.getHost(), this.bar);
     const position = place.docked ? { x: 0, y: 0 } : place;
     const { width, height } = getFloatingWindow({
       ...position,
@@ -117,6 +153,7 @@ export class FloatingBarDialog extends LitElement {
           handleEvent: (event: PointerEvent) => this.onPointerDown(event),
           capture: true,
         }}"
+        @contextmenu="${(event: Event) => event.preventDefault()}"
         @close="${this.hide}"
       >
         <div class="content">
