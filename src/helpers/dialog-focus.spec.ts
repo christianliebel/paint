@@ -1,4 +1,4 @@
-import { takesFocus } from './dialog-focus';
+import { findPassedThrough, takesFocus } from './dialog-focus';
 
 describe('takesFocus', () => {
   // Measured in Windows 95 Paint: a press on a disabled option button or on
@@ -20,5 +20,28 @@ describe('takesFocus', () => {
     ['a caption', [{ tagName: 'SPAN' }, { tagName: 'LABEL' }], false],
   ])('%s: %s', (_name, path, expected) => {
     expect(takesFocus(path)).toBe(expected);
+  });
+});
+
+describe('findPassedThrough', () => {
+  // The disabled fields of Stretch and Skew, 66 by 23 pixels from (182, 201)
+  // and (182, 315) of the page; the points are presses on them and beside
+  // them.
+  const fields = [
+    { name: 'stretchVertical', box: { x: 182, y: 201, width: 66, height: 23 } },
+    { name: 'skewVertical', box: { x: 182, y: 315, width: 66, height: 23 } },
+  ];
+
+  test.each([
+    [{ x: 182, y: 201 }, 'stretchVertical'],
+    [{ x: 247.5, y: 223.5 }, 'stretchVertical'],
+    [{ x: 200, y: 330 }, 'skewVertical'],
+    [{ x: 248, y: 210 }, undefined],
+    [{ x: 181.5, y: 210 }, undefined],
+    [{ x: 200, y: 224 }, undefined],
+  ])('%o: %s', (point, expected) => {
+    expect(findPassedThrough(fields, point, ({ box }) => box)?.name).toBe(
+      expected,
+    );
   });
 });

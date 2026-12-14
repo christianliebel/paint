@@ -1,3 +1,6 @@
+import type { Point } from '../models/point';
+import type { Box } from '../models/selection';
+
 /**
  * The parts of an element that decide whether a press gives it the focus.
  */
@@ -46,4 +49,34 @@ export function focusWhenShown(
       dialog.shadowRoot?.querySelector<HTMLElement>(selector)?.focus(),
     ),
   );
+}
+
+/**
+ * The parts of a dialog that let a press through to the dialog's face, so
+ * that it keeps the focus where it is (see keepFocus): disabled fields and
+ * disabled option buttons. The browser leaves them out where it looks for
+ * what lies under the pointer, so whoever needs them looks them up by their
+ * boxes.
+ */
+export const PASSED_THROUGH = 'input:disabled';
+
+/**
+ * Returns the first of the given parts whose box holds the point: the part
+ * that a press there would have landed on if it did not let the press
+ * through.
+ */
+export function findPassedThrough<E>(
+  parts: readonly E[],
+  point: Point,
+  getBox: (part: E) => Box,
+): E | undefined {
+  return parts.find((part) => {
+    const { x, y, width, height } = getBox(part);
+    return (
+      point.x >= x &&
+      point.x < x + width &&
+      point.y >= y &&
+      point.y < y + height
+    );
+  });
 }
