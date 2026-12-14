@@ -1,3 +1,4 @@
+import type { BarPlace } from '../helpers/floating-bars';
 import type { History } from '../helpers/history';
 import type { Brush } from './brush';
 import type { FillStyle } from './fill-style';
@@ -119,7 +120,6 @@ export interface DrawingContext {
    */
   selection: Selection | null;
 
-  // TODO: Type for detached color and tool box
   /**
    * Contains view-related information
    */
@@ -152,6 +152,16 @@ export interface DrawingContext {
      * hidden, in pixels of the page, if it has shown before.
      */
     thumbnailWindow?: Box;
+    /**
+     * Where the tool box is: docked or floating {@see BarPlace}. It stays
+     * there while the tool box is hidden.
+     */
+    toolBoxPlace: BarPlace;
+    /**
+     * Where the color box is: docked or floating {@see BarPlace}. It stays
+     * there while the color box is hidden.
+     */
+    colorBoxPlace: BarPlace;
   };
 
   /**

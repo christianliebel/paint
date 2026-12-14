@@ -100,9 +100,11 @@ export class Window extends LitElement {
        * A tool window that can be resized. Measured in Windows 95 Paint, in
        * the thumbnail window: its frame is 4 pixels wide, one more silver
        * row and column inside, and the title is cut off where the window is
-       * too narrow for it.
+       * too narrow for it. The windows of the floating tool box and colour
+       * box have the same frame.
        */
-      :host([tool][sizable]) .wrapper {
+      :host([tool][sizable]) .wrapper,
+      :host([tool][bar]) .wrapper {
         padding: 3px;
         min-width: 0;
       }

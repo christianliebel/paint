@@ -2,15 +2,18 @@ import hotkeys from 'hotkeys-js';
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { pressDockedBar } from '../helpers/bar-drag';
 import {
   changeToolSize,
   getToolSizeStep,
 } from '../helpers/change-tool-size';
 import { deselectTextToolWhenZoomedIn } from '../helpers/deselect-text-tool-when-zoomed-in';
 import { getLaunchImage } from '../helpers/file-handling-api';
+import { type Bar, getBarPlaceKey } from '../helpers/floating-bars';
 import { hasUnsavedChanges } from '../helpers/handle-unsaved-changes';
 import { isDialogOpen } from '../helpers/dialog';
 import { History } from '../helpers/history';
+import { inlineStyle } from '../helpers/inline-style';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
 import { registerDragDrop } from '../helpers/register-drag-drop';
@@ -274,20 +277,37 @@ export class App extends LitElement {
         .drawingContext="${this.drawingContext}"
       ></paint-menu-bar>
       <div>
-        ${this.drawingContext.view.toolBox
-          ? html` <paint-tool-bar>
+        ${this.drawingContext.view.toolBox &&
+        this.drawingContext.view.toolBoxPlace.docked
+          ? html` <paint-tool-bar
+              @pointerdown="${(event: PointerEvent) =>
+                pressDockedBar(this, 'toolBox', event)}"
+            >
               <paint-ruler></paint-ruler>
               <paint-tool-box
                 .drawingContext="${this.drawingContext}"
+                style="${inlineStyle({
+                  'margin-top': `${this.drawingContext.view.toolBoxPlace.offset - 2}px`,
+                })}"
               ></paint-tool-box>
               <paint-ruler></paint-ruler>
             </paint-tool-bar>`
           : ''}
         <paint-canvas .drawingContext="${this.drawingContext}"></paint-canvas>
       </div>
-      ${this.drawingContext.view.colorBox
-        ? html` <paint-tool-bar class="color-box">
-            <paint-color-box .drawingContext="${this.drawingContext}">
+      ${this.drawingContext.view.colorBox &&
+      this.drawingContext.view.colorBoxPlace.docked
+        ? html` <paint-tool-bar
+            class="color-box"
+            @pointerdown="${(event: PointerEvent) =>
+              pressDockedBar(this, 'colorBox', event)}"
+          >
+            <paint-color-box
+              .drawingContext="${this.drawingContext}"
+              style="${inlineStyle({
+                'margin-left': `${this.drawingContext.view.colorBoxPlace.offset}px`,
+              })}"
+            >
             </paint-color-box>
             <paint-ruler></paint-ruler>
           </paint-tool-bar>`
@@ -304,6 +324,8 @@ export class App extends LitElement {
             .drawingContext="${this.drawingContext}"
           ></paint-dialog-text-toolbar>`
         : ''}
+      ${this.renderFloatingBar('toolBox')}
+      ${this.renderFloatingBar('colorBox')}
       ${isThumbnailShown(this.drawingContext)
         ? html` <paint-dialog-thumbnail
             .drawingContext="${this.drawingContext}"
@@ -316,6 +338,19 @@ export class App extends LitElement {
         .position="${this.selectionMenuPosition}"
       ></paint-context-menu>
     `;
+  }
+
+  /**
+   * Shows the window of a bar that floats, see FloatingBarDialog.
+   */
+  private renderFloatingBar(bar: Bar): TemplateResult | '' {
+    const { view } = this.drawingContext;
+    return view[bar] && !view[getBarPlaceKey(bar)].docked
+      ? html`<paint-dialog-floating-bar
+          .bar="${bar}"
+          .drawingContext="${this.drawingContext}"
+        ></paint-dialog-floating-bar>`
+      : '';
   }
 
   private dispatchTitleChangeEvent(): void {

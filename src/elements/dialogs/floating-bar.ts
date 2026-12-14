@@ -1,0 +1,136 @@
+import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
+import { customElement, property } from 'lit/decorators.js';
+import { DRAWING_CONTEXT } from '../../data/drawing-context';
+import { type BarHost, startBarDrag } from '../../helpers/bar-drag';
+import {
+  type Bar,
+  BAR_SIZE,
+  getBarPlaceKey,
+  getFloatingWindow,
+} from '../../helpers/floating-bars';
+import { inlineStyle } from '../../helpers/inline-style';
+import { updateContext } from '../../helpers/update-context';
+
+/**
+ * The window of a floating bar: the tool box or the colour box after it was
+ * dragged off its place, see getBarOutline().
+ *
+ * Measured in Windows 95 Paint: a tool window titled "Tools" or "Colors"
+ * with the frame of the thumbnail window, a small title bar and a close
+ * button, of the bar's size plus the frame (65 by 293 and 263 by 71 pixels).
+ * The bar keeps its look and works as it does docked: a click chooses a tool
+ * or a colour, the options of a tool show under the tools. Its title is navy
+ * like Paint's own, also after a click into it, and the keys still act on
+ * the picture. The title moves it with an outline, not at once, and docks it
+ * again; a double click on the title does nothing. The close button hides it,
+ * like View > Tool Box (Color Box), which shows it again at the same place.
+ * Not built: the window's system menu on the title (Move, Size, Close), and
+ * its grey title while a message box is open.
+ */
+@customElement('paint-dialog-floating-bar')
+export class FloatingBarDialog extends LitElement {
+  @property({ type: Object }) drawingContext = DRAWING_CONTEXT;
+  @property() bar: Bar = 'toolBox';
+
+  static get styles(): CSSResultGroup {
+    return css`
+      paint-window {
+        top: 0;
+        left: 0;
+        /* Below the menus, which open over it. */
+        z-index: calc(var(--z-index-menu) - 1);
+        touch-action: none;
+      }
+
+      /* One silver row below the title bar. */
+      .content {
+        margin-top: 1px;
+        overflow: hidden;
+      }
+
+      /*
+       * Measured in Windows 95 Paint: the bar lies 3 columns and 19 rows
+       * inside the window, so the window's silver row and its title bar's
+       * last row cover the first two rows of the tool box, as the line at
+       * the top of its column does while it is docked.
+       */
+      paint-tool-box {
+        margin-top: -2px;
+        height: 271px;
+      }
+
+      paint-color-box {
+        margin-top: 7px;
+      }
+    `;
+  }
+
+  /**
+   * Starts a drag of the window by its title with the left button, see
+   * startBarDrag(), but not on its close button. Heard before the title
+   * hears of the press, which would move the window at once.
+   */
+  private onPointerDown(event: PointerEvent): void {
+    const path = event.composedPath();
+    const onTitle = path.some(
+      (target) =>
+        target instanceof Element && target.classList.contains('title-bar'),
+    );
+    const onButton = path.some(
+      (target) =>
+        target instanceof Element &&
+        target.matches('paint-window-title-bar-button'),
+    );
+    if (event.button === 0 && onTitle && !onButton) {
+      const host = (this.getRootNode() as ShadowRoot).host as BarHost;
+      startBarDrag(host, this.bar, event);
+    }
+  }
+
+  /**
+   * Hides the bar, which keeps its place for the next time it shows.
+   */
+  private hide(): void {
+    this.drawingContext.view[this.bar] = false;
+    updateContext(this);
+  }
+
+  render(): TemplateResult {
+    const place = this.drawingContext.view[getBarPlaceKey(this.bar)];
+    const position = place.docked ? { x: 0, y: 0 } : place;
+    const { width, height } = getFloatingWindow({
+      ...position,
+      ...BAR_SIZE[this.bar],
+    });
+    return html`
+      <paint-window
+        caption="${this.bar === 'toolBox' ? 'Tools' : 'Colors'}"
+        tool
+        bar
+        close
+        style="${inlineStyle({
+          transform: `translate(${position.x}px, ${position.y}px)`,
+          width: `${width}px`,
+          height: `${height}px`,
+        })}"
+        @pointerdown="${{
+          handleEvent: (event: PointerEvent) => this.onPointerDown(event),
+          capture: true,
+        }}"
+        @close="${this.hide}"
+      >
+        <div class="content">
+          ${
+            this.bar === 'toolBox'
+              ? html`<paint-tool-box
+                  .drawingContext="${this.drawingContext}"
+                ></paint-tool-box>`
+              : html`<paint-color-box
+                  .drawingContext="${this.drawingContext}"
+                ></paint-color-box>`
+          }
+        </div>
+      </paint-window>
+    `;
+  }
+}

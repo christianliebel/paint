@@ -2,6 +2,7 @@ import './dialogs';
 import './window/window';
 import './window/title-bar-button';
 import './app';
+import './bar-outline';
 import './button';
 import './canvas';
 import './color-box';
