@@ -1,6 +1,8 @@
 /**
  * What a bar drag does with an event while it lasts, see getBarDragStep():
  * - `place`: the drag ends and the bar goes where the outline was;
+ * - `place-held`: the same, but other buttons of the drag's pointer are
+ *   still held: until they are up, the drag goes on as after a cancel;
  * - `cancel`: the outline goes away, the bar stays where it was, and the
  *   button that began the drag may still be held;
  * - `finish`: nothing of the drag is left (the bar stays where it was if it
@@ -10,7 +12,7 @@
  * - `pass`: the rest of the application hears of it as usual.
  */
 export type BarDragStep =
-  'place' | 'cancel' | 'finish' | 'follow' | 'swallow' | 'pass';
+  'place' | 'place-held' | 'cancel' | 'finish' | 'follow' | 'swallow' | 'pass';
 
 /**
  * An event while a bar drag lasts: its type, for a pointer event the button
@@ -43,12 +45,15 @@ const BEGIN_OR_END = new Set([
 ]);
 
 /**
- * The button that ends a bar drag when it is pressed during the drag.
+ * The button that ends a bar drag when it is pressed during the drag: the
+ * right mouse button, and a pen's barrel button, which a browser reports as
+ * the same button.
  *
- * Measured in Windows 95 Paint: the right button ended it. The middle button
- * changed nothing (whether the mouse of that machine had one for Windows is
- * not settled), so the other buttons (the middle one, back and forward, a
- * pen's barrel button) change nothing here either.
+ * Measured in Windows 95 Paint: the right mouse button ended it; the pen
+ * follows it as the application's own rule. The middle button changed
+ * nothing (whether Windows on that machine knew a middle button is not
+ * settled), and so the middle, back and forward buttons and a pen's eraser
+ * button change nothing here.
  */
 const CANCELLING_BUTTON = 2;
 
@@ -57,7 +62,9 @@ const CANCELLING_BUTTON = 2;
  *
  * Measured in Windows 95 Paint:
  * - The release of the button that began the drag puts the bar where the
- *   outline was.
+ *   outline was, also while the middle button is still held; that button
+ *   then changes nothing more. A browser reports that release as a move of
+ *   the pointer whose buttons no longer hold the left one.
  * - The right button pressed during the drag ends it as Esc does: the bar
  *   stays where it was. The left button's release afterwards draws nothing
  *   and moves no bar. While it is still held, the picture hears the pointer
@@ -70,14 +77,13 @@ const CANCELLING_BUTTON = 2;
  * other pointer reaches the application while it lasts (Windows 95 has one
  * pointer); and a move of the drag's pointer without a button held (its
  * release went elsewhere, to another tab for example), a cancel of the
- * pointer, a lost capture of it, the window losing the focus and the page
- * being hidden end the drag and leave the bar where it was.
+ * pointer and a lost capture of it end the drag and leave the bar where it
+ * was. That first move back over the page is kept from the picture, which
+ * shows the pointer's place from the next move on. (The window losing the
+ * focus and the page being hidden end the drag as well, see
+ * startBarDrag().)
  */
 export function getBarDragStep(event: BarDragEvent): BarDragStep {
-  if (['blur', 'visibilitychange'].includes(event.type)) {
-    return 'finish';
-  }
-
   const ownStep = event.own ? getOwnPointerStep(event) : undefined;
   if (ownStep) {
     return ownStep;
@@ -106,10 +112,16 @@ function getOwnPointerStep({
   if (lost || type === 'pointercancel') {
     return 'finish';
   }
-  if (type !== 'pointermove' || cancelled) {
-    return button === CANCELLING_BUTTON && type === 'pointermove'
-      ? 'swallow'
-      : undefined;
+  if (type !== 'pointermove') {
+    return undefined;
+  }
+  if (cancelled) {
+    return button === CANCELLING_BUTTON ? 'swallow' : undefined;
+  }
+  // The left button, held since the press, changed: it was released while
+  // another button is still held.
+  if (button === 0) {
+    return 'place-held';
   }
   return button === CANCELLING_BUTTON ? 'cancel' : 'follow';
 }
@@ -130,14 +142,14 @@ export const LATE_EVENT_TIME = 100;
 /**
  * An event that may come late after a bar drag: its type, whether a pointer
  * made it (a click made by the keyboard, by the Space key on a radio button
- * for example, or by a script has no pointer), how many milliseconds after
- * the drag's end it comes, and whether a pointer or a key was pressed since.
+ * for example, or by a script has no pointer), and how many milliseconds
+ * after the drag's end it comes. The next press of a pointer or a key ends
+ * the time of the late events, see startBarDrag().
  */
 export interface LateEvent {
   type: string;
   fromPointer: boolean;
   elapsed: number;
-  pressedSince: boolean;
 }
 
 /**
@@ -152,12 +164,10 @@ export function isLateDragEvent({
   type,
   fromPointer,
   elapsed,
-  pressedSince,
 }: LateEvent): boolean {
   return (
     ['click', 'auxclick', 'contextmenu'].includes(type) &&
     fromPointer &&
-    !pressedSince &&
     elapsed < LATE_EVENT_TIME
   );
 }
