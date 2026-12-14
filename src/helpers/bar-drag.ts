@@ -1,12 +1,14 @@
 import type { BarOutline as BarOutlineElement } from '../elements/bar-outline';
 import type { DrawingContext } from '../models/drawing-context';
-import type { Point } from '../models/point';
 import type { Size } from '../models/size';
 import {
   type Bar,
+  type BarDocks,
   type BarDragStart,
   type BarOutline,
   type BarPlace,
+  type Dock,
+  type DockSide,
   getBarOutline,
   getBarPlaceKey,
   getDockedOutline,
@@ -29,23 +31,16 @@ import { updateContext } from './update-context';
 export type BarHost = HTMLElement & { drawingContext: DrawingContext };
 
 /**
- * Where a bar's dock begins and how much room it has along its edge, in
- * pixels of the page.
- */
-interface Dock {
-  corner: Point;
-  room: number;
-}
-
-/**
- * Where the colour box's dock begins above the top of its row, and how much
- * higher the picture's area is while the colour box is not docked.
+ * Where the colour box's dock at the bottom begins above the top of its row,
+ * and how much higher the picture's area is while the colour box is not
+ * docked there.
  *
  * Measured in Windows 95 Paint: the colour box's row begins with a line of
  * silver and white on the rows 494 and 495, its first cells at row 503, and
  * the status bar below it at row 545. The application draws the line's two
  * rows at the bottom of the tool box's column, above the colour box's row,
- * whose first cells lie 7 rows below its top and which is 49 rows high.
+ * whose first cells lie 7 rows below its top and which is 49 rows high. At
+ * the top the row holds its line itself, see the layout.
  */
 const COLOR_DOCK = { above: 2, height: 49 };
 
@@ -57,27 +52,51 @@ const CONTROLS =
   'paint-tool, paint-inset-container, paint-color-picker, paint-color-switcher';
 
 /**
- * Returns where the docks of the bars begin. The tool box's column begins at
- * the upper left corner of the row with the picture's area, the colour box's
- * row at the lower left corner of it, or would there.
+ * How wide the tool box's column is: 57 pixels and one more silver column
+ * (the application's layout). At the right it begins that far left of the
+ * end of the row with the picture's area.
  */
-function getDock(host: BarHost, bar: Bar): Dock {
+const TOOL_COLUMN_WIDTH = 58;
+
+/**
+ * Returns where the docks of the bars begin, see getDockedOutline(). The
+ * tool box's column begins at the upper left corner of the row with the
+ * picture's area, or as far left of its upper right corner as the column is
+ * wide. The colour box's row begins at the lower left corner of that row at
+ * the bottom, and above the row at the top, or would there.
+ */
+function getDocks(host: BarHost): BarDocks {
   const row = [...(host.shadowRoot?.children ?? [])].find(
     (child) => child.tagName === 'DIV',
   );
   const area = row?.getBoundingClientRect() ?? new DOMRect();
-  if (bar === 'toolBox') {
-    return { corner: { x: area.left, y: area.top }, room: area.height };
-  }
-
-  const colorRow = host.shadowRoot
-    ?.querySelector('paint-tool-bar.color-box')
-    ?.getBoundingClientRect();
-  const top = colorRow?.top ?? area.bottom - COLOR_DOCK.height;
-  return {
-    corner: { x: area.left, y: top - COLOR_DOCK.above },
+  const colorRow = (side: DockSide): DOMRect | undefined =>
+    host.shadowRoot
+      ?.querySelector(`paint-tool-bar.color-box.${side}`)
+      ?.getBoundingClientRect();
+  const bottom = colorRow('bottom')?.top ?? area.bottom - COLOR_DOCK.height;
+  const column = (x: number): Dock => ({
+    corner: { x, y: area.top },
+    room: area.height,
+  });
+  const along = (y: number): Dock => ({
+    corner: { x: area.left, y },
     room: area.width,
+  });
+  return {
+    left: column(area.left),
+    right: column(area.right - TOOL_COLUMN_WIDTH),
+    bottom: along(bottom - COLOR_DOCK.above),
+    top: along(colorRow('top')?.top ?? area.top),
   };
+}
+
+/**
+ * Returns how many pixels the dock of the side where a bar is has along its
+ * edge, or none for a floating bar.
+ */
+function getRoom(host: BarHost, place: BarPlace): number {
+  return place.docked ? getDocks(host)[place.side].room : 0;
 }
 
 /**
@@ -90,7 +109,7 @@ function getDock(host: BarHost, bar: Bar): Dock {
  */
 export function getShownBarPlace(host: BarHost, bar: Bar): BarPlace {
   const place = host.drawingContext.view[getBarPlaceKey(bar)];
-  return keepBarReachable(bar, place, getDock(host, bar).room, getPage());
+  return keepBarReachable(bar, place, getRoom(host, place), getPage());
 }
 
 /**
@@ -119,28 +138,36 @@ let dragging = false;
  * startBarDrag().
  *
  * The application's own rule, not one of Windows 95 Paint: a touch never
- * takes a docked bar off its place, so that a bar is not taken off by
- * accident on a touch screen. The mouse and a pen do. A floating bar moves,
- * closes and docks again by touch as well.
+ * takes a docked bar off its place, at any side, so that a bar is not taken
+ * off by accident on a touch screen. The mouse and a pen do. A floating bar
+ * moves, closes and docks again by touch as well.
  */
 export function pressDockedBar(
   host: BarHost,
   bar: Bar,
   event: PointerEvent,
 ): void {
-  if (event.button !== 0 || event.pointerType === 'touch') {
+  const place = getShownBarPlace(host, bar);
+  if (event.button !== 0 || event.pointerType === 'touch' || !place.docked) {
     return;
   }
 
-  const onControl = event
-    .composedPath()
-    .some((target) => target instanceof Element && target.matches(CONTROLS));
-  const { corner } = getDock(host, bar);
-  const outline = getDockedOutline(bar, corner, getShownBarOffset(host, bar));
+  const { corner } = getDocks(host)[place.side];
+  const outline = getDockedOutline(place.side, corner, place.offset);
   const point = { x: event.clientX - outline.x, y: event.clientY - outline.y };
-  if (!onControl && isInBarDragArea(bar, point)) {
+  if (!isOnBarControl(event) && isInBarDragArea(bar, point)) {
     startBarDrag(host, bar, event);
   }
+}
+
+/**
+ * Returns whether a press is on a control of a bar (a tool, the options
+ * box, a colour, the two current colours), which does not move the bar.
+ */
+export function isOnBarControl(event: Event): boolean {
+  return event
+    .composedPath()
+    .some((target) => target instanceof Element && target.matches(CONTROLS));
 }
 
 /**
@@ -173,10 +200,10 @@ export function startBarDrag(
   dragging = true;
   // On a Mac, a press with Ctrl asks for the browser's menu as well.
   blockNextContextMenu();
-  const dock = getDock(host, bar);
+  const docks = getDocks(host);
   const start: BarDragStart = {
     bar,
-    dock: dock.corner,
+    docks,
     place: getShownBarPlace(host, bar),
     pointer: stopAtPageEdge({ x: event.clientX, y: event.clientY }, getPage()),
   };
@@ -236,16 +263,11 @@ export function startBarDrag(
    */
   const place = (): void => {
     if (showing) {
-      const released = getReleasedBarPlace(
-        bar,
-        dock.corner,
-        dock.room,
-        outline,
-      );
+      const released = getReleasedBarPlace(docks, outline);
       host.drawingContext.view[getBarPlaceKey(bar)] = keepBarReachable(
         bar,
         released,
-        dock.room,
+        released.docked ? docks[released.side].room : 0,
         getPage(),
       );
       updateContext(host);
