@@ -6,11 +6,9 @@ import {
   findHelpPart,
   getHelpStep,
   type HelpInput,
-  type HelpPartBoxes,
   type HelpState,
   type HelpStep,
   type HelpTarget,
-  hidesHelpWindow,
   joinBoxes,
 } from '../../helpers/dialog-help';
 import { DIALOG_HELP_PARTS } from '../../helpers/dialog-help-parts';
@@ -192,103 +190,136 @@ export class WindowHelp extends LitElement {
   }
 
   /**
-   * Returns the root of the dialog and its parts with their boxes on the
-   * page.
+   * Returns the shadow root of the dialog the window belongs to.
    */
-  private getParts(): HelpPartBoxes[] {
+  private getDialogRoot(): ShadowRoot | undefined {
     const root = this.window?.getRootNode();
-    if (!(root instanceof ShadowRoot)) {
-      return [];
+    return root instanceof ShadowRoot ? root : undefined;
+  }
+
+  /**
+   * Returns whether the dialog is the window in front: no message box or
+   * other window of its own lies above it. Only then does its help hear the
+   * mouse and the keys.
+   */
+  isInFront(): boolean {
+    const host = this.getDialogRoot()?.host;
+    const windows = [...(host?.parentNode?.children ?? [])].filter(
+      (element) => !(element instanceof WindowHelp),
+    );
+    return !!host && windows[windows.length - 1] === host;
+  }
+
+  /**
+   * Returns the element of the dialog that lies under a point, or nothing
+   * if something else lies in front of the dialog there.
+   */
+  private getHit({ x, y }: Point): Element | undefined {
+    const root = this.getDialogRoot();
+    const outer = root?.host.getRootNode() as DocumentOrShadowRoot | undefined;
+    const top = outer
+      ?.elementsFromPoint(x, y)
+      .find((element) => !(element instanceof WindowHelp));
+    if (!root || top !== root.host) {
+      return undefined;
     }
-
-    const parts = DIALOG_HELP_PARTS[root.host.localName] ?? [];
-    return parts.map(({ key, selectors }) => ({
-      key,
-      boxes: selectors
-        .map((selector) => root.querySelector(selector))
-        .filter((element): element is Element => !!element)
-        .map((element) => toBox(element.getBoundingClientRect())),
-    }));
+    return root
+      .elementsFromPoint(x, y)
+      .find((element) => root.contains(element));
   }
 
   /**
-   * Returns the part of the dialog under a point, if it has help.
+   * Returns the part of the dialog an element belongs to, if it has help,
+   * with the box of the part on the page.
    */
-  private getPartAt(point: Point): ShownPart | undefined {
-    const part = findHelpPart(point, this.getParts());
-    const box = part && joinBoxes(part.boxes);
-    return part && box ? { key: part.key, box } : undefined;
-  }
-
-  /**
-   * Returns the part of the dialog that has the focus, if it has help.
-   */
-  private getFocusedPart(): ShownPart | undefined {
-    const root = this.window?.getRootNode();
-    const focused = getFocusedElement();
-    if (!(root instanceof ShadowRoot) || !focused) {
+  private getPartOf(hit: Element | undefined | null): ShownPart | undefined {
+    const root = this.getDialogRoot();
+    if (!root || !hit) {
       return undefined;
     }
 
-    const index = (DIALOG_HELP_PARTS[root.host.localName] ?? []).findIndex(
-      ({ selectors }) =>
-        selectors.some((selector) =>
-          root.querySelector(selector)?.contains(focused),
-        ),
+    const parts = (DIALOG_HELP_PARTS[root.host.localName] ?? []).map(
+      ({ key, selectors }) => ({
+        key,
+        elements: selectors
+          .map((selector) => root.querySelector(selector))
+          .filter((element): element is Element => !!element),
+      }),
     );
-    const part = this.getParts()[index];
-    const box = part && joinBoxes(part.boxes);
+    const part = findHelpPart(hit, parts, (element, inner) =>
+      element.contains(inner),
+    );
+    const box =
+      part &&
+      joinBoxes(
+        part.elements.map((element) => toBox(element.getBoundingClientRect())),
+      );
     return part && box ? { key: part.key, box } : undefined;
   }
 
   /**
-   * Returns where a point lies, for getHelpStep().
+   * Returns where a point lies, for getHelpStep(): by what lies under it.
    */
-  getTarget(point: Point, path: EventTarget[] = []): HelpTarget {
-    const bar = this.window?.shadowRoot;
-    const element = (selector: string) =>
-      bar?.querySelector(selector) ?? undefined;
-    const hits = (target?: Element) =>
-      !!target &&
-      (path.includes(target) || inside(point, target.getBoundingClientRect()));
-    if (hits(element('paint-window-title-bar-button[help]'))) {
-      return 'help-button';
-    }
-    if (hits(element('paint-window-title-bar-button[close]'))) {
-      return 'close-button';
-    }
-    if (hits(element('div.title-bar'))) {
-      return 'title-bar';
-    }
-    if (!this.window || !inside(point, this.window.getBoundingClientRect())) {
+  getTarget(point: Point): HelpTarget {
+    const hit = this.getHit(point);
+    const own = this.window?.shadowRoot;
+    if (!hit) {
       return 'outside';
     }
-    return this.getPartAt(point) ? 'part' : 'face';
+    if (own?.host === hit) {
+      const inner = own
+        .elementsFromPoint(point.x, point.y)
+        .find((element) => own.contains(element));
+      if (inner?.closest('paint-window-title-bar-button[help]')) {
+        return 'help-button';
+      }
+      if (inner?.closest('paint-window-title-bar-button[close]')) {
+        return 'close-button';
+      }
+      return inner?.closest('div.title-bar') ? 'title-bar' : 'face';
+    }
+    if (!this.getPartOf(hit)) {
+      return 'face';
+    }
+    // Measured in Windows 95 Paint: a disabled field shows the menu "What's
+    // This?" like the other parts, not a menu of its own.
+    return hit instanceof HTMLInputElement &&
+      hit.type === 'text' &&
+      !hit.disabled
+      ? 'field'
+      : 'part';
   }
 
   /**
-   * Follows an input and returns whether it was taken.
+   * Follows an input, see getHelpStep().
    */
   handle(input: HelpInput, point?: Point): HelpStep {
     const step = getHelpStep(this.helpState, input);
-    this.setHelpState(step.state, point);
+    let { state: helpState } = step;
+    if (step.hide) {
+      this.hide();
+    }
     if (step.close) {
       this.window?.onClose();
     }
     if (step.show) {
-      const part =
+      const part = this.getPartOf(
         step.show === 'focused'
-          ? this.getFocusedPart()
-          : point && this.getPartAt(point);
+          ? getFocusedElement()
+          : point && this.getHit(point),
+      );
       if (part) {
         this.show(part);
+      } else {
+        helpState = 'idle';
       }
     }
     if (step.menu && point) {
-      this.menuPart = this.getPartAt(point);
+      this.menuPart = this.getPartOf(this.getHit(point));
       this.menuPosition = this.menuPart ? { ...point } : undefined;
       this.focusBeforeMenu = getFocusedElement();
     }
+    this.setHelpState(helpState, point);
     return step;
   }
 
@@ -319,17 +350,14 @@ export class WindowHelp extends LitElement {
       this.window.inactive = true;
     }
     this.shown = part;
+    this.helpState = 'shown';
   }
 
-  hide(): void {
+  private hide(): void {
     if (this.shown && this.window) {
       this.window.inactive = this.wasInactive;
     }
     this.shown = undefined;
-  }
-
-  get isShowing(): boolean {
-    return !!this.shown;
   }
 
   get isMenuOpen(): boolean {
@@ -384,14 +412,18 @@ export class WindowHelp extends LitElement {
   /**
    * Carries out a key in the menu "What's This?". The keys of a dialog are
    * heard before those of the menu, so the menu hears them from here.
+   * Measured in Windows 95 Paint: Enter closes the menu and shows nothing,
+   * Down and Enter choose its entry, as W does; a press outside of the menu
+   * closes it and acts where it is (a click on Cancel closed the dialog).
    */
-  handleMenuKey(event: KeyboardEvent): void {
+  handleMenuKey(event: KeyboardEvent): HelpStep {
     const menu = this.renderRoot
       .querySelector('paint-context-menu')
       ?.shadowRoot?.querySelector<Menu>('paint-menu');
     if (menu?.handleKey(event)) {
       this.onMenuClosed();
     }
+    return { state: this.helpState, swallow: true };
   }
 
   /**
@@ -405,7 +437,7 @@ export class WindowHelp extends LitElement {
 
     this.menuPosition = undefined;
     this.menuPart = undefined;
-    this.setHelpState('idle');
+    this.setHelpState(this.shown ? 'shown' : 'idle');
     const previous = this.focusBeforeMenu;
     this.focusBeforeMenu = null;
     if (previous instanceof HTMLElement && previous.isConnected) {
@@ -419,20 +451,22 @@ const pointOf = ({ clientX, clientY }: MouseEvent): Point => ({
   y: clientY,
 });
 
-/**
- * Returns whether an event happens on a field for text.
- */
-const isTextField = (event: Event): boolean => {
-  const target = event.composedPath()[0];
-  return target instanceof HTMLInputElement && target.type === 'text';
-};
+const buttonOf = ({ button }: MouseEvent): 'left' | 'right' | undefined =>
+  (({ 0: 'left', 2: 'right' }) as const)[button as 0 | 2];
 
 /**
  * The help layers of the windows that are shown, the last one in front.
  */
 const layers: WindowHelp[] = [];
 
-const front = (): WindowHelp | undefined => layers[layers.length - 1];
+/**
+ * Returns the help layer that hears the mouse and the keys: that of the
+ * last window shown, if nothing lies in front of its dialog.
+ */
+const front = (): WindowHelp | undefined => {
+  const layer = layers[layers.length - 1];
+  return layer?.isInFront() ? layer : undefined;
+};
 
 /**
  * Gives a window with a question-mark button its help, see WindowHelp.
@@ -466,118 +500,58 @@ addEventListener(
   'keydown',
   (event) => {
     const layer = front();
-    if (!layer) {
+    // The keys of a message in front of the dialog are its own.
+    if (
+      !layer ||
+      (layer.state === 'idle' && !layer.isMenuOpen && !layer.hasFocus())
+    ) {
       return;
     }
 
-    const swallow = () => {
+    const step = layer.isMenuOpen
+      ? layer.handleMenuKey(event)
+      : layer.handle({ type: 'key', key: event.key, shiftKey: event.shiftKey });
+    if (step.swallow) {
       event.preventDefault();
       event.stopImmediatePropagation();
-    };
-    if (layer.isMenuOpen) {
-      layer.handleMenuKey(event);
-      swallow();
-      return;
-    }
-    if (layer.isShowing) {
-      if (hidesHelpWindow(event.key)) {
-        layer.hide();
-        swallow();
-      }
-      return;
-    }
-    if (layer.state === 'idle' && !layer.hasFocus()) {
-      return;
-    }
-
-    const step = layer.handle({
-      type: 'key',
-      key: event.key,
-      shiftKey: event.shiftKey,
-    });
-    if (step.swallow) {
-      swallow();
     }
   },
   true,
 );
 
-addEventListener(
-  'pointerdown',
-  (event) => {
-    const layer = front();
-    if (!layer || layer.isMenuOpen) {
-      return;
-    }
+/**
+ * Follows a press or release of a mouse button outside of the question
+ * mark, which catches the mouse itself.
+ */
+const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
+  const layer = front();
+  const button = buttonOf(event);
+  if (!layer || !button || layer.isMenuOpen || layer.state === 'question') {
+    return;
+  }
 
-    // Measured in Windows 95 Paint: a press anywhere takes a help window
-    // away and acts where it is.
-    layer.hide();
-    // The right button keeps the focus where it is in the dialog, so that
-    // it is there again when the menu "What's This?" closes.
-    if (
-      layer.state === 'idle' &&
-      event.button === 2 &&
-      !isTextField(event) &&
-      layer.getTarget(pointOf(event), event.composedPath()) === 'part'
-    ) {
-      event.preventDefault();
-    }
-    if (layer.state === 'idle' && event.button === 0) {
-      const step = layer.handle(
-        {
-          type: 'press',
-          button: 'left',
-          target: layer.getTarget(pointOf(event), event.composedPath()),
-        },
-        pointOf(event),
-      );
-      // The focus stays where it is in the dialog, as with the title bar.
-      if (step.state === 'held') {
-        event.preventDefault();
-      }
-    }
-  },
-  true,
-);
+  const point = pointOf(event);
+  const step = layer.handle(
+    { type, button, target: layer.getTarget(point) },
+    point,
+  );
+  if (step.keepFocus || step.state === 'held') {
+    event.preventDefault();
+  }
+};
 
-addEventListener(
-  'pointerup',
-  (event) => {
-    const layer = front();
-    if (!layer || layer.isMenuOpen || layer.state === 'question') {
-      return;
-    }
-
-    const point = pointOf(event);
-    // Measured in Windows 95 Paint: a field has a menu of its own for its
-    // text.
-    if (event.button === 2 && isTextField(event)) {
-      return;
-    }
-    const step = layer.handle(
-      {
-        type: 'release',
-        button: event.button === 2 ? 'right' : 'left',
-        target: layer.getTarget(point, event.composedPath()),
-      },
-      point,
-    );
-    if (step.swallow) {
-      event.preventDefault();
-    }
-  },
-  true,
-);
+addEventListener('pointerdown', (event) => onButton(event, 'press'), true);
+addEventListener('pointerup', (event) => onButton(event, 'release'), true);
 
 addEventListener(
   'contextmenu',
   (event) => {
+    // The browser's own menu stays away from a part whose menu "What's
+    // This?" opens.
     const layer = front();
     if (
-      layer?.state === 'idle' &&
-      !isTextField(event) &&
-      layer.getTarget(pointOf(event), event.composedPath()) === 'part'
+      layer?.state !== 'question' &&
+      layer?.getTarget(pointOf(event)) === 'part'
     ) {
       event.preventDefault();
     }
