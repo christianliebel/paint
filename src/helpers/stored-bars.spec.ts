@@ -49,16 +49,19 @@ describe('storeBars and getStoredBars', () => {
 describe('getStoredBars', () => {
   // Not measured: the application's own rule for values it cannot read.
   test.each`
-    case                          | value
-    ${'nothing'}                  | ${null}
-    ${'no JSON'}                  | ${'{'}
-    ${'no object'}                | ${'7'}
-    ${'a side of the other bar'}  | ${'{"toolBox":false,"toolBoxPlace":{"docked":true,"side":"top","offset":0}}'}
-    ${'a negative offset'}        | ${'{"toolBox":false,"toolBoxPlace":{"docked":true,"side":"left","offset":-1}}'}
-    ${'a broken offset'}          | ${'{"toolBox":false,"toolBoxPlace":{"docked":true,"side":"left","offset":1.5}}'}
-    ${'a place without numbers'}  | ${'{"toolBox":false,"toolBoxPlace":{"docked":false,"x":"1","y":2}}'}
-    ${'no word whether it shows'} | ${'{"toolBox":1,"toolBoxPlace":{"docked":false,"x":1,"y":2}}'}
-    ${'a place of no kind'}       | ${'{"toolBox":false,"toolBoxPlace":{"x":1,"y":2}}'}
+    case                           | value
+    ${'nothing'}                   | ${null}
+    ${'no JSON'}                   | ${'{'}
+    ${'no object'}                 | ${'7'}
+    ${'the word null'}             | ${'null'}
+    ${'a side of the other bar'}   | ${'{"toolBox":false,"toolBoxPlace":{"docked":true,"side":"top","offset":0}}'}
+    ${'a negative offset'}         | ${'{"toolBox":false,"toolBoxPlace":{"docked":true,"side":"left","offset":-1}}'}
+    ${'a broken offset'}           | ${'{"toolBox":false,"toolBoxPlace":{"docked":true,"side":"left","offset":1.5}}'}
+    ${'a place without numbers'}   | ${'{"toolBox":false,"toolBoxPlace":{"docked":false,"x":"1","y":2}}'}
+    ${'a place with a broken row'} | ${'{"toolBox":false,"toolBoxPlace":{"docked":false,"x":1,"y":2.5}}'}
+    ${'a number for docked'}       | ${'{"toolBox":false,"toolBoxPlace":{"docked":1,"side":"left","offset":0}}'}
+    ${'no word whether it shows'}  | ${'{"toolBox":1,"toolBoxPlace":{"docked":false,"x":1,"y":2}}'}
+    ${'a place of no kind'}        | ${'{"toolBox":false,"toolBoxPlace":{"x":1,"y":2}}'}
   `('shows the tool box at its first place for $case', ({ value }) => {
     const storage = createStorage(value === null ? {} : { [BARS_KEY]: value });
     expect(getStoredBars(storage)).toEqual(FIRST);
@@ -76,6 +79,19 @@ describe('getStoredBars', () => {
       ...FIRST,
       colorBox: false,
       colorBoxPlace: { docked: true, side: 'top', offset: 4 },
+    });
+  });
+
+  test('drops what does not belong to a floating place', () => {
+    const storage = createStorage({
+      [BARS_KEY]: JSON.stringify({
+        toolBox: true,
+        toolBoxPlace: { docked: false, x: 5, y: 6, side: 'left', offset: 3 },
+      }),
+    });
+    expect(getStoredBars(storage)).toEqual({
+      ...FIRST,
+      toolBoxPlace: { docked: false, x: 5, y: 6 },
     });
   });
 
