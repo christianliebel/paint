@@ -171,10 +171,13 @@ export function becomesWhite(color: Rgb): boolean {
 
 /**
  * Converts the pixels of a picture, as getImageData() returns them, to
- * black and white, see becomesWhite().
+ * black and white, see becomesWhite(). A pixel that is more than half
+ * transparent, on a layer above the picture, becomes transparent, and any
+ * other opaque.
  */
 export function convertToBlackAndWhite(data: Uint8ClampedArray): void {
   for (let index = 0; index < data.length; index += 4) {
+    data[index + 3] = data[index + 3] < 128 ? 0 : 255;
     const value = becomesWhite({
       r: data[index],
       g: data[index + 1],

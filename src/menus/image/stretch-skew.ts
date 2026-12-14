@@ -1,8 +1,8 @@
+import { getPixelColor } from '../../helpers/black-and-white';
 import {
   isSupportedCanvasSize,
   showCanvasSizeError,
 } from '../../helpers/canvas-size';
-import { colorToRgb } from '../../helpers/color-to-rgb';
 import { getCurrentContext } from '../../helpers/current-context';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
@@ -12,6 +12,7 @@ import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import { stretchPixels } from '../../helpers/stretch';
 import {
   getSkewedBox,
+  getSkewedSize,
   getSkewGrowth,
   getStretchedSize,
   skewMask,
@@ -131,20 +132,21 @@ export class StretchSkewAction implements MenuAction {
         degrees,
       );
     }
+    const skewedSize = getSkewedSize(selection.pixels, skewHorizontal, degrees);
+    const box = getSkewedBox(selection, skewedSize.width, skewedSize.height);
+    // Measured in Windows 95 Paint, in black and white: the wedges of a
+    // skewed selection have the pattern from the corner of its skewed box.
     selection.pixels = skewPixels(
       context,
       selection.pixels,
       skewHorizontal,
       degrees,
-      colorToRgb(colors.secondary),
+      getPixelColor(colors.secondary, drawingContext),
     );
     // Measured in Windows 95 Paint: an area that was stretched before draws
     // its white pixels again once it is skewed.
     selection.leftOutWhite = undefined;
-    Object.assign(
-      selection,
-      getSkewedBox(selection, selection.pixels.width, selection.pixels.height),
-    );
+    Object.assign(selection, box);
   }
 
   /**
@@ -176,7 +178,14 @@ export class StretchSkewAction implements MenuAction {
           drawingContext,
           width,
           height,
-          (pixels) => stretchPixels(context, pixels, width, height),
+          (pixels) =>
+            stretchPixels(
+              context,
+              pixels,
+              width,
+              height,
+              drawingContext.blackAndWhite,
+            ),
         ))
       ) {
         return;
@@ -186,7 +195,7 @@ export class StretchSkewAction implements MenuAction {
 
     if (values.degrees > 0) {
       const { skewHorizontal, degrees } = values;
-      const { r, g, b } = colorToRgb(colors.secondary);
+      const background = getPixelColor(colors.secondary, drawingContext);
       const growth = getSkewGrowth(
         skewHorizontal ? canvas.height : canvas.width,
         degrees,
@@ -196,7 +205,7 @@ export class StretchSkewAction implements MenuAction {
         canvas.width + (skewHorizontal ? growth : 0),
         canvas.height + (skewHorizontal ? 0 : growth),
         (pixels) =>
-          skewPixels(context, pixels, skewHorizontal, degrees, { r, g, b }),
+          skewPixels(context, pixels, skewHorizontal, degrees, background),
       );
     }
   }

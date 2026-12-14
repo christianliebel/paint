@@ -160,3 +160,14 @@ describe('stretchFreeFormPath', () => {
     );
   });
 });
+
+// Measured in Windows 95 Paint, in black and white: a picture of 200 by 150
+// pixels stretched to 300 columns; columns 15 to 23 showed these columns.
+test('takes the columns of a picture in black and white as measured', () => {
+  expect(getStretchSources(200, 300, 'columns', true).slice(15, 24)).toEqual([
+    10, 11, 11, 12, 13, 13, 14, 15, 15,
+  ]);
+  expect(getStretchSources(200, 300, 'columns').slice(15, 24)).toEqual([
+    10, 10, 11, 12, 12, 13, 14, 14, 15,
+  ]);
+});
