@@ -217,10 +217,15 @@ const observedCaptions = new WeakSet<Element>();
  * beyond the control; the captions there fit their controls ("800%" reaches
  * one pixel past its control, and the rectangle is cut there).
  *
- * The app's own: the browser's font is wider, and a caption can reach past
- * its control. The control then widens to the caption, so that every letter
- * of it takes the pointer, and the rectangle goes round the whole caption,
- * rounded up to whole pixels, instead of through its letters.
+ * The app's own, for fonts wider than the original's: a caption can reach
+ * past its control. The control then widens to the caption, rounded up to
+ * whole pixels, so that every letter of it takes the pointer and the
+ * rectangle goes round the whole caption instead of through its letters;
+ * but never beyond the room up to its neighbour, where the caption is cut
+ * instead of covering the neighbour or being covered by it.
+ *
+ * Built for the browsers of the project's build target (Chrome and Edge
+ * 111, Firefox 114, Safari 16.4): only features they all know.
  *
  * Not measured: the browser's own menu on the right button (not prevented),
  * a touch held on an option button (it shows no pressed look), and the dark
@@ -234,6 +239,12 @@ export const optionButtonStyles = css`
     width: max-content;
     white-space: nowrap;
   }
+
+  /*
+   * The dialog gives each control its least width (the measured one) and
+   * its greatest (the room up to its neighbour); a caption between them
+   * widens the control.
+   */
 
   /*
    * The input lies over the whole control, and over a caption that reaches
@@ -316,8 +327,11 @@ export const optionButtonStyles = css`
    */
   .option-button span.text {
     position: relative;
+    flex: 0 1 auto;
+    min-width: 0;
     margin-left: var(--focus-left);
     height: 100%;
+    overflow: hidden;
     box-sizing: border-box;
     padding: var(--text-top) 1px 0 calc(var(--text-left) - var(--focus-left));
     line-height: 13px;

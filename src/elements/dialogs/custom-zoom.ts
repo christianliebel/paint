@@ -74,7 +74,8 @@ export class CustomZoom extends LitElement {
        * high; the first row of option buttons lies 29 pixels below the
        * group's top. The option buttons are 44 by 16 pixels,
        * 100 %, 400 % and 800 % in a row, one every 57 pixels, and 200 % and
-       * 600 % 31 pixels below 100 % and 400 %.
+       * 600 % 31 pixels below 100 % and 400 %. A wider caption widens its control up to its neighbour or the
+       * group's edge (the app's own, for fonts wider than the original's).
        */
       div.container > form > fieldset {
         height: 93px;
@@ -89,6 +90,7 @@ export class CustomZoom extends LitElement {
       div.zoom-levels > .option-button {
         position: absolute;
         min-width: 44px;
+        max-width: 57px;
       }
 
       .zoom-1,
@@ -101,8 +103,9 @@ export class CustomZoom extends LitElement {
         left: 57px;
       }
 
-      .zoom-8 {
+      div.zoom-levels > .zoom-8 {
         left: 114px;
+        max-width: 66px;
       }
 
       .zoom-1,
