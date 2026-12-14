@@ -8,6 +8,7 @@ import {
 } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { MAGNIFIER_SIZES } from '../../data/magnifier-sizes';
+import { focusWhenShown, keepFocus } from '../../helpers/dialog-focus';
 import { optionButtonStyles, renderOptionButton } from '../option-button';
 
 export interface CustomZoomResult {
@@ -127,20 +128,13 @@ export class CustomZoom extends LitElement {
     super.firstUpdated(_changedProperties);
     this.selectedMagnifierSize = this.currentMagnifierSize;
     // Measured in Windows 95 Paint: the option button of the current size
-    // has the focus. The window shows its content once it has rendered
-    // itself, which can take the focus only then.
-    void this.updateComplete.then(() =>
-      requestAnimationFrame(() =>
-        this.shadowRoot
-          ?.querySelector<HTMLInputElement>('input[type="radio"]:checked')
-          ?.focus(),
-      ),
-    );
+    // has the focus.
+    focusWhenShown(this, 'input[type="radio"]:checked');
   }
 
   render(): TemplateResult {
     return html`
-      <paint-window caption="Custom Zoom" help close>
+      <paint-window caption="Custom Zoom" help close @mousedown="${keepFocus}">
         <div class="container">
           <form>
             <div class="current-level">

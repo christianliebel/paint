@@ -20,6 +20,7 @@ import {
   type SizeFields,
   type Side,
 } from '../../helpers/attributes-units';
+import { keepFocus } from '../../helpers/dialog-focus';
 import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
@@ -256,7 +257,12 @@ export class Attributes extends LitElement {
   }
 
   render(): TemplateResult {
-    return html` <paint-window caption="Attributes" help close>
+    return html` <paint-window
+      caption="Attributes"
+      help
+      close
+      @mousedown="${keepFocus}"
+    >
       <div class="container">
         <form>
           <div class="dimensions">

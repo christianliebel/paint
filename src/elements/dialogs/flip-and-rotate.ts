@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
+import { focusWhenShown, keepFocus } from '../../helpers/dialog-focus';
 import { optionButtonStyles, renderOptionButton } from '../option-button';
 
 interface FlipResult {
@@ -158,16 +159,18 @@ export class FlipAndRotate extends LitElement {
   protected firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
     // Measured in Windows 95 Paint: Flip horizontal is chosen and has the
-    // focus. The window shows its content once it has rendered itself, which
-    // can take the focus only then.
-    requestAnimationFrame(() =>
-      this.shadowRoot?.querySelector<HTMLInputElement>('input')?.focus(),
-    );
+    // focus.
+    focusWhenShown(this, 'input');
   }
 
   render(): TemplateResult {
     return html`
-      <paint-window caption="Flip and Rotate" help close>
+      <paint-window
+        caption="Flip and Rotate"
+        help
+        close
+        @mousedown="${keepFocus}"
+      >
         <div class="content">
           <div>
             <fieldset>

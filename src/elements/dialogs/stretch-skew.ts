@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, query, queryAll, state } from 'lit/decorators.js';
+import { keepFocus } from '../../helpers/dialog-focus';
 import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
 import {
@@ -299,7 +300,12 @@ export class StretchSkew extends LitElement {
   }
 
   render(): TemplateResult {
-    return html`<paint-window caption="Stretch and Skew" help close>
+    return html`<paint-window
+      caption="Stretch and Skew"
+      help
+      close
+      @mousedown="${keepFocus}"
+    >
       <div class="content">
         <div class="group stretch"></div>
         <span class="caption stretch">Stretch</span>
