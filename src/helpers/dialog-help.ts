@@ -9,15 +9,6 @@ import type { Size } from '../models/size';
 export type DialogHelpKey = keyof typeof DIALOG_HELP_TEXTS;
 
 /**
- * A part of a dialog that shows a help window, with the boxes of the
- * elements it is made of on the page.
- */
-export interface HelpPartBoxes {
-  key: DialogHelpKey;
-  boxes: Box[];
-}
-
-/**
  * The widths of the help window's text, in pixels from where its lines
  * begin.
  *
@@ -84,8 +75,19 @@ export function joinBoxes(boxes: Box[]): Box | undefined {
 }
 
 /**
- * Returns the part of a dialog that a point lies on: the first of the given
- * parts with a box that holds it, or nothing for the face of the dialog.
+ * A part of a dialog with the elements it is made of.
+ */
+export interface HelpPartElements<E> {
+  key: DialogHelpKey;
+  elements: E[];
+}
+
+/**
+ * Returns the part of a dialog that what lies under the pointer belongs to:
+ * the first of the given parts with an element that holds it, or nothing
+ * for the face of the dialog and for nothing at all. In the application,
+ * what lies under the pointer is the element there, so that a window in
+ * front of the dialog covers its parts.
  *
  * Measured in Windows 95 Paint: every control is a part of its own, an
  * option button with its circle and its caption alike, and a group box is
@@ -93,19 +95,16 @@ export function joinBoxes(boxes: Box[]): Box | undefined {
  * option buttons leave free. So the parts inside a group come before it.
  * The face of a dialog has no help window.
  */
-export function findHelpPart(
-  { x, y }: Point,
-  parts: HelpPartBoxes[],
-): HelpPartBoxes | undefined {
-  return parts.find(({ boxes }) =>
-    boxes.some(
-      (box) =>
-        x >= box.x &&
-        x < box.x + box.width &&
-        y >= box.y &&
-        y < box.y + box.height,
-    ),
-  );
+export function findHelpPart<E, H>(
+  hit: H | undefined,
+  parts: HelpPartElements<E>[],
+  holds: (element: E, hit: H) => boolean,
+): HelpPartElements<E> | undefined {
+  return hit === undefined
+    ? undefined
+    : parts.find(({ elements }) =>
+        elements.some((element) => holds(element, hit)),
+      );
 }
 
 /**
@@ -203,20 +202,30 @@ export function placeHelpWindow(
 }
 
 /**
- * What the question mark of a dialog does at the moment: nothing, the button
- * is held, or the pointer has the question mark.
+ * What the help of a dialog does at the moment: nothing, the question-mark
+ * button is held, the pointer has the question mark, or a help window
+ * shows.
  */
-export type HelpState = 'idle' | 'held' | 'question';
+export type HelpState = 'idle' | 'held' | 'question' | 'shown';
 
 /**
- * Where a press or a release of a mouse button lies.
+ * Where a press or a release of a mouse button lies: on a button of the
+ * title bar, on the title bar, on a part with help that is a field that can
+ * be typed into or another one, on the dialog's face, or outside of the
+ * dialog (also where a window lies in front of it).
  */
 export type HelpTarget =
-  'help-button' | 'close-button' | 'title-bar' | 'part' | 'face' | 'outside';
+  | 'help-button'
+  | 'close-button'
+  | 'title-bar'
+  | 'field'
+  | 'part'
+  | 'face'
+  | 'outside';
 
 /**
  * Something the user does while a dialog with a question-mark button is
- * open.
+ * open and in front.
  */
 export type HelpInput =
   | {
@@ -237,6 +246,10 @@ export interface HelpStep {
    */
   show?: 'pressed' | 'focused';
   /**
+   * Takes the help window away.
+   */
+  hide?: true;
+  /**
    * Opens the menu "What's This?" of the part that was released on.
    */
   menu?: true;
@@ -245,36 +258,42 @@ export interface HelpStep {
    */
   close?: true;
   /**
+   * Keeps the focus where it is, against the press of a mouse button.
+   */
+  keepFocus?: true;
+  /**
    * Keeps the input from the dialog and from the application.
    */
   swallow: boolean;
 }
 
+const isPart = (target: HelpTarget): boolean =>
+  target === 'part' || target === 'field';
+
 /**
- * Returns what an input does to the question mark of a dialog.
+ * Returns what an input does to the help of a dialog.
  *
  * Measured in Windows 95 Paint:
- * - Pressing the button pushes it; released on it, the pointer has the
- *   question mark over the dialog and the button stays pushed; released
- *   elsewhere, nothing happens.
+ * - Pressing the question-mark button pushes it; released on it, the
+ *   pointer has the question mark over the dialog and the button stays
+ *   pushed; released elsewhere, nothing happens.
  * - With the question mark, a press on a part with help shows its help
  *   window and does not act on the part. A press on the dialog's face, its
  *   title bar or outside of the dialog ends it, nothing else; one on the
- *   button again keeps it, one on the close button closes the dialog. Esc
- *   ends it and leaves the dialog open, F1 shows the help window of the part
- *   that has the focus, every other key that was tried (Tab, Alt+I, the
- *   space bar, a letter) does nothing. The right button on a part opens its
- *   menu "What's This?" and keeps the question mark, on the face it does
- *   nothing.
+ *   button again keeps it, one on the close button closes the dialog. The
+ *   right button on a part, a field for text too, opens its menu "What's
+ *   This?" and keeps the question mark; on the face it does nothing.
  * - Without the question mark, the right button released on a part opens
- *   its menu, and Shift+F1 shows the help window of the part that has the
- *   focus.
+ *   its menu, but on a field that can be typed into the field's own menu
+ *   opens (a disabled field is a part as any other); while it is held on a
+ *   part, the focus stays where it was (the Width field kept its selected
+ *   text while the button was held on Pels).
+ * - A press of either button takes a help window away and acts as it would
+ *   without it.
  *
  * Not measured: whether a press or the release of the left button acts
  * with the question mark (the press here), the right button on the title
- * bar, its buttons or outside of the dialog (nothing here), Shift+F1 with
- * the question mark (as F1 here). F1 alone opens Paint's own help besides,
- * which the application does not have; it does nothing here.
+ * bar, its buttons or outside of the dialog (nothing here).
  */
 export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   if (input.type === 'key') {
@@ -282,6 +301,11 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   }
 
   const { type, button, target } = input;
+  if (state === 'shown') {
+    return type === 'press'
+      ? { ...getHelpStep('idle', input), hide: true }
+      : { state, swallow: false };
+  }
   if (state === 'held') {
     const released = type === 'release' && button === 'left';
     if (!released) {
@@ -292,16 +316,9 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
       swallow: false,
     };
   }
-
   if (button === 'right') {
-    const opens = type === 'release' && target === 'part';
-    return {
-      state,
-      ...(opens ? { menu: true } : {}),
-      swallow: state === 'question' || opens,
-    };
+    return getRightButtonStep(state, type, target);
   }
-
   if (state === 'idle') {
     return {
       state: type === 'press' && target === 'help-button' ? 'held' : 'idle',
@@ -310,6 +327,27 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   }
 
   return getQuestionPressStep(type, target);
+}
+
+/**
+ * Returns what the right button does without the question mark or with it.
+ */
+function getRightButtonStep(
+  state: HelpState,
+  type: 'press' | 'release',
+  target: HelpTarget,
+): HelpStep {
+  const question = state === 'question';
+  if (type === 'press') {
+    return target === 'part' && !question
+      ? { state, keepFocus: true, swallow: false }
+      : { state, swallow: question };
+  }
+
+  const opens = target === 'part' || (question && target === 'field');
+  return opens
+    ? { state, menu: true, swallow: true }
+    : { state, swallow: question };
 }
 
 /**
@@ -326,30 +364,10 @@ function getQuestionPressStep(
   if (target === 'close-button') {
     return { state: 'idle', close: true, swallow: true };
   }
-  if (target === 'part') {
-    return { state: 'idle', show: 'pressed', swallow: true };
+  if (isPart(target)) {
+    return { state: 'shown', show: 'pressed', swallow: true };
   }
   return { state: 'idle', swallow: true };
-}
-
-/**
- * Returns what a key does to the question mark of a dialog.
- */
-function getKeyStep(
-  state: HelpState,
-  key: string,
-  shiftKey: boolean,
-): HelpStep {
-  if (state === 'question') {
-    if (key === 'F1') {
-      return { state: 'idle', show: 'focused', swallow: true };
-    }
-    return { state: key === 'Escape' ? 'idle' : 'question', swallow: true };
-  }
-  if (key === 'F1' && shiftKey) {
-    return { state, show: 'focused', swallow: true };
-  }
-  return { state, swallow: false };
 }
 
 /**
@@ -358,11 +376,41 @@ function getKeyStep(
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
 
 /**
- * Returns whether a key takes a shown help window away. Measured in Windows
- * 95 Paint: a letter and Esc do, and neither acts on the dialog besides;
- * Ctrl alone does not. Not measured: Shift, Alt and the Windows key alone,
- * which do not either here.
+ * Returns what a key does to the help of a dialog.
+ *
+ * Measured in Windows 95 Paint: a letter and Esc take a help window away,
+ * and neither acts on the dialog besides; Ctrl alone does not. With the
+ * question mark, Esc ends it and leaves the dialog open, F1 shows the help
+ * window of the part that has the focus, every other key that was tried
+ * (Tab, Alt+I, the space bar, a letter) does nothing. Without it, Shift+F1
+ * shows the help window of the part that has the focus.
+ *
+ * F1 alone opens Paint's own Help Topics in Windows 95 (and in two of four
+ * readings the help window of the focused part as well). The application
+ * has no such window, so F1 is left to the browser here, which shows its
+ * own help, as it does without a dialog.
+ *
+ * Not measured: Shift, Alt and the Windows key alone on a help window (they
+ * do not take it away here), Shift+F1 with the question mark (as F1 here).
  */
-export function hidesHelpWindow(key: string): boolean {
-  return !MODIFIER_KEYS.has(key);
+function getKeyStep(
+  state: HelpState,
+  key: string,
+  shiftKey: boolean,
+): HelpStep {
+  if (state === 'shown') {
+    return MODIFIER_KEYS.has(key)
+      ? { state, swallow: false }
+      : { state: 'idle', hide: true, swallow: true };
+  }
+  if (state === 'question') {
+    if (key === 'F1') {
+      return { state: 'shown', show: 'focused', swallow: true };
+    }
+    return { state: key === 'Escape' ? 'idle' : 'question', swallow: true };
+  }
+  if (key === 'F1' && shiftKey) {
+    return { state: 'shown', show: 'focused', swallow: true };
+  }
+  return { state, swallow: false };
 }

@@ -8,7 +8,6 @@ import {
   type HelpInput,
   type HelpState,
   type HelpStep,
-  hidesHelpWindow,
   joinBoxes,
   placeHelpWindow,
 } from './dialog-help';
@@ -51,8 +50,15 @@ const ATTRIBUTES = table(`
   attributes-default 463 287 75 23
 `).map(([key, ...box]) => ({
   key: key as DialogHelpKey,
-  boxes: [toBox(box.map(Number))],
+  elements: [toBox(box.map(Number))],
 }));
+
+/**
+ * Returns whether a box holds a pixel: from its first pixel to the one
+ * before its width and height.
+ */
+const holds = (box: Box, { x, y }: { x: number; y: number }): boolean =>
+  x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
 
 describe('the part of a dialog under the pointer', () => {
   // Measured in Windows 95 Paint: the places clicked with the question mark
@@ -89,8 +95,32 @@ describe('the part of a dialog under the pointer', () => {
       255 225 -
     `),
   )('at (%s, %s) is %s', (x, y, key) => {
-    const part = findHelpPart({ x: Number(x), y: Number(y) }, ATTRIBUTES);
-    expect(part?.key ?? '-').toBe(key);
+    const hit = { x: Number(x), y: Number(y) };
+    expect(findHelpPart(hit, ATTRIBUTES, holds)?.key ?? '-').toBe(key);
+  });
+
+  // Not measured: the first and last pixels of a part. The Width field is
+  // (306, 230) to (350, 252); its first pixel and its last one belong to it,
+  // the pixels just outside of it on each side do not.
+  test.each(
+    table(`
+      306 241 attributes-width
+      350 241 attributes-width
+      328 230 attributes-width
+      328 252 attributes-width
+      305 241 -
+      351 241 -
+      328 229 -
+      328 253 -
+    `),
+  )('at the edge (%s, %s) is %s', (x, y, key) => {
+    const field = [ATTRIBUTES[1]];
+    const hit = { x: Number(x), y: Number(y) };
+    expect(findHelpPart(hit, field, holds)?.key ?? '-').toBe(key);
+  });
+
+  it('is none where nothing of the dialog lies in front', () => {
+    expect(findHelpPart(undefined, ATTRIBUTES, holds)).toBeUndefined();
   });
 
   it('is made of all the boxes of its elements', () => {
@@ -140,20 +170,34 @@ describe('the lines of a help text', () => {
       288 33 250 11 196 | 288 287 211
       283 17 275 28 256 27 | 283 296 288 27
       294 17 275 28 256 27 | 294 296 288 27
+      100 146 | 250
+      100 147 | 100 147
+      250 42 | 250 42
+      200 92 50 | 296 50
+      200 93 50 | 200 147
+      400 20 | 400 20
     `).map((row) => row.join(' ').split(' | ')),
   )('of "%s" are %s pixels wide', (text, widths) => {
     expect(breakHelpText(text, measure).map(measure).join(' ')).toBe(widths);
   });
 
+  // Not measured, but by the readings above: a text of 250 pixels is one
+  // line and one of 251 two; one of 296 is broken at 250; in a longer text a
+  // line of 296 stays and one of 297 is broken (as Stretch's 283 and 10); a
+  // word wider than a line stands on a line of its own.
+
   it('are made of the words of the text with single spaces', () => {
     expect(breakHelpText('  1   2\n3 ', measure)).toEqual(['1 2 3']);
+    expect(breakHelpText('', measure)).toEqual(['']);
   });
 });
 
 describe('the help window', () => {
   // Measured in Windows 95 Paint: the ink widths of the lines and the size
-  // of the window. The last three windows were 251, 255 and 278 pixels wide,
-  // by the shape of their last letter: not measured exactly.
+  // of the window. Not as measured: the three windows of one line that
+  // follow were 251, 255 and 278 pixels wide, by the shape of their last
+  // letter. Not measured: a line of a fraction of a pixel takes the next
+  // whole pixel, and an empty text gives the smallest window.
   test.each(
     table(`
       159 | 244 30
@@ -175,6 +219,8 @@ describe('the help window', () => {
       220 | 250 30
       224 | 254 30
       250 | 280 30
+      220.2 | 251 30
+      0 | 244 30
     `).map((row) => row.join(' ').split(' | ')),
   )('for lines of %s pixels is %s', (lines, size) => {
     const { width, height } = getHelpWindowSize(lines.split(' ').map(Number));
@@ -184,7 +230,10 @@ describe('the help window', () => {
   // Measured in Windows 95 Paint on its screen of 800 by 600 pixels: the box
   // of a part as x, y, width and height, the size of its help window, and
   // where the window's frame began, in all four dialogs and with a dialog
-  // dragged to the lower right (the last two).
+  // dragged to the lower right (the two before the last two). Not measured
+  // (the last two): a window whose shadow ends on the second last row of the
+  // screen stays below the part, one that would end on the last row lies
+  // above it.
   test.each(
     table(`
       270 234 33 16 251 30 142 244
@@ -218,6 +267,8 @@ describe('the help window', () => {
       244 129 75 23 312 45 85 139
       703 450 75 23 266 45 526 460
       622 554 51 17 309 45 465 493
+      622 537 51 17 309 45 465 547
+      622 538 51 17 309 45 465 477
     `).map((row) => row.map(Number)),
   )('of the part at (%i, %i, %i, %i), %i by %i, lies at (%i, %i)', (...row) => {
     const [, , , , width, height, x, y] = row;
@@ -262,7 +313,7 @@ describe('the question mark', () => {
       idle | press left help-button | held
       held | release left help-button | question
       held | release left face | idle
-      question | press left part | idle show:pressed swallow
+      question | press left part | shown show:pressed swallow
       question | press left face | idle swallow
       question | press left title-bar | idle swallow
       question | press left outside | idle swallow
@@ -273,29 +324,33 @@ describe('the question mark', () => {
       question | key Escape | idle swallow
       question | key Tab | question swallow
       question | key h | question swallow
-      question | key F1 | idle show:focused swallow
+      question | key F1 | shown show:focused swallow
       idle | release right part | idle menu swallow
       idle | release right face | idle
-      idle | key F1 shift | idle show:focused swallow
+      idle | key F1 shift | shown show:focused swallow
       idle | key x | idle
+      idle | press right part | idle keepFocus
+      idle | release right field | idle
+      question | release right field | question menu swallow
+      shown | key x | idle hide swallow
+      shown | key Escape | idle hide swallow
+      shown | key Control | shown
+      shown | press left part | idle hide
+      shown | press right part | idle keepFocus hide
+      shown | press left help-button | held hide
+      question | press left field | shown show:pressed swallow
       question | release left part | question swallow (not measured)
       question | press right part | question swallow (not measured)
       idle | key F1 | idle (not measured)
       held | press right face | held (not measured)
+      held | release right part | held (not measured)
+      idle | release left help-button | idle (not measured)
+      shown | release left part | shown (not measured)
+      shown | key Shift | shown (not measured)
     `).map((row) => row.join(' ').replace(' (not measured)', '').split(' | ')),
   )('%s: %s gives %s', (state, input, step) => {
     expect(getHelpStep(state as HelpState, toInput(input.split(' ')))).toEqual(
       toStep(step.split(' ')),
     );
-  });
-
-  // Measured in Windows 95 Paint: a letter and Esc take a help window away,
-  // Ctrl alone does not.
-  test.each([
-    ['x', true],
-    ['Escape', true],
-    ['Control', false],
-  ])('%s takes a help window away: %s', (name, hides) => {
-    expect(hidesHelpWindow(name)).toBe(hides);
   });
 });
