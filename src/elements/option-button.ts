@@ -184,7 +184,9 @@ export function renderOptionButton({
 /**
  * Keeps the box of a caption, and with it the dotted rectangle of the focus
  * and the control, as wide as the caption rounded up to whole pixels, also
- * when the caption's font arrives later.
+ * when the caption's font arrives later. A caption taken out of the page
+ * (its dialog closed) is measured once more, with no box, and its observer
+ * lets go of it then.
  */
 function fitCaption(caption?: Element): void {
   if (!caption || observedCaptions.has(caption)) {
@@ -192,12 +194,15 @@ function fitCaption(caption?: Element): void {
   }
 
   observedCaptions.add(caption);
-  new ResizeObserver(() => {
+  const observer = new ResizeObserver(() => {
     const box = caption.parentElement;
-    if (box) {
+    if (!caption.isConnected) {
+      observer.disconnect();
+    } else if (box) {
       box.style.width = `${getTextBoxWidth(caption.getBoundingClientRect().width)}px`;
     }
-  }).observe(caption);
+  });
+  observer.observe(caption);
 }
 
 const observedCaptions = new WeakSet<Element>();
