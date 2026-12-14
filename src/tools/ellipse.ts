@@ -1,3 +1,4 @@
+import { getLineColor } from '../helpers/black-and-white';
 import {
   getEllipseInterior,
   getEllipseOutline,
@@ -18,11 +19,12 @@ export class EllipseTool extends ShapeTool {
 
   protected drawShape(
     box: Box,
-    { fillStyle, lineWidth }: DrawingContext,
+    drawingContext: DrawingContext,
     color: ToolColor,
     targetContext: CanvasRenderingContext2D,
   ): void {
     const { width, height } = box;
+    const { fillStyle, lineWidth } = drawingContext;
     if (!fillStyle.stroke) {
       const ellipse = getSolidEllipse(width, height, this.cornerSize);
       this.drawRows(targetContext, box, ellipse, color.fill.value);
@@ -45,7 +47,12 @@ export class EllipseTool extends ShapeTool {
       lineWidth,
       this.cornerSize,
     );
-    this.drawRows(targetContext, box, outline, color.stroke.value);
+    this.drawRows(
+      targetContext,
+      box,
+      outline,
+      getLineColor(color.stroke.value, lineWidth, drawingContext),
+    );
   }
 
   private drawRows(

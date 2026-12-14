@@ -1,6 +1,6 @@
 import { getBrushStroke } from '../helpers/brush-stroke';
 import type { Rgb } from '../helpers/color-to-rgb';
-import { colorToRgb } from '../helpers/color-to-rgb';
+import { getPixelColor } from '../helpers/black-and-white';
 import { fillBlocks } from '../helpers/fill-line';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
@@ -76,17 +76,32 @@ export class EraserTool extends FreehandTool {
    */
   protected paint(
     blocks: PixelBlock[],
-    context: CanvasRenderingContext2D,
     { stroke, fill }: ToolColor,
+    drawingContext: DrawingContext,
   ): void {
+    const { context } = drawingContext;
+    if (!context) {
+      return;
+    }
+
     if (stroke.key === 'primary') {
       context.fillStyle = fill.value;
       fillBlocks(blocks, context);
     } else {
-      replaceColor(blocks, fill.value, stroke.value, context);
+      replaceColor(
+        blocks,
+        getPixelColor(fill.value, drawingContext),
+        getPixelColor(stroke.value, drawingContext),
+        context,
+      );
     }
   }
 }
+
+/**
+ * The color a pixel of the picture is to have, or to be compared with.
+ */
+type PixelColor = (x: number, y: number) => Rgb;
 
 /**
  * The number of rows of the picture that the Color Eraser reads at once.
@@ -95,7 +110,13 @@ const BAND_HEIGHT = 64;
 
 /**
  * Gives the pixels of the blocks that have the first color the second one.
- * The other pixels stay as they are.
+ * The other pixels stay as they are. Each color is given for every pixel.
+ *
+ * Measured in Windows 95 Paint, in black and white: with black as the
+ * primary and a pattern as the secondary color, the black pixels became the
+ * pattern's pixels; with a pattern as the primary and white as the secondary
+ * color, every pixel of a stroke over an area of that pattern became white.
+ * So each pixel is compared with the primary's pattern at that pixel.
  *
  * A stroke that runs diagonally covers only a few pixels of the box around
  * it. So the picture is read and written in bands of rows, each as wide as
@@ -103,8 +124,8 @@ const BAND_HEIGHT = 64;
  */
 function replaceColor(
   blocks: PixelBlock[],
-  color: string,
-  replacement: string,
+  color: PixelColor,
+  replacement: PixelColor,
   context: CanvasRenderingContext2D,
 ): void {
   const bands = new Map<number, PixelBlock[]>();
@@ -118,10 +139,8 @@ function replaceColor(
     }
   }
 
-  const match = colorToRgb(color);
-  const paint = colorToRgb(replacement);
   for (const rows of bands.values()) {
-    replaceColorInRows(rows, match, paint, context);
+    replaceColorInRows(rows, color, replacement, context);
   }
 }
 
@@ -151,8 +170,8 @@ function getRows(
  */
 function replaceColorInRows(
   rows: PixelBlock[],
-  match: Rgb,
-  { r, g, b }: Rgb,
+  color: PixelColor,
+  replacement: PixelColor,
   context: CanvasRenderingContext2D,
 ): void {
   const left = Math.min(...rows.map(({ x }) => x));
@@ -165,11 +184,13 @@ function replaceColorInRows(
   for (const row of rows) {
     for (let x = row.x; x < row.x + row.width; x++) {
       const index = 4 * ((row.y - top) * width + (x - left));
+      const match = color(x, row.y);
       if (
         data[index] === match.r &&
         data[index + 1] === match.g &&
         data[index + 2] === match.b
       ) {
+        const { r, g, b } = replacement(x, row.y);
         data[index] = r;
         data[index + 1] = g;
         data[index + 2] = b;

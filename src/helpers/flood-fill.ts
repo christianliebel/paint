@@ -90,3 +90,40 @@ function getRuns(
   }
   return runs;
 }
+
+/**
+ * Fills the area around the given pixel like floodFill(), with a color that
+ * is given for every pixel: the pattern of a color in black and white.
+ *
+ * Measured in Windows 95 Paint, in black and white: Fill With Color fills
+ * the area of the clicked pixel's own color, black or white, with the
+ * pattern. Clicked on a black pixel of an area of a pattern, the black
+ * pixels around it, which touch each other there, took the new pattern; on
+ * a white pixel of the same area, that pixel alone was filled.
+ */
+export function floodFillWith(
+  { data, width, height }: Pixels,
+  x: number,
+  y: number,
+  getColor: (x: number, y: number) => Rgb,
+): void {
+  if (x < 0 || y < 0 || x >= width || y >= height) {
+    return;
+  }
+
+  // The area is marked in a copy with a color that differs from the
+  // clicked pixel's, and then gets its colors pixel by pixel.
+  const area = new Uint8ClampedArray(data);
+  const start = 4 * (y * width + x);
+  const marker = { r: data[start] ^ 1, g: data[start + 1], b: data[start + 2] };
+  floodFill({ data: area, width, height }, x, y, marker);
+  for (let index = 0; index < data.length; index += 4) {
+    if (area[index] !== data[index]) {
+      const pixel = index / 4;
+      const { r, g, b } = getColor(pixel % width, Math.floor(pixel / width));
+      data[index] = r;
+      data[index + 1] = g;
+      data[index + 2] = b;
+    }
+  }
+}

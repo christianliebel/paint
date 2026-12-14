@@ -1,3 +1,4 @@
+import { getLineColor } from '../helpers/black-and-white';
 import type { DrawingContext } from '../models/drawing-context';
 import type { ToolColor } from '../models/tool';
 import { ShapeTool } from './shape';
@@ -6,10 +7,11 @@ import type { Box } from './shape';
 export class RectangleTool extends ShapeTool {
   protected drawShape(
     { left, top, width, height }: Box,
-    { fillStyle, lineWidth }: DrawingContext,
+    drawingContext: DrawingContext,
     color: ToolColor,
     targetContext: CanvasRenderingContext2D,
   ): void {
+    const { fillStyle, lineWidth } = drawingContext;
     if (!fillStyle.stroke) {
       targetContext.fillStyle = color.fill.value;
       targetContext.fillRect(left, top, width, height);
@@ -25,7 +27,11 @@ export class RectangleTool extends ShapeTool {
     // covers the whole box.
     const innerWidth = width - 2 * lineWidth;
     const innerHeight = height - 2 * lineWidth;
-    targetContext.fillStyle = color.stroke.value;
+    targetContext.fillStyle = getLineColor(
+      color.stroke.value,
+      lineWidth,
+      drawingContext,
+    );
     if (innerWidth <= 0 || innerHeight <= 0) {
       targetContext.fillRect(left, top, width, height);
       return;

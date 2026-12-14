@@ -8,6 +8,7 @@ import {
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { getLineColor } from '../helpers/black-and-white';
 import { TEXT_BOX_MENU_ENTRIES } from '../menus/text-box';
 import { clearContext } from '../helpers/clear-context';
 import { isDialogOpen } from '../helpers/dialog';
@@ -844,7 +845,13 @@ export class TextArea extends LitElement implements TextEditing {
     context.rect(x, y, width, height);
     context.clip();
     context.font = font;
-    context.fillStyle = this.drawingContext.colors.primary;
+    // Measured in Windows 95 Paint: in black and white, the letters are
+    // black or white, not the pattern of the color, see getLineColor().
+    context.fillStyle = getLineColor(
+      this.drawingContext.colors.primary,
+      1,
+      this.drawingContext,
+    );
     lines.forEach(({ text }, index) => {
       const lineWidth = context.measureText(text).width;
       const lineBaseline = y + index * pitch + baseline;

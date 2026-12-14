@@ -96,11 +96,13 @@ export abstract class FreehandTool implements Tool {
    */
   protected paint(
     blocks: PixelBlock[],
-    context: CanvasRenderingContext2D,
     color: ToolColor,
+    { context }: DrawingContext,
   ): void {
-    context.fillStyle = color.stroke.value;
-    fillBlocks(blocks, context);
+    if (context) {
+      context.fillStyle = color.stroke.value;
+      fillBlocks(blocks, context);
+    }
   }
 
   /**
@@ -125,12 +127,11 @@ export abstract class FreehandTool implements Tool {
   }
 
   private draw(drawingContext: DrawingContext): void {
-    const { context } = drawingContext;
-    if (context && this.color) {
+    if (this.color) {
       this.paint(
         this.getStroke(this.from, this.to, drawingContext),
-        context,
         this.color,
+        drawingContext,
       );
     }
   }

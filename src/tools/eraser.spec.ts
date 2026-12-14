@@ -44,10 +44,12 @@ describe('EraserTool', () => {
     from: [number, number],
     to: [number, number],
     button: ToolColor,
+    blackAndWhite = false,
   ): void {
     const drawingContext = {
       context: picture,
       eraserSize,
+      blackAndWhite,
     } as unknown as DrawingContext;
     const tool = new EraserTool();
 
@@ -116,6 +118,40 @@ describe('EraserTool', () => {
       }),
     ).toEqual(['rbbbbbrr', 'rgbgbgrg', 'gggggggg']);
   });
+
+  // Measured in Windows 95 Paint, in black and white: with black as the
+  // primary and a pattern as the secondary color, the black pixels became
+  // the pattern's (here the grey 212, whose second row is "..#...#.");
+  // with a pattern as the primary and white as the secondary color, every
+  // pixel of a stroke over an area of that pattern became white (here the
+  // grey 82, whose first three rows these are).
+  test.each([
+    [
+      '#000000',
+      '#D4D4D4',
+      ['########', '########', '########'],
+      ['########', '#.#...##', '########'],
+    ],
+    [
+      '#525252',
+      '#FFFFFF',
+      ['.#.#.#.#', '#.###.##', '.#.#.#.#'],
+      ['.#.#.#.#', '#.....##', '.#.#.#.#'],
+    ],
+  ])(
+    'replaces the pixels of the primary %s in black and white',
+    (primary, secondary, before, after) => {
+      const picture = new Picture(before);
+      const button: ToolColor = {
+        stroke: { key: 'secondary', value: secondary },
+        fill: { key: 'primary', value: primary },
+      };
+
+      drag(picture, 1, [1, 1], [5, 1], button, true);
+
+      expect(picture.rows).toEqual(after);
+    },
+  );
 
   test('erases in the picture at once, without a preview', () => {
     const stage = new ToolStage(new EraserTool());
