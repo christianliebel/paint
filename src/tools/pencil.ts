@@ -1,7 +1,9 @@
-import { getLine } from '../helpers/fill-line';
+import { getLineColor } from '../helpers/black-and-white';
+import { fillBlocks, getLine } from '../helpers/fill-line';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
+import type { ToolColor } from '../models/tool';
 import { FreehandTool } from './freehand';
 
 /**
@@ -22,5 +24,27 @@ export class PencilTool extends FreehandTool {
     { pencilSize }: DrawingContext,
   ): PixelBlock[] {
     return getLine(from, to, pencilSize);
+  }
+
+  /**
+   * Measured in Windows 95 Paint: in black and white, the Pencil draws in
+   * black or white, see getLineColor(). Not measured: the Pencil larger
+   * than one pixel; it takes the pattern here, like the lines of the Line
+   * tool.
+   */
+  protected paint(
+    blocks: PixelBlock[],
+    { stroke }: ToolColor,
+    drawingContext: DrawingContext,
+  ): void {
+    const { context, pencilSize } = drawingContext;
+    if (context) {
+      context.fillStyle = getLineColor(
+        stroke.value,
+        pencilSize,
+        drawingContext,
+      );
+      fillBlocks(blocks, context);
+    }
   }
 }

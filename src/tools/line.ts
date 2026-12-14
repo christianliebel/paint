@@ -1,4 +1,5 @@
 import { clearContext } from '../helpers/clear-context';
+import { getLineColor } from '../helpers/black-and-white';
 import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
@@ -15,12 +16,17 @@ export class LineTool implements Tool {
   onPointerDown(
     x: number,
     y: number,
-    { previewContext, context, element }: DrawingContext,
+    drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
+    const { previewContext, context, element, lineWidth } = drawingContext;
     if (previewContext && context) {
       this.startPosition = { x, y };
-      previewContext.fillStyle = context.fillStyle = color.stroke.value;
+      previewContext.fillStyle = context.fillStyle = getLineColor(
+        color.stroke.value,
+        lineWidth,
+        drawingContext,
+      );
       dispatchAreaEvent(this.startPosition, { x, y }, element, true);
     }
   }

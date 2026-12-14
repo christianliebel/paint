@@ -1,3 +1,4 @@
+import { getLineColor } from '../helpers/black-and-white';
 import { clearContext } from '../helpers/clear-context';
 import { getStraightEnd } from '../helpers/constrain-drag';
 import { getCurve } from '../helpers/curve';
@@ -94,7 +95,11 @@ export class CurveTool implements Tool {
       return false;
     }
 
-    context.fillStyle = color.stroke.value;
+    context.fillStyle = getLineColor(
+      color.stroke.value,
+      lineWidth,
+      drawingContext,
+    );
     fillCurve(context, start, points, lineWidth);
     // Measured in Windows 95: a finished curve is a step of its own even if
     // it draws nothing, like three clicks on one pixel. Undo takes it back,
@@ -138,10 +143,8 @@ export class CurveTool implements Tool {
    * the pointer stands in for it. The status bar shows the box between the
    * start of the line and the pointer.
    */
-  private drawPreview(
-    { previewContext, element, lineWidth }: DrawingContext,
-    pointer: Point,
-  ): void {
+  private drawPreview(drawingContext: DrawingContext, pointer: Point): void {
+    const { previewContext, element, lineWidth } = drawingContext;
     const { start, color } = this;
     if (!previewContext || !start || !color) {
       return;
@@ -150,7 +153,11 @@ export class CurveTool implements Tool {
     dispatchAreaEvent(start, pointer, element, true);
 
     clearContext(previewContext);
-    previewContext.fillStyle = color.stroke.value;
+    previewContext.fillStyle = getLineColor(
+      color.stroke.value,
+      lineWidth,
+      drawingContext,
+    );
     fillCurve(
       previewContext,
       start,

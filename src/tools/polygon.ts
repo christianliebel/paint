@@ -1,3 +1,4 @@
+import { getLineColor } from '../helpers/black-and-white';
 import { clearContext } from '../helpers/clear-context';
 import { getStraightEnd } from '../helpers/constrain-drag';
 import {
@@ -187,10 +188,8 @@ export class PolygonTool implements Tool {
    * side that leads to the pointer. Reports the size of the polygon to the
    * status bar.
    */
-  private drawPreview(
-    { previewContext, canvas, element, lineWidth }: DrawingContext,
-    pointer?: Point,
-  ): void {
+  private drawPreview(drawingContext: DrawingContext, pointer?: Point): void {
+    const { previewContext, canvas, element, lineWidth } = drawingContext;
     if (!previewContext || !canvas || !this.color) {
       return;
     }
@@ -205,7 +204,11 @@ export class PolygonTool implements Tool {
     );
 
     clearContext(previewContext);
-    previewContext.fillStyle = this.color.stroke.value;
+    previewContext.fillStyle = getLineColor(
+      this.color.stroke.value,
+      lineWidth,
+      drawingContext,
+    );
     fillBlocks(previewContext, getPolygonSides(corners, lineWidth));
   }
 
@@ -250,7 +253,11 @@ export class PolygonTool implements Tool {
       context.fillStyle = color.fill.value;
       fillBlocks(context, getPolygonInterior(corners));
     }
-    context.fillStyle = color.stroke.value;
+    context.fillStyle = getLineColor(
+      color.stroke.value,
+      lineWidth,
+      drawingContext,
+    );
     fillBlocks(context, getPolygonOutline(corners, lineWidth));
     return true;
   }
