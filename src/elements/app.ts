@@ -2,7 +2,7 @@ import hotkeys from 'hotkeys-js';
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
-import { pressDockedBar } from '../helpers/bar-drag';
+import { getShownBarOffset, pressDockedBar } from '../helpers/bar-drag';
 import {
   changeToolSize,
   getToolSizeStep,
@@ -48,6 +48,11 @@ export class App extends LitElement {
 
   private readonly beforeUnloadListener?: (event: BeforeUnloadEvent) => void;
   private readonly keyDownListener?: (event: KeyboardEvent) => void;
+  /**
+   * Lays the bars out anew when the page changes its size, see
+   * getShownBarOffset().
+   */
+  private readonly resizeListener = (): void => this.requestUpdate();
   private previousTitle = '';
 
   static get styles(): CSSResultGroup {
@@ -211,6 +216,7 @@ export class App extends LitElement {
 
     this.keyDownListener = this.onKeyDown.bind(this);
     window.addEventListener('keydown', this.keyDownListener);
+    window.addEventListener('resize', this.resizeListener);
 
     registerDragDrop(this);
 
@@ -287,7 +293,7 @@ export class App extends LitElement {
               <paint-tool-box
                 .drawingContext="${this.drawingContext}"
                 style="${inlineStyle({
-                  'margin-top': `${this.drawingContext.view.toolBoxPlace.offset - 2}px`,
+                  'margin-top': `${getShownBarOffset(this, 'toolBox') - 2}px`,
                 })}"
               ></paint-tool-box>
               <paint-ruler></paint-ruler>
@@ -305,7 +311,7 @@ export class App extends LitElement {
             <paint-color-box
               .drawingContext="${this.drawingContext}"
               style="${inlineStyle({
-                'margin-left': `${this.drawingContext.view.colorBoxPlace.offset}px`,
+                'margin-left': `${getShownBarOffset(this, 'colorBox')}px`,
               })}"
             >
             </paint-color-box>
@@ -412,5 +418,6 @@ export class App extends LitElement {
     if (this.keyDownListener) {
       window.removeEventListener('keydown', this.keyDownListener);
     }
+    window.removeEventListener('resize', this.resizeListener);
   }
 }
