@@ -319,4 +319,14 @@ describe('stampLetters', () => {
       0, 0, 255, 255, 255, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255,
     ]);
   });
+
+  test('takes a pixel covered by half and leaves one just below', () => {
+    // The first pixel covered half, the second just under half.
+    const layer = new Uint8ClampedArray([0, 0, 0, 128, 0, 0, 0, 127]);
+    const pixels = new Uint8ClampedArray([0, 0, 255, 255, 0, 0, 255, 255]);
+
+    stampLetters(layer, pixels, { r: 255, g: 255, b: 255 });
+
+    expect([...pixels]).toEqual([255, 255, 255, 255, 0, 0, 255, 255]);
+  });
 });

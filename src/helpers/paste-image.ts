@@ -108,6 +108,8 @@ export async function pasteImage(
   // picture is black and white arrives black and white by the cut of the
   // conversion, while it floats and after it is let go; the clipboard keeps
   // its colors. Not measured: Paste From, which pastes the same way here.
+  // The drawing context of now tells, as the question to enlarge the
+  // picture may have been open meanwhile.
   if (current.blackAndWhite) {
     convertToBlackAndWhite(pixels.data);
   }
