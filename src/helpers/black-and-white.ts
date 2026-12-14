@@ -301,3 +301,35 @@ export function getPixelColor(
 
 const BLACK: Rgb = { r: 0, g: 0, b: 0 };
 const WHITE: Rgb = { r: 255, g: 255, b: 255 };
+
+/**
+ * Returns the black pixels of a pattern inside a black frame, as a path of
+ * squares of one pixel. The frame is a square of the given size; the graphic
+ * leaves out the given number of its upper rows and left columns (the part
+ * of the frame that the element around the graphic draws itself).
+ *
+ * Measured in Windows 95 Paint, in black and white: a well of the color box
+ * is a black frame of 13 by 13 pixels around 11 by 11 pixels of its pattern,
+ * and the box of the primary or the secondary color a black frame of 11 by
+ * 11 pixels around 9 by 9 pixels of it. The pattern starts at the frame's
+ * corner: the first pixel inside the frame is the pattern's second pixel of
+ * its second row. In colors, there is no frame of black around the colors of
+ * the boxes.
+ */
+export function getFramedPatternPath(
+  level: number,
+  frameSize: number,
+  inset: number,
+): string {
+  const last = frameSize - 1;
+  let path = '';
+  for (let y = inset; y < frameSize; y++) {
+    for (let x = inset; x < frameSize; x++) {
+      const isFrame = x === 0 || y === 0 || x === last || y === last;
+      if (isFrame || isPatternBlack(level, x, y)) {
+        path += `M${x - inset} ${y - inset}h1v1h-1z`;
+      }
+    }
+  }
+  return path;
+}

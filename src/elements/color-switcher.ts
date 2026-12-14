@@ -4,9 +4,10 @@ import { inlineStyle } from '../helpers/inline-style';
 import { renderPattern } from '../helpers/pattern-graphic';
 
 /**
- * The size of the part of a box that shows its color, in pixels.
+ * The size of a box's black frame in black and white, in pixels: the whole
+ * part of the box that shows its color.
  */
-const BOX_SIZE = 11;
+const BOX_FRAME = 11;
 
 @customElement('paint-color-switcher')
 export class ColorSwitcher extends LitElement {
@@ -88,8 +89,6 @@ export class ColorSwitcher extends LitElement {
    * In black and white, a box shows the pattern of its color.
    */
   private renderPattern(color: string): TemplateResult | undefined {
-    return this.blackAndWhite
-      ? renderPattern(color, BOX_SIZE, BOX_SIZE)
-      : undefined;
+    return this.blackAndWhite ? renderPattern(color, BOX_FRAME, 0) : undefined;
   }
 }
