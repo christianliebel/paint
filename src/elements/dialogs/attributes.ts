@@ -304,6 +304,7 @@ export class Attributes extends LitElement {
                   caption: label,
                   mnemonic,
                   className: value,
+                  goesRound: false,
                   checked: this.color === value,
                   onChange: () => (this.color = value),
                 }),

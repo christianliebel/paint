@@ -62,8 +62,9 @@ export const ARROW_KEY_STEPS: Partial<Record<string, 1 | -1>> = {
  *
  * Measured in Windows 95 Paint: in Flip and Rotate, Down at Rotate by angle
  * and Up and Left at Flip horizontal changed nothing, and in Custom Zoom Up
- * and Left at 100 % and Down and Right at 800 %; Right and Down went to the
- * next option button, Left and Up to the one before.
+ * and Left at 100 % and Down and Right at 800 %, and in the group Colors
+ * of Image > Attributes Left at Black and white and Right at Colors; Right
+ * and Down went to the next option button, Left and Up to the one before.
  */
 export function staysAtEnd(key: string, index: number, count: number): boolean {
   const step = ARROW_KEY_STEPS[key];
