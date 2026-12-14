@@ -15,7 +15,11 @@ import {
   keepBarReachable,
 } from './floating-bars';
 import { blockNextContextMenu } from './block-context-menu';
-import { getBarDragStep } from './bar-drag-step';
+import {
+  getBarDragStep,
+  isLateDragEvent,
+  LATE_EVENT_TIME,
+} from './bar-drag-step';
 import { stopAtPageEdge } from './page-edge';
 import { updateContext } from './update-context';
 
@@ -304,27 +308,47 @@ export function startBarDrag(
 }
 
 /**
- * Keeps the click and the menu that some browsers send after the last
- * release of a drag's buttons (on Windows, the menu of the right button
- * that cancelled it comes after its release) from the application, until
- * the next press.
+ * Keeps the late events of the drag's own buttons from the application, see
+ * isLateDragEvent(): the click of the left button, and the menu that a
+ * browser on Windows sends after the release of a right button that ended
+ * the drag. Nothing of it is left after LATE_EVENT_TIME or the next press.
  */
 function swallowAftermath(): void {
   const types = ['click', 'auxclick', 'contextmenu'];
+  const start = performance.now();
+  let pressedSince = false;
   const swallow = (late: Event): void => {
-    late.stopImmediatePropagation();
-    late.preventDefault();
+    const { detail = 0, pointerId = -1 } = late as PointerEvent;
+    if (
+      isLateDragEvent({
+        type: late.type,
+        fromPointer: detail > 0 || pointerId > 0,
+        elapsed: performance.now() - start,
+        pressedSince,
+      })
+    ) {
+      late.stopImmediatePropagation();
+      late.preventDefault();
+    }
+  };
+  const press = (): void => {
+    pressedSince = true;
+    stop();
   };
   const stop = (): void => {
+    clearTimeout(timeout);
     for (const type of types) {
       globalThis.removeEventListener(type, swallow, true);
     }
-    globalThis.removeEventListener('pointerdown', stop, true);
+    globalThis.removeEventListener('pointerdown', press, true);
+    globalThis.removeEventListener('keydown', press, true);
   };
+  const timeout = setTimeout(stop, LATE_EVENT_TIME);
   for (const type of types) {
     globalThis.addEventListener(type, swallow, true);
   }
-  globalThis.addEventListener('pointerdown', stop, true);
+  globalThis.addEventListener('pointerdown', press, true);
+  globalThis.addEventListener('keydown', press, true);
 }
 
 /**

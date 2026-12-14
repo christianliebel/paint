@@ -113,3 +113,51 @@ function getOwnPointerStep({
   }
   return button === CANCELLING_BUTTON ? 'cancel' : 'follow';
 }
+
+/**
+ * How long after the last release of a drag's buttons the browser's late
+ * events of those buttons are kept from the application, in milliseconds,
+ * see isLateDragEvent().
+ *
+ * The application's own rule: a browser sends the click of the left button
+ * in the same handling of the input as its release, and Chrome on Windows
+ * sends the menu of the right button as the next message of the system
+ * after that button's release; both come within a few milliseconds. A
+ * person's next click comes much later.
+ */
+export const LATE_EVENT_TIME = 100;
+
+/**
+ * An event that may come late after a bar drag: its type, whether a pointer
+ * made it (a click made by the keyboard, by the Space key on a radio button
+ * for example, or by a script has no pointer), how many milliseconds after
+ * the drag's end it comes, and whether a pointer or a key was pressed since.
+ */
+export interface LateEvent {
+  type: string;
+  fromPointer: boolean;
+  elapsed: number;
+  pressedSince: boolean;
+}
+
+/**
+ * Returns whether an event after a bar drag is one of the late events of
+ * the drag's own buttons, which the application does not hear: the click
+ * of the left button and the click and the menu of a right button that
+ * ended the drag, in whatever order a browser sends them, but nothing made
+ * by the keyboard and nothing after the next press or after
+ * LATE_EVENT_TIME.
+ */
+export function isLateDragEvent({
+  type,
+  fromPointer,
+  elapsed,
+  pressedSince,
+}: LateEvent): boolean {
+  return (
+    ['click', 'auxclick', 'contextmenu'].includes(type) &&
+    fromPointer &&
+    !pressedSince &&
+    elapsed < LATE_EVENT_TIME
+  );
+}

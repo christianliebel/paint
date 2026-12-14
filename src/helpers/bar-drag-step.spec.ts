@@ -1,4 +1,8 @@
-import { type BarDragEvent, getBarDragStep } from './bar-drag-step';
+import {
+  type BarDragEvent,
+  getBarDragStep,
+  isLateDragEvent,
+} from './bar-drag-step';
 
 const event = (
   type: string,
@@ -43,4 +47,40 @@ describe('getBarDragStep', () => {
   `('$case', ({ input, step }: { input: BarDragEvent; step: string }) => {
     expect(getBarDragStep(input)).toBe(step);
   });
+});
+
+describe('isLateDragEvent', () => {
+  // Not measured: the application's own rule for the events a browser sends
+  // after the last release of a drag's buttons.
+  test.each`
+    case                                                    | type             | fromPointer | elapsed | pressedSince | late
+    ${'the left button click after its release'}            | ${'click'}       | ${true}     | ${0}    | ${false}     | ${true}
+    ${'the right button menu, released last'}               | ${'contextmenu'} | ${true}     | ${2}    | ${false}     | ${true}
+    ${'the right button click, released last'}              | ${'auxclick'}    | ${true}     | ${2}    | ${false}     | ${true}
+    ${'the right button menu, released first'}              | ${'contextmenu'} | ${true}     | ${20}   | ${false}     | ${true}
+    ${'a click of the keyboard right after a drag'}         | ${'click'}       | ${false}    | ${1}    | ${false}     | ${false}
+    ${'the menu key right after a drag'}                    | ${'contextmenu'} | ${false}    | ${1}    | ${false}     | ${false}
+    ${'a click after the next press of a key or a pointer'} | ${'click'}       | ${true}     | ${5}    | ${true}      | ${false}
+    ${'a click a second later'}                             | ${'click'}       | ${true}     | ${1000} | ${false}     | ${false}
+    ${'another event right after a drag'}                   | ${'dblclick'}    | ${true}     | ${0}    | ${false}     | ${false}
+  `(
+    '$case: $late',
+    ({
+      type,
+      fromPointer,
+      elapsed,
+      pressedSince,
+      late,
+    }: {
+      type: string;
+      fromPointer: boolean;
+      elapsed: number;
+      pressedSince: boolean;
+      late: boolean;
+    }) => {
+      expect(
+        isLateDragEvent({ type, fromPointer, elapsed, pressedSince }),
+      ).toBe(late);
+    },
+  );
 });
