@@ -17,6 +17,15 @@ export type MessageBoxIcon = 'warning' | 'question' | 'error' | null;
 export type MessageBoxResult = 'ok' | 'yes' | 'no' | 'cancel';
 export type DialogLayout = 'ok' | 'yes-no' | 'yes-no-cancel';
 
+/**
+ * The answers of the buttons whose letters are underlined, by the code of
+ * the key.
+ */
+const LETTER_ANSWERS: Partial<Record<string, MessageBoxResult>> = {
+  KeyY: 'yes',
+  KeyN: 'no',
+};
+
 @customElement('paint-dialog-message-box')
 export class MessageBox extends LitElement {
   @property({ type: String }) prompt = '';
@@ -133,11 +142,16 @@ export class MessageBox extends LitElement {
 
   /**
    * Lets Esc close the message box: as Cancel where it has that button, and
-   * as its only button where it has one. A message box with Yes and No has
-   * to be answered: Windows 95 Paint greys its close button (Esc not
-   * measured). Enter and the space bar press the button
-   * that has the focus. Tab goes from button to button and stays in the
-   * message box: nothing behind it can be reached with the keyboard either.
+   * as its only button where it has one. Y and N press Yes and No, the
+   * buttons whose letters are underlined. Enter and the space bar press the
+   * button that has the focus. Tab goes from button to button and stays in
+   * the message box: nothing behind it can be reached with the keyboard
+   * either.
+   *
+   * Measured in Windows 95 Paint: the question about black and white, which
+   * has Yes and No only, has to be answered: Esc left it open, Y answered
+   * Yes and N No. The question to save took N as No (Y was not tried there,
+   * as it would save).
    */
   private onKeyDown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
@@ -146,11 +160,29 @@ export class MessageBox extends LitElement {
       if (this.layout !== 'yes-no') {
         this.onClose(this.layout === 'ok' ? 'ok' : 'cancel');
       }
+    } else if (this.answerByLetter(event)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
     } else if (event.key === 'Tab') {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.focusNextButton(event.shiftKey ? -1 : 1);
     }
+  }
+
+  /**
+   * Presses Yes or No for its underlined letter, alone or with Alt, where
+   * the message box has these buttons. Returns whether it did.
+   */
+  private answerByLetter(event: KeyboardEvent): boolean {
+    if (this.layout === 'ok' || event.ctrlKey || event.metaKey) {
+      return false;
+    }
+    const answer = LETTER_ANSWERS[event.code];
+    if (answer) {
+      this.onClose(answer);
+    }
+    return !!answer;
   }
 
   /**
