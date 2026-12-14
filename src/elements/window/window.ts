@@ -10,6 +10,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { stopAtPageEdge } from '../../helpers/page-edge';
 import type { Point } from '../../models/point';
 import type { PointerPosition } from '../../models/pointer-position';
+import { attachHelp, detachHelp } from './window-help';
 
 @customElement('paint-window')
 export class Window extends LitElement {
@@ -175,6 +176,9 @@ export class Window extends LitElement {
    */
   connectedCallback(): void {
     super.connectedCallback();
+    if (this.hasAttribute('help')) {
+      attachHelp(this);
+    }
     if (this.hasAttribute('tool')) {
       return;
     }
@@ -194,6 +198,7 @@ export class Window extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    detachHelp(this);
 
     document.removeEventListener('pointermove', this.pointerMoveListener);
     document.removeEventListener('pointerup', this.pointerUpListener);

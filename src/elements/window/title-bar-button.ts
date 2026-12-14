@@ -24,6 +24,13 @@ export class TitleBarButton extends LitElement {
    */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
+  /**
+   * Shows the button pushed while it is not held. Measured in Windows 95
+   * Paint: the question-mark button of a dialog stays pushed all the time
+   * the pointer has the question mark.
+   */
+  @property({ type: Boolean, reflect: true }) pressed = false;
+
   static get styles(): CSSResultGroup {
     return css`
       :host {
@@ -47,19 +54,31 @@ export class TitleBarButton extends LitElement {
         justify-content: center;
       }
 
-      :host(:active:hover) {
-        border: 1px solid var(--button-darker);
-        border-bottom-color: var(--button-light);
-        border-right-color: var(--button-light);
+      /*
+       * Measured in Windows 95 Paint, on the question-mark button: pushed,
+       * it has a black line above and left, a white one below and right
+       * that covers the corners they share, and inside them a grey line
+       * above and left and one of button face below and right that covers
+       * theirs.
+       */
+      :host(:active:hover),
+      :host([pressed]) {
+        border: 0;
+        padding: 1px;
+        box-shadow:
+          inset -1px -1px var(--button-light),
+          inset 1px 1px var(--button-darker),
+          inset -2px -2px var(--button-face),
+          inset 2px 2px var(--button-dark);
       }
 
-      :host(:active:hover) div.wrapper {
-        border: 1px solid var(--canvas);
-        border-bottom-color: transparent;
-        border-right-color: transparent;
+      :host(:active:hover) div.wrapper,
+      :host([pressed]) div.wrapper {
+        border-color: transparent;
       }
 
-      :host(:active:hover) svg {
+      :host(:active:hover) svg,
+      :host([pressed]) svg {
         margin: 1px 0 0 1px;
       }
 
