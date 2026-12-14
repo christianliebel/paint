@@ -89,17 +89,17 @@ export class FlipAndRotate extends LitElement {
 
       .flip-horizontal {
         top: 0;
-        width: 116px;
+        min-width: 116px;
       }
 
       .flip-vertical {
         top: 21px;
-        width: 108px;
+        min-width: 108px;
       }
 
       .rotate {
         top: 42px;
-        width: 108px;
+        min-width: 108px;
       }
 
       .options > .degree {
@@ -108,17 +108,17 @@ export class FlipAndRotate extends LitElement {
 
       .degree-90 {
         top: 65px;
-        width: 45px;
+        min-width: 45px;
       }
 
       .degree-180 {
         top: 86px;
-        width: 47px;
+        min-width: 47px;
       }
 
       .degree-270 {
         top: 107px;
-        width: 50px;
+        min-width: 50px;
       }
 
       .buttons {

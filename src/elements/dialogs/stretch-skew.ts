@@ -161,7 +161,7 @@ export class StretchSkew extends LitElement {
 
       .option-button {
         left: 74px;
-        width: 69px;
+        min-width: 69px;
       }
 
       input[type='text'] {
