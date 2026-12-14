@@ -77,7 +77,11 @@ function getDock(host: BarHost, bar: Bar): Dock {
 
 /**
  * Returns where a bar shows: at its place, but where it can be reached also
- * after the page became smaller, see keepBarReachable().
+ * after the page became smaller, see keepBarReachable(). The place itself
+ * is kept, and the bar shows there again when the page grows. A drag begins
+ * at the place where the bar shows, so a drag on a smaller page, also one
+ * released without a move, keeps that place instead (not measured: the
+ * screen of Windows 95 does not shrink).
  */
 export function getShownBarPlace(host: BarHost, bar: Bar): BarPlace {
   const place = host.drawingContext.view[getBarPlaceKey(bar)];
@@ -175,88 +179,150 @@ export function startBarDrag(
     'paint-bar-outline',
   ) as BarOutlineElement;
   host.shadowRoot?.append(element);
-  // The picture hears nothing of the drag, see stopAll().
-  element.setPointerCapture?.(event.pointerId);
+  host.setPointerCapture?.(event.pointerId);
 
   let pointer = start.pointer;
   // Measured in Windows 95 Paint: Ctrl held already at the press changes
   // nothing; it counts when it is pressed during the drag.
   let floatOnly = false;
+  let showing = true;
   let outline: BarOutline;
   const show = (): void => {
-    outline = getBarOutline(start, pointer, floatOnly);
-    element.box = outline.box;
-    element.thin = outline.docks;
+    if (showing) {
+      outline = getBarOutline(start, pointer, floatOnly);
+      element.box = outline.box;
+      element.thin = outline.docks;
+    }
   };
-  const ownPointer = (other: PointerEvent): boolean =>
-    other.pointerId === event.pointerId;
-  const listeners: Record<string, (other: Event) => void> = {
-    pointermove: (move) => {
-      if (ownPointer(move as PointerEvent)) {
-        const { clientX: x, clientY: y } = move as PointerEvent;
-        pointer = stopAtPageEdge({ x, y }, getPage());
-        show();
-      }
-    },
-    pointerup: (up) => {
-      if (ownPointer(up as PointerEvent)) {
-        end();
-        const place = getReleasedBarPlace(bar, dock.corner, dock.room, outline);
-        host.drawingContext.view[getBarPlaceKey(bar)] = keepBarReachable(
-          bar,
-          place,
-          dock.room,
-          getPage(),
-        );
-        updateContext(host);
-      }
-    },
-    pointercancel: (cancel) => {
-      if (ownPointer(cancel as PointerEvent)) {
-        end();
-      }
-    },
-    keydown: (key) => onKey(key as KeyboardEvent),
-    keyup: (key) => onKey(key as KeyboardEvent),
+  const ownPointer = (other: Event): boolean =>
+    other instanceof PointerEvent && other.pointerId === event.pointerId;
+  /**
+   * Ends the drag and leaves the bar where it was; the button that began it
+   * may still be held, see onPointer().
+   */
+  const cancel = (): void => {
+    showing = false;
+    element.remove();
   };
+  /**
+   * Ends everything of the drag: nothing of it is left afterwards.
+   */
+  const finish = (): void => {
+    cancel();
+    dragging = false;
+    if (host.hasPointerCapture?.(event.pointerId)) {
+      host.releasePointerCapture(event.pointerId);
+    }
+    for (const type of STOPPED) {
+      globalThis.removeEventListener(type, onPointer, true);
+    }
+    globalThis.removeEventListener('keydown', onKey, true);
+    globalThis.removeEventListener('keyup', onKey, true);
+    globalThis.removeEventListener('blur', finish);
+    document.removeEventListener('visibilitychange', finish);
+  };
+  const release = (): void => {
+    if (showing) {
+      const place = getReleasedBarPlace(bar, dock.corner, dock.room, outline);
+      host.drawingContext.view[getBarPlaceKey(bar)] = keepBarReachable(
+        bar,
+        place,
+        dock.room,
+        getPage(),
+      );
+      updateContext(host);
+    }
+    finish();
+  };
+  /**
+   * Hears every press, move and release of every pointer before the rest of
+   * the application while the drag lasts, and keeps them from it: the drag
+   * is modal, the picture shows no shape under the pointer and no
+   * coordinates, and no tool hears of another pointer. Only the drag's own
+   * pointer moves the outline, and only its release ends the drag.
+   *
+   * Measured in Windows 95 Paint: the right button pressed while the left
+   * one dragged a bar ended the drag as Esc does, and the left button's
+   * release afterwards drew nothing and moved no bar.
+   *
+   * The application's own rules, not measured: a move of the drag's pointer
+   * without a button held (its release went elsewhere, to another tab for
+   * example), a lost capture of the pointer and its cancel end the drag and
+   * leave the bar where it was.
+   */
+  const onPointer = (other: Event): void => {
+    other.stopImmediatePropagation();
+    other.preventDefault();
+    if (!ownPointer(other)) {
+      return;
+    }
+
+    const { type, button, buttons, clientX, clientY } = other as PointerEvent;
+    if (type === 'pointerup') {
+      release();
+    } else if (
+      type === 'pointercancel' ||
+      type === 'lostpointercapture' ||
+      (type === 'pointermove' && buttons === 0)
+    ) {
+      finish();
+    } else if (type === 'pointermove' && button > 0) {
+      cancel();
+    } else if (type === 'pointermove') {
+      pointer = stopAtPageEdge({ x: clientX, y: clientY }, getPage());
+      show();
+    }
+  };
+  /**
+   * Esc ends the drag, Ctrl keeps the bar from docking while it is held,
+   * and no other key that is pressed reaches the application while the drag
+   * lasts. A key's release passes, so that nothing keeps a key as held that
+   * was let go during the drag.
+   */
   const onKey = (key: KeyboardEvent): void => {
+    if (key.type === 'keydown') {
+      key.stopImmediatePropagation();
+      key.preventDefault();
+    }
     if (key.key === 'Escape') {
-      end();
+      cancel();
     } else if (key.key === 'Control') {
       floatOnly = key.type === 'keydown';
       show();
     }
   };
-  /**
-   * Keeps every event of the drag's pointer and every key from the rest of
-   * the application while the drag goes on: the picture shows no shape
-   * under the pointer and no coordinates, and Esc only ends the drag.
-   */
-  const stopAll = (other: Event): void => {
-    const isPointer = other instanceof PointerEvent;
-    if (!isPointer || ownPointer(other)) {
-      other.stopImmediatePropagation();
-      other.preventDefault();
-      listeners[other.type]?.(other);
-    }
-  };
-  const types = [
-    ...Object.keys(listeners),
-    'pointerover',
-    'pointerout',
-    'pointerenter',
-    'pointerleave',
-    'keypress',
-  ];
-  const end = (): void => {
-    dragging = false;
-    element.remove();
-    for (const type of types) {
-      globalThis.removeEventListener(type, stopAll, true);
-    }
-  };
-  for (const type of types) {
-    globalThis.addEventListener(type, stopAll, true);
+  for (const type of STOPPED) {
+    globalThis.addEventListener(type, onPointer, true);
   }
+  globalThis.addEventListener('keydown', onKey, true);
+  globalThis.addEventListener('keyup', onKey, true);
+  // The application's own rule, not measured: the drag ends and leaves the
+  // bar where it was when the window loses the focus or the page is hidden.
+  globalThis.addEventListener('blur', finish);
+  document.addEventListener('visibilitychange', finish);
   show();
 }
+
+/**
+ * The events of the pointers that a bar drag keeps from the rest of the
+ * application, see startBarDrag().
+ */
+const STOPPED = [
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'pointercancel',
+  'pointerover',
+  'pointerout',
+  'pointerenter',
+  'pointerleave',
+  'gotpointercapture',
+  'lostpointercapture',
+  'mousedown',
+  'mousemove',
+  'mouseup',
+  'click',
+  'auxclick',
+  'dblclick',
+  'contextmenu',
+];
