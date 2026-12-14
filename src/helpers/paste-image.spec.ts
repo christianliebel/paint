@@ -70,6 +70,29 @@ describe('pasteImage', () => {
     expect(drawingContext.previewCanvas?.height).toBe(height);
   }
 
+  // Measured in Windows 95 Paint: red, silver and blue pasted while the
+  // picture is black and white arrived as black, white and black.
+  test.each([
+    [true, [0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255]],
+    [false, [255, 0, 0, 255, 192, 192, 192, 255, 0, 0, 255, 255]],
+  ])(
+    'pastes black and white into a picture in black and white: %p',
+    async (blackAndWhite, data) => {
+      const colored = {
+        data: new Uint8ClampedArray([
+          255, 0, 0, 255, 192, 192, 192, 255, 0, 0, 255, 255,
+        ]),
+      } as ImageData;
+      getImagePixelsMock.mockReturnValue(colored);
+      drawingContext.blackAndWhite = blackAndWhite;
+
+      await pasteImage(createImage(3, 1), drawingContext);
+
+      expect([...colored.data]).toEqual(data);
+      expect(drawingContext.selection?.pixels).toBe(colored);
+    },
+  );
+
   test('pastes an image as a selected box that floats above the picture', async () => {
     await pasteImage(createImage(60, 40), drawingContext);
 
