@@ -14,11 +14,17 @@ import type { Size } from '../models/size';
  * between columns and rows and between a box that grows and one that
  * shrinks. A box that grows or shrinks by exactly one pixel doubles or
  * loses its last column or row and leaves the others where they are.
+ *
+ * Measured in Windows 95 Paint, in black and white: a picture of 200 pixels
+ * stretched to 300 columns took its columns with the offset of the rows
+ * (every pixel of one reading). Not measured in black and white: shrinking,
+ * rows, and selected boxes; they follow the rules in colors.
  */
 export function getStretchSources(
   size: number,
   target: number,
   axis: 'columns' | 'rows',
+  blackAndWhite = false,
 ): number[] {
   const indexes = Array.from({ length: target }, (_, index) => index);
   if (target === size) {
@@ -32,7 +38,8 @@ export function getStretchSources(
   const half = Math.floor(size / 2);
   if (target > size) {
     // A box of a single column has no column before its first one.
-    const offset = axis === 'columns' ? Math.max(half - 1, 0) : half;
+    const offset =
+      axis === 'columns' && !blackAndWhite ? Math.max(half - 1, 0) : half;
     return indexes.map((index) => Math.floor((index * size + offset) / target));
   }
 
@@ -95,17 +102,25 @@ function scaleCoordinates(values: number[], size: number): number[] {
 
 /**
  * Returns the given pixels stretched to another width and height, see
- * getStretchSources(). The context creates the pixels that are returned.
+ * getStretchSources(), of a picture in black and white if asked to. The
+ * context creates the pixels that are returned.
  */
 export function stretchPixels(
   context: CanvasRenderingContext2D,
   pixels: ImageData,
   width: number,
   height: number,
+  blackAndWhite = false,
 ): ImageData {
   const stretched = context.createImageData(width, height);
   // Whole pixels are copied, four bytes at a time.
-  stretchValues(toPixels(pixels), pixels.width, toPixels(stretched), width);
+  stretchValues(
+    toPixels(pixels),
+    pixels.width,
+    toPixels(stretched),
+    width,
+    blackAndWhite,
+  );
   return stretched;
 }
 
@@ -118,9 +133,15 @@ function stretchValues(
   sourceWidth: number,
   target: Uint8Array | Uint32Array,
   width: number,
+  blackAndWhite = false,
 ): void {
   const height = target.length / width;
-  const columns = getStretchSources(sourceWidth, width, 'columns');
+  const columns = getStretchSources(
+    sourceWidth,
+    width,
+    'columns',
+    blackAndWhite,
+  );
   const rows = getStretchSources(source.length / sourceWidth, height, 'rows');
   for (let row = 0; row < height; row++) {
     const sourceRow = rows[row] * sourceWidth;

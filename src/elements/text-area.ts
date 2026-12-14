@@ -8,7 +8,10 @@ import {
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
-import { getLineColor } from '../helpers/black-and-white';
+import {
+  convertToBlackAndWhite,
+  getLineColor,
+} from '../helpers/black-and-white';
 import { TEXT_BOX_MENU_ENTRIES } from '../menus/text-box';
 import { clearContext } from '../helpers/clear-context';
 import { isDialogOpen } from '../helpers/dialog';
@@ -861,6 +864,16 @@ export class TextArea extends LitElement implements TextEditing {
       }
     });
     context.restore();
+
+    // Measured in Windows 95 Paint: in black and white, the letters are
+    // plain black or white. The browser smooths their edges with shades in
+    // between, which become black or white here, as in a conversion of the
+    // picture.
+    if (this.drawingContext.blackAndWhite && width > 0 && height > 0) {
+      const pixels = context.getImageData(x, y, width, height);
+      convertToBlackAndWhite(pixels.data);
+      context.putImageData(pixels, x, y);
+    }
   }
 
   /**

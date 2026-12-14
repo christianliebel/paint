@@ -1,3 +1,4 @@
+import type { Rgb } from './color-to-rgb';
 import type { Box } from '../models/selection';
 
 /**
@@ -64,21 +65,26 @@ export function getSkewOffsets(
 /**
  * Returns the given pixels skewed by the given angle, see getSkewGrowth()
  * and getSkewOffsets(). Where no row (column) lies, the pixels get the given
- * color. The context creates the pixels that are returned.
+ * color, or the color given for each pixel of the skewed pixels. The context
+ * creates the pixels that are returned.
+ *
+ * Measured in Windows 95 Paint, in black and white: the new parts of a
+ * skewed picture have the pattern of the secondary color from the
+ * picture's upper left corner, those of a skewed selection from the upper
+ * left corner of its skewed box (its own pixels count from there); the
+ * pixels of the picture are moved as they are.
  */
 export function skewPixels(
   context: CanvasRenderingContext2D,
   pixels: ImageData,
   horizontal: boolean,
   degrees: number,
-  background: { r: number; g: number; b: number },
+  background: Rgb | ((x: number, y: number) => Rgb),
 ): ImageData {
   const { width, height } = getSkewedSize(pixels, horizontal, degrees);
   const skewed = context.createImageData(width, height);
   const target = toPixels(skewed);
-  // Four bytes per pixel, in the order of the memory.
-  const { r, g, b } = background;
-  target.fill(new Uint32Array(new Uint8Array([r, g, b, 255]).buffer)[0]);
+  fillBackground(target, width, background);
   skewValues(
     toPixels(pixels),
     pixels.width,
@@ -116,7 +122,10 @@ export function skewMask(
   return skewed;
 }
 
-function getSkewedSize(
+/**
+ * Returns the size of a box of the given size when it is skewed.
+ */
+export function getSkewedSize(
   { width, height }: { width: number; height: number },
   horizontal: boolean,
   degrees: number,
@@ -174,6 +183,28 @@ export function getSkewedBox(box: Box, width: number, height: number): Box {
     width,
     height,
   };
+}
+
+/**
+ * Fills pixels, four bytes each in the order of the memory, with a color or
+ * with the color given for each of them.
+ */
+function fillBackground(
+  target: Uint32Array,
+  width: number,
+  background: Rgb | ((x: number, y: number) => Rgb),
+): void {
+  const toValue = ({ r, g, b }: Rgb) =>
+    new Uint32Array(new Uint8Array([r, g, b, 255]).buffer)[0];
+  if (typeof background !== 'function') {
+    target.fill(toValue(background));
+    return;
+  }
+  for (let index = 0; index < target.length; index++) {
+    target[index] = toValue(
+      background(index % width, Math.floor(index / width)),
+    );
+  }
 }
 
 function toPixels({ data }: ImageData): Uint32Array {
