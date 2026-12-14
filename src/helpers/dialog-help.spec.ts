@@ -1,0 +1,301 @@
+import type { Box } from '../models/selection';
+import {
+  breakHelpText,
+  type DialogHelpKey,
+  findHelpPart,
+  getHelpStep,
+  getHelpWindowSize,
+  type HelpInput,
+  type HelpState,
+  type HelpStep,
+  hidesHelpWindow,
+  joinBoxes,
+  placeHelpWindow,
+} from './dialog-help';
+
+/**
+ * Reads a table of lines of words.
+ */
+const table = (text: string): string[][] =>
+  text
+    .trim()
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/));
+
+const toBox = ([x, y, width, height]: number[]): Box => ({
+  x,
+  y,
+  width,
+  height,
+});
+
+/**
+ * The controls of Image > Attributes in Windows 95 Paint on its screen of 800
+ * by 600 pixels, as x, y, width and height: its dialog units turned into
+ * pixels from the corner of its client area at (250, 219).
+ */
+const ATTRIBUTES = table(`
+  attributes-width 270 234 33 16
+  attributes-width 306 230 45 23
+  attributes-height 361 234 33 16
+  attributes-height 400 230 51 23
+  attributes-inches 270 279 51 16
+  attributes-cm 337 279 41 16
+  attributes-pels 393 279 42 16
+  attributes-black-and-white 270 334 96 17
+  attributes-colors 382 334 51 17
+  common-group 261 258 190 49
+  common-group 261 313 190 49
+  common-ok 463 230 75 23
+  common-cancel 463 258 75 23
+  attributes-default 463 287 75 23
+`).map(([key, ...box]) => ({
+  key: key as DialogHelpKey,
+  boxes: [toBox(box.map(Number))],
+}));
+
+describe('the part of a dialog under the pointer', () => {
+  // Measured in Windows 95 Paint: the places clicked with the question mark
+  // in Image > Attributes and the help window that showed; "-" is the face
+  // of the dialog, which has none.
+  test.each(
+    table(`
+      286 242 attributes-width
+      328 241 attributes-width
+      308 232 attributes-width
+      349 251 attributes-width
+      377 242 attributes-height
+      425 241 attributes-height
+      279 264 common-group
+      262 285 common-group
+      300 301 common-group
+      276 287 attributes-inches
+      300 287 attributes-inches
+      343 287 attributes-cm
+      362 287 attributes-cm
+      399 287 attributes-pels
+      420 287 attributes-pels
+      280 319 common-group
+      262 340 common-group
+      350 357 common-group
+      276 342 attributes-black-and-white
+      320 342 attributes-black-and-white
+      388 342 attributes-colors
+      415 342 attributes-colors
+      500 241 common-ok
+      500 269 common-cancel
+      500 298 attributes-default
+      490 340 -
+      255 225 -
+    `),
+  )('at (%s, %s) is %s', (x, y, key) => {
+    const part = findHelpPart({ x: Number(x), y: Number(y) }, ATTRIBUTES);
+    expect(part?.key ?? '-').toBe(key);
+  });
+
+  it('is made of all the boxes of its elements', () => {
+    // Measured in Windows 95 Paint: the group Stretch of Stretch and Skew is
+    // the control (11, 11, 270, 109) of its client area; the application
+    // draws its frame from (11, 17) and its caption from (18, 11).
+    expect(
+      joinBoxes([toBox([11, 17, 270, 103]), toBox([18, 11, 42, 13])]),
+    ).toEqual(toBox([11, 11, 270, 109]));
+    expect(joinBoxes([])).toBeUndefined();
+  });
+});
+
+describe('the lines of a help text', () => {
+  /**
+   * Measures a text of "words" that are their own widths in pixels, with
+   * spaces of 4 pixels: the gaps between the words of the help windows.
+   */
+  const measure = (text: string): number =>
+    text
+      .split(' ')
+      .map(Number)
+      .reduce((sum, width) => sum + width, 0) +
+    4 * (text.split(' ').length - 1);
+
+  // Measured in Windows 95 Paint: the widths of the lines of the help
+  // windows (after the bar), with the first word of each following line on
+  // its own (before it).
+  test.each(
+    table(`
+      159 | 159
+      220 | 220
+      224 | 224
+      250 | 250
+      204 53 | 204 53
+      235 17 29 | 235 50
+      236 23 27 | 236 54
+      282 27 | 282 27
+      279 17 34 | 279 55
+      290 8 56 | 290 68
+      295 8 56 | 295 68
+      290 24 68 | 290 96
+      279 25 122 | 279 151
+      291 19 266 | 291 289
+      286 14 256 20 171 | 286 274 195
+      283 10 274 20 171 | 283 288 195
+      288 33 250 11 196 | 288 287 211
+      283 17 275 28 256 27 | 283 296 288 27
+      294 17 275 28 256 27 | 294 296 288 27
+    `).map((row) => row.join(' ').split(' | ')),
+  )('of "%s" are %s pixels wide', (text, widths) => {
+    expect(breakHelpText(text, measure).map(measure).join(' ')).toBe(widths);
+  });
+
+  it('are made of the words of the text with single spaces', () => {
+    expect(breakHelpText('  1   2\n3 ', measure)).toEqual(['1 2 3']);
+  });
+});
+
+describe('the help window', () => {
+  // Measured in Windows 95 Paint: the ink widths of the lines and the size
+  // of the window. The last three windows were 251, 255 and 278 pixels wide,
+  // by the shape of their last letter: not measured exactly.
+  test.each(
+    table(`
+      159 | 244 30
+      204 53 | 244 45
+      236 54 | 266 45
+      282 27 | 312 45
+      290 275 82 | 320 60
+      288 287 211 | 318 60
+      279 151 | 309 45
+      235 50 | 265 45
+      283 288 195 | 318 60
+      286 274 195 | 316 60
+      279 55 | 309 45
+      291 289 | 321 45
+      290 68 | 320 45
+      290 96 | 320 45
+      295 68 | 325 45
+      283 296 288 27 | 326 75
+      220 | 250 30
+      224 | 254 30
+      250 | 280 30
+    `).map((row) => row.join(' ').split(' | ')),
+  )('for lines of %s pixels is %s', (lines, size) => {
+    const { width, height } = getHelpWindowSize(lines.split(' ').map(Number));
+    expect(`${width} ${height}`).toBe(size);
+  });
+
+  // Measured in Windows 95 Paint on its screen of 800 by 600 pixels: the box
+  // of a part as x, y, width and height, the size of its help window, and
+  // where the window's frame began, in all four dialogs and with a dialog
+  // dragged to the lower right (the last two).
+  test.each(
+    table(`
+      270 234 33 16 251 30 142 244
+      306 230 45 23 251 30 178 240
+      361 234 33 16 255 30 231 244
+      400 230 51 23 255 30 270 240
+      261 258 190 49 320 60 98 268
+      270 279 51 16 325 45 105 289
+      337 279 41 16 320 45 174 289
+      393 279 42 16 320 45 230 289
+      261 313 190 49 320 60 98 323
+      270 334 96 17 318 60 108 344
+      382 334 51 17 309 45 225 344
+      463 230 75 23 266 45 327 240
+      463 258 75 23 312 45 304 268
+      463 287 75 23 265 45 328 297
+      45 153 270 109 320 60 2 163
+      57 175 27 32 318 60 2 185
+      187 184 66 23 318 60 25 194
+      258 188 12 13 318 60 96 198
+      258 227 12 13 316 60 97 237
+      186 298 66 23 326 75 20 308
+      258 301 42 13 326 75 92 311
+      325 155 75 23 266 45 189 165
+      325 183 75 22 312 45 166 193
+      75 123 115 14 244 45 2 133
+      268 106 75 23 266 45 132 116
+      268 134 75 23 312 45 109 144
+      51 101 70 12 244 30 2 111
+      244 101 75 23 266 45 108 111
+      244 129 75 23 312 45 85 139
+      703 450 75 23 266 45 526 460
+      622 554 51 17 309 45 465 493
+    `).map((row) => row.map(Number)),
+  )('of the part at (%i, %i, %i, %i), %i by %i, lies at (%i, %i)', (...row) => {
+    const [, , , , width, height, x, y] = row;
+    const screen = { width: 800, height: 600 };
+    expect(placeHelpWindow(toBox(row), { width, height }, screen)).toEqual({
+      x,
+      y,
+    });
+  });
+});
+
+describe('the question mark', () => {
+  /**
+   * Reads an input: "press left help-button", "release right part", "key
+   * Escape", "key F1 shift".
+   */
+  const toInput = ([type, a, b]: string[]): HelpInput =>
+    type === 'key'
+      ? { type, key: a, shiftKey: b === 'shift' }
+      : ({ type, button: a, target: b } as HelpInput);
+
+  /**
+   * Reads a step: the state, then "show:<what>", "menu", "close" and
+   * "swallow" as they apply.
+   */
+  const toStep = ([state, ...rest]: string[]): HelpStep => {
+    const step: HelpStep = { state: state as HelpState, swallow: false };
+    rest.forEach((word) => {
+      const [name, value] = word.split(':');
+      Object.assign(step, { [name]: value ?? true });
+    });
+    return step;
+  };
+
+  // Measured in Windows 95 Paint, in Image > Attributes, unless the line
+  // says "not measured": the press of the left button acts with the
+  // question mark, not its release; the press of the right button does
+  // nothing; F1 alone opens Paint's own help, which the application does
+  // not have.
+  test.each(
+    table(`
+      idle | press left help-button | held
+      held | release left help-button | question
+      held | release left face | idle
+      question | press left part | idle show:pressed swallow
+      question | press left face | idle swallow
+      question | press left title-bar | idle swallow
+      question | press left outside | idle swallow
+      question | press left help-button | question swallow
+      question | press left close-button | idle close swallow
+      question | release right part | question menu swallow
+      question | release right face | question swallow
+      question | key Escape | idle swallow
+      question | key Tab | question swallow
+      question | key h | question swallow
+      question | key F1 | idle show:focused swallow
+      idle | release right part | idle menu swallow
+      idle | release right face | idle
+      idle | key F1 shift | idle show:focused swallow
+      idle | key x | idle
+      question | release left part | question swallow (not measured)
+      question | press right part | question swallow (not measured)
+      idle | key F1 | idle (not measured)
+      held | press right face | held (not measured)
+    `).map((row) => row.join(' ').replace(' (not measured)', '').split(' | ')),
+  )('%s: %s gives %s', (state, input, step) => {
+    expect(getHelpStep(state as HelpState, toInput(input.split(' ')))).toEqual(
+      toStep(step.split(' ')),
+    );
+  });
+
+  // Measured in Windows 95 Paint: a letter and Esc take a help window away,
+  // Ctrl alone does not.
+  test.each([
+    ['x', true],
+    ['Escape', true],
+    ['Control', false],
+  ])('%s takes a help window away: %s', (name, hides) => {
+    expect(hidesHelpWindow(name)).toBe(hides);
+  });
+});
