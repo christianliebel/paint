@@ -15,6 +15,7 @@ import {
   keepBarReachable,
 } from './floating-bars';
 import { blockNextContextMenu } from './block-context-menu';
+import { getBarDragStep } from './bar-drag-step';
 import { stopAtPageEdge } from './page-edge';
 import { updateContext } from './update-context';
 
@@ -196,6 +197,11 @@ export function startBarDrag(
   };
   const ownPointer = (other: Event): boolean =>
     other instanceof PointerEvent && other.pointerId === event.pointerId;
+  const releaseCapture = (): void => {
+    if (host.hasPointerCapture?.(event.pointerId)) {
+      host.releasePointerCapture(event.pointerId);
+    }
+  };
   /**
    * Ends the drag and leaves the bar where it was; the button that began it
    * may still be held, see onPointer().
@@ -203,6 +209,8 @@ export function startBarDrag(
   const cancel = (): void => {
     showing = false;
     element.remove();
+    // The picture hears the pointer again as it moves over it.
+    releaseCapture();
   };
   /**
    * Ends everything of the drag: nothing of it is left afterwards.
@@ -210,9 +218,6 @@ export function startBarDrag(
   const finish = (): void => {
     cancel();
     dragging = false;
-    if (host.hasPointerCapture?.(event.pointerId)) {
-      host.releasePointerCapture(event.pointerId);
-    }
     for (const type of STOPPED) {
       globalThis.removeEventListener(type, onPointer, true);
     }
@@ -220,6 +225,7 @@ export function startBarDrag(
     globalThis.removeEventListener('keyup', onKey, true);
     globalThis.removeEventListener('blur', finish);
     document.removeEventListener('visibilitychange', finish);
+    swallowAftermath();
   };
   const release = (): void => {
     if (showing) {
@@ -235,41 +241,33 @@ export function startBarDrag(
     finish();
   };
   /**
-   * Hears every press, move and release of every pointer before the rest of
-   * the application while the drag lasts, and keeps them from it: the drag
-   * is modal, the picture shows no shape under the pointer and no
-   * coordinates, and no tool hears of another pointer. Only the drag's own
-   * pointer moves the outline, and only its release ends the drag.
-   *
-   * Measured in Windows 95 Paint: the right button pressed while the left
-   * one dragged a bar ended the drag as Esc does, and the left button's
-   * release afterwards drew nothing and moved no bar.
-   *
-   * The application's own rules, not measured: a move of the drag's pointer
-   * without a button held (its release went elsewhere, to another tab for
-   * example), a lost capture of the pointer and its cancel end the drag and
-   * leave the bar where it was.
+   * Hears every event of every pointer before the rest of the application
+   * while the drag lasts, and does with it what getBarDragStep() says.
    */
   const onPointer = (other: Event): void => {
-    other.stopImmediatePropagation();
-    other.preventDefault();
-    if (!ownPointer(other)) {
-      return;
+    const pointerEvent = other instanceof PointerEvent ? other : undefined;
+    const step = getBarDragStep({
+      type: other.type,
+      button: pointerEvent?.button ?? (other as MouseEvent).button ?? -1,
+      buttons: pointerEvent?.buttons ?? 0,
+      own: ownPointer(other),
+      cancelled: !showing,
+    });
+    if (step !== 'pass') {
+      other.stopImmediatePropagation();
+      other.preventDefault();
     }
-
-    const { type, button, buttons, clientX, clientY } = other as PointerEvent;
-    if (type === 'pointerup') {
+    if (step === 'place') {
       release();
-    } else if (
-      type === 'pointercancel' ||
-      type === 'lostpointercapture' ||
-      (type === 'pointermove' && buttons === 0)
-    ) {
+    } else if (step === 'finish') {
       finish();
-    } else if (type === 'pointermove' && button > 0) {
+    } else if (step === 'cancel') {
       cancel();
-    } else if (type === 'pointermove') {
-      pointer = stopAtPageEdge({ x: clientX, y: clientY }, getPage());
+    } else if (step === 'follow' && pointerEvent) {
+      pointer = stopAtPageEdge(
+        { x: pointerEvent.clientX, y: pointerEvent.clientY },
+        getPage(),
+      );
       show();
     }
   };
@@ -284,7 +282,9 @@ export function startBarDrag(
       key.stopImmediatePropagation();
       key.preventDefault();
     }
-    if (key.key === 'Escape') {
+    // Measured in Windows 95 Paint: Esc pressed during the drag ends it, Esc
+    // held from before and released during the drag does nothing.
+    if (key.key === 'Escape' && key.type === 'keydown') {
       cancel();
     } else if (key.key === 'Control') {
       floatOnly = key.type === 'keydown';
@@ -296,16 +296,40 @@ export function startBarDrag(
   }
   globalThis.addEventListener('keydown', onKey, true);
   globalThis.addEventListener('keyup', onKey, true);
-  // The application's own rule, not measured: the drag ends and leaves the
-  // bar where it was when the window loses the focus or the page is hidden.
+  // The window losing the focus and the page being hidden end the drag,
+  // see getBarDragStep().
   globalThis.addEventListener('blur', finish);
   document.addEventListener('visibilitychange', finish);
   show();
 }
 
 /**
- * The events of the pointers that a bar drag keeps from the rest of the
- * application, see startBarDrag().
+ * Keeps the click and the menu that some browsers send after the last
+ * release of a drag's buttons (on Windows, the menu of the right button
+ * that cancelled it comes after its release) from the application, until
+ * the next press.
+ */
+function swallowAftermath(): void {
+  const types = ['click', 'auxclick', 'contextmenu'];
+  const swallow = (late: Event): void => {
+    late.stopImmediatePropagation();
+    late.preventDefault();
+  };
+  const stop = (): void => {
+    for (const type of types) {
+      globalThis.removeEventListener(type, swallow, true);
+    }
+    globalThis.removeEventListener('pointerdown', stop, true);
+  };
+  for (const type of types) {
+    globalThis.addEventListener(type, swallow, true);
+  }
+  globalThis.addEventListener('pointerdown', stop, true);
+}
+
+/**
+ * The events of the pointers that a bar drag hears first, see
+ * getBarDragStep().
  */
 const STOPPED = [
   'pointerdown',
