@@ -47,7 +47,7 @@ export function getOptionButtonLayout(height: number): OptionButtonLayout {
  * The arrow keys, and whether they go to the next option button of a group
  * or to the one before.
  */
-const ARROW_KEY_STEPS: Partial<Record<string, 1 | -1>> = {
+export const ARROW_KEY_STEPS: Partial<Record<string, 1 | -1>> = {
   ArrowRight: 1,
   ArrowDown: 1,
   ArrowLeft: -1,
