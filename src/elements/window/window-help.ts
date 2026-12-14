@@ -12,6 +12,7 @@ import {
   joinBoxes,
 } from '../../helpers/dialog-help';
 import { DIALOG_HELP_PARTS } from '../../helpers/dialog-help-parts';
+import { findPassedThrough, PASSED_THROUGH } from '../../helpers/dialog-focus';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
 import type { MenuEntry } from '../../models/menu';
@@ -223,9 +224,17 @@ export class WindowHelp extends LitElement {
     if (!root || top !== root.host) {
       return undefined;
     }
-    return root
-      .elementsFromPoint(x, y)
-      .find((element) => root.contains(element));
+    // A disabled field or option button lets presses through to the dialog,
+    // which keeps the focus where it is, and so lies under no point for the
+    // browser; it still has its help.
+    return (
+      findPassedThrough(
+        [...root.querySelectorAll(PASSED_THROUGH)],
+        { x, y },
+        (element) => toBox(element.getBoundingClientRect()),
+      ) ??
+      root.elementsFromPoint(x, y).find((element) => root.contains(element))
+    );
   }
 
   /**
