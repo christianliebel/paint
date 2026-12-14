@@ -226,7 +226,7 @@ const RGB_HEX = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i;
 export function parseColor(color: string): Rgb | undefined {
   const parts = RGB_HEX.exec(color);
   if (parts) {
-    const [r, g, b] = parts.slice(1).map((part) => parseInt(part, 16));
+    const [r, g, b] = parts.slice(1).map((part) => Number.parseInt(part, 16));
     return { r, g, b };
   }
   const numbers = RGB_FUNCTION.exec(color);
