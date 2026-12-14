@@ -224,9 +224,12 @@ export class Window extends LitElement {
 
   center(): void {
     const { width, height } = this.getBoundingClientRect();
+    // On whole pixels, so that the frame's lines stay sharp. Measured in
+    // Windows 95 Paint: the question about black and white, 497 pixels
+    // wide on a screen of 800, lay at 152, rounded up from 151.5.
     this.position = {
-      x: (innerWidth - width) / 2,
-      y: (innerHeight - height) / 2,
+      x: Math.round((innerWidth - width) / 2),
+      y: Math.round((innerHeight - height) / 2),
     };
     this.moveWindow();
   }
