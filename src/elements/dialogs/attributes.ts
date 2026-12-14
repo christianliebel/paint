@@ -23,6 +23,7 @@ import {
 import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
+import { optionButtonStyles, renderOptionButton } from '../option-button';
 
 export type AttributesColor = 'black-and-white' | 'colors';
 
@@ -59,7 +60,7 @@ function showTooLongMessageBox(): ReturnType<typeof showMessageBox> {
   );
 }
 
-// TODO: Form fields and radio buttons in Win95 UI
+// TODO: Form fields in Win95 UI
 // TODO: Pixel-perfectness
 
 /**
@@ -104,6 +105,8 @@ export class Attributes extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      ${optionButtonStyles}
+
       /*
        * The dialog covers the whole application, also the parts of it that
        * lie above their surroundings, so that nothing behind it can be
@@ -150,10 +153,50 @@ export class Attributes extends LitElement {
 
       div.container > form > fieldset {
         margin: 8px 0 1px 0;
+        /* Whole pixels, so that the option buttons lie on whole pixels. */
+        padding: 4px 9px 8px;
       }
 
-      div.container > form > fieldset input[type='radio'] {
-        margin: 0;
+      /*
+       * Measured in Windows 95 Paint: the option buttons of a group lie in one
+       * row of 16 pixels, Inches 51 pixels wide, Cm 41 pixels wide from 67
+       * pixels right of Inches, Pels 42 pixels wide from 123 pixels right of
+       * Inches; Black and white 96 pixels wide, Colors 51 pixels wide from 112
+       * pixels right of it.
+       */
+      div.options {
+        position: relative;
+        height: 16px;
+      }
+
+      div.options > .option-button {
+        position: absolute;
+        top: 0;
+      }
+
+      .inches {
+        left: 0;
+        width: 51px;
+      }
+
+      .cm {
+        left: 67px;
+        width: 41px;
+      }
+
+      .pels {
+        left: 123px;
+        width: 42px;
+      }
+
+      .black-and-white {
+        left: 0;
+        width: 96px;
+      }
+
+      .colors {
+        left: 112px;
+        width: 51px;
       }
 
       div.container > div.buttons {
@@ -225,38 +268,36 @@ export class Attributes extends LitElement {
 
           <fieldset>
             <legend>Units</legend>
-            ${this.units.map(
-              ({ value, label, mnemonic }) => html`
-                <label
-                  ><input
-                    type="radio"
-                    name="unit"
-                    value="${value}"
-                    .checked="${this.fields.unit === value}"
-                    @change="${() => void this.chooseUnit(value)}"
-                  />
-                  ${renderMnemonic(label, mnemonic)}</label
-                >
-              `,
-            )}
+            <div class="options">
+              ${this.units.map(({ value, label, mnemonic }) =>
+                renderOptionButton({
+                  name: 'unit',
+                  value,
+                  caption: label,
+                  mnemonic,
+                  className: value,
+                  checked: this.fields.unit === value,
+                  onChange: () => void this.chooseUnit(value),
+                }),
+              )}
+            </div>
           </fieldset>
 
           <fieldset>
             <legend>Colors</legend>
-            ${this.colors.map(
-              ({ value, label, mnemonic }) => html`
-                <label
-                  ><input
-                    type="radio"
-                    name="color"
-                    value="${value}"
-                    .checked="${this.color === value}"
-                    @change="${() => (this.color = value)}"
-                  />
-                  ${renderMnemonic(label, mnemonic)}</label
-                >
-              `,
-            )}
+            <div class="options">
+              ${this.colors.map(({ value, label, mnemonic }) =>
+                renderOptionButton({
+                  name: 'color',
+                  value,
+                  caption: label,
+                  mnemonic,
+                  className: value,
+                  checked: this.color === value,
+                  onChange: () => (this.color = value),
+                }),
+              )}
+            </div>
           </fieldset>
         </form>
 
