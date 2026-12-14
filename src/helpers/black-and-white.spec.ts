@@ -11,6 +11,7 @@ import {
   getPixelColor,
   isPatternBlack,
   parseColor,
+  stampLetters,
 } from './black-and-white';
 
 /**
@@ -241,7 +242,7 @@ describe('parseColor', () => {
 /**
  * Returns the rows of a path of squares of one pixel, "#" for a black pixel.
  */
-function toRows(path: string, size: number): string[] {
+function toRows({ path, size }: { path: string; size: number }): string[] {
   const rows = Array.from({ length: size }, () =>
     Array<string>(size).fill('.'),
   );
@@ -256,7 +257,7 @@ describe('getFramedPatternPath', () => {
   // upper row (the grey 9, level 2) inside its black frame, without the
   // frame's upper row and left column, which the well itself draws.
   test('draws a well of the color box', () => {
-    expect(toRows(getFramedPatternPath(2, 13, 1), 12)).toEqual(
+    expect(toRows(getFramedPatternPath(2, 13, 1))).toEqual(
       [
         '############',
         '############',
@@ -276,7 +277,7 @@ describe('getFramedPatternPath', () => {
 
   // Measured in Windows 95 Paint: a white well has its frame on all sides.
   test('draws the frame of a white well', () => {
-    const rows = toRows(getFramedPatternPath(64, 13, 1), 12);
+    const rows = toRows(getFramedPatternPath(64, 13, 1));
     expect(rows[0]).toBe('...........#');
     expect(rows[11]).toBe('############');
   });
@@ -284,7 +285,7 @@ describe('getFramedPatternPath', () => {
   // Measured in Windows 95 Paint: the box of the grey 82 (level 20) as the
   // primary color, a black frame around 9 by 9 pixels of its pattern.
   test('draws a box of the indicator', () => {
-    expect(toRows(getFramedPatternPath(20, 11, 0), 11)).toEqual([
+    expect(toRows(getFramedPatternPath(20, 11, 0))).toEqual([
       '###########',
       '#.###.###.#',
       '##.#.#.#.##',
@@ -296,6 +297,26 @@ describe('getFramedPatternPath', () => {
       '##.#.#.#.##',
       '#.###.###.#',
       '###########',
+    ]);
+  });
+});
+
+describe('stampLetters', () => {
+  // Measured in Windows 95 Paint: letters are plain black or white.
+  test('gives the pixels a letter covers more than half its color', () => {
+    // Four pixels of the layer: not covered, a quarter, a half, fully.
+    const layer = new Uint8ClampedArray([
+      0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 128, 0, 0, 0, 255,
+    ]);
+    // A blue pixel, a red one, white, white.
+    const pixels = new Uint8ClampedArray([
+      0, 0, 255, 255, 255, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    ]);
+
+    stampLetters(layer, pixels, { r: 0, g: 0, b: 0 });
+
+    expect([...pixels]).toEqual([
+      0, 0, 255, 255, 255, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255,
     ]);
   });
 });

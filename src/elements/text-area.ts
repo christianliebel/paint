@@ -9,8 +9,9 @@ import {
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import {
-  convertToBlackAndWhite,
   getLineColor,
+  parseColor,
+  stampLetters,
 } from '../helpers/black-and-white';
 import { setSolidFillStyle } from '../helpers/pattern-fill';
 import { TEXT_BOX_MENU_ENTRIES } from '../menus/text-box';
@@ -839,6 +840,52 @@ export class TextArea extends LitElement implements TextEditing {
       return;
     }
 
+    // Measured in Windows 95 Paint: in black and white, the letters are
+    // black or white, not the pattern of the color, see getLineColor().
+    const color = getLineColor(
+      this.drawingContext.colors.primary,
+      1,
+      this.drawingContext,
+    );
+    if (!this.drawingContext.blackAndWhite) {
+      this.drawLetters(context, x, y, color);
+      return;
+    }
+
+    // Measured in Windows 95 Paint: in black and white, the letters are
+    // plain black or white, while the browser smooths their edges. So they
+    // are drawn on a layer of their own first, and only the pixels they
+    // cover more than half take their color: the other pixels of the box
+    // stay as they are.
+    const layer = document.createElement('canvas');
+    layer.width = width;
+    layer.height = height;
+    const layerContext = layer.getContext('2d');
+    const rgb = parseColor(color);
+    if (!layerContext || !rgb || width <= 0 || height <= 0) {
+      return;
+    }
+    this.drawLetters(layerContext, 0, 0, color);
+    const pixels = context.getImageData(x, y, width, height);
+    stampLetters(
+      layerContext.getImageData(0, 0, width, height).data,
+      pixels.data,
+      rgb,
+    );
+    context.putImageData(pixels, x, y);
+  }
+
+  /**
+   * Draws the lines of the text with their upper left corner at the given
+   * position, cut at the sides of the box.
+   */
+  private drawLetters(
+    context: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    color: string,
+  ): void {
+    const { width = 0, height = 0 } = this.drawingContext.text;
     const lines = this.getLines();
     const { font, pitch, baseline } = getTextFont(
       context,
@@ -849,13 +896,7 @@ export class TextArea extends LitElement implements TextEditing {
     context.rect(x, y, width, height);
     context.clip();
     context.font = font;
-    // Measured in Windows 95 Paint: in black and white, the letters are
-    // black or white, not the pattern of the color, see getLineColor().
-    context.fillStyle = getLineColor(
-      this.drawingContext.colors.primary,
-      1,
-      this.drawingContext,
-    );
+    context.fillStyle = color;
     lines.forEach(({ text }, index) => {
       const lineWidth = context.measureText(text).width;
       const lineBaseline = y + index * pitch + baseline;
@@ -865,16 +906,6 @@ export class TextArea extends LitElement implements TextEditing {
       }
     });
     context.restore();
-
-    // Measured in Windows 95 Paint: in black and white, the letters are
-    // plain black or white. The browser smooths their edges with shades in
-    // between, which become black or white here, as in a conversion of the
-    // picture.
-    if (this.drawingContext.blackAndWhite && width > 0 && height > 0) {
-      const pixels = context.getImageData(x, y, width, height);
-      convertToBlackAndWhite(pixels.data);
-      context.putImageData(pixels, x, y);
-    }
   }
 
   /**
