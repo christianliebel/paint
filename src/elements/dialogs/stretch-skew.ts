@@ -180,9 +180,15 @@ export class StretchSkew extends LitElement {
         outline: none;
       }
 
+      /*
+       * A press on a disabled field lands on the dialog's face, which leaves
+       * the focus where it is (measured in Windows 95 Paint: a click on the
+       * disabled field of Vertical left the focus on Horizontal).
+       */
       input[type='text']:disabled {
         color: var(--button-dark);
         background-color: var(--button-face);
+        pointer-events: none;
       }
 
       /*

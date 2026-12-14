@@ -19,11 +19,13 @@ export function takesFocus(path: readonly FocusCandidate[]): boolean {
  * Leaves the focus where it is when a press in a dialog does not land on a
  * part that takes it.
  *
- * Measured in Windows 95 Paint: a press on a disabled option button, or one
- * pixel outside of an option button on the dialog's face, left the focus on
- * the option button that had it. Not measured: a press on a group's frame or
- * caption, on the caption of a field, on a disabled field or on the title
- * bar; they are treated alike.
+ * Measured in Windows 95 Paint: a press on a disabled option button, on the
+ * disabled field of Stretch and Skew, or one pixel outside of an option
+ * button on the dialog's face, left the focus on the option button that had
+ * it. Disabled option buttons and fields let the press through to the
+ * dialog for that, as the browser sends them none. Not measured: a press on
+ * a group's frame or caption, on the caption of a field or on the title bar;
+ * they are treated alike.
  */
 export function keepFocus(event: MouseEvent): void {
   if (!takesFocus(event.composedPath() as FocusCandidate[])) {
