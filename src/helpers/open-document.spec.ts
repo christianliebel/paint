@@ -1,4 +1,6 @@
+import { DEFAULT_COLORS, DEFAULT_PALETTE } from '../data/colors';
 import type { DrawingContext } from '../models/drawing-context';
+import { BLACK_AND_WHITE_PALETTE } from './black-and-white';
 import { handleUnsavedChanges } from './handle-unsaved-changes';
 import type { History } from './history';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
@@ -58,6 +60,7 @@ describe('openDocument', () => {
       async (_file, _drawingContext, onBeforeAdjust) => {
         onBeforeAdjust?.();
         calls.push('load');
+        return false;
       },
     );
   });
@@ -72,6 +75,32 @@ describe('openDocument', () => {
 
     expect(drawingContext.magnifierSize).toBe(1);
     expect(drawingContext.previousMagnifierSize).toBe(4);
+  });
+
+  // Measured in Windows 95 Paint: a file of one bit opened in black and
+  // white, a file of 8 bits afterwards in colors, with black and white as
+  // the colors.
+  test('opens a bitmap of one bit in black and white', async () => {
+    loadFileAndAdjustCanvasMock.mockResolvedValueOnce(true);
+    drawingContext.colors = { primary: '#FF0000', secondary: '#00FF00' };
+
+    await openDocument(createFile('setup.bmp'), undefined, drawingContext);
+
+    expect(drawingContext.blackAndWhite).toBe(true);
+    expect(drawingContext.palette).toEqual(BLACK_AND_WHITE_PALETTE);
+    expect(drawingContext.colors).toEqual(DEFAULT_COLORS);
+  });
+
+  test('opens another file in colors', async () => {
+    drawingContext.blackAndWhite = true;
+    drawingContext.palette = [...BLACK_AND_WHITE_PALETTE];
+    drawingContext.colors = { primary: '#525252', secondary: '#D4D4D4' };
+
+    await openDocument(createFile('ct1.bmp'), undefined, drawingContext);
+
+    expect(drawingContext.blackAndWhite).toBe(false);
+    expect(drawingContext.palette).toEqual(DEFAULT_PALETTE);
+    expect(drawingContext.colors).toEqual(DEFAULT_COLORS);
   });
 
   // Every change replaces the drawing context by a copy. The one that was

@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { BITMAP_HEADER_LENGTH } from './bitmap-file';
 import { getImageFromBlob } from './get-image-from-blob';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { showMessageBox } from './message-box';
@@ -27,7 +28,7 @@ describe('loadFileAndAdjustCanvas', () => {
   let drawingContext: DrawingContext;
 
   beforeEach(() => {
-    header = new ArrayBuffer(PNG_SIZE_HEADER_LENGTH);
+    header = new ArrayBuffer(BITMAP_HEADER_LENGTH);
     slice = jest.fn(() => ({ arrayBuffer: async () => header }));
     file = { name: 'image.png', slice } as unknown as File;
     context = { fillStyle: '', fillRect: jest.fn(), drawImage: jest.fn() };
@@ -96,8 +97,22 @@ describe('loadFileAndAdjustCanvas', () => {
 
     await loadFileAndAdjustCanvas(file, drawingContext);
 
-    expect(slice).toHaveBeenCalledWith(0, PNG_SIZE_HEADER_LENGTH);
-    expect(readPngSizeMock).toHaveBeenCalledWith(new Uint8Array(header));
+    expect(slice).toHaveBeenCalledWith(0, BITMAP_HEADER_LENGTH);
+    expect(readPngSizeMock).toHaveBeenCalledWith(
+      new Uint8Array(header, 0, PNG_SIZE_HEADER_LENGTH),
+    );
+  });
+
+  test('tells whether the file is a bitmap of one bit', async () => {
+    getImageFromBlobMock.mockResolvedValue(createImage(640, 480));
+    expect(await loadFileAndAdjustCanvas(file, drawingContext)).toBe(false);
+
+    // "BM", a header of 40 bytes, one bit for every pixel.
+    const bytes = new Uint8Array(header);
+    bytes.set([0x42, 0x4d]);
+    bytes.set([40], 14);
+    bytes.set([1], 28);
+    expect(await loadFileAndAdjustCanvas(file, drawingContext)).toBe(true);
   });
 
   test('rejects a PNG file of an unsupported size without decoding it', async () => {

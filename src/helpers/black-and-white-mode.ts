@@ -1,6 +1,7 @@
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from '../data/colors';
 import type { DrawingContext } from '../models/drawing-context';
 import {
+  BLACK_AND_WHITE_PALETTE,
   convertToBlackAndWhite,
   getBlackAndWhitePalette,
   getBlackOrWhite,
@@ -60,5 +61,21 @@ export function turnColors(drawingContext: DrawingContext): void {
  */
 export function leaveBlackAndWhite(drawingContext: DrawingContext): void {
   turnColors(drawingContext);
+  drawingContext.colors = { ...DEFAULT_COLORS };
+}
+
+/**
+ * Turns black and white on for a file of one bit, without converting the
+ * picture: it shows the file's own two colors.
+ *
+ * Measured in Windows 95 Paint: setup.bmp, whose two colors are blue and
+ * black, opened in black and white and showed in blue and black. Not
+ * measured: the primary and the secondary color then; here they are black
+ * and white. Unlike Windows 95 Paint, which went on showing what was drawn
+ * in white in the file's blue, the application draws white.
+ */
+export function enterBlackAndWhite(drawingContext: DrawingContext): void {
+  drawingContext.blackAndWhite = true;
+  drawingContext.palette = [...BLACK_AND_WHITE_PALETTE];
   drawingContext.colors = { ...DEFAULT_COLORS };
 }

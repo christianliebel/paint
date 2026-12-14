@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { BITMAP_HEADER_LENGTH, isBlackAndWhiteBitmap } from './bitmap-file';
 import { isSupportedCanvasSize, showCanvasSizeError } from './canvas-size';
 import { getImageFromBlob } from './get-image-from-blob';
 import { PNG_SIZE_HEADER_LENGTH, readPngSize } from './png-size';
@@ -7,18 +8,23 @@ import { PNG_SIZE_HEADER_LENGTH, readPngSize } from './png-size';
  * Reads the image of the file and replaces the picture by it. The given
  * function is called when the image has been read, right before it takes the
  * place of the picture: whatever is still to be done with the picture as it
- * was has to be done then.
+ * was has to be done then. Returns whether the file is a bitmap of one bit,
+ * see isBlackAndWhiteBitmap().
  */
 export async function loadFileAndAdjustCanvas(
   file: File,
   { canvas, previewCanvas, context }: DrawingContext,
   onBeforeAdjust?: () => void,
-): Promise<void> {
+): Promise<boolean> {
   // A PNG file declares its size in the header. Checking it first rejects an
   // oversized image without decoding it, and also when the browser refuses to
   // decode an image of that size.
-  const header = await file.slice(0, PNG_SIZE_HEADER_LENGTH).arrayBuffer();
-  const declaredSize = readPngSize(new Uint8Array(header));
+  const header = new Uint8Array(
+    await file
+      .slice(0, Math.max(PNG_SIZE_HEADER_LENGTH, BITMAP_HEADER_LENGTH))
+      .arrayBuffer(),
+  );
+  const declaredSize = readPngSize(header.subarray(0, PNG_SIZE_HEADER_LENGTH));
   if (
     declaredSize &&
     !isSupportedCanvasSize(declaredSize.width, declaredSize.height)
@@ -43,6 +49,7 @@ export async function loadFileAndAdjustCanvas(
     context.fillRect(0, 0, image.width, image.height);
     context.drawImage(image, 0, 0);
   }
+  return isBlackAndWhiteBitmap(header);
 }
 
 async function rejectCanvasSize(): Promise<never> {

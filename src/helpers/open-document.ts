@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { enterBlackAndWhite, leaveBlackAndWhite } from './black-and-white-mode';
 import { getCurrentContext } from './current-context';
 import { cancelDrawing, finishDrawing } from './finish-drawing';
 import { handleUnsavedChanges } from './handle-unsaved-changes';
@@ -43,8 +44,10 @@ export async function openDocument(
   // the image takes the place of the picture: discarding a selected box
   // that has been moved puts the picture back to its last step, and that
   // must not happen to the picture of the new document.
-  await loadFileAndAdjustCanvas(currentFile, drawingContext, () =>
-    cancelDrawing(drawingContext),
+  const oneBit = await loadFileAndAdjustCanvas(
+    currentFile,
+    drawingContext,
+    () => cancelDrawing(drawingContext),
   );
 
   // The history of the previous document must not be restored into this one.
@@ -55,7 +58,14 @@ export async function openDocument(
   // Measured in Windows 95 Paint: a picture that was opened shows at its
   // normal size and is not scrolled, like a new one. The file took a while
   // to load, so this goes to the drawing context of now.
-  resetView(getCurrentContext(drawingContext));
+  const current = getCurrentContext(drawingContext);
+  resetView(current);
+  // A bitmap of one bit opens in black and white, others in colors.
+  if (oneBit) {
+    enterBlackAndWhite(current);
+  } else if (current.blackAndWhite) {
+    leaveBlackAndWhite(current);
+  }
 
   updateDocumentContext(
     isPngFileName(currentFile.name) ? handle : undefined,
