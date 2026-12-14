@@ -7,8 +7,8 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { renderMnemonic } from '../../helpers/render-mnemonic';
 import { MAGNIFIER_SIZES } from '../../data/magnifier-sizes';
+import { optionButtonStyles, renderOptionButton } from '../option-button';
 
 export interface CustomZoomResult {
   magnifierSize: number;
@@ -22,6 +22,8 @@ export class CustomZoom extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      ${optionButtonStyles}
+
       /*
        * The dialog covers the whole application, also the parts of it that
        * lie above their surroundings, so that nothing behind it can be
@@ -61,22 +63,48 @@ export class CustomZoom extends LitElement {
 
       div.container > form > fieldset {
         margin: 0;
+        /* Whole pixels, so that the option buttons lie on whole pixels. */
+        padding: 4px 9px 8px;
       }
 
+      /*
+       * Measured in Windows 95 Paint: the option buttons are 44 by 16 pixels,
+       * 100 %, 400 % and 800 % in a row, one every 57 pixels, and 200 % and
+       * 600 % 31 pixels below 100 % and 400 %.
+       */
       div.container > form > fieldset > div.zoom-levels {
-        display: grid;
-        grid-template-rows: 1fr 1fr;
-        grid-auto-flow: column;
-        align-items: center;
+        position: relative;
+        height: 47px;
       }
 
-      div.container > form > fieldset label {
-        margin: 7px 0;
+      div.zoom-levels > .option-button {
+        position: absolute;
+        width: 44px;
       }
 
-      div.container > form > fieldset label input[type='radio'] {
-        margin-left: 0;
-        margin-right: 0;
+      .zoom-1,
+      .zoom-2 {
+        left: 0;
+      }
+
+      .zoom-4,
+      .zoom-6 {
+        left: 57px;
+      }
+
+      .zoom-8 {
+        left: 114px;
+      }
+
+      .zoom-1,
+      .zoom-4,
+      .zoom-8 {
+        top: 0;
+      }
+
+      .zoom-2,
+      .zoom-6 {
+        top: 31px;
       }
 
       div.container > div.buttons {
@@ -98,6 +126,16 @@ export class CustomZoom extends LitElement {
   protected firstUpdated(_changedProperties: PropertyValues): void {
     super.firstUpdated(_changedProperties);
     this.selectedMagnifierSize = this.currentMagnifierSize;
+    // Measured in Windows 95 Paint: the option button of the current size
+    // has the focus. The window shows its content once it has rendered
+    // itself, which can take the focus only then.
+    void this.updateComplete.then(() =>
+      requestAnimationFrame(() =>
+        this.shadowRoot
+          ?.querySelector<HTMLInputElement>('input[type="radio"]:checked')
+          ?.focus(),
+      ),
+    );
   }
 
   render(): TemplateResult {
@@ -112,22 +150,17 @@ export class CustomZoom extends LitElement {
             <fieldset>
               <legend>Zoom to</legend>
               <div class="zoom-levels">
-                ${MAGNIFIER_SIZES.map(
-                  (size) => html`
-                    <label>
-                      <input
-                        type="radio"
-                        name="zoom"
-                        value="${size}"
-                        @change="${() => (this.selectedMagnifierSize = size)}"
-                        .checked="${this.selectedMagnifierSize === size}"
-                      />
-                      ${renderMnemonic(
-                        (size * 100).toString(),
-                        size.toString(),
-                      )}%
-                    </label>
-                  `,
+                ${MAGNIFIER_SIZES.map((size) =>
+                  renderOptionButton({
+                    name: 'zoom',
+                    value: size.toString(),
+                    caption: `${size * 100}%`,
+                    mnemonic: size.toString(),
+                    className: `zoom-${size}`,
+                    goesRound: false,
+                    checked: this.selectedMagnifierSize === size,
+                    onChange: () => (this.selectedMagnifierSize = size),
+                  }),
                 )}
               </div>
             </fieldset>
