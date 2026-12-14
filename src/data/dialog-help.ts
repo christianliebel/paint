@@ -5,10 +5,10 @@
  * help window follows its text, see breakHelpText() and getHelpWindowSize().
  */
 export const DIALOG_HELP_TEXTS = {
-  'common-ok': 'Closes the dialog and applies its settings.',
-  'common-cancel': 'Closes the dialog and leaves the picture as it was.',
+  'common-ok': 'Uses what is set in this dialog.',
+  'common-cancel': 'Leaves everything as it was before the dialog opened.',
   'common-group':
-    'Each choice in this group has a help text of its own. Click the question mark in the title bar, then click the choice.',
+    'These choices are explained one by one: use the question mark in the title bar on the one you want to know about.',
   'attributes-width': 'Sets how wide the picture is, in the chosen unit.',
   'attributes-height': 'Sets how high the picture is, in the chosen unit.',
   'attributes-inches':
@@ -22,19 +22,19 @@ export const DIALOG_HELP_TEXTS = {
   'attributes-default':
     'Enters the size of the screen as the width and the height of the picture.',
   'stretch-skew-stretch-horizontal':
-    'Makes the picture or the selection wider or narrower. 100 percent keeps its width; enter more to widen it, less to narrow it.',
+    'Makes the picture or the selection wider or narrower: 100 percent keeps its width, 1 to 99 narrow it, 101 to 500 widen it.',
   'stretch-skew-stretch-vertical':
-    'Makes the picture or the selection taller or shorter. 100 percent keeps its height; enter more to stretch it, less to shrink it.',
+    'Makes the picture or the selection taller or shorter: 100 percent keeps its height, 1 to 99 shorten it, 101 to 500 heighten it.',
   'stretch-skew-skew-horizontal':
-    'Slants the picture or the selection sideways by the angle you enter, in degrees. A positive angle slants it the way the arrow points, a negative angle the other way.',
+    'Slants the picture or the selection sideways by 0 to 89 degrees. With 0 it stays as it is.',
   'stretch-skew-skew-vertical':
-    'Slants the picture or the selection up or down by the angle you enter, in degrees. A positive angle slants it the way the arrow points, a negative angle the other way.',
+    'Slants the picture or the selection up or down by 0 to 89 degrees. With 0 it stays as it is.',
   'flip-rotate-flip-horizontal':
-    'Mirrors the picture or the selection from left to right.',
+    'Swaps the left and the right side of the picture or the selection.',
   'flip-rotate-flip-vertical':
-    'Mirrors the picture or the selection from top to bottom.',
+    'Swaps the top and the bottom of the picture or the selection.',
   'flip-rotate-rotate':
-    'Turns the picture or the selection by the angle chosen below.',
-  'custom-zoom-current': 'Shows how much the picture is enlarged now.',
-  'custom-zoom-zoom-to': 'Choose how much to enlarge the picture.',
+    'Turns the picture or the selection by 90, 180 or 270 degrees, as chosen below.',
+  'custom-zoom-current': 'The zoom the picture is shown at now, in percent.',
+  'custom-zoom-zoom-to': 'The zoom, in percent, the picture is to be shown at.',
 } as const;
