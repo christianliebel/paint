@@ -71,11 +71,11 @@ export class CustomZoom extends LitElement {
       /*
        * Measured in Windows 95 Paint: the group is 93 pixels high, 33 pixels
        * below the top of the dialog's area, and the dialog's area 138 pixels
-       * high; the first row of option buttons lies 29 pixels below the
-       * group's top. The option buttons are 44 by 16 pixels,
-       * 100 %, 400 % and 800 % in a row, one every 57 pixels, and 200 % and
-       * 600 % 31 pixels below 100 % and 400 %. A wider caption widens its control up to its neighbour or the
-       * group's edge (the app's own, for fonts wider than the original's).
+       * high; the first row of option buttons lies 29 pixels below the group's
+       * top. The option buttons are 44 by 16 pixels, 100 %, 400 % and 800 % in
+       * a row, one every 57 pixels, and 200 % and 600 % 31 pixels below 100 %
+       * and 400 %. A wider caption widens its control up to its neighbour or
+       * the group's edge (the app's own, for fonts wider than the original's).
        */
       div.container > form > fieldset {
         height: 93px;
