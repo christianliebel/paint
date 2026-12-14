@@ -319,3 +319,24 @@ export const optionButtonStyles = css`
     display: block;
   }
 `;
+
+/**
+ * A group of option buttons: a frame with its caption, of whole pixels. The
+ * dialog gives it its height and the room above its first row (the caption's
+ * line is 15 pixels high); the rows begin 9 pixels right of the frame's left
+ * edge.
+ *
+ * Measured in Windows 95 Paint: the first option button of every group lies
+ * 9 pixels right of the group's left edge.
+ */
+export const optionGroupStyles = css`
+  fieldset {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 0 0 7px;
+  }
+
+  fieldset > legend {
+    line-height: 15px;
+  }
+`;

@@ -9,7 +9,11 @@ import {
 import { customElement, property, state } from 'lit/decorators.js';
 import { MAGNIFIER_SIZES } from '../../data/magnifier-sizes';
 import { focusWhenShown, keepFocus } from '../../helpers/dialog-focus';
-import { optionButtonStyles, renderOptionButton } from '../option-button';
+import {
+  optionButtonStyles,
+  optionGroupStyles,
+  renderOptionButton,
+} from '../option-button';
 
 export interface CustomZoomResult {
   magnifierSize: number;
@@ -24,6 +28,7 @@ export class CustomZoom extends LitElement {
   static get styles(): CSSResultGroup {
     return css`
       ${optionButtonStyles}
+      ${optionGroupStyles}
 
       /*
        * The dialog covers the whole application, also the parts of it that
@@ -45,7 +50,7 @@ export class CustomZoom extends LitElement {
 
       div.container {
         display: flex;
-        margin: 11px;
+        margin: 11px 11px 12px;
       }
 
       div.container > form {
@@ -54,7 +59,8 @@ export class CustomZoom extends LitElement {
 
       div.container > form > div.current-level {
         display: flex;
-        margin-bottom: 6px;
+        height: 15px;
+        margin-bottom: 7px;
       }
 
       div.container > form > div.current-level > span.label {
@@ -62,17 +68,19 @@ export class CustomZoom extends LitElement {
         width: 128px;
       }
 
-      div.container > form > fieldset {
-        margin: 0;
-        /* Whole pixels, so that the option buttons lie on whole pixels. */
-        padding: 4px 9px 8px;
-      }
-
       /*
-       * Measured in Windows 95 Paint: the option buttons are 44 by 16 pixels,
+       * Measured in Windows 95 Paint: the group is 93 pixels high, 33 pixels
+       * below the top of the dialog's area, and the dialog's area 138 pixels
+       * high; the first row of option buttons lies 29 pixels below the
+       * group's top. The option buttons are 44 by 16 pixels,
        * 100 %, 400 % and 800 % in a row, one every 57 pixels, and 200 % and
        * 600 % 31 pixels below 100 % and 400 %.
        */
+      div.container > form > fieldset {
+        height: 93px;
+        padding-top: 14px;
+      }
+
       div.container > form > fieldset > div.zoom-levels {
         position: relative;
         height: 47px;
