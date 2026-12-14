@@ -23,8 +23,15 @@ describe('isBlackAndWhiteBitmap', () => {
     [40, 24, false],
     [12, 1, true],
     [12, 8, false],
+    [40, 0, false],
   ])('reads a header of %i bytes with %i bits: %p', (size, bits, result) => {
     expect(isBlackAndWhiteBitmap(header(size, bits))).toBe(result);
+  });
+
+  test('reads a header that lies inside a larger buffer', () => {
+    const buffer = new Uint8Array(BITMAP_HEADER_LENGTH + 5);
+    buffer.set(header(40, 1), 5);
+    expect(isBlackAndWhiteBitmap(buffer.subarray(5))).toBe(true);
   });
 
   test('takes other files and short ones for no bitmap of one bit', () => {

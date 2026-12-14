@@ -9,7 +9,10 @@ export interface Rgb {
   b: number;
 }
 
-const RGB_FUNCTION = /^rgb\((\d+)[ ,]+(\d+)[ ,]+(\d+)\)$/;
+/**
+ * A color written as "rgb(r g b)" or "rgb(r, g, b)".
+ */
+export const RGB_FUNCTION = /^rgb\((\d+)[ ,]+(\d+)[ ,]+(\d+)\)$/;
 
 /**
  * Returns the parts of a color of the drawing context. The colors of the

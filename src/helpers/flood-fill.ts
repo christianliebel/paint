@@ -107,12 +107,9 @@ export function floodFillWith(
   y: number,
   getColor: (x: number, y: number) => Rgb,
 ): void {
-  if (x < 0 || y < 0 || x >= width || y >= height) {
-    return;
-  }
-
   // The area is marked in a copy with a color that differs from the
-  // clicked pixel's, and then gets its colors pixel by pixel.
+  // clicked pixel's, and then gets its colors pixel by pixel. A pixel
+  // outside of the picture marks nothing, see floodFill().
   const area = new Uint8ClampedArray(data);
   const start = 4 * (y * width + x);
   const marker = { r: data[start] ^ 1, g: data[start + 1], b: data[start + 2] };
