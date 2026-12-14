@@ -18,8 +18,9 @@ export class TitleBarButton extends LitElement {
   @property({ type: Boolean, reflect: true }) small = false;
   /**
    * A button that cannot be pressed. Measured in Windows 95 Paint, on the
-   * close button of a question: the cross is dark grey with a white copy
-   * one pixel to the right and below, and the button does not move.
+   * close button of the question about black and white: the cross is dark
+   * grey with a white copy one pixel to the right and below; held with the
+   * mouse, the button is drawn as before, and a click on it closes nothing.
    */
   @property({ type: Boolean, reflect: true }) disabled = false;
 

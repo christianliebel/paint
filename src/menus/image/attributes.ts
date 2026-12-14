@@ -125,9 +125,11 @@ const QUESTION_WIDTH = 497;
  * returns the answer.
  *
  * Measured in Windows 95 Paint: the question comes after OK, with the
- * exclamation icon, Yes (focused) and No, and the close button greyed. The
- * frame is 497 pixels wide (from 152 to 648 on a screen of 800 pixels), so
- * that the first sentence and a half fit in one line. No converts nothing.
+ * exclamation icon, Yes (focused) and No, and the close button greyed; it
+ * has to be answered, by a button or by Y or N. The frame is 497 pixels
+ * wide (from 152 to 648 on a screen of 800 pixels). Where the lines of the
+ * text break follows the browser's font, whose letters have other widths.
+ * No converts nothing.
  */
 function askToConvert(): Promise<MessageBoxResult | undefined> {
   return showDialog('paint-dialog-message-box', {
