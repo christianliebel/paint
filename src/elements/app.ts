@@ -9,7 +9,11 @@ import {
 } from '../helpers/change-tool-size';
 import { deselectTextToolWhenZoomedIn } from '../helpers/deselect-text-tool-when-zoomed-in';
 import { getLaunchImage } from '../helpers/file-handling-api';
-import { type Bar, getBarPlaceKey } from '../helpers/floating-bars';
+import {
+  type Bar,
+  type DockSide,
+  getBarPlaceKey,
+} from '../helpers/floating-bars';
 import { hasUnsavedChanges } from '../helpers/handle-unsaved-changes';
 import { isDialogOpen } from '../helpers/dialog';
 import { History } from '../helpers/history';
@@ -153,6 +157,25 @@ export class App extends LitElement {
         margin-top: 7px;
       }
 
+      /*
+       * Measured in Windows 95 Paint: docked at the top, the colour box's row
+       * begins with the line of grey and white below the menu bar, and its
+       * content lies 2 rows below it as at the bottom below the line there.
+       */
+      paint-tool-bar.color-box.top {
+        justify-content: flex-start;
+      }
+
+      /*
+       * Measured in Windows 95 Paint: docked at the right, the tool box is
+       * the left one moved over, but its lines at the top and at the bottom
+       * lie one column further right.
+       */
+      paint-tool-bar.right paint-ruler {
+        position: relative;
+        left: 1px;
+      }
+
       paint-ruler {
         z-index: 1;
       }
@@ -282,42 +305,13 @@ export class App extends LitElement {
         .entries="${menus}"
         .drawingContext="${this.drawingContext}"
       ></paint-menu-bar>
+      ${this.renderDockedColorBox('top')}
       <div>
-        ${this.drawingContext.view.toolBox &&
-        this.drawingContext.view.toolBoxPlace.docked
-          ? html` <paint-tool-bar
-              @pointerdown="${(event: PointerEvent) =>
-                pressDockedBar(this, 'toolBox', event)}"
-            >
-              <paint-ruler></paint-ruler>
-              <paint-tool-box
-                .drawingContext="${this.drawingContext}"
-                style="${inlineStyle({
-                  'margin-top': `${getShownBarOffset(this, 'toolBox') - 2}px`,
-                })}"
-              ></paint-tool-box>
-              <paint-ruler></paint-ruler>
-            </paint-tool-bar>`
-          : ''}
+        ${this.renderDockedToolBox('left')}
         <paint-canvas .drawingContext="${this.drawingContext}"></paint-canvas>
+        ${this.renderDockedToolBox('right')}
       </div>
-      ${this.drawingContext.view.colorBox &&
-      this.drawingContext.view.colorBoxPlace.docked
-        ? html` <paint-tool-bar
-            class="color-box"
-            @pointerdown="${(event: PointerEvent) =>
-              pressDockedBar(this, 'colorBox', event)}"
-          >
-            <paint-color-box
-              .drawingContext="${this.drawingContext}"
-              style="${inlineStyle({
-                'margin-left': `${getShownBarOffset(this, 'colorBox')}px`,
-              })}"
-            >
-            </paint-color-box>
-            <paint-ruler></paint-ruler>
-          </paint-tool-bar>`
-        : ''}
+      ${this.renderDockedColorBox('bottom')}
       ${this.drawingContext.view.statusBar
         ? html` <paint-status-bar
             helpText="${this.helpText}"
@@ -344,6 +338,66 @@ export class App extends LitElement {
         .position="${this.selectionMenuPosition}"
       ></paint-context-menu>
     `;
+  }
+
+  /**
+   * Returns whether a bar shows docked at the given side.
+   */
+  private isDockedAt(bar: Bar, side: DockSide): boolean {
+    const { view } = this.drawingContext;
+    const place = view[getBarPlaceKey(bar)];
+    return view[bar] && place.docked && place.side === side;
+  }
+
+  /**
+   * Shows the tool box docked at the given side, if it is there: beside the
+   * picture's area, at the left or the right.
+   */
+  private renderDockedToolBox(side: DockSide): TemplateResult | '' {
+    return this.isDockedAt('toolBox', side)
+      ? html` <paint-tool-bar
+          class="${side}"
+          @pointerdown="${(event: PointerEvent) =>
+            pressDockedBar(this, 'toolBox', event)}"
+        >
+          <paint-ruler></paint-ruler>
+          <paint-tool-box
+            .drawingContext="${this.drawingContext}"
+            style="${inlineStyle({
+              'margin-top': `${getShownBarOffset(this, 'toolBox') - 2}px`,
+            })}"
+          ></paint-tool-box>
+          <paint-ruler></paint-ruler>
+        </paint-tool-bar>`
+      : '';
+  }
+
+  /**
+   * Shows the colour box docked at the given side, if it is there: below
+   * the picture's area or above it, with its line below or above it.
+   */
+  private renderDockedColorBox(side: DockSide): TemplateResult | '' {
+    return this.isDockedAt('colorBox', side) ? this.renderColorRow(side) : '';
+  }
+
+  /**
+   * Returns the row of the docked colour box, see renderDockedColorBox().
+   */
+  private renderColorRow(side: DockSide): TemplateResult {
+    const box = html`<paint-color-box
+      .drawingContext="${this.drawingContext}"
+      style="${inlineStyle({
+        'margin-left': `${getShownBarOffset(this, 'colorBox')}px`,
+      })}"
+    ></paint-color-box>`;
+    const ruler = html`<paint-ruler></paint-ruler>`;
+    return html` <paint-tool-bar
+      class="color-box ${side}"
+      @pointerdown="${(event: PointerEvent) =>
+        pressDockedBar(this, 'colorBox', event)}"
+    >
+      ${side === 'top' ? [ruler, box] : [box, ruler]}
+    </paint-tool-bar>`;
   }
 
   /**
