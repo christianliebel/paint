@@ -231,18 +231,26 @@ export function startBarDrag(
     document.removeEventListener('visibilitychange', finish);
     swallowAftermath();
   };
-  const release = (): void => {
+  /**
+   * Puts the bar where the outline is; the drag ends with it.
+   */
+  const place = (): void => {
     if (showing) {
-      const place = getReleasedBarPlace(bar, dock.corner, dock.room, outline);
+      const released = getReleasedBarPlace(
+        bar,
+        dock.corner,
+        dock.room,
+        outline,
+      );
       host.drawingContext.view[getBarPlaceKey(bar)] = keepBarReachable(
         bar,
-        place,
+        released,
         dock.room,
         getPage(),
       );
       updateContext(host);
     }
-    finish();
+    cancel();
   };
   /**
    * Hears every event of every pointer before the rest of the application
@@ -262,7 +270,11 @@ export function startBarDrag(
       other.preventDefault();
     }
     if (step === 'place') {
-      release();
+      place();
+      finish();
+    } else if (step === 'place-held') {
+      // The other buttons still held change nothing until they are up.
+      place();
     } else if (step === 'finish') {
       finish();
     } else if (step === 'cancel') {
@@ -316,7 +328,6 @@ export function startBarDrag(
 function swallowAftermath(): void {
   const types = ['click', 'auxclick', 'contextmenu'];
   const start = performance.now();
-  let pressedSince = false;
   const swallow = (late: Event): void => {
     const { detail = 0, pointerId = -1 } = late as PointerEvent;
     if (
@@ -324,31 +335,26 @@ function swallowAftermath(): void {
         type: late.type,
         fromPointer: detail > 0 || pointerId > 0,
         elapsed: performance.now() - start,
-        pressedSince,
       })
     ) {
       late.stopImmediatePropagation();
       late.preventDefault();
     }
   };
-  const press = (): void => {
-    pressedSince = true;
-    stop();
-  };
   const stop = (): void => {
     clearTimeout(timeout);
     for (const type of types) {
       globalThis.removeEventListener(type, swallow, true);
     }
-    globalThis.removeEventListener('pointerdown', press, true);
-    globalThis.removeEventListener('keydown', press, true);
+    globalThis.removeEventListener('pointerdown', stop, true);
+    globalThis.removeEventListener('keydown', stop, true);
   };
   const timeout = setTimeout(stop, LATE_EVENT_TIME);
   for (const type of types) {
     globalThis.addEventListener(type, swallow, true);
   }
-  globalThis.addEventListener('pointerdown', press, true);
-  globalThis.addEventListener('keydown', press, true);
+  globalThis.addEventListener('pointerdown', stop, true);
+  globalThis.addEventListener('keydown', stop, true);
 }
 
 /**
