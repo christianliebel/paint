@@ -1,6 +1,13 @@
-import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  PropertyValues,
+  TemplateResult,
+} from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { renderMnemonic } from '../../helpers/render-mnemonic';
+import { optionButtonStyles, renderOptionButton } from '../option-button';
 
 interface FlipResult {
   action: 'flip';
@@ -18,6 +25,8 @@ export type FlipRotateResult = FlipResult | RotateResult;
 export class FlipAndRotate extends LitElement {
   static get styles(): CSSResultGroup {
     return css`
+      ${optionButtonStyles}
+
       /*
        * The dialog covers the whole application, also the parts of it that
        * lie above their surroundings, so that nothing behind it can be
@@ -37,14 +46,61 @@ export class FlipAndRotate extends LitElement {
         padding: 13px;
       }
 
-      .options {
-        width: 174px;
-        display: flex;
-        flex-direction: column;
+      /* Whole pixels, so that the option buttons lie on whole pixels. */
+      fieldset {
+        padding: 4px 9px 8px;
       }
 
-      .options input[name='degree'] {
-        margin-left: 50px;
+      /*
+       * Measured in Windows 95 Paint: Flip horizontal (116 pixels wide), Flip
+       * vertical and Rotate by angle (108 pixels wide) are 15 pixels high, one
+       * every 21 pixels; the angles are 16 pixels high and 45, 47 and 50
+       * pixels wide, 54 pixels further right, from 65 pixels below Flip
+       * horizontal, one every 21 pixels.
+       */
+      .options {
+        position: relative;
+        width: 174px;
+        height: 123px;
+      }
+
+      .options > .option-button {
+        position: absolute;
+        left: 0;
+      }
+
+      .flip-horizontal {
+        top: 0;
+        width: 116px;
+      }
+
+      .flip-vertical {
+        top: 21px;
+        width: 108px;
+      }
+
+      .rotate {
+        top: 42px;
+        width: 108px;
+      }
+
+      .options > .degree {
+        left: 54px;
+      }
+
+      .degree-90 {
+        top: 65px;
+        width: 45px;
+      }
+
+      .degree-180 {
+        top: 86px;
+        width: 47px;
+      }
+
+      .degree-270 {
+        top: 107px;
+        width: 50px;
       }
 
       .buttons {
@@ -99,6 +155,16 @@ export class FlipAndRotate extends LitElement {
   ] as const;
   @state() selectedDegree: 90 | 180 | 270 = this.degrees[0].value;
 
+  protected firstUpdated(changedProperties: PropertyValues): void {
+    super.firstUpdated(changedProperties);
+    // Measured in Windows 95 Paint: Flip horizontal is chosen and has the
+    // focus. The window shows its content once it has rendered itself, which
+    // can take the focus only then.
+    requestAnimationFrame(() =>
+      this.shadowRoot?.querySelector<HTMLInputElement>('input')?.focus(),
+    );
+  }
+
   render(): TemplateResult {
     return html`
       <paint-window caption="Flip and Rotate" help close>
@@ -107,37 +173,30 @@ export class FlipAndRotate extends LitElement {
             <fieldset>
               <legend>Flip and Rotate</legend>
               <div class="options">
-                ${this.modes.map(
-                  (mode) => html`
-                    <label
-                      ><input
-                        type="radio"
-                        name="mode"
-                        value="${mode.value}"
-                        @change="${() => (this.selectedMode = mode.value)}"
-                        .checked="${mode.value === this.selectedMode}"
-                      />
-                      ${renderMnemonic(mode.text, mode.mnemonic)}</label
-                    >
-                  `,
+                ${this.modes.map((mode) =>
+                  renderOptionButton({
+                    name: 'mode',
+                    value: mode.value,
+                    caption: mode.text,
+                    mnemonic: mode.mnemonic,
+                    height: 15,
+                    className: mode.value,
+                    goesRound: false,
+                    checked: mode.value === this.selectedMode,
+                    onChange: () => (this.selectedMode = mode.value),
+                  }),
                 )}
-                ${this.degrees.map(
-                  (degree) => html`
-                    <label
-                      ><input
-                        type="radio"
-                        name="degree"
-                        value="${degree.value}"
-                        @change="${() => (this.selectedDegree = degree.value)}"
-                        .checked="${degree.value == this.selectedDegree}"
-                        ?disabled="${this.selectedMode !== 'rotate'}"
-                      />
-                      ${renderMnemonic(
-                        `${degree.value}°`,
-                        degree.mnemonic,
-                      )}</label
-                    >
-                  `,
+                ${this.degrees.map((degree) =>
+                  renderOptionButton({
+                    name: 'degree',
+                    value: degree.value.toString(),
+                    caption: `${degree.value}°`,
+                    mnemonic: degree.mnemonic,
+                    className: `degree degree-${degree.value}`,
+                    checked: degree.value === this.selectedDegree,
+                    disabled: this.selectedMode !== 'rotate',
+                    onChange: () => (this.selectedDegree = degree.value),
+                  }),
                 )}
               </div>
             </fieldset>
