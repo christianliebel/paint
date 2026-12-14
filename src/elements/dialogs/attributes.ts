@@ -24,7 +24,11 @@ import { keepFocus } from '../../helpers/dialog-focus';
 import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
-import { optionButtonStyles, renderOptionButton } from '../option-button';
+import {
+  optionButtonStyles,
+  optionGroupStyles,
+  renderOptionButton,
+} from '../option-button';
 
 export type AttributesColor = 'black-and-white' | 'colors';
 
@@ -107,6 +111,7 @@ export class Attributes extends LitElement {
   static get styles(): CSSResultGroup {
     return css`
       ${optionButtonStyles}
+      ${optionGroupStyles}
 
       /*
        * The dialog covers the whole application, also the parts of it that
@@ -152,10 +157,21 @@ export class Attributes extends LitElement {
         outline: none;
       }
 
+      /*
+       * Measured in Windows 95 Paint: the groups are 191 by 49 pixels, the
+       * first 5 pixels below the fields and one pixel left of the row of the
+       * fields, the second 6 pixels below the first, 11 pixels above the
+       * dialog's lower edge; the option buttons lie 21 pixels below a
+       * group's top.
+       */
       div.container > form > fieldset {
-        margin: 8px 0 1px 0;
-        /* Whole pixels, so that the option buttons lie on whole pixels. */
-        padding: 4px 9px 8px;
+        height: 49px;
+        margin: 5px -1px 0;
+        padding-top: 6px;
+      }
+
+      div.container > form > fieldset + fieldset {
+        margin-top: 6px;
       }
 
       /*

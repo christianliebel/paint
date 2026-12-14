@@ -8,7 +8,11 @@ import {
 } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { focusWhenShown, keepFocus } from '../../helpers/dialog-focus';
-import { optionButtonStyles, renderOptionButton } from '../option-button';
+import {
+  optionButtonStyles,
+  optionGroupStyles,
+  renderOptionButton,
+} from '../option-button';
 
 interface FlipResult {
   action: 'flip';
@@ -27,6 +31,7 @@ export class FlipAndRotate extends LitElement {
   static get styles(): CSSResultGroup {
     return css`
       ${optionButtonStyles}
+      ${optionGroupStyles}
 
       /*
        * The dialog covers the whole application, also the parts of it that
@@ -44,12 +49,24 @@ export class FlipAndRotate extends LitElement {
 
       .content {
         display: flex;
-        padding: 13px;
+        padding: 11px 11px 12px;
       }
 
-      /* Whole pixels, so that the option buttons lie on whole pixels. */
+      /*
+       * Measured in Windows 95 Paint: the dialog is 306 by 201 pixels; the
+       * group is 194 by 153 pixels, 11 pixels from the left and the upper
+       * edge of the dialog's area and 12 pixels above its lower edge, and
+       * its first option button lies 22 pixels below its top. OK lies 16
+       * pixels below the area's top, 8 pixels right of the group.
+       */
+      paint-window {
+        width: 306px;
+      }
+
       fieldset {
-        padding: 4px 9px 8px;
+        width: 194px;
+        height: 153px;
+        padding-top: 7px;
       }
 
       /*
@@ -109,6 +126,7 @@ export class FlipAndRotate extends LitElement {
         display: flex;
         flex-direction: column;
         margin-left: 8px;
+        padding-top: 5px;
       }
 
       .buttons paint-button {
