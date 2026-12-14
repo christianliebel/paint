@@ -4,6 +4,7 @@ import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import {
   type BarHost,
   getShownBarPlace,
+  isOnBarControl,
   startBarDrag,
 } from '../../helpers/bar-drag';
 import {
@@ -24,8 +25,9 @@ import { updateContext } from '../../helpers/update-context';
  * The bar keeps its look and works as it does docked: a click chooses a tool
  * or a colour, the options of a tool show under the tools. Its title is navy
  * like Paint's own, also after a click into it, and the keys still act on
- * the picture. The title moves it with an outline, not at once, and docks it
- * again; a double click on the title does nothing. The close button hides it,
+ * the picture. The title, the frame and the free area move it with an
+ * outline, not at once, and dock it again; a double click on the title does
+ * nothing. The close button hides it,
  * like View > Tool Box (Color Box), which shows it again at the same place.
  * Not built: the window's system menu on the title (Move, Size, Close), and
  * its grey title while a message box is open.
@@ -85,27 +87,28 @@ export class FloatingBarDialog extends LitElement {
   }
 
   /**
-   * Starts a drag of the window by its title with the left button, see
-   * startBarDrag(), but not on its close button. Heard before the title
-   * hears of the press, which would move the window at once: no other
-   * button moves it.
+   * Starts a drag of the window with the left button, see startBarDrag(), by
+   * its title, its frame or the free area of the bar, but not on its close
+   * button or a control of the bar. Heard before the title hears of the
+   * press, which would move the window at once: no other button moves it.
    *
-   * Measured in Windows 95 Paint: the right button on the title opens the
-   * window's system menu (Move, Size, Close), which is not built here, and
-   * moves nothing.
+   * Measured in Windows 95 Paint: a press on the free area or on the frame
+   * takes the window like its title: the thick outline shows at once, moves
+   * with the pointer, and the window moves or docks at the release. The
+   * frame does not resize the window, and the pointer stays the arrow over
+   * it. The right button on the title opens the window's system menu (Move,
+   * Size, Close), which is not built here, and moves nothing; on the free
+   * area the right button and a double click do nothing.
    */
   private onPointerDown(event: PointerEvent): void {
-    const path = event.composedPath();
-    const onTitle = path.some(
-      (target) =>
-        target instanceof Element && target.classList.contains('title-bar'),
-    );
-    const onButton = path.some(
-      (target) =>
-        target instanceof Element &&
-        target.matches('paint-window-title-bar-button'),
-    );
-    if (!onTitle || onButton) {
+    const onButton = event
+      .composedPath()
+      .some(
+        (target) =>
+          target instanceof Element &&
+          target.matches('paint-window-title-bar-button'),
+      );
+    if (onButton || isOnBarControl(event)) {
       return;
     }
 
