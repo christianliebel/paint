@@ -120,8 +120,8 @@ function isVertical(side: DockSide): boolean {
  *   91 and 92 and the outline begins at (3, 92).
  * - Right: everything of the tool box is the left one moved right by 735
  *   columns, the width of the picture's area, and so is its outline, which
- *   begins at (738, 43). (Only the line at the top lies one column further,
- *   see the layout.)
+ *   begins at (738, 43). (Only the lines at the top and at the bottom lie
+ *   one column further, see the layout.)
  * - Bottom: the colour box's row begins at row 494 (silver there, white on
  *   row 495), its outline at (3, 495).
  * - Top: the colour box lies between the menu bar and the picture, its row

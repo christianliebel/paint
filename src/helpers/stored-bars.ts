@@ -71,9 +71,10 @@ export function getStoredBars(
 
 /**
  * Remembers whether the bars show and where they are, so that the next
- * visit starts with them so, see getStoredBars(). Windows 95 Paint writes
- * this when it closes; the application writes it at every change, which
- * leaves the same behind. Nothing happens if the storage is not available.
+ * visit starts with them so, see getStoredBars(). The application writes
+ * it at every change (when Windows 95 Paint writes it was not read: it
+ * has it after a restart). Nothing happens if the storage is not
+ * available.
  */
 export function storeBars(
   { toolBox, colorBox, toolBoxPlace, colorBoxPlace }: StoredBars,
