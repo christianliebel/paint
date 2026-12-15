@@ -1,0 +1,472 @@
+import type { MenuEntry, MenuSeparator } from '../models/menu';
+import {
+  clickMenuBarEntry,
+  enterMenuBarItem,
+  getMenuBarHelpText,
+  getMenuBarItem,
+  getMenuBarKeyStep,
+  highlightMenuBarEntry,
+  isMenuBarActive,
+  isMenuBarHoldingRightButton,
+  leaveMenuBarEntry,
+  MENU_BAR_OFF,
+  type MenuBarState,
+  passSubMenuDelay,
+  pressMenuBarItem,
+  pressOutsideMenuBar,
+  releaseMenuBarEntry,
+  releaseMenuBarItem,
+  releaseOutsideMenuBar,
+} from './menu-bar';
+
+/**
+ * Builds the entries of a menu from captions with their mnemonics after
+ * "&", "|" for a separator, "-" before a grey entry and an array for a
+ * sub menu, whose caption comes first.
+ */
+function build(
+  items: (string | (string | string[])[])[],
+): (MenuEntry | MenuSeparator)[] {
+  return items.map((item) => {
+    if (item === '|') {
+      return { separator: true };
+    }
+    const [text, ...sub] = Array.isArray(item) ? item : [item];
+    const caption = (text as string).replace(/^-/, '');
+    const index = caption.indexOf('&');
+    const plain = caption.replace('&', '');
+    return {
+      caption: plain,
+      mnemonic: caption[index + 1],
+      helpText: `${plain}.`,
+      ...(sub.length ? { entries: build(sub as string[]) } : {}),
+      ...((text as string).startsWith('-') ? { grey: true } : {}),
+    };
+  });
+}
+
+/**
+ * Menus shaped like Paint's, with the entries that are grey with nothing
+ * selected at 100 %.
+ */
+const MENUS: MenuEntry[] = build([
+  ['&File', '&New', '&Open...', '|', 'E&xit'],
+  ['&Edit', '&Undo', '-&Repeat', '|', '-Cu&t', '-&Copy', 'Select &All'],
+  [
+    '&View',
+    '&Tool Box',
+    '&Color Box',
+    '&Status Bar',
+    '|',
+    ['&Zoom', '-&Normal Size', '&Large Size', 'C&ustom...', '|', '-Show &Grid'],
+    '&View Bitmap',
+    '-T&ext Toolbar',
+  ],
+  ['&Image', '&Flip/Rotate...', '&Invert Colors'],
+  ['&Options', '&Edit Colors...'],
+  ['&Help', '&Help Topics', '|', '&About Paint'],
+]) as MenuEntry[];
+const FILE = 0;
+const EDIT = 1;
+const VIEW = 2;
+const IMAGE = 3;
+const HELP = 5;
+const ZOOM = 4;
+const VIEW_BITMAP = 5;
+
+const isEnabled = (entry: MenuEntry): boolean =>
+  !(entry as MenuEntry & { grey?: boolean }).grey;
+
+/**
+ * The parts of a key press: a name, Alt and the code of its place.
+ */
+function keyOf(name: string, altKey = false, ctrlKey = false) {
+  const code = /^[a-z]$/i.test(name) ? `Key${name.toUpperCase()}` : name;
+  return { key: name, code, altKey, ctrlKey, metaKey: false };
+}
+
+/**
+ * Feeds key presses (and the release of Alt or F10, written "^Alt") into
+ * the bar, and returns the state and the last chosen entry.
+ */
+function keys(
+  start: MenuBarState,
+  ...names: string[]
+): { state: MenuBarState; chosen?: string } {
+  let state = start;
+  let chosen: string | undefined;
+  for (const name of names) {
+    const up = name.startsWith('^');
+    const [key, alt] = name.replace('^', '').split('+').reverse();
+    const step = getMenuBarKeyStep(
+      state,
+      MENUS,
+      keyOf(key, !!alt),
+      up ? 'up' : 'down',
+      isEnabled,
+    );
+    state = step.state;
+    chosen = step.choose?.caption ?? chosen;
+  }
+  return { state, chosen };
+}
+
+/**
+ * The bar with a menu open, as the keys or the mouse leave it.
+ */
+const open = (
+  item: number,
+  highlight = -1,
+  more?: Partial<MenuBarState>,
+): MenuBarState => ({ ...MENU_BAR_OFF, item, open: true, highlight, ...more });
+const active = (item: number): MenuBarState => ({ ...MENU_BAR_OFF, item });
+
+/**
+ * Returns the parts of the state that the readings are about.
+ */
+const shape = ({
+  item,
+  open: isOpen,
+  highlight,
+  sub,
+  subHighlight,
+}: MenuBarState) => ({ item, open: isOpen, highlight, sub, subHighlight });
+
+describe('the mouse on the menu bar', () => {
+  // Measured in Windows 95: the press opens the menu, nothing highlighted.
+  test('a press on an item opens its menu', () => {
+    expect(shape(pressMenuBarItem(MENU_BAR_OFF, MENUS, VIEW))).toEqual(
+      shape(open(VIEW)),
+    );
+    expect(shape(pressMenuBarItem(active(FILE), MENUS, VIEW))).toEqual(
+      shape(open(VIEW)),
+    );
+  });
+
+  // Measured: the release after the opening press changes nothing; the
+  // item of the open menu pressed again closes it at the release.
+  test('the open item closes its menu at the release', () => {
+    const opened = pressMenuBarItem(MENU_BAR_OFF, MENUS, VIEW);
+    expect(releaseMenuBarItem(opened, VIEW).open).toBe(true);
+    const pressedAgain = pressMenuBarItem(open(VIEW), MENUS, VIEW);
+    expect(pressedAgain.open).toBe(true);
+    expect(releaseMenuBarItem(pressedAgain, VIEW)).toEqual(MENU_BAR_OFF);
+    // Measured: held from View along the bar and released on Image.
+    const dragged = enterMenuBarItem(opened, MENUS, IMAGE);
+    expect(shape(releaseMenuBarItem(dragged, IMAGE))).toEqual(
+      shape(open(IMAGE)),
+    );
+  });
+
+  // Measured: the item under the pointer shows nothing while no menu is
+  // open; with a menu open, its menu opens; with the bar made active by
+  // Alt, the mark moves.
+  test.each<[string, MenuBarState, MenuBarState]>([
+    ['not active', MENU_BAR_OFF, MENU_BAR_OFF],
+    ['a menu open', open(VIEW, 2), open(IMAGE)],
+    ['the bar active', active(FILE), active(IMAGE)],
+  ])('entering Image with %s', (_, start, expected) => {
+    expect(shape(enterMenuBarItem(start, MENUS, IMAGE))).toEqual(
+      shape(expected),
+    );
+  });
+
+  // Measured: Status Bar chosen by a release after a press on View; a
+  // click on a grey entry or a separator changes nothing.
+  test.each<[string, number, string | undefined]>([
+    ['Status Bar', 2, 'Status Bar'],
+    ['the grey Text Toolbar', 6, undefined],
+    ['a separator', 3, undefined],
+    ['Zoom, which has a sub menu', ZOOM, undefined],
+  ])('the release on %s', (_, index, chosen) => {
+    const step = releaseMenuBarEntry(
+      open(VIEW, index),
+      MENUS,
+      0,
+      index,
+      isEnabled,
+    );
+    expect(step.choose?.caption).toBe(chosen);
+    expect(step.state.open).toBe(!chosen);
+  });
+
+  test('the release on an entry of the sub menu chooses it', () => {
+    const state = open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 1 });
+    expect(
+      releaseMenuBarEntry(state, MENUS, 1, 1, isEnabled).choose?.caption,
+    ).toBe('Large Size');
+    expect(
+      releaseMenuBarEntry(state, MENUS, 1, 0, isEnabled).choose,
+    ).toBeUndefined();
+  });
+
+  // Measured: the left button closes the menu and acts; the right button
+  // with a menu open does nothing at all; pressed on View and released on
+  // the picture, everything closes.
+  test('presses and releases outside of the menus', () => {
+    expect(pressOutsideMenuBar(open(VIEW, 1), 0)).toEqual(MENU_BAR_OFF);
+    expect(pressOutsideMenuBar(active(FILE), 0)).toEqual(MENU_BAR_OFF);
+    expect(pressOutsideMenuBar(open(VIEW, 1), 2)).toEqual(open(VIEW, 1));
+    expect(isMenuBarHoldingRightButton(open(VIEW, 1), 2)).toBe(true);
+    expect(isMenuBarHoldingRightButton(open(VIEW, 1), 0)).toBe(false);
+    expect(isMenuBarHoldingRightButton(MENU_BAR_OFF, 2)).toBe(false);
+    expect(releaseOutsideMenuBar(open(VIEW))).toEqual(MENU_BAR_OFF);
+    expect(releaseOutsideMenuBar(MENU_BAR_OFF)).toEqual(MENU_BAR_OFF);
+  });
+});
+
+describe('the pointer in a menu and the sub menu', () => {
+  // Measured: the highlight moves at once; the open sub menu stays until
+  // the delay has passed, then it closes.
+  test('the sub menu opens and closes after the delay', () => {
+    const [onZoom, startsZoom] = highlightMenuBarEntry(open(VIEW, 2), 0, ZOOM);
+    expect(startsZoom).toBe(true);
+    expect(onZoom.sub).toBe(-1);
+    const shown = passSubMenuDelay(onZoom, MENUS);
+    expect(shape(shown)).toEqual(shape(open(VIEW, ZOOM, { sub: ZOOM })));
+    const [onBitmap] = highlightMenuBarEntry(shown, 0, VIEW_BITMAP);
+    expect(onBitmap.sub).toBe(ZOOM);
+    expect(passSubMenuDelay(onBitmap, MENUS).sub).toBe(-1);
+  });
+
+  // Measured once: back on Zoom before the sub menu closed, it closes at
+  // once and opens again after the delay.
+  test('back on the entry of the sub menu', () => {
+    const shown = open(VIEW, VIEW_BITMAP, { sub: ZOOM });
+    const [back, restarts] = highlightMenuBarEntry(shown, 0, ZOOM);
+    expect(restarts).toBe(true);
+    expect(back.sub).toBe(-1);
+    expect(passSubMenuDelay(back, MENUS).sub).toBe(ZOOM);
+  });
+
+  // Measured: Zoom stays highlighted while the pointer is in the sub menu
+  // or outside of the menus; a separator or a place outside takes the
+  // highlight away otherwise.
+  test('leaving an entry', () => {
+    expect(leaveMenuBarEntry(open(VIEW, 2), 0).highlight).toBe(-1);
+    const shown = open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 1 });
+    expect(leaveMenuBarEntry(shown, 0).highlight).toBe(ZOOM);
+    expect(leaveMenuBarEntry(shown, 1).subHighlight).toBe(-1);
+    const [inSub] = highlightMenuBarEntry(shown, 1, 2);
+    expect(inSub).toEqual({ ...shown, subHighlight: 2, subActive: true });
+  });
+
+  // Measured: a click on Zoom opens its sub menu at once.
+  test('a click on an entry', () => {
+    expect(shape(clickMenuBarEntry(open(VIEW, ZOOM), MENUS, ZOOM))).toEqual(
+      shape(open(VIEW, ZOOM, { sub: ZOOM })),
+    );
+    expect(clickMenuBarEntry(open(VIEW, 2), MENUS, 2)).toEqual(open(VIEW, 2));
+  });
+});
+
+describe('the keys', () => {
+  // Measured: Alt alone and F10 act at their release, File marked;
+  // Shift+F10 the same; Alt+V opens View, Tool Box highlighted.
+  test.each<[string, string[], MenuBarState]>([
+    ['Alt pressed', ['Alt'], MENU_BAR_OFF],
+    ['Alt released', ['Alt', '^Alt'], active(FILE)],
+    ['F10 released', ['F10', '^F10'], active(FILE)],
+    ['Alt+V', ['Alt', 'Alt+v', '^v', '^Alt'], open(VIEW, 0)],
+    [
+      'Alt and a letter that is no mnemonic',
+      ['Alt', 'Alt+q', '^Alt'],
+      MENU_BAR_OFF,
+    ],
+  ])('%s', (_, names, expected) => {
+    expect(shape(keys(MENU_BAR_OFF, ...names).state)).toEqual(shape(expected));
+  });
+
+  // Measured, with the bar active and no menu open.
+  test.each<[string, number, string[], MenuBarState]>([
+    ['Right moves the mark', FILE, ['ArrowRight'], active(EDIT)],
+    ['Left moves the mark', EDIT, ['ArrowLeft'], active(FILE)],
+    // The application's own: Paint's window menu lies between them in
+    // Windows 95.
+    ['Left from File: Help', FILE, ['ArrowLeft'], active(HELP)],
+    ['Down opens the menu', VIEW, ['ArrowDown'], open(VIEW, 0)],
+    ['Up opens it with its first entry', FILE, ['ArrowUp'], open(FILE, 0)],
+    ['Enter opens it', VIEW, ['Enter'], open(VIEW, 0)],
+    ['a mnemonic opens its menu', FILE, ['v'], open(VIEW, 0)],
+    ['another letter ends it', FILE, ['q'], MENU_BAR_OFF],
+    ['Esc ends it', VIEW, ['Escape'], MENU_BAR_OFF],
+    ['Alt ends it at the press', VIEW, ['Alt'], MENU_BAR_OFF],
+  ])('%s', (_, item, names, expected) => {
+    expect(shape(keys(active(item), ...names).state)).toEqual(shape(expected));
+  });
+
+  // Seen once: Ctrl+T did nothing while the bar was still active.
+  // Measured: Ctrl+Z in the open Edit menu did nothing.
+  test.each<[MenuBarState, string]>([
+    [active(VIEW), 't'],
+    [open(EDIT, 0), 'z'],
+  ])('a shortcut does nothing %#', (start, letter) => {
+    const step = getMenuBarKeyStep(
+      start,
+      MENUS,
+      keyOf(letter, false, true),
+      'down',
+      isEnabled,
+    );
+    expect(step).toEqual({ state: start });
+  });
+
+  // Measured, in an open menu (View, Edit).
+  test.each<[string, MenuBarState, string[], MenuBarState]>([
+    [
+      'Up from the first entry: the last, grey',
+      open(VIEW, 0),
+      ['ArrowUp'],
+      open(VIEW, 6),
+    ],
+    [
+      'Up stops on Zoom',
+      open(VIEW, VIEW_BITMAP),
+      ['ArrowUp'],
+      open(VIEW, ZOOM),
+    ],
+    [
+      'Down passes the separator to a grey entry',
+      open(EDIT, 1),
+      ['ArrowDown'],
+      open(EDIT, 3),
+    ],
+    [
+      'Right opens the sub menu',
+      open(VIEW, ZOOM),
+      ['ArrowRight'],
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 }),
+    ],
+    [
+      'Z opens the sub menu',
+      open(VIEW, 0),
+      ['z'],
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 }),
+    ],
+    [
+      'Down in the sub menu',
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0, subActive: true }),
+      ['ArrowDown'],
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 1 }),
+    ],
+    [
+      'Left closes the sub menu',
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 1, subActive: true }),
+      ['ArrowLeft'],
+      open(VIEW, ZOOM),
+    ],
+    [
+      'Right in the sub menu: the next menu',
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0, subActive: true }),
+      ['ArrowRight'],
+      open(IMAGE, 0),
+    ],
+    [
+      'Right on Status Bar: the next menu',
+      open(VIEW, 2),
+      ['ArrowRight'],
+      open(IMAGE, 0),
+    ],
+    [
+      'Right with the pointer resting on Zoom',
+      open(VIEW, ZOOM, { sub: ZOOM }),
+      ['ArrowRight'],
+      open(IMAGE, 0),
+    ],
+    ['Left: the menu before', open(VIEW, 0), ['ArrowLeft'], open(EDIT, 0)],
+    [
+      'Down with nothing highlighted: the first',
+      open(VIEW),
+      ['ArrowDown'],
+      open(VIEW, 0),
+    ],
+    [
+      'Up with nothing highlighted: the last',
+      open(VIEW),
+      ['ArrowUp'],
+      open(VIEW, 6),
+    ],
+    ['Home does nothing', open(EDIT, 4), ['Home'], open(EDIT, 4)],
+    ['End does nothing', open(EDIT, 4), ['End'], open(EDIT, 4)],
+    ['Tab does nothing', open(VIEW, 0), ['Tab'], open(VIEW, 0)],
+    ['a letter that is no mnemonic', open(VIEW, 0), ['q'], open(VIEW, 0)],
+    ['Enter on a grey entry', open(EDIT, 4), ['Enter'], MENU_BAR_OFF],
+    ['Enter with nothing highlighted', open(VIEW), ['Enter'], MENU_BAR_OFF],
+    ['Alt closes everything', open(VIEW, 0), ['Alt', '^Alt'], MENU_BAR_OFF],
+    ['F10 closes everything', open(VIEW, 0), ['F10', '^F10'], MENU_BAR_OFF],
+    ['Alt+I opens Image', open(VIEW, 0), ['Alt', 'Alt+i'], open(IMAGE, 0)],
+    ['Esc: the bar stays active', open(VIEW, 0), ['Escape'], active(VIEW)],
+    [
+      'Esc closes the sub menu first',
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0, subActive: true }),
+      ['Escape'],
+      open(VIEW, ZOOM),
+    ],
+    [
+      'Esc with the pointer on Zoom',
+      open(VIEW, ZOOM, { sub: ZOOM }),
+      ['Escape'],
+      open(VIEW, ZOOM),
+    ],
+    [
+      'Esc after the pointer left the sub menu',
+      open(VIEW, ZOOM, { sub: ZOOM, subActive: true }),
+      ['Escape'],
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 }),
+    ],
+  ])('%s', (_, start, names, expected) => {
+    expect(shape(keys(start, ...names).state)).toEqual(shape(expected));
+  });
+
+  // Measured: Enter and a mnemonic choose; a mnemonic acts at once.
+  test.each<[MenuBarState, string[], string]>([
+    [open(VIEW, 2), ['Enter'], 'Status Bar'],
+    [open(VIEW, 0), ['s'], 'Status Bar'],
+    [
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 1, subActive: true }),
+      ['Enter'],
+      'Large Size',
+    ],
+  ])('choosing %#', (start, names, chosen) => {
+    const result = keys(start, ...names);
+    expect(result.chosen).toBe(chosen);
+    expect(result.state).toEqual(MENU_BAR_OFF);
+  });
+
+  test('the letter of an item counts by its place', () => {
+    expect(getMenuBarItem(MENUS, { key: 'ı', code: 'KeyI' })).toBe(IMAGE);
+    expect(getMenuBarItem(MENUS, { key: '1', code: 'Digit1' })).toBe(-1);
+  });
+});
+
+describe('getMenuBarHelpText', () => {
+  // Measured: the highlighted entry's text, a grey one's as well; empty
+  // otherwise while the bar is active; the usual text once it is closed.
+  test.each<[string, MenuBarState, string | undefined]>([
+    ['not active', MENU_BAR_OFF, undefined],
+    ['active without a menu', active(VIEW), ''],
+    ['a menu with nothing highlighted', open(VIEW), ''],
+    ['an entry', open(VIEW, 2), 'Status Bar.'],
+    ['a grey entry', open(EDIT, 3), 'Cut.'],
+    ['an entry with a sub menu', open(VIEW, ZOOM, { sub: ZOOM }), ''],
+    [
+      'an entry of the sub menu',
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 }),
+      'Normal Size.',
+    ],
+  ])('%s', (_, state, text) => {
+    // Zoom's own text is empty, as in the application's menus.
+    const menus = MENUS.map((menu, item) =>
+      item === VIEW
+        ? {
+            ...menu,
+            entries: menu.entries?.map((entry, index) =>
+              index === ZOOM ? { ...entry, helpText: '' } : entry,
+            ),
+          }
+        : menu,
+    );
+    expect(getMenuBarHelpText(state, menus)).toBe(text);
+    expect(isMenuBarActive(state)).toBe(text !== undefined);
+  });
+});
