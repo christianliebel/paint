@@ -39,12 +39,7 @@ paint-app {
   font-display: block;
 }
 
-/*
- * Without smoothing, the font's pixels stay black where the platform allows
- * it (macOS); elsewhere the property does nothing.
- */
 paint-app {
   font-family: 'Paint Sans Serif', sans-serif;
   font-size: 11px;
-  -webkit-font-smoothing: none;
 }
