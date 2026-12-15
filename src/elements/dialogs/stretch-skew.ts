@@ -86,14 +86,19 @@ export class StretchSkew extends LitElement {
       }
 
       /*
-       * The text takes the font of the application, as in the other
-       * dialogs. Measured in Windows 95 Paint: this dialog shows the same
-       * font as the others.
+       * Measured in Windows 95 Paint: the dialog shows the font of the other
+       * dialogs, 8 points high, and its parts lie at fixed places that leave
+       * room for that font only. The text takes the application's font
+       * family; a font of up to 11 pixels keeps its size, so that a face
+       * made for 8 points that is drawn on whole pixels at 11 is not
+       * scaled, and a larger one is drawn at 8 points, so that its captions
+       * do not run into the fields (the app's own).
        */
       .content {
         position: relative;
         width: 378px;
         height: 245px;
+        font-size: min(1em, max(8pt, 22px - 1em));
       }
 
       .content > * {
