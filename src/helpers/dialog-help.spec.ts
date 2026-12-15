@@ -231,8 +231,11 @@ describe('the help window', () => {
     expect(`${width} ${height}`).toBe(size);
   });
 
-  // Measured in Windows 95 Paint: lines 15 pixels apart in its font of 8
-  // points. Not measured (the app's own): the sizes of other fonts.
+  // Measured in Windows 95 Paint: the lines of a help window are 15 pixels
+  // apart, in its own face with capitals 9 pixels high (about 9 points; the
+  // face itself was not read). Not measured (the app's own): the distances
+  // for the fonts given here in pixels; a fraction of a pixel takes the next
+  // whole pixel (16.2 pixels: 17 + 3).
   test.each(
     table(`
       10.67 15
@@ -240,6 +243,7 @@ describe('the help window', () => {
       12 15
       13 16
       16 19
+      16.2 20
       20.5 24
     `),
   )('for a font of %s pixels has lines %s pixels apart', (size, apart) => {
