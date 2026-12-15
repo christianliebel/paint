@@ -1,0 +1,676 @@
+import type { MenuEntry, MenuSeparator } from '../models/menu';
+import { getKeyLetter } from './key-letter';
+import { getMenuKeyResult } from './menu-keys';
+
+type Entries = (MenuEntry | MenuSeparator)[];
+
+/**
+ * Where the menu bar stands: which item of the bar is marked, whether its
+ * menu is open, what is highlighted in it, and whether a sub menu of one of
+ * its entries shows.
+ */
+export interface MenuBarState {
+  /**
+   * The item of the bar that is marked, or whose menu is open, or -1 while
+   * the bar is not active.
+   */
+  item: number;
+  /**
+   * Whether the menu of the item is open. Without it, the bar is only
+   * active: the item is marked, and the keys belong to the bar.
+   */
+  open: boolean;
+  /**
+   * The highlighted entry of the open menu, or -1.
+   */
+  highlight: number;
+  /**
+   * The entry of the open menu whose sub menu shows, or -1.
+   */
+  sub: number;
+  /**
+   * The highlighted entry of the sub menu, or -1.
+   */
+  subHighlight: number;
+  /**
+   * Whether the keys act in the sub menu: a key opened it, or the pointer
+   * has been in it.
+   */
+  subActive: boolean;
+  /**
+   * The key that makes the bar active at its release, pressed while the
+   * bar was not active and before any other key.
+   */
+  armed?: 'Alt' | 'F10';
+  /**
+   * Whether the release of the left button on the open item closes its
+   * menu: the button was pressed on it while the menu was open already.
+   */
+  closeAtRelease?: boolean;
+}
+
+/**
+ * The bar while it is not active.
+ */
+export const MENU_BAR_OFF: MenuBarState = {
+  item: -1,
+  open: false,
+  highlight: -1,
+  sub: -1,
+  subHighlight: -1,
+  subActive: false,
+};
+
+/**
+ * How long the pointer rests on an entry before its sub menu opens, and
+ * on another entry before an open sub menu closes, in milliseconds.
+ *
+ * Measured in Windows 95 Paint, on View > Zoom: the pointer moved by one
+ * pixel onto Zoom, the sub menu was still closed in pictures taken from
+ * 351 to 404 and from 379 to 441 ms after the move (each picture is taken
+ * somewhere in its span) and open in pictures from 399 to 455, 400 to 436
+ * and 408 to 462 ms: it opens between 0.38 and 0.44 s after the pointer
+ * arrives. Moved from Zoom onto View Bitmap, it was still open in a picture
+ * from 358 to 416 ms and closed in one from 400 to 463 ms.
+ */
+export const SUB_MENU_DELAY = 400;
+
+/**
+ * What follows from an input: the new state, and the entry that is chosen,
+ * if one is.
+ */
+export interface MenuBarStep {
+  state: MenuBarState;
+  choose?: MenuEntry;
+}
+
+/**
+ * The parts of a key event that decide what it does to the menu bar.
+ */
+export type MenuBarKey = Pick<
+  KeyboardEvent,
+  'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey'
+>;
+
+/**
+ * Returns whether an entry opens a sub menu.
+ */
+const hasSubMenu = (entry: MenuEntry | MenuSeparator | undefined): boolean =>
+  !!entry && !('separator' in entry) && !!entry.entries;
+
+/**
+ * Returns the entries of the menu of an item of the bar.
+ */
+const entriesOf = (menus: MenuEntry[], item: number): Entries =>
+  menus[item]?.entries ?? [];
+
+/**
+ * Returns the first entry of a menu that is not a separator.
+ */
+const firstEntry = (entries: Entries): number =>
+  entries.findIndex((entry) => !('separator' in entry));
+
+/**
+ * Returns the bar with the menu of the given item open: with nothing
+ * highlighted, as the mouse opens it, or with its first entry highlighted,
+ * as the keys open it.
+ */
+function openMenu(
+  menus: MenuEntry[],
+  item: number,
+  byKey: boolean,
+): MenuBarState {
+  return {
+    ...MENU_BAR_OFF,
+    item,
+    open: true,
+    highlight: byKey ? firstEntry(entriesOf(menus, item)) : -1,
+  };
+}
+
+/**
+ * Returns the index of the item of the bar whose mnemonic a key types, or
+ * -1. The letter counts as in a dialog, see getKeyLetter().
+ */
+export function getMenuBarItem(
+  menus: MenuEntry[],
+  key: Pick<KeyboardEvent, 'key' | 'code'>,
+): number {
+  const letter = getKeyLetter(key);
+  return letter
+    ? menus.findIndex(({ mnemonic }) => mnemonic?.toLowerCase() === letter)
+    : -1;
+}
+
+/**
+ * Returns what a press of the left button on an item of the bar does.
+ *
+ * Measured in Windows 95 Paint: the PRESS opens the item's menu, with
+ * nothing highlighted, also while the bar was made active by Alt; its
+ * release changes nothing. Pressed again on the item of the open menu, the
+ * menu stays open while the button is held and closes at the release, see
+ * releaseMenuBarItem(). Not built: pressed again 0.3 s after the click that
+ * opened it, the menu stayed open also after the release, as for a double
+ * click.
+ */
+export function pressMenuBarItem(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  item: number,
+): MenuBarState {
+  if (state.open && state.item === item) {
+    return { ...state, closeAtRelease: true, armed: undefined };
+  }
+  return openMenu(menus, item, false);
+}
+
+/**
+ * Returns what the release of the left button on an item of the bar does:
+ * it closes the open menu if the button was pressed on its item while it
+ * was open, see pressMenuBarItem(). Measured in Windows 95 Paint: the bar is
+ * not active afterwards.
+ */
+export function releaseMenuBarItem(
+  state: MenuBarState,
+  item: number,
+): MenuBarState {
+  return state.closeAtRelease && state.item === item
+    ? MENU_BAR_OFF
+    : { ...state, closeAtRelease: false };
+}
+
+/**
+ * Returns what the pointer entering an item of the bar does.
+ *
+ * Measured in Windows 95 Paint: while no menu is open and the bar is not
+ * active, nothing: no frame, no colour, the status bar keeps its text. With
+ * a menu open, the item's menu opens at once, nothing highlighted, also
+ * while the button is held after a press on another item. With the bar
+ * made active by Alt, the mark moves to the item and no menu opens.
+ */
+export function enterMenuBarItem(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  item: number,
+): MenuBarState {
+  if (state.item < 0 || state.item === item) {
+    return state;
+  }
+  return state.open
+    ? { ...openMenu(menus, item, false), closeAtRelease: false }
+    : { ...state, item };
+}
+
+/**
+ * Returns what the pointer does when it highlights an entry: in the menu
+ * (level 0) or in the sub menu (level 1). The second value says whether the
+ * delay of the sub menu starts again, see SUB_MENU_DELAY.
+ *
+ * Measured in Windows 95 Paint: the pointer highlights the entry under it,
+ * a grey one as well. On another entry of the menu, the highlight moves at
+ * once while an open sub menu stays until the delay has passed. Back on the
+ * entry of the sub menu before it closed (after about 0.13 s on View
+ * Bitmap), the sub menu had closed 0.15 s later and was open again 0.76 s
+ * later: it closes at once and opens again after the delay (one reading).
+ */
+export function highlightMenuBarEntry(
+  state: MenuBarState,
+  level: 0 | 1,
+  index: number,
+): [MenuBarState, boolean] {
+  if (level === 1) {
+    return [{ ...state, subHighlight: index, subActive: true }, false];
+  }
+  if (index === state.highlight) {
+    // Not measured: the pointer back on the entry of the sub menu it was
+    // in gives the keys back to the menu.
+    return [
+      state.subActive
+        ? { ...state, subActive: false, subHighlight: -1 }
+        : state,
+      false,
+    ];
+  }
+  const closes = index === state.sub;
+  return [
+    {
+      ...state,
+      highlight: index,
+      ...(closes ? { sub: -1, subHighlight: -1, subActive: false } : {}),
+    },
+    true,
+  ];
+}
+
+/**
+ * Returns what the pointer does when it leaves an entry for a place that is
+ * no entry: a separator, or a place outside of the menus.
+ *
+ * Measured in Windows 95 Paint: the highlight goes away, and the status bar
+ * is empty. The entry whose sub menu shows stays highlighted, also while
+ * the pointer is in the sub menu or outside of all menus.
+ */
+export function leaveMenuBarEntry(
+  state: MenuBarState,
+  level: 0 | 1,
+): MenuBarState {
+  if (level === 1) {
+    return { ...state, subHighlight: -1 };
+  }
+  return state.sub >= 0 && state.sub === state.highlight
+    ? state
+    : { ...state, highlight: -1 };
+}
+
+/**
+ * Returns the bar once the delay of the sub menus has passed: the sub menu
+ * of the highlighted entry shows, with nothing highlighted, and any other
+ * one is closed. See SUB_MENU_DELAY.
+ */
+export function passSubMenuDelay(
+  state: MenuBarState,
+  menus: MenuEntry[],
+): MenuBarState {
+  const entries = entriesOf(menus, state.item);
+  const sub =
+    state.open && hasSubMenu(entries[state.highlight]) ? state.highlight : -1;
+  return sub === state.sub
+    ? state
+    : { ...state, sub, subHighlight: -1, subActive: false };
+}
+
+/**
+ * Returns what a click on an entry of the menu does: the sub menu of an
+ * entry that has one opens at once. Measured in Windows 95 Paint, on Zoom:
+ * open in the first picture, taken within 61 ms of the click, nothing
+ * highlighted in it.
+ */
+export function clickMenuBarEntry(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  index: number,
+): MenuBarState {
+  return hasSubMenu(entriesOf(menus, state.item)[index])
+    ? { ...state, highlight: index, sub: index, subHighlight: -1 }
+    : state;
+}
+
+/**
+ * Returns what the release of the left button on an entry does: it chooses
+ * an entry that can be chosen and closes the bar.
+ *
+ * Measured in Windows 95 Paint: a press held on View, moved down and
+ * released on Status Bar chose it. A click on a grey entry or on a
+ * separator changes nothing, the menu stays open. The right button pressed
+ * and released on an entry does nothing either, unlike in the menu of a
+ * selection.
+ */
+export function releaseMenuBarEntry(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  level: 0 | 1,
+  index: number,
+  isEnabled: (entry: MenuEntry) => boolean,
+): MenuBarStep {
+  const top = entriesOf(menus, state.item);
+  const entries =
+    level === 1 ? ((top[state.sub] as MenuEntry)?.entries ?? []) : top;
+  const entry = entries[index];
+  if (!entry || 'separator' in entry || entry.entries || !isEnabled(entry)) {
+    return { state };
+  }
+  return { state: MENU_BAR_OFF, choose: entry };
+}
+
+/**
+ * Returns what the release of the left button outside of the bar and its
+ * menus does after a press on them. Measured in Windows 95 Paint: pressed on
+ * View, moved over the picture and released there, the menu closed, the
+ * bar was not active, and nothing was drawn.
+ */
+export function releaseOutsideMenuBar(state: MenuBarState): MenuBarState {
+  return state.open ? MENU_BAR_OFF : state;
+}
+
+/**
+ * Returns what a press of a mouse button outside of the bar and its menus
+ * does to the bar. The press does what it does anyway.
+ *
+ * Measured in Windows 95 Paint: the left button closes the menu, and a
+ * click on the picture with the Pencil drew a dot, a click on a tool chose
+ * it; with the bar made active by Alt, a press on the picture ended it and
+ * drew a dot. The right button pressed and released on the picture with a
+ * menu open did nothing at all: the menu stayed open, nothing was drawn,
+ * see isMenuBarHoldingRightButton(). Not measured: the right button while
+ * the bar is only active, which ends it here like the left one.
+ */
+export function pressOutsideMenuBar(
+  state: MenuBarState,
+  button: number,
+): MenuBarState {
+  if (button === 2 && state.open) {
+    return state;
+  }
+  return state.item < 0 ? { ...state, armed: undefined } : MENU_BAR_OFF;
+}
+
+/**
+ * Returns whether a press of the right button outside of the menus is kept
+ * from the rest of the application, see pressOutsideMenuBar().
+ */
+export function isMenuBarHoldingRightButton(
+  state: MenuBarState,
+  button: number,
+): boolean {
+  return button === 2 && state.open;
+}
+
+/**
+ * Returns what a key does while the bar is not active: Alt and F10 make it
+ * active at their release, Alt with the mnemonic of an item opens its menu.
+ *
+ * Measured in Windows 95 Paint: nothing happens at the press of Alt or F10;
+ * at the release the bar is active with File marked, as an open menu's
+ * item, and no menu opens. Shift+F10 does what F10 does. Alt+V opens View
+ * with its first entry highlighted. Not measured: Alt with a letter that is
+ * no mnemonic, which does nothing here.
+ */
+function getOffKeyStep(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  key: MenuBarKey,
+  type: 'down' | 'up',
+): MenuBarState {
+  if (type === 'up') {
+    return state.armed && key.key === state.armed
+      ? { ...MENU_BAR_OFF, item: 0 }
+      : state;
+  }
+  if (key.key === 'Alt' || key.key === 'F10') {
+    return { ...state, armed: key.key };
+  }
+  const item =
+    key.altKey && !key.ctrlKey && !key.metaKey
+      ? getMenuBarItem(menus, key)
+      : -1;
+  return item >= 0
+    ? openMenu(menus, item, true)
+    : { ...state, armed: undefined };
+}
+
+/**
+ * Returns the item of the bar next to the given one, going on at the other
+ * end.
+ */
+const nextItem = (menus: MenuEntry[], item: number, step: 1 | -1): number =>
+  (item + step + menus.length) % menus.length;
+
+/**
+ * Returns what a key does while the bar is active and no menu is open.
+ *
+ * Measured in Windows 95 Paint: Right and Left move the mark; Down, Up and
+ * Enter open the marked item's menu with its first entry highlighted; the
+ * mnemonic of an item opens its menu the same way, and a letter that is no
+ * mnemonic ends the active bar; Esc ends it, and so does Alt, at its press.
+ * The shortcuts of the menus do nothing (Ctrl+T, seen once). Not measured:
+ * F10, which ends it here like Alt.
+ *
+ * The application's own rule: Left from File and Right from Help go on at
+ * the other end of the bar. In Windows 95, the icon of Paint's own window
+ * lies between them, whose menu is the browser's window here.
+ */
+function getActiveKeyStep(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  key: MenuBarKey,
+): MenuBarState {
+  switch (key.key) {
+    case 'ArrowRight':
+    case 'ArrowLeft':
+      return {
+        ...state,
+        item: nextItem(menus, state.item, key.key === 'ArrowRight' ? 1 : -1),
+      };
+    case 'ArrowDown':
+    case 'ArrowUp':
+    case 'Enter':
+      return openMenu(menus, state.item, true);
+    case 'Escape':
+    case 'Alt':
+    case 'F10':
+      return MENU_BAR_OFF;
+  }
+  if (key.ctrlKey || key.metaKey || (!key.altKey && key.key.length !== 1)) {
+    return state;
+  }
+  const item = getMenuBarItem(menus, key);
+  return item >= 0 ? openMenu(menus, item, true) : MENU_BAR_OFF;
+}
+
+/**
+ * Returns what Esc does in an open menu: one level at a time.
+ *
+ * Measured in Windows 95 Paint: Esc closes the sub menu, then the menu (its
+ * item stays marked, the bar active), then the bar. After the pointer had
+ * been in the sub menu and had left it, so that nothing in it was
+ * highlighted, the first Esc highlighted the sub menu's first entry instead
+ * of closing it (two runs).
+ */
+function escapeMenu(state: MenuBarState, menus: MenuEntry[]): MenuBarState {
+  if (state.sub >= 0) {
+    if (state.subActive && state.subHighlight < 0) {
+      const entries = (entriesOf(menus, state.item)[state.sub] as MenuEntry)
+        .entries as Entries;
+      return { ...state, subHighlight: firstEntry(entries) };
+    }
+    return { ...state, sub: -1, subHighlight: -1, subActive: false };
+  }
+  return { ...MENU_BAR_OFF, item: state.item };
+}
+
+/**
+ * Returns the bar with the sub menu of the highlighted entry open, its
+ * first entry highlighted, as Right and the mnemonic of the entry open it.
+ */
+function enterSubMenu(state: MenuBarState, menus: MenuEntry[]): MenuBarState {
+  const entry = entriesOf(menus, state.item)[state.highlight] as MenuEntry;
+  return {
+    ...state,
+    sub: state.highlight,
+    subHighlight: firstEntry(entry.entries as Entries),
+    subActive: true,
+  };
+}
+
+/**
+ * Returns what Left and Right do in an open menu.
+ *
+ * Measured in Windows 95 Paint: Right on an entry with a sub menu opens it
+ * with its first entry highlighted, a grey one as well; Left closes it
+ * again, the entry staying highlighted. Right on an entry without a sub
+ * menu, and Right in the sub menu, open the next menu with its first entry
+ * highlighted; Left in a menu opens the one before. With the sub menu
+ * opened by the pointer resting on its entry, Right opened the next menu
+ * (one reading).
+ */
+function getSideKeyStep(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  right: boolean,
+): MenuBarState {
+  const inSub = state.sub >= 0 && state.subActive;
+  if (!right && inSub) {
+    return { ...state, sub: -1, subHighlight: -1, subActive: false };
+  }
+  const entries = entriesOf(menus, state.item);
+  if (
+    right &&
+    !inSub &&
+    state.sub < 0 &&
+    hasSubMenu(entries[state.highlight])
+  ) {
+    return enterSubMenu(state, menus);
+  }
+  return openMenu(menus, nextItem(menus, state.item, right ? 1 : -1), true);
+}
+
+/**
+ * Returns what a key does in an open menu: the keys of every menu (see
+ * getMenuKeyResult()), and those of the bar's menus around them.
+ *
+ * Measured in Windows 95 Paint: Down and Up go on at the other end, pass
+ * over the separators and highlight grey entries; Up stops on Zoom without
+ * opening its sub menu. Enter chooses the highlighted entry; on a grey one,
+ * or with nothing highlighted, it closes everything. A mnemonic chooses its
+ * entry at once, Zoom's opens its sub menu with the first entry
+ * highlighted. Alt and F10 close everything at their press; Alt with the
+ * mnemonic of an item opens that menu. Home, End, Tab, letters that are no
+ * mnemonic and the shortcuts (Ctrl+Z) do nothing. Not measured: Down or Up
+ * in the menu while a sub menu shows that the pointer opened, which close
+ * that sub menu here.
+ */
+function getOpenKeyStep(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  key: MenuBarKey,
+  isEnabled: (entry: MenuEntry) => boolean,
+): MenuBarStep {
+  switch (key.key) {
+    case 'Escape':
+      return { state: escapeMenu(state, menus) };
+    case 'Alt':
+    case 'F10':
+      return { state: MENU_BAR_OFF };
+    case 'ArrowLeft':
+    case 'ArrowRight':
+      return { state: getSideKeyStep(state, menus, key.key === 'ArrowRight') };
+  }
+  const item = key.altKey ? getMenuBarItem(menus, key) : -1;
+  if (item >= 0) {
+    return { state: openMenu(menus, item, true) };
+  }
+  return key.altKey ? { state } : getEntryKeyStep(state, menus, key, isEnabled);
+}
+
+/**
+ * Returns what a key does to the entries of the open menu, or of its sub
+ * menu while the keys act there, see getMenuKeyResult().
+ */
+function getEntryKeyStep(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  key: MenuBarKey,
+  isEnabled: (entry: MenuEntry) => boolean,
+): MenuBarStep {
+  const top = entriesOf(menus, state.item);
+  const inSub = state.sub >= 0 && state.subActive;
+  const entries = inSub
+    ? ((top[state.sub] as MenuEntry).entries as Entries)
+    : top;
+  const result = getMenuKeyResult(
+    entries,
+    inSub ? state.subHighlight : state.highlight,
+    key,
+    isEnabled,
+  );
+  switch (result.type) {
+    case 'highlight':
+      return {
+        state: inSub
+          ? { ...state, subHighlight: result.index }
+          : {
+              ...state,
+              highlight: result.index,
+              sub: -1,
+              subHighlight: -1,
+              subActive: false,
+            },
+      };
+    case 'choose':
+      return chooseByKey(state, menus, entries[result.index] as MenuEntry, {
+        inSub,
+        index: result.index,
+      });
+    case 'close':
+      return { state: MENU_BAR_OFF };
+    default:
+      return { state };
+  }
+}
+
+/**
+ * Returns what choosing an entry with Enter or its mnemonic does: an entry
+ * with a sub menu opens it, any other is chosen.
+ */
+function chooseByKey(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  entry: MenuEntry,
+  { inSub, index }: { inSub: boolean; index: number },
+): MenuBarStep {
+  if (!inSub && entry.entries) {
+    return { state: enterSubMenu({ ...state, highlight: index }, menus) };
+  }
+  return { state: MENU_BAR_OFF, choose: entry };
+}
+
+/**
+ * Returns what a key does to the bar, at its press (down) or at its release
+ * (up), see getOffKeyStep(), getActiveKeyStep() and getOpenKeyStep().
+ *
+ * Measured in Windows 95 Paint: Alt alone and F10 act at their release,
+ * every other key at its press (Down, Esc, Enter, a letter, Alt while the
+ * bar is active). The releases of keys change nothing else.
+ */
+export function getMenuBarKeyStep(
+  state: MenuBarState,
+  menus: MenuEntry[],
+  key: MenuBarKey,
+  type: 'down' | 'up',
+  isEnabled: (entry: MenuEntry) => boolean,
+): MenuBarStep {
+  if (state.item < 0) {
+    return { state: getOffKeyStep(state, menus, key, type) };
+  }
+  if (type === 'up') {
+    return { state };
+  }
+  return state.open
+    ? getOpenKeyStep(state, menus, key, isEnabled)
+    : { state: getActiveKeyStep(state, menus, key) };
+}
+
+/**
+ * Returns the text of the status bar for the bar's state, or undefined for
+ * the usual text ("For Help, click Help Topics on the Help Menu.").
+ *
+ * Measured in Windows 95 Paint: the highlighted entry's text, a grey one's
+ * as well; an empty status bar while the bar is active without a menu,
+ * while a menu is open with nothing highlighted, on a separator, on an
+ * entry with a sub menu (Zoom) and with the pointer outside of the menus.
+ * After the bar is closed, by a click, a choice or the last Esc, the usual
+ * text, also where a tool's text showed before. An item under the pointer
+ * while the bar is not active does not change the text.
+ */
+export function getMenuBarHelpText(
+  state: MenuBarState,
+  menus: MenuEntry[],
+): string | undefined {
+  if (state.item < 0) {
+    return undefined;
+  }
+  const entries = entriesOf(menus, state.item);
+  const parent = entries[state.sub] as MenuEntry | undefined;
+  const entry =
+    state.subHighlight >= 0 && parent?.entries
+      ? parent.entries[state.subHighlight]
+      : entries[state.highlight];
+  return state.open && entry && !('separator' in entry) ? entry.helpText : '';
+}
+
+/**
+ * Returns whether the bar is active: an item is marked or its menu is open.
+ */
+export function isMenuBarActive({ item }: MenuBarState): boolean {
+  return item >= 0;
+}
