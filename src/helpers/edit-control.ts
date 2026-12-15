@@ -76,3 +76,31 @@ export function isOnEditControlFrame(
     y >= height - EDIT_CONTROL_FRAME
   );
 }
+
+/**
+ * The parts of a key press that decide whether an edit control ignores it.
+ */
+type KeyPress = Pick<
+  KeyboardEvent,
+  'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'
+>;
+
+/**
+ * Returns whether an edit control ignores a key that the browser would act
+ * on.
+ *
+ * Measured in Windows 95 Paint: Ctrl+A in the Width field selected nothing
+ * and left the text as it was. Ctrl+A with Shift or Alt: Not measured, left
+ * to the browser.
+ */
+export function ignoresKey({
+  key,
+  ctrlKey,
+  altKey,
+  shiftKey,
+  metaKey,
+}: KeyPress): boolean {
+  return (
+    ctrlKey && !altKey && !shiftKey && !metaKey && key.toLowerCase() === 'a'
+  );
+}
