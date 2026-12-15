@@ -1,4 +1,4 @@
-import { getEditControlPadding } from './edit-control';
+import { getEditControlPadding, isOnEditControlFrame } from './edit-control';
 
 describe('getEditControlPadding', () => {
   // Measured in Windows 95 Paint: Width of Image > Attributes and the fields
@@ -17,5 +17,24 @@ describe('getEditControlPadding', () => {
   // Not measured: a control too low for the line.
   test('a control lower than the line', () => {
     expect(getEditControlPadding(15).bottom).toBe(0);
+  });
+});
+
+describe('isOnEditControlFrame', () => {
+  // Measured in Windows 95 Paint, in the Width field, 45 by 23 pixels from
+  // (306, 230) of the screen: the arrow and no focus on the frame, the I-beam
+  // and the focus inside it.
+  test.each([
+    [0, 11, true],
+    [1, 11, true],
+    [2, 11, false],
+    [42, 11, false],
+    [43, 11, true],
+    [24, 1, true],
+    [24, 2, false],
+    [24, 20, false],
+    [24, 21, true],
+  ])('x %i, y %i: %s', (x, y, expected) => {
+    expect(isOnEditControlFrame(x, y, 45, 23)).toBe(expected);
   });
 });
