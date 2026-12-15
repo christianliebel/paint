@@ -8,6 +8,7 @@ import {
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
+import { setToolWindowActive } from '../../helpers/active-window';
 import { getScrollPosition } from '../../helpers/get-scroll-position';
 import { inlineStyle } from '../../helpers/inline-style';
 import {
@@ -173,6 +174,14 @@ export class ThumbnailDialog extends LitElement {
     this.colorScheme?.removeEventListener('change', this.readFace);
     cancelAnimationFrame(this.frame);
     this.keepPlace();
+    setToolWindowActive('thumbnail', false);
+  }
+
+  protected updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    if (changedProperties.has('active')) {
+      setToolWindowActive('thumbnail', this.active);
+    }
   }
 
   protected firstUpdated(changedProperties: PropertyValues): void {

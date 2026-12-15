@@ -2,6 +2,11 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import {
+  getActiveToolWindow,
+  isPaintActive,
+  onActivity,
+} from '../../helpers/active-window';
+import {
   type BarHost,
   getShownBarPlace,
   isOnBarControl,
@@ -14,6 +19,7 @@ import {
   getFloatingWindow,
   keepBarReachable,
 } from '../../helpers/floating-bars';
+import { isDialogOpen } from '../../helpers/dialog';
 import { inlineStyle } from '../../helpers/inline-style';
 import { setBarShown, storeBars } from '../../helpers/stored-bars';
 import { updateContext } from '../../helpers/update-context';
@@ -35,8 +41,8 @@ import type { WindowMover } from '../window/window';
  * nothing. The close button hides it,
  * like View > Tool Box (Color Box), which shows it again at the same place.
  * The right button on the title opens the menu of the title bar (Move,
- * Size, Close), see WindowTitleMenu. Not built: its grey title while a
- * message box is open.
+ * Size, Close), see WindowTitleMenu. The title is grey while Paint's own
+ * window is not the active one, see isPaintActive().
  */
 @customElement('paint-dialog-floating-bar')
 export class FloatingBarDialog extends LitElement {
@@ -81,6 +87,7 @@ export class FloatingBarDialog extends LitElement {
    * can be reached, see getShownBarPlace().
    */
   private readonly resize = (): void => this.requestUpdate();
+  private stopHearingActivity?: () => void;
 
   /**
    * Moves the window from the menu of its title bar: the bar floats at the
@@ -110,11 +117,13 @@ export class FloatingBarDialog extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     globalThis.addEventListener('resize', this.resize);
+    this.stopHearingActivity = onActivity(() => this.requestUpdate());
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     globalThis.removeEventListener('resize', this.resize);
+    this.stopHearingActivity?.();
   }
 
   /**
@@ -178,6 +187,10 @@ export class FloatingBarDialog extends LitElement {
         tool
         bar
         close
+        ?inactive="${!isPaintActive(
+          isDialogOpen() ? 1 : 0,
+          getActiveToolWindow(),
+        )}"
         .mover="${this.mover}"
         style="${inlineStyle({
           transform: `translate(${position.x}px, ${position.y}px)`,

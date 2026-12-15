@@ -9,6 +9,7 @@ import {
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import { FONT_SIZES } from '../../data/font-sizes';
+import { setToolWindowActive } from '../../helpers/active-window';
 import { isDialogOpen } from '../../helpers/dialog';
 import { evaluateTextToolbarVisibility } from '../../helpers/evaluate-text-toolbar-visibility';
 import { getFonts, requestLocalFonts } from '../../helpers/font-cache';
@@ -236,6 +237,14 @@ export class TextToolbarDialog extends LitElement {
     });
     if (this.window) {
       this.drawingContext.text.fontsWindow = { ...this.window.position };
+    }
+    setToolWindowActive('fonts', false);
+  }
+
+  protected updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    if (changedProperties.has('active')) {
+      setToolWindowActive('fonts', this.active);
     }
   }
 
