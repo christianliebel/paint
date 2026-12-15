@@ -8,6 +8,7 @@ import {
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { userTextStyles } from './user-text-styles';
 import {
   getLineColor,
   parseColor,
@@ -193,7 +194,9 @@ export class TextArea extends LitElement implements TextEditing {
         height: 0;
       }
 
+      /* The field lays out the user's text, see userTextStyles. */
       textarea {
+        ${userTextStyles}
         position: absolute;
         top: 0;
         left: 0;
