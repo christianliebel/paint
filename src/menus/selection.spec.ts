@@ -17,11 +17,11 @@ describe('SELECTION_MENU_ENTRIES', () => {
       'Clear Selection l',
       'Select All A',
       '|',
-      'Copy To… o',
-      'Paste From… F',
+      'Copy To... o',
+      'Paste From... F',
       '|',
-      'Flip/Rotate… R',
-      'Stretch/Skew… S',
+      'Flip/Rotate... R',
+      'Stretch/Skew... S',
       'Invert Colors I',
     ]);
   });

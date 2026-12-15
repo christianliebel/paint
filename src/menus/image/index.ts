@@ -7,7 +7,7 @@ import type { MenuEntry } from '../../models/menu';
 
 // The entries that the menu of a selection shows as well.
 export const flipRotateEntry: MenuEntry = {
-  caption: 'Flip/Rotate…',
+  caption: 'Flip/Rotate...',
   mnemonic: 'F',
   // shortcut: 'Ctrl+R', <- prevents reloading
   helpText: 'Flips or rotates the picture or a selection.',
@@ -15,7 +15,7 @@ export const flipRotateEntry: MenuEntry = {
 };
 
 export const stretchSkewEntry: MenuEntry = {
-  caption: 'Stretch/Skew…',
+  caption: 'Stretch/Skew...',
   mnemonic: 'S',
   // The browser closes the tab with Ctrl+W before the page sees the key.
   shortcut: 'Ctrl+W',
@@ -40,7 +40,7 @@ export const imageMenu: MenuEntry = {
     stretchSkewEntry,
     invertColorsEntry,
     {
-      caption: 'Attributes…',
+      caption: 'Attributes...',
       mnemonic: 'A',
       shortcut: 'Ctrl+E',
       helpText: 'Changes the attributes of the picture.',

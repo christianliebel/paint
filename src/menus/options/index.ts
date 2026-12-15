@@ -10,19 +10,19 @@ export const optionsMenu: MenuEntry = {
   helpText: '',
   entries: [
     {
-      caption: 'Edit Colors…',
+      caption: 'Edit Colors...',
       mnemonic: 'E',
       helpText: 'Creates a new color.',
       instance: new EditColorsAction(),
     },
     {
-      caption: 'Get Colors…',
+      caption: 'Get Colors...',
       mnemonic: 'G',
       helpText: 'Uses a previously saved palette of colors.',
       instance: new GetColorsAction(),
     },
     {
-      caption: 'Save Colors…',
+      caption: 'Save Colors...',
       mnemonic: 'S',
       helpText: 'Saves the current palette of colors to a file.',
       instance: new SaveColorsAction(),

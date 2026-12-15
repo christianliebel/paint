@@ -60,14 +60,14 @@ export const selectAllEntry: MenuEntry = {
 };
 
 export const copyToEntry: MenuEntry = {
-  caption: 'Copy To…',
+  caption: 'Copy To...',
   mnemonic: 'o',
   helpText: 'Copies the selection to a file.',
   instance: new CopyToAction(),
 };
 
 export const pasteFromEntry: MenuEntry = {
-  caption: 'Paste From…',
+  caption: 'Paste From...',
   mnemonic: 'F',
   helpText: 'Pastes a file into the selection.',
   instance: new PasteFromAction(),
