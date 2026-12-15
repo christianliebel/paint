@@ -9,12 +9,6 @@ body {
   background-color: #808080;
 }
 
-paint-app {
-  width: 100%;
-  margin: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
-    env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
-}
-
 /*
  * The text of the application's own page: a pixel font close to the one of
  * Windows 95 (MS Sans Serif 8 points), from the package 98.css. It is drawn
@@ -40,6 +34,9 @@ paint-app {
 }
 
 paint-app {
+  width: 100%;
+  margin: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+    env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
   font-family: 'Paint Sans Serif', sans-serif;
   font-size: 11px;
 }
