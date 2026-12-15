@@ -9,10 +9,12 @@ export class StatusBar extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      /* A larger font makes the bar higher (the app's own). */
       :host {
         background-color: var(--button-face);
         box-sizing: border-box;
-        height: 23px;
+        flex-shrink: 0;
+        min-height: 23px;
         display: flex;
         padding: 2px 0 0 2px;
       }
