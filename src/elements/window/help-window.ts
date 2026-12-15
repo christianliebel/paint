@@ -35,6 +35,22 @@ export class HelpWindow extends LitElement {
 
   private static canvas?: CanvasRenderingContext2D | null;
 
+  /**
+   * Breaks the text again when fonts of the page have arrived: a window
+   * shown before its font arrived was measured in another one.
+   */
+  private readonly fontsListener = (): void => this.requestUpdate();
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    document.fonts.addEventListener('loadingdone', this.fontsListener);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    document.fonts.removeEventListener('loadingdone', this.fontsListener);
+  }
+
   static get styles(): CSSResultGroup {
     return css`
       :host {
