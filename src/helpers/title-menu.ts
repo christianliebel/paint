@@ -43,7 +43,8 @@ const CLOSE: TitleMenuEntry = {
 
 /**
  * Returns the entries of the menu of a window's title bar: with Size for a
- * tool window with a frame of its own, without it for the others.
+ * tool window with a frame of its own, without it for the others, and
+ * without Close for a window whose close button is grey.
  *
  * Measured in Windows 95 Paint: the floating Tools and Colors windows and
  * the thumbnail have "Move", "Size" and "Close Alt+F4", with M, S and C
@@ -52,9 +53,15 @@ const CLOSE: TitleMenuEntry = {
  * Flip and Rotate, Custom Zoom, Edit Colors, About Paint, the message box
  * and the Fonts window have "Move" and "Close Alt+F4", M and C underlined,
  * Close in bold (116 by 40 pixels, the same pixel for pixel in all eight).
+ * The range message of Stretch and Skew, whose close button is grey, has
+ * "Move" only. Not measured: a tool window that cannot be closed (there is
+ * none).
  */
-export function getTitleMenuEntries(hasSize: boolean): TitleMenuEntry[] {
-  return hasSize ? [MOVE, SIZE, CLOSE] : [MOVE, CLOSE];
+export function getTitleMenuEntries(
+  hasSize: boolean,
+  canClose: boolean,
+): TitleMenuEntry[] {
+  return [MOVE, ...(hasSize ? [SIZE] : []), ...(canClose ? [CLOSE] : [])];
 }
 
 /**
@@ -75,7 +82,9 @@ export function getKeyMenuPlace({ x, y, height }: Box): Point {
  * space bar types on some systems.
  *
  * Measured in Windows 95 Paint: Alt+Space opens it in a dialog and in a
- * message box. Not measured: Alt+Shift+Space, which opens it here as well.
+ * message box. Not measured: Alt+Shift+Space, which opens it here as well,
+ * and Ctrl+Alt+Space and Alt with the Command or Windows key, which do not
+ * open it here, as they are other shortcuts on some systems.
  */
 export function isTitleMenuKey({
   code,
@@ -100,7 +109,9 @@ export type TitleMenuOpener = 'pointer' | 'key';
  * Measured in Windows 95 Paint: after the menu that Alt+Space opened was
  * closed with Esc, the next Esc did not close the dialog, the one after did
  * (Attributes, Stretch and Skew, Custom Zoom, Edit Colors, About Paint).
- * After the menu that the right button opened was closed with Esc, the next
+ * The message boxes wait the same way: the question to save was cancelled
+ * by the third Esc, and the range message of Stretch and Skew closed with
+ * the third. After the menu that the right button opened was closed with Esc, the next
  * Esc closed the dialog (Attributes). Not measured: the menu closed by Alt
  * or F10, which leave nothing waiting here.
  */
