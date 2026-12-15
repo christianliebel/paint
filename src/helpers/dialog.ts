@@ -12,6 +12,7 @@ import type {
   MessageBox,
   MessageBoxResult,
 } from '../elements/dialogs/message-box';
+import { notifyActivity } from './active-window';
 
 /**
  * How many dialogs are shown at the moment: a dialog can show a message box.
@@ -62,8 +63,11 @@ export function showDialog(
     dialog.addEventListener('close', (event: unknown) => {
       openDialogs--;
       app?.removeChild(dialog);
+      notifyActivity();
       res((event as CustomEvent).detail);
     });
     app?.appendChild(dialog);
+    // Paint's own window is no longer the active one, see isPaintActive().
+    notifyActivity();
   });
 }
