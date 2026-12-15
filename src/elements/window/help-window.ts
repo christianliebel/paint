@@ -2,6 +2,7 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import {
   breakHelpText,
+  getHelpLineHeight,
   getHelpWindowSize,
   HELP_SHADOW,
   HELP_WINDOW,
@@ -63,7 +64,6 @@ export class HelpWindow extends LitElement {
         background-color: rgb(255 255 235);
         color: black;
         white-space: nowrap;
-        line-height: ${HELP_WINDOW.lineHeight}px;
         /* Inside the black line: the text's first line lies 7 pixels lower. */
         padding: 7px 0 0 ${HELP_WINDOW.textLeft - 1}px;
       }
@@ -80,42 +80,56 @@ export class HelpWindow extends LitElement {
       return html``;
     }
 
-    const measure = this.getMeasure();
+    const { measure, lineHeight } = this.getMeasure();
     const lines = breakHelpText(this.text, measure);
-    const size = getHelpWindowSize(lines.map(measure));
+    const size = getHelpWindowSize(lines.map(measure), lineHeight);
     const { x, y } = placeHelpWindow(part, size, {
       width: innerWidth,
       height: innerHeight,
     });
-    const box = (left: number, top: number) =>
-      inlineStyle({
-        left: `${left}px`,
-        top: `${top}px`,
-        width: `${size.width}px`,
-        height: `${size.height}px`,
-      });
+    const box = (left: number, top: number) => ({
+      left: `${left}px`,
+      top: `${top}px`,
+      width: `${size.width}px`,
+      height: `${size.height}px`,
+    });
     return html`<div
         class="shadow"
-        style="${box(x + HELP_SHADOW, y + HELP_SHADOW)}"
+        style="${inlineStyle(box(x + HELP_SHADOW, y + HELP_SHADOW))}"
       ></div>
-      <div class="window" role="tooltip" style="${box(x, y)}">
+      <div
+        class="window"
+        role="tooltip"
+        style="${inlineStyle({
+          ...box(x, y),
+          'line-height': `${lineHeight}px`,
+        })}"
+      >
         ${lines.map((line) => html`<div>${line}</div>`)}
       </div>`;
   }
 
   /**
-   * Returns a function that measures a text in the window's font.
+   * Returns a function that measures a text in the window's font, and how
+   * far apart the lines lie in it.
    */
-  private getMeasure(): (text: string) => number {
+  private getMeasure(): {
+    measure: (text: string) => number;
+    lineHeight: number;
+  } {
     HelpWindow.canvas ??= document.createElement('canvas').getContext('2d');
     const context = HelpWindow.canvas;
     const { fontStyle, fontWeight, fontSize, fontFamily } =
       getComputedStyle(this);
+    const lineHeight = getHelpLineHeight(Number.parseFloat(fontSize));
     if (!context) {
-      return (text) => text.length * Number.parseFloat(fontSize) * 0.5;
+      return {
+        measure: (text) => text.length * Number.parseFloat(fontSize) * 0.5,
+        lineHeight,
+      };
     }
 
     context.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
-    return (text) => context.measureText(text).width;
+    return { measure: (text) => context.measureText(text).width, lineHeight };
   }
 }

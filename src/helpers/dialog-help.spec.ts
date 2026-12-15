@@ -3,6 +3,7 @@ import {
   breakHelpText,
   type DialogHelpKey,
   findHelpPart,
+  getHelpLineHeight,
   getHelpStep,
   getHelpWindowSize,
   type HelpInput,
@@ -223,8 +224,34 @@ describe('the help window', () => {
       0 | 244 30
     `).map((row) => row.join(' ').split(' | ')),
   )('for lines of %s pixels is %s', (lines, size) => {
-    const { width, height } = getHelpWindowSize(lines.split(' ').map(Number));
+    const { width, height } = getHelpWindowSize(
+      lines.split(' ').map(Number),
+      15,
+    );
     expect(`${width} ${height}`).toBe(size);
+  });
+
+  // Measured in Windows 95 Paint: lines 15 pixels apart in its font of 8
+  // points. Not measured (the app's own): the sizes of other fonts.
+  test.each(
+    table(`
+      10.67 15
+      11 15
+      12 15
+      13 16
+      16 19
+      20.5 24
+    `),
+  )('for a font of %s pixels has lines %s pixels apart', (size, apart) => {
+    expect(getHelpLineHeight(Number(size))).toBe(Number(apart));
+  });
+
+  // Not measured (the app's own): a larger font makes a higher window.
+  test('is higher for lines further apart', () => {
+    expect(getHelpWindowSize([100, 50], 19)).toEqual({
+      width: 244,
+      height: 53,
+    });
   });
 
   // Measured in Windows 95 Paint on its screen of 800 by 600 pixels: the box
