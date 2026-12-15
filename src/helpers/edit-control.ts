@@ -52,3 +52,27 @@ export function getEditControlPadding(height: number): EditControlPadding {
     left: 1,
   };
 }
+
+/**
+ * Returns whether a point lies on the frame of an edit control of the given
+ * size, in pixels from its upper left corner.
+ *
+ * Measured in Windows 95 Paint, in the Width field (306 to 350 by 230 to
+ * 252 of the screen): the pointer is the I-beam at x 308 and 348 and at y
+ * 232 and 250, and the arrow at x 307 and 349 and at y 231. With Height
+ * focused and its text selected, a click at x 306 or 307 of Width left the
+ * focus and the selection in Height; a click at 308 gave Width the focus.
+ */
+export function isOnEditControlFrame(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): boolean {
+  return (
+    x < EDIT_CONTROL_FRAME ||
+    y < EDIT_CONTROL_FRAME ||
+    x >= width - EDIT_CONTROL_FRAME ||
+    y >= height - EDIT_CONTROL_FRAME
+  );
+}
