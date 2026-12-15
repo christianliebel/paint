@@ -70,17 +70,29 @@ export class Menu extends LitElement {
         outline: none;
       }
 
+      /*
+       * Measured in Windows 95 Paint, in the menu of a selection: a separator
+       * is 9 pixels high, its dark and its light line in the fourth and the
+       * fifth row.
+       */
       paint-ruler {
         grid-column: 1 / span 4;
-        margin: 1px 0;
+        margin: 3px 0 4px;
       }
 
       .menu-entry {
         display: contents;
       }
 
+      /*
+       * Measured in Windows 95 Paint, in the menu of a selection: an entry is
+       * 17 pixels high and its capitals end in its twelfth row. The text's
+       * line lies 2 pixels below the entry's top; a font whose line is higher
+       * than 13 pixels makes the entry higher (the app's own).
+       */
       .menu-entry span {
         box-sizing: border-box;
+        min-height: 17px;
         padding: 2px 0;
         position: relative;
       }
