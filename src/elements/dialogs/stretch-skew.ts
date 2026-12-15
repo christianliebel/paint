@@ -18,6 +18,7 @@ import {
   type StretchSkewFieldName,
 } from '../../helpers/stretch-skew-fields';
 import type { StretchSkew as StretchSkewValues } from '../../helpers/stretch-skew';
+import { editControlStyles, renderEditControl } from '../edit-control';
 import { optionButtonStyles, renderOptionButton } from '../option-button';
 import { Window } from '../window/window';
 
@@ -70,6 +71,7 @@ export class StretchSkew extends LitElement {
   static get styles(): CSSResultGroup {
     return css`
       ${optionButtonStyles}
+      ${editControlStyles}
 
       /*
        * The dialog covers the whole application, also the parts of it that
@@ -177,31 +179,13 @@ export class StretchSkew extends LitElement {
         max-width: 78px;
       }
 
-      input[type='text'] {
-        width: 66px;
-        height: 23px;
-        padding: 0 3px;
-        font: inherit;
-        color: black;
-        background-color: white;
-        border: 1px solid var(--button-dark);
-        border-right-color: var(--button-light);
-        border-bottom-color: var(--button-light);
-        box-shadow:
-          inset 1px 1px var(--button-darker),
-          inset -1px -1px var(--button-face);
-        outline: none;
-      }
-
       /*
-       * A press on a disabled field lands on the dialog's face, which leaves
-       * the focus where it is (measured in Windows 95 Paint: a click on the
-       * disabled field of Vertical left the focus on Horizontal).
+       * Measured in Windows 95 Paint: the fields are 66 by 23 pixels. A
+       * press on a disabled field leaves the focus where it is (a click on
+       * the disabled field of Vertical left the focus on Horizontal).
        */
-      input[type='text']:disabled {
-        color: var(--button-dark);
-        background-color: var(--button-face);
-        pointer-events: none;
+      .edit-control {
+        width: 66px;
       }
 
       /*
@@ -426,16 +410,14 @@ export class StretchSkew extends LitElement {
         label: field.choice,
         onChange: () => this.choose(group, horizontal),
       })}
-      <input
-        type="text"
-        class="${field.name}"
-        name="${field.name}"
-        aria-label="${field.label}"
-        .value="${this.values[field.name]}"
-        ?disabled="${!chosen}"
-        @input="${(event: Event) =>
-          this.setValue(field.name, (event.target as HTMLInputElement).value)}"
-      />
+      ${renderEditControl({
+        name: field.name,
+        value: this.values[field.name],
+        className: field.name,
+        label: field.label,
+        disabled: !chosen,
+        onInput: (value) => this.setValue(field.name, value),
+      })}
       <span class="unit ${field.name}">${field.unit}</span>
     `;
   }
