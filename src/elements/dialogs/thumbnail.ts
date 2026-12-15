@@ -29,7 +29,7 @@ import { PICTURE_MARGIN } from '../../helpers/visible-picture';
 import { THUMBNAIL_MENU_ENTRIES } from '../../menus/thumbnail';
 import type { Point } from '../../models/point';
 import type { Box } from '../../models/selection';
-import type { Window } from '../window/window';
+import type { Window, WindowSizer } from '../window/window';
 import '../context-menu';
 
 /**
@@ -85,9 +85,34 @@ export class ThumbnailDialog extends LitElement {
 
   private readonly pressElsewhere = (event: PointerEvent): void => {
     const { window } = this;
-    if (window && !event.composedPath().includes(window)) {
+    // The menu of the window's title bar keeps it active, see
+    // isTitleMenuOpenFor().
+    const path = event.composedPath();
+    const onTitleMenu = path.some(
+      (target) =>
+        target instanceof Element &&
+        target.localName === 'paint-window-title-menu',
+    );
+    if (window && !path.includes(window) && !onTitleMenu) {
       this.active = false;
     }
+  };
+
+  /**
+   * Sizes the window from the menu of its title bar, as its frame does, see
+   * getSizeStep(), and keeps its size once that has ended.
+   */
+  private readonly sizer: WindowSizer = {
+    getBox: () => ({
+      ...(this.window?.position ?? { x: 0, y: 0 }),
+      ...this.size,
+    }),
+    setBox: (box, done) => {
+      this.place(box);
+      if (done) {
+        this.keepPlace();
+      }
+    },
   };
 
   static get styles(): CSSResultGroup {
@@ -269,8 +294,8 @@ export class ThumbnailDialog extends LitElement {
    *
    * Measured in Windows 95 Paint: the right button pressed on the title
    * makes the window active, and a drag of it there does not move the
-   * window. Released without a move, it opens the window's system menu
-   * (Move, Size, Close), which is not built here.
+   * window. Released on the title, it opens the menu of the title bar
+   * (Move, Size, Close), see Window.
    */
   private onPointerDown(event: PointerEvent): void {
     this.active = true;
@@ -348,6 +373,7 @@ export class ThumbnailDialog extends LitElement {
         sizable
         close
         ?inactive="${!this.active}"
+        .sizer="${this.sizer}"
         style="${inlineStyle({
           transform: position && `translate(${position.x}px, ${position.y}px)`,
           width: `${width}px`,

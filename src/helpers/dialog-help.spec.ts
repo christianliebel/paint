@@ -321,6 +321,7 @@ describe('the question mark', () => {
       question | press left close-button | idle close swallow
       question | release right part | question menu swallow
       question | release right face | question swallow
+      question | press right title-bar | idle titleMenu swallow
       question | key Escape | idle swallow
       question | key Tab | question swallow
       question | key h | question swallow

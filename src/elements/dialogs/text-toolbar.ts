@@ -18,6 +18,7 @@ import { getTextEditing } from '../../helpers/text-editing';
 import { updateContext } from '../../helpers/update-context';
 import type { ComboBox } from '../combo-box';
 import type { TextArea } from '../text-area';
+import { isTitleMenuOpenFor } from '../window/title-menu';
 import type { Window } from '../window/window';
 
 type Style = 'bold' | 'italic' | 'underline';
@@ -217,8 +218,13 @@ export class TextToolbarDialog extends LitElement {
       getTextEditing(this.drawingContext)?.takeKeysToFontsWindow(),
     );
     this.addEventListener('focusout', () => {
-      // The focus may only move to another field of the window.
-      setTimeout(() => (this.active = this.matches(':focus-within')));
+      // The focus may only move to another field of the window, or to the
+      // menu of its title bar, which keeps it active.
+      setTimeout(
+        () =>
+          (this.active =
+            this.matches(':focus-within') || isTitleMenuOpenFor(this.window)),
+      );
     });
     await this.loadFonts();
   }
