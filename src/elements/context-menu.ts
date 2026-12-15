@@ -130,6 +130,10 @@ export class ContextMenu extends LitElement {
   }
 
   updated(changedProperties: Map<string, unknown>): void {
+    // A menu that its owner closed without close() keeps nothing of before.
+    if (changedProperties.has('position') && !this.position) {
+      this.previousFocus = null;
+    }
     void this.keepOnScreen();
     if (changedProperties.has('position') && this.position) {
       void this.takeFocus();
