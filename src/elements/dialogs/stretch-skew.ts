@@ -85,12 +85,15 @@ export class StretchSkew extends LitElement {
         z-index: var(--z-index-dialog);
       }
 
-      /* Measured in Windows 95 Paint: the dialog's font is 8 points high. */
+      /*
+       * The text takes the font of the application, as in the other
+       * dialogs. Measured in Windows 95 Paint: this dialog shows the same
+       * font as the others.
+       */
       .content {
         position: relative;
         width: 378px;
         height: 245px;
-        font-size: 8pt;
       }
 
       .content > * {
