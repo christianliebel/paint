@@ -20,7 +20,7 @@ export const fileMenu: MenuEntry = {
       instance: new NewAction(),
     },
     {
-      caption: 'Open…',
+      caption: 'Open...',
       mnemonic: 'O',
       shortcut: 'Ctrl+O',
       helpText: 'Opens an existing document.',
@@ -34,7 +34,7 @@ export const fileMenu: MenuEntry = {
       instance: new SaveAction(),
     },
     {
-      caption: 'Save As…',
+      caption: 'Save As...',
       mnemonic: 'A',
       helpText: 'Saves the active document with a new name.',
       instance: new SaveAsAction(),
@@ -49,13 +49,13 @@ export const fileMenu: MenuEntry = {
       instance: new PrintAction(),
     },
     {
-      caption: 'Page Setup…',
+      caption: 'Page Setup...',
       mnemonic: 't',
       helpText: 'Changes the page layout.',
       instance: new PrintAction(),
     },
     {
-      caption: 'Print…',
+      caption: 'Print...',
       mnemonic: 'P',
       shortcut: 'Ctrl+P',
       helpText: 'Prints the active document and sets printing options.',
@@ -65,7 +65,7 @@ export const fileMenu: MenuEntry = {
       separator: true,
     },
     {
-      caption: 'Send…',
+      caption: 'Send...',
       mnemonic: 'e',
       helpText: 'Sends a picture by using mail or fax.',
       instance: new SendAction(),

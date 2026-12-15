@@ -66,7 +66,7 @@ export const viewMenu: MenuEntry = {
           instance: new LargeSizeAction(),
         },
         {
-          caption: 'Custom…',
+          caption: 'Custom...',
           mnemonic: 'u',
           helpText: 'Zooms the picture.',
           instance: new CustomAction(),
