@@ -113,6 +113,10 @@ export class Menu extends LitElement {
         fill: var(--button-text);
       }
 
+      .menu-entry.default span {
+        font-weight: bold;
+      }
+
       .menu-entry.highlighted span {
         background-color: var(--highlight);
         color: var(--highlight-text);
@@ -269,6 +273,7 @@ export class Menu extends LitElement {
   private getEntryClass(entry: MenuEntry, index: number): string {
     return [
       'menu-entry',
+      entry.isDefault ? 'default' : '',
       this.isDisabled(entry) ? 'disabled' : '',
       index === this.highlighted ? 'highlighted' : '',
     ].join(' ');

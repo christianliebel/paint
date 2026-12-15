@@ -13,8 +13,9 @@ import type { Menu } from './menu';
  * A menu that opens at a place of the window instead of below the menu bar,
  * like the menu of a selection. It is the menu of the menu bar, see
  * paint-menu, with its look, its entries and its keys, and it shows no
- * shortcuts. The application opens it at a place of the window and learns
- * from the event "close-context-menu" that it has closed.
+ * shortcuts unless it is told to. The application opens it at a place of
+ * the window and learns from the event "close-context-menu" that it has
+ * closed.
  *
  * Measured in Windows 95 Paint, for the menu of a selection: while it is
  * open, the keys belong to it, see getMenuKeyResult(); the shortcuts of the
@@ -31,6 +32,15 @@ export class ContextMenu extends LitElement {
    * What the menu is called for those who cannot see it.
    */
   @property() label?: string;
+  /**
+   * Whether the shortcuts of the entries show, as in the menu of a window's
+   * title bar.
+   */
+  @property({ type: Boolean }) showShortcuts = false;
+  /**
+   * The entry that is highlighted when the menu opens, or -1 for none.
+   */
+  @property({ type: Number }) highlight = -1;
   /**
    * Where the menu is meant to open, in pixels of the window, or nothing
    * while it is closed.
@@ -105,7 +115,8 @@ export class ContextMenu extends LitElement {
     // before, and Enter would choose it. Measured in Windows 95 Paint: the
     // menu opens without a highlighted entry.
     const menu = html`<paint-menu
-      hideShortcuts
+      ?hideShortcuts="${!this.showShortcuts}"
+      .highlighted="${this.highlight}"
       .label="${this.label}"
       .entries="${this.entries}"
       .drawingContext="${this.drawingContext}"

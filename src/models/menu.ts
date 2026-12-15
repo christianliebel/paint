@@ -32,6 +32,12 @@ export interface MenuEntry {
   shortcut?: string;
 
   /**
+   * Whether the entry is shown in bold, as the one that is chosen by
+   * default, like Close in the menu of a window's title bar.
+   */
+  isDefault?: boolean;
+
+  /**
    * Contains child entries.
    */
   entries?: (MenuEntry | MenuSeparator)[];
