@@ -14,15 +14,16 @@ body {
  * Windows 95 (MS Sans Serif 8 points), from the package 98.css. It is drawn
  * at its own size of 11 pixels, where its strokes fall on whole pixels.
  * The component itself does not need it: a page that embeds paint-app gives
- * it whatever font it likes. The text waits for the font instead of showing
- * another one first.
+ * it whatever font it likes. The text waits a moment for the font; if the
+ * font is late, the text shows in the other font and takes this one when it
+ * arrives.
  */
 @font-face {
   font-family: 'Paint Sans Serif';
   src: url('98.css/dist/ms_sans_serif.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
-  font-display: block;
+  font-display: fallback;
 }
 
 @font-face {
@@ -30,7 +31,7 @@ body {
   src: url('98.css/dist/ms_sans_serif_bold.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
-  font-display: block;
+  font-display: fallback;
 }
 
 paint-app {
