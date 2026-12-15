@@ -131,9 +131,15 @@ export class Attributes extends LitElement {
         flex: 1;
       }
 
+      /*
+       * Measured in Windows 95 Paint: the fields are 23 pixels high, Width 45
+       * pixels wide from 56 pixels right of the client area's left edge,
+       * Height 51 pixels wide from 150 pixels right of it, both 11 pixels
+       * below its top.
+       */
       div.container > form > div.dimensions {
         display: grid;
-        grid-template-columns: 44px 45px 47px 50px;
+        grid-template-columns: 44px 45px 49px 51px;
         align-items: center;
       }
 
