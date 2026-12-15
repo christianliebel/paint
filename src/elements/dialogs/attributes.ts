@@ -139,10 +139,12 @@ export class Attributes extends LitElement {
         padding-left: 2px; /* 9px; */
       }
 
+      /* The fields show the application's font, as the rest of the dialog. */
       div.container > form > div.dimensions > input[type='text'] {
         box-sizing: border-box;
         width: 100%;
         height: 23px;
+        font: inherit;
         outline: none;
       }
 
