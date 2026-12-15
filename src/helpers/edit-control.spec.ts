@@ -1,4 +1,8 @@
-import { getEditControlPadding, isOnEditControlFrame } from './edit-control';
+import {
+  getEditControlPadding,
+  ignoresKey,
+  isOnEditControlFrame,
+} from './edit-control';
 
 describe('getEditControlPadding', () => {
   // Measured in Windows 95 Paint: Width of Image > Attributes and the fields
@@ -36,5 +40,32 @@ describe('isOnEditControlFrame', () => {
     [24, 21, true],
   ])('x %i, y %i: %s', (x, y, expected) => {
     expect(isOnEditControlFrame(x, y, 45, 23)).toBe(expected);
+  });
+});
+
+describe('ignoresKey', () => {
+  const press = (key: string, modifiers?: Partial<KeyboardEvent>) => ({
+    key,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+    ...modifiers,
+  });
+
+  // Measured in Windows 95 Paint: Ctrl+A selected nothing in the Width
+  // field. The other keys are the browser's: Ctrl+X, Ctrl+V and Home were
+  // measured to act as there; Shift+Ctrl+A: Not measured.
+  test.each([
+    [press('a', { ctrlKey: true }), true],
+    [press('A', { ctrlKey: true }), true],
+    [press('a'), false],
+    [press('x', { ctrlKey: true }), false],
+    [press('v', { ctrlKey: true }), false],
+    [press('Home'), false],
+    [press('A', { ctrlKey: true, shiftKey: true }), false],
+    [press('a', { ctrlKey: true, altKey: true }), false],
+  ])('%o: %s', (event, expected) => {
+    expect(ignoresKey(event)).toBe(expected);
   });
 });

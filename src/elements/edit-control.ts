@@ -2,6 +2,7 @@ import { css, html, TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import {
   getEditControlPadding,
+  ignoresKey,
   isOnEditControlFrame,
 } from '../helpers/edit-control';
 import { inlineStyle } from '../helpers/inline-style';
@@ -66,6 +67,12 @@ function onPointerMove(event: PointerEvent): void {
   );
 }
 
+function onKeyDown(event: KeyboardEvent): void {
+  if (ignoresKey(event)) {
+    event.preventDefault();
+  }
+}
+
 /**
  * Renders an edit control: an `<input type="text">` that keeps the value,
  * the caret, the selection, the keys, input methods and what assistive
@@ -75,9 +82,9 @@ function onPointerMove(event: PointerEvent): void {
  *
  * Measured in Windows 95 Paint: a press on the frame does nothing, a press
  * inside it gives the control the focus and puts the caret at the nearest
- * boundary between two characters. Home, End, the arrows with Shift,
- * Ctrl+X and Ctrl+V do what the browser does; Insert does not switch to
- * overwriting, nor does it in the browser.
+ * boundary between two characters; Ctrl+A does nothing. Home, End, the
+ * arrows with Shift, Ctrl+X and Ctrl+V do what the browser does; Insert
+ * does not switch to overwriting, nor does it in the browser.
  *
  * The browser's own: Ctrl+Z (Windows 95 Paint has one step of undo that a
  * second Ctrl+Z takes back, and puts the caret at the start of the text
@@ -108,6 +115,7 @@ export function renderEditControl({
     ?disabled="${disabled}"
     @input="${(event: Event) =>
       onInput((event.target as HTMLInputElement).value)}"
+    @keydown="${onKeyDown}"
     @mousedown="${onMouseDown}"
     @pointermove="${onPointerMove}"
   />`;
