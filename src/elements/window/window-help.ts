@@ -19,6 +19,7 @@ import type { MenuEntry } from '../../models/menu';
 import type { Point } from '../../models/point';
 import type { Box } from '../../models/selection';
 import type { Menu } from '../menu';
+import { setHelpBusyCheck } from './title-menu';
 import type { Window } from './window';
 import '../context-menu';
 import './help-window';
@@ -311,6 +312,9 @@ export class WindowHelp extends LitElement {
     if (step.close) {
       this.window?.onClose();
     }
+    if (step.titleMenu) {
+      this.window?.holdTitleMenu();
+    }
     if (step.show) {
       const part = this.getPartOf(
         step.show === 'focused'
@@ -487,6 +491,18 @@ export function attachHelp(window: Window): void {
   app.appendChild(layer);
   layers.push(layer);
 }
+
+/**
+ * Returns whether the help of a window has the keys: while the pointer has
+ * the question mark, a help window shows or its menu "What's This?" is
+ * open. The menu of the title bar does not open then, see getHelpStep().
+ */
+function isHelpBusy(window: Window): boolean {
+  const layer = layers.find((candidate) => candidate.window === window);
+  return !!layer && (layer.state !== 'idle' || layer.isMenuOpen);
+}
+
+setHelpBusyCheck(isHelpBusy);
 
 /**
  * Takes the help of a window away again.

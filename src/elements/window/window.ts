@@ -10,7 +10,26 @@ import { customElement, property } from 'lit/decorators.js';
 import { stopAtPageEdge } from '../../helpers/page-edge';
 import type { Point } from '../../models/point';
 import type { PointerPosition } from '../../models/pointer-position';
+import type { Box } from '../../models/selection';
+// The menus of the title bars hear the keys before the help does.
+import { getTitleMenu, setDialogWindowShown } from './title-menu';
 import { attachHelp, detachHelp } from './window-help';
+
+/**
+ * Moves a window that lies where its owner says, see Window.setPlace().
+ */
+export interface WindowMover {
+  getPlace(): Point;
+  setPlace(place: Point, done: boolean): void;
+}
+
+/**
+ * Sizes a window that can be resized, see Window.sizer.
+ */
+export interface WindowSizer {
+  getBox(): Box;
+  setBox(box: Box, done: boolean): void;
+}
 
 @customElement('paint-window')
 export class Window extends LitElement {
@@ -27,6 +46,15 @@ export class Window extends LitElement {
   @property({ type: Boolean, reflect: true }) inactive = false;
 
   position: Point = { x: 100, y: 50 };
+  /**
+   * Moves the window for its owner, for a window whose place the owner
+   * keeps. Without it, the window moves itself.
+   */
+  mover?: WindowMover;
+  /**
+   * Sizes the window for its owner, for a window that can be resized.
+   */
+  sizer?: WindowSizer;
   mousePosition: PointerPosition | null = null;
 
   pointerUpListener: (pointerPosition: PointerPosition) => void;
@@ -138,6 +166,14 @@ export class Window extends LitElement {
     this.pointerUpListener = this.onPointerUp.bind(this);
     document.addEventListener('pointermove', this.pointerMoveListener);
     document.addEventListener('pointerup', this.pointerUpListener);
+    // Heard before the owner of the window, which may keep presses of the
+    // right button from the title bar.
+    this.addEventListener('pointerdown', (event) => this.onTitlePress(event), {
+      capture: true,
+    });
+    this.addEventListener('pointerup', (event) => this.onTitleRelease(event), {
+      capture: true,
+    });
 
     this.moveWindow();
   }
@@ -145,7 +181,11 @@ export class Window extends LitElement {
   render(): TemplateResult {
     return html`
       <div class="wrapper">
-        <div class="title-bar" @pointerdown="${this.onPointerDown}">
+        <div
+          class="title-bar"
+          @pointerdown="${this.onPointerDown}"
+          @contextmenu="${(event: Event) => event.preventDefault()}"
+        >
           <span class="title">${this.caption}</span>
           ${this.help
             ? html`<paint-window-title-bar-button
@@ -183,6 +223,7 @@ export class Window extends LitElement {
       return;
     }
 
+    setDialogWindowShown(this, true);
     if (!this.hasAttribute('role')) {
       this.setAttribute('role', 'dialog');
     }
@@ -199,13 +240,89 @@ export class Window extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     detachHelp(this);
+    setDialogWindowShown(this, false);
 
     document.removeEventListener('pointermove', this.pointerMoveListener);
     document.removeEventListener('pointerup', this.pointerUpListener);
   }
 
-  onPointerDown({ clientX, clientY }: PointerPosition): void {
-    this.mousePosition = { clientX, clientY };
+  /**
+   * Moves the window by its title with the left button.
+   *
+   * Measured in Windows 95 Paint: the right button pressed on a title and
+   * moved moves nothing (the message box, the thumbnail).
+   */
+  onPointerDown(event: PointerEvent): void {
+    if (event.button === 0) {
+      this.mousePosition = { clientX: event.clientX, clientY: event.clientY };
+    }
+  }
+
+  /**
+   * Returns whether an event happened on the title bar, its buttons left
+   * out.
+   */
+  private isOnTitle(event: Event): boolean {
+    const path = event.composedPath();
+    const title = this.shadowRoot?.querySelector('div.title-bar');
+    return (
+      !!title &&
+      path.includes(title) &&
+      !path.some(
+        (target) =>
+          target instanceof Element &&
+          target.localName === 'paint-window-title-bar-button',
+      )
+    );
+  }
+
+  /**
+   * Notes a press of the right button on the title, whose release opens the
+   * menu of the title bar there, see WindowTitleMenu.releaseTitle().
+   *
+   * The application's own rule: the menu opens for the right mouse button
+   * and a pen's barrel button only. Windows 95 knows no touch, and a touch
+   * opens no other menu of the application either.
+   */
+  private onTitlePress(event: PointerEvent): void {
+    if (event.button === 2 && this.isOnTitle(event)) {
+      getTitleMenu().pressTitle(this);
+    }
+  }
+
+  private onTitleRelease(event: PointerEvent): void {
+    if (event.button === 2 && this.isOnTitle(event)) {
+      getTitleMenu().releaseTitle(this, { x: event.clientX, y: event.clientY });
+    }
+  }
+
+  /**
+   * Counts as a press of the right button on the title, for the help of a
+   * dialog, which catches the press itself, see getHelpStep().
+   */
+  holdTitleMenu(): void {
+    getTitleMenu().pressTitle(this);
+  }
+
+  /**
+   * Returns where the window lies on the page.
+   */
+  getPlace(): Point {
+    return this.mover?.getPlace() ?? { ...this.position };
+  }
+
+  /**
+   * Moves the window to a place of the page, while it is moved from the
+   * menu of its title bar: itself, or by its owner, see mover. Done tells
+   * that the move has ended.
+   */
+  setPlace(place: Point, done: boolean): void {
+    if (this.mover) {
+      this.mover.setPlace(place, done);
+      return;
+    }
+    this.position = { ...place };
+    this.moveWindow();
   }
 
   onPointerMove({ clientX, clientY }: PointerPosition): void {

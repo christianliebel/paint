@@ -10,11 +10,15 @@ import {
 import {
   type Bar,
   BAR_SIZE,
+  getBarPlaceKey,
   getFloatingWindow,
+  keepBarReachable,
 } from '../../helpers/floating-bars';
 import { inlineStyle } from '../../helpers/inline-style';
-import { setBarShown } from '../../helpers/stored-bars';
+import { setBarShown, storeBars } from '../../helpers/stored-bars';
 import { updateContext } from '../../helpers/update-context';
+import type { Point } from '../../models/point';
+import type { WindowMover } from '../window/window';
 
 /**
  * The window of a floating bar: the tool box or the colour box after it was
@@ -30,8 +34,9 @@ import { updateContext } from '../../helpers/update-context';
  * outline, not at once, and dock it again; a double click on the title does
  * nothing. The close button hides it,
  * like View > Tool Box (Color Box), which shows it again at the same place.
- * Not built: the window's system menu on the title (Move, Size, Close), and
- * its grey title while a message box is open.
+ * The right button on the title opens the menu of the title bar (Move,
+ * Size, Close), see WindowTitleMenu. Not built: its grey title while a
+ * message box is open.
  */
 @customElement('paint-dialog-floating-bar')
 export class FloatingBarDialog extends LitElement {
@@ -77,6 +82,31 @@ export class FloatingBarDialog extends LitElement {
    */
   private readonly resize = (): void => this.requestUpdate();
 
+  /**
+   * Moves the window from the menu of its title bar: the bar floats at the
+   * new place, where it can be reached, see keepBarReachable(), and keeps
+   * it once the move has ended.
+   */
+  private readonly mover: WindowMover = {
+    getPlace: (): Point => {
+      const place = getShownBarPlace(this.getHost(), this.bar);
+      return place.docked ? { x: 0, y: 0 } : { x: place.x, y: place.y };
+    },
+    setPlace: ({ x, y }: Point, done: boolean): void => {
+      const { view } = this.drawingContext;
+      view[getBarPlaceKey(this.bar)] = keepBarReachable(
+        this.bar,
+        { docked: false, x, y },
+        0,
+        { width: innerWidth, height: innerHeight },
+      );
+      if (done) {
+        storeBars(view);
+      }
+      updateContext(this);
+    },
+  };
+
   connectedCallback(): void {
     super.connectedCallback();
     globalThis.addEventListener('resize', this.resize);
@@ -97,9 +127,9 @@ export class FloatingBarDialog extends LitElement {
    * takes the window like its title: the thick outline shows at once, moves
    * with the pointer, and the window moves or docks at the release. The
    * frame does not resize the window, and the pointer stays the arrow over
-   * it. The right button on the title opens the window's system menu (Move,
-   * Size, Close), which is not built here, and moves nothing; on the free
-   * area the right button and a double click do nothing.
+   * it. The right button on the title opens the menu of the title bar (Move,
+   * Size, Close), see Window, and moves nothing; on the free area the right
+   * button and a double click do nothing.
    */
   private onPointerDown(event: PointerEvent): void {
     const onButton = event
@@ -148,6 +178,7 @@ export class FloatingBarDialog extends LitElement {
         tool
         bar
         close
+        .mover="${this.mover}"
         style="${inlineStyle({
           transform: `translate(${position.x}px, ${position.y}px)`,
           width: `${width}px`,

@@ -262,6 +262,11 @@ export interface HelpStep {
    */
   keepFocus?: true;
   /**
+   * Counts the press as that of the right button on the title bar, whose
+   * release opens the menu of the title bar.
+   */
+  titleMenu?: true;
+  /**
    * Keeps the input from the dialog and from the application.
    */
   swallow: boolean;
@@ -290,10 +295,13 @@ const isPart = (target: HelpTarget): boolean =>
  *   text while the button was held on Pels).
  * - A press of either button takes a help window away and acts as it would
  *   without it.
+ * - With the question mark, the right button pressed on the title bar ends
+ *   it (the pointer is the arrow at the press, the button no longer
+ *   pushed), and its release opens the menu of the title bar.
  *
  * Not measured: whether a press or the release of the left button acts
- * with the question mark (the press here), the right button on the title
- * bar, its buttons or outside of the dialog (nothing here).
+ * with the question mark (the press here), the right button on the buttons
+ * of the title bar or outside of the dialog (nothing here).
  */
 export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   if (input.type === 'key') {
@@ -338,6 +346,9 @@ function getRightButtonStep(
   target: HelpTarget,
 ): HelpStep {
   const question = state === 'question';
+  if (type === 'press' && question && target === 'title-bar') {
+    return { state: 'idle', titleMenu: true, swallow: true };
+  }
   if (type === 'press') {
     return target === 'part' && !question
       ? { state, keepFocus: true, swallow: false }
