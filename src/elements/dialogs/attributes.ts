@@ -25,6 +25,7 @@ import { handleDialogKey } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
 import { ARROW_KEY_STEPS } from '../../helpers/option-button';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
+import { editControlStyles, renderEditControl } from '../edit-control';
 import {
   optionButtonStyles,
   optionGroupStyles,
@@ -101,6 +102,7 @@ export class Attributes extends LitElement {
     return css`
       ${optionButtonStyles}
       ${optionGroupStyles}
+      ${editControlStyles}
 
       /*
        * The dialog covers the whole application, also the parts of it that
@@ -139,13 +141,8 @@ export class Attributes extends LitElement {
         padding-left: 2px; /* 9px; */
       }
 
-      /* The fields show the application's font, as the rest of the dialog. */
-      div.container > form > div.dimensions > input[type='text'] {
-        box-sizing: border-box;
+      div.container > form > div.dimensions > .edit-control {
         width: 100%;
-        height: 23px;
-        font: inherit;
-        outline: none;
       }
 
       /*
@@ -336,17 +333,11 @@ export class Attributes extends LitElement {
   }
 
   private renderField(side: Side): TemplateResult {
-    return html`<input
-      type="text"
-      name="${side}"
-      .value="${this.fields[side]}"
-      @input="${(event: Event) =>
-        (this.fields = editField(
-          this.fields,
-          side,
-          (event.target as HTMLInputElement).value,
-        ))}"
-    />`;
+    return renderEditControl({
+      name: side,
+      value: this.fields[side],
+      onInput: (value) => (this.fields = editField(this.fields, side, value)),
+    });
   }
 
   /**
