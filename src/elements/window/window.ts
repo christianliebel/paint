@@ -105,7 +105,9 @@ export class Window extends LitElement {
        * title bar is 15 pixels high, the controls lie right below it, and
        * the close button is 13 by 11 pixels, 2 pixels from its top and its
        * end. The lower and the right edge of the frame cover the corners
-       * they share with the upper and the left one.
+       * they share with the upper and the left one. The title is bold in the
+       * font of the dialogs' titles, in the same size (in the thumbnail
+       * window: capitals 9 pixels high, from the bar's fourth row).
        */
       :host([tool]) {
         border: 0;
@@ -125,7 +127,6 @@ export class Window extends LitElement {
 
       :host([tool]) div.title-bar {
         height: 15px;
-        font-size: 9px;
         padding: 0 2px 0 3px;
         margin-bottom: 0;
       }
