@@ -154,10 +154,10 @@ export function breakHelpText(
 
 /**
  * Returns how far apart the lines of a help window lie, in pixels, for a
- * font of the given size in pixels, see HELP_WINDOW. The original's 15
+ * font of the given size in pixels, see HELP_WINDOW. The measured 15
  * pixels hold for fonts up to 12 pixels; a larger font gets lines 3 pixels
- * further apart than its size, so that they do not run into each other
- * (the app's own: only the original's font was measured).
+ * further apart than its size, rounded up, so that they do not run into
+ * each other (the app's own: only the original's face was measured).
  */
 export function getHelpLineHeight(fontSize: number): number {
   return Math.max(HELP_WINDOW.lineHeight, Math.ceil(fontSize) + 3);
