@@ -226,10 +226,7 @@ export class WindowTitleMenu extends LitElement {
    */
   open(window: Window, point: Point, opener: TitleMenuOpener): void {
     const root = this.getRootNode() as ShadowRoot;
-    const menuBar = root.querySelector<MenuBar>('paint-menu-bar');
-    if (menuBar) {
-      menuBar.activeMenu = null;
-    }
+    root.querySelector<MenuBar>('paint-menu-bar')?.close();
     this.waiting = undefined;
     this.target = window;
     this.opener = opener;

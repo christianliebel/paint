@@ -1,14 +1,100 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { isDialogOpen } from '../helpers/dialog';
+import { getFocusedElement } from '../helpers/get-focused-element';
+import { isPointerHeld } from '../helpers/is-pointer-held';
+import {
+  clickMenuBarEntry,
+  enterMenuBarItem,
+  getMenuBarHelpText,
+  getMenuBarKeyStep,
+  highlightMenuBarEntry,
+  isMenuBarActive,
+  isMenuBarHoldingRightButton,
+  leaveMenuBarEntry,
+  MENU_BAR_OFF,
+  type MenuBarState,
+  type MenuBarStep,
+  passSubMenuDelay,
+  pressMenuBarItem,
+  pressOutsideMenuBar,
+  releaseMenuBarEntry,
+  releaseMenuBarItem,
+  releaseOutsideMenuBar,
+  SUB_MENU_DELAY,
+} from '../helpers/menu-bar';
+import { isMenuEntryEnabled } from '../helpers/menu-keys';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry } from '../models/menu';
+import { isContextMenuOpen } from './context-menu';
+import type { Menu, MenuPointerDetail } from './menu';
 
+/**
+ * The menu bar with the application's menus: what the mouse, the keys and
+ * the pointer of a touch screen do with it follows the rules of
+ * src/helpers/menu-bar.ts, measured in Windows 95 Paint.
+ *
+ * The keys are heard on the whole page, before anything else of the
+ * application: while the bar is active they all belong to it, the
+ * shortcuts of the menus included. While it is not active, only Alt, F10
+ * and Alt with a letter are taken, and only when nothing of the page
+ * outside of the application has the focus, no dialog shows, no other menu
+ * is open and no mouse button is held in the picture. A press anywhere on
+ * the page outside of the bar closes it.
+ *
+ * The application's own rules, where a browser has no Windows 95 to follow:
+ * a touch screen works the bar like the mouse, a finger that slides from
+ * an item along the bar or into a menu moving the pointer, and a tap on an
+ * entry with a sub menu opens it at once, as a click does. Alt with a key
+ * that types a character into a text field (the Option key of a Mac) is
+ * left to the field.
+ */
 @customElement('paint-menu-bar')
 export class MenuBar extends LitElement {
-  @property() entries: MenuEntry[] = [];
-  @property() drawingContext = DRAWING_CONTEXT;
-  @property({ attribute: false }) activeMenu: MenuEntry | null = null;
+  @property({ attribute: false }) entries: MenuEntry[] = [];
+  @property({ attribute: false }) drawingContext = DRAWING_CONTEXT;
+  @state() private state: MenuBarState = MENU_BAR_OFF;
+  @query('paint-menu') private readonly menu?: Menu;
+  /**
+   * The timer of the sub menus, see SUB_MENU_DELAY.
+   */
+  private subMenuTimer?: ReturnType<typeof setTimeout>;
+  /**
+   * Whether the left button was pressed on the bar or one of its menus and
+   * has not been released yet.
+   */
+  private heldFromBar = false;
+  /**
+   * Whether the press of the right button that the bar kept from the rest
+   * of the application is still to be kept from the browser's own menu.
+   */
+  private keepsContextMenu = false;
+  /**
+   * Where the pointer rests while the keys show a menu under it, see
+   * isResting().
+   */
+  private resting?: { at?: string };
+  /**
+   * What had the focus before a menu opened and took it.
+   */
+  private focusBefore: Element | null = null;
+  /**
+   * The text the bar last gave the status bar.
+   */
+  private helpText?: string;
+
+  private readonly keyDownListener = (event: KeyboardEvent): void =>
+    this.onKey(event, 'down');
+  private readonly keyUpListener = (event: KeyboardEvent): void =>
+    this.onKey(event, 'up');
+  private readonly pointerDownListener = (event: PointerEvent): void =>
+    this.onPagePointerDown(event);
+  private readonly pointerUpListener = (event: PointerEvent): void =>
+    this.onPagePointerUp(event);
+  private readonly contextMenuListener = (event: Event): void =>
+    this.onPageContextMenu(event);
+  private readonly resizeListener = (): void => this.close();
 
   static get styles(): CSSResultGroup {
     return css`
@@ -18,6 +104,9 @@ export class MenuBar extends LitElement {
         display: flex;
         flex-shrink: 0;
         min-height: 20px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
       }
 
       ul {
@@ -32,27 +121,14 @@ export class MenuBar extends LitElement {
         position: relative;
       }
 
+      /*
+       * Measured in Windows 95 Paint: the item whose menu is open, and the
+       * one that the keys mark, are navy with white text; an item under the
+       * pointer shows nothing while the bar is not active.
+       */
       li.active {
         background-color: var(--highlight);
         color: var(--highlight-text);
-      }
-
-      li.disabled {
-        color: var(--canvas);
-        text-shadow: 1px 1px 0 var(--highlight-text);
-      }
-
-      li.active.disabled {
-        color: var(--canvas);
-        text-shadow: none;
-      }
-
-      paint-menu {
-        display: none;
-      }
-
-      li.active paint-menu {
-        display: block;
       }
 
       span.mnemonic {
@@ -61,33 +137,67 @@ export class MenuBar extends LitElement {
     `;
   }
 
-  constructor() {
-    super();
-    // TODO: removeEventListeners on destroy
-    document.addEventListener('click', () => (this.activeMenu = null));
-    this.addEventListener('action-executed', () => (this.activeMenu = null));
+  connectedCallback(): void {
+    super.connectedCallback();
+    // Before anything else of the application hears of a key or a press.
+    window.addEventListener('keydown', this.keyDownListener, true);
+    window.addEventListener('keyup', this.keyUpListener, true);
+    window.addEventListener('pointerdown', this.pointerDownListener, true);
+    window.addEventListener('pointerup', this.pointerUpListener, true);
+    window.addEventListener('contextmenu', this.contextMenuListener, true);
+    // As the other menus: a menu that might no longer be seen as a whole
+    // closes when the browser's window changes its size. Not measured.
+    window.addEventListener('resize', this.resizeListener);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener('keydown', this.keyDownListener, true);
+    window.removeEventListener('keyup', this.keyUpListener, true);
+    window.removeEventListener('pointerdown', this.pointerDownListener, true);
+    window.removeEventListener('pointerup', this.pointerUpListener, true);
+    window.removeEventListener('contextmenu', this.contextMenuListener, true);
+    window.removeEventListener('resize', this.resizeListener);
+    clearTimeout(this.subMenuTimer);
   }
 
   render(): TemplateResult {
-    // TODO: Mnemonic support
-    // TODO: Keyboard support
+    const { state } = this;
     return html`
-      <ul @click="${(event: Event) => event.stopPropagation()}">
+      <ul
+        role="menubar"
+        @contextmenu="${(event: Event) => event.preventDefault()}"
+        @menu-pointer="${(event: CustomEvent<MenuPointerDetail>) =>
+          this.onMenuPointer(event.detail)}"
+      >
         ${this.entries.map(
-          (entry) => html`
+          (entry, index) => html`
             <li
-              @click="${() => this.onClick(entry)}"
-              @pointerenter="${() => this.onPointerEnter(entry)}"
-              @pointerleave="${() => this.onPointerLeave()}"
-              class="${this.activeMenu === entry ? 'active' : ''}"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded="${state.open && state.item === index}"
+              class="${state.item === index ? 'active' : ''}"
+              @pointerdown="${(event: PointerEvent) =>
+                this.onItemPointerDown(event, index)}"
+              @pointerup="${(event: PointerEvent) =>
+                this.onItemPointerUp(event, index)}"
+              @pointerenter="${() => this.onItemEnter(index)}"
+              @mousedown="${(event: MouseEvent) => event.preventDefault()}"
             >
               ${renderMnemonic(entry.caption, entry.mnemonic)}
-              <paint-menu
-                .label="${entry.caption}"
-                .entries="${entry.entries}"
-                .drawingContext="${this.drawingContext}"
-              >
-              </paint-menu>
+              ${
+                state.open && state.item === index
+                  ? html`<paint-menu
+                      controlled
+                      .label="${entry.caption}"
+                      .entries="${entry.entries ?? []}"
+                      .drawingContext="${this.drawingContext}"
+                      .highlighted="${state.highlight}"
+                      .openSubmenu="${state.sub}"
+                      .subHighlighted="${state.subHighlight}"
+                    ></paint-menu>`
+                  : ''
+              }
             </li>
           `,
         )}
@@ -95,26 +205,327 @@ export class MenuBar extends LitElement {
     `;
   }
 
-  onClick(entry: MenuEntry): void {
-    this.activeMenu = this.activeMenu === entry ? null : entry;
+  updated(changedProperties: Map<string, unknown>): void {
+    const before = changedProperties.get('state') as MenuBarState | undefined;
+    if (!before) {
+      return;
+    }
+    const { state } = this;
+    const opened = state.open && (!before.open || before.item !== state.item);
+    if (opened) {
+      void this.takeFocus(before.item < 0 || !before.open);
+    }
+    if (isMenuBarActive(before) !== isMenuBarActive(state)) {
+      this.dispatchEvent(
+        new CustomEvent('menu-bar-active', {
+          detail: isMenuBarActive(state),
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+    const helpText = getMenuBarHelpText(state, this.entries);
+    if (isMenuBarActive(before) || isMenuBarActive(state)) {
+      if (helpText !== this.helpText || !isMenuBarActive(state)) {
+        this.dispatchEvent(
+          new CustomEvent('set-help-text', {
+            detail: helpText,
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      }
+    }
+    this.helpText = helpText;
   }
 
-  onPointerEnter(entry: MenuEntry): void {
-    this.dispatchEvent(
-      new CustomEvent('set-help-text', {
-        detail: entry.helpText,
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    if (this.activeMenu) {
-      this.activeMenu = entry;
+  /**
+   * Closes the bar and its menus without choosing anything, as when another
+   * menu opens.
+   */
+  close(): void {
+    this.setState(MENU_BAR_OFF);
+  }
+
+  private readonly isEnabled = (entry: MenuEntry): boolean =>
+    isMenuEntryEnabled(entry, this.drawingContext);
+
+  private setState(state: MenuBarState): void {
+    if (!isMenuBarActive(state) || !state.open) {
+      clearTimeout(this.subMenuTimer);
+    }
+    if (!state.open) {
+      this.restoreFocus();
+    }
+    this.state = state;
+  }
+
+  /**
+   * Takes a step and carries out the entry it chooses, once the bar is
+   * closed and the focus is given back.
+   */
+  private apply({ state, choose }: MenuBarStep): void {
+    this.setState(state);
+    const execute = choose?.instance?.execute;
+    if (choose && execute && this.isEnabled(choose)) {
+      this.dispatchEvent(
+        new CustomEvent('invoke-action', {
+          detail: execute.bind(choose.instance),
+          bubbles: true,
+          composed: true,
+        }),
+      );
     }
   }
 
-  onPointerLeave(): void {
-    this.dispatchEvent(
-      new CustomEvent('set-help-text', { bubbles: true, composed: true }),
+  /**
+   * Starts the delay of the sub menus again, see SUB_MENU_DELAY.
+   */
+  private restartSubMenuDelay(): void {
+    clearTimeout(this.subMenuTimer);
+    this.subMenuTimer = setTimeout(() => {
+      this.setState(passSubMenuDelay(this.state, this.entries));
+    }, SUB_MENU_DELAY);
+  }
+
+  private onItemPointerDown(event: PointerEvent, item: number): void {
+    if (!this.isOnItem(event) || isDialogOpen()) {
+      return;
+    }
+    // A finger or a pen would keep the pointer to the item it touched.
+    const target = event.target as Element;
+    if (target.hasPointerCapture?.(event.pointerId)) {
+      target.releasePointerCapture(event.pointerId);
+    }
+    this.resting = undefined;
+    if (event.button === 0) {
+      this.heldFromBar = true;
+      this.setState(pressMenuBarItem(this.state, this.entries, item));
+    }
+  }
+
+  private onItemPointerUp(event: PointerEvent, item: number): void {
+    if (this.isOnItem(event) && event.button === 0) {
+      this.setState(releaseMenuBarItem(this.state, item));
+    }
+  }
+
+  private onItemEnter(item: number): void {
+    this.setState(enterMenuBarItem(this.state, this.entries, item));
+  }
+
+  /**
+   * What the pointer does on an entry of the open menu or its sub menu.
+   */
+  private onMenuPointer(detail: MenuPointerDetail): void {
+    if (this.isResting(detail)) {
+      return;
+    }
+    const { type, level, index, button } = detail;
+    const { state, entries } = this;
+    if (type === 'highlight') {
+      const [next, restart] = highlightMenuBarEntry(state, level, index);
+      this.setState(next);
+      if (restart) {
+        this.restartSubMenuDelay();
+      }
+    } else if (type === 'leave') {
+      this.setState(leaveMenuBarEntry(state, level));
+    } else if (type === 'click' && level === 0) {
+      this.setState(clickMenuBarEntry(state, entries, index));
+    } else if (type === 'release' && button === 0) {
+      this.apply(
+        releaseMenuBarEntry(state, entries, level, index, this.isEnabled),
+      );
+    }
+  }
+
+  /**
+   * Returns whether the pointer only rests where the keys have just shown a
+   * menu. A browser tells of the entry that comes to lie under a pointer
+   * that does not move; the screen of Windows 95 does not, so the entry the
+   * keys highlight stays highlighted until the pointer moves.
+   */
+  private isResting({ type, clientX, clientY }: MenuPointerDetail): boolean {
+    const { resting } = this;
+    if (!resting || type === 'release' || type === 'click') {
+      this.resting = undefined;
+      return false;
+    }
+    const at = `${clientX},${clientY}`;
+    if (resting.at === undefined || at === resting.at) {
+      resting.at = at;
+      return true;
+    }
+    this.resting = undefined;
+    return false;
+  }
+
+  /**
+   * Returns whether an event of an item is meant for the item itself, not
+   * for its open menu, which lies inside of it. A browser can give a touch
+   * on the item to the menu nearby: what counts then is the touched point.
+   */
+  private isOnItem(event: PointerEvent): boolean {
+    const { menu } = this;
+    if (!menu || !event.composedPath().includes(menu)) {
+      return true;
+    }
+    const item = event.currentTarget as Element;
+    const isIn = (rect: DOMRect): boolean =>
+      event.clientX >= rect.left &&
+      event.clientX < rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY < rect.bottom;
+    return (
+      isIn(item.getBoundingClientRect()) && !isIn(menu.getBoundingClientRect())
     );
+  }
+
+  /**
+   * Returns whether an event comes from an item of the bar or from its open
+   * menu, which lies inside of its item. The bar's free part right of its
+   * items counts as outside. Not measured: a press there, which closes the
+   * menu here as a press elsewhere does.
+   */
+  private isOnBar(event: Event): boolean {
+    const items = [...(this.shadowRoot?.querySelectorAll('li') ?? [])];
+    return event
+      .composedPath()
+      .some((target) => items.includes(target as HTMLLIElement));
+  }
+
+  private onPagePointerDown(event: PointerEvent): void {
+    if (this.isOnBar(event)) {
+      this.heldFromBar = event.button === 0;
+      return;
+    }
+    if (isMenuBarHoldingRightButton(this.state, event.button)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.keepsContextMenu = true;
+      return;
+    }
+    this.setState(pressOutsideMenuBar(this.state, event.button));
+  }
+
+  private onPagePointerUp(event: PointerEvent): void {
+    if (this.heldFromBar && !this.isOnBar(event)) {
+      this.setState(releaseOutsideMenuBar(this.state));
+    }
+    if (event.button === 0) {
+      this.heldFromBar = false;
+    }
+  }
+
+  /**
+   * Keeps the browser's own menu away while a menu is open, and for the
+   * press of the right button that the bar kept from the application.
+   */
+  private onPageContextMenu(event: Event): void {
+    if (this.state.open || this.keepsContextMenu) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    this.keepsContextMenu = false;
+  }
+
+  /**
+   * Returns whether a key of the page may make the bar active or open one
+   * of its menus while it is not active.
+   */
+  private mayTakeKey(event: KeyboardEvent): boolean {
+    if (
+      isDialogOpen() ||
+      isContextMenuOpen() ||
+      isPointerHeld(this.drawingContext) ||
+      event.isComposing
+    ) {
+      return false;
+    }
+    const path = event.composedPath();
+    const target = path[0];
+    const app = (this.getRootNode() as ShadowRoot).host ?? this;
+    const isOwn = path.includes(app);
+    const isPage =
+      target === window ||
+      target === document ||
+      target === document.body ||
+      target === document.documentElement;
+    if (!isOwn && !isPage) {
+      return false;
+    }
+    // The application's own: Alt with a key that types a character into a
+    // field, as the Option key of a Mac does, is left to the field.
+    const typesInto =
+      event.altKey &&
+      event.key.length === 1 &&
+      !/^[a-z]$/i.test(event.key) &&
+      target instanceof HTMLElement &&
+      (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT');
+    return !typesInto && !(event.altKey && event.key === 'Dead');
+  }
+
+  private onKey(event: KeyboardEvent, type: 'down' | 'up'): void {
+    const before = this.state;
+    if (!isMenuBarActive(before) && !this.mayTakeKey(event)) {
+      if (before.armed) {
+        this.setState({ ...before, armed: undefined });
+      }
+      return;
+    }
+    const step = getMenuBarKeyStep(
+      before,
+      this.entries,
+      event,
+      type,
+      this.isEnabled,
+    );
+    this.apply(step);
+    const next = step.state;
+    if (next.open && (next.item !== before.item || next.sub !== before.sub)) {
+      this.resting = {};
+    }
+    const takes =
+      (type === 'down' && isMenuBarActive(before)) ||
+      (!isMenuBarActive(before) && isMenuBarActive(step.state)) ||
+      (type === 'down' && event.key === 'F10');
+    if (takes) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }
+
+  /**
+   * Gives the menu that has just opened the focus, so that a screen reader
+   * says that a menu has opened and reads out its entries as they are
+   * highlighted; the keys reach the bar wherever the focus is. The first
+   * menu notes what had the focus before.
+   */
+  private async takeFocus(first: boolean): Promise<void> {
+    if (first) {
+      this.focusBefore = getFocusedElement();
+    }
+    const { menu } = this;
+    await menu?.updateComplete;
+    if (menu?.isConnected) {
+      menu.takeFocus();
+    }
+  }
+
+  /**
+   * Gives the focus back to what had it before a menu opened, unless
+   * something else has taken it meanwhile.
+   */
+  private restoreFocus(): void {
+    const previous = this.focusBefore;
+    this.focusBefore = null;
+    if (
+      this.matches(':focus-within') &&
+      previous instanceof HTMLElement &&
+      previous.isConnected
+    ) {
+      previous.focus({ preventScroll: true });
+    }
   }
 }
