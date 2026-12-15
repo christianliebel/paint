@@ -10,6 +10,20 @@ import type { Point } from '../models/point';
 import type { Menu } from './menu';
 
 /**
+ * The menus of this kind that are open, see isContextMenuOpen().
+ */
+const openMenus = new Set<ContextMenu>();
+
+/**
+ * Returns whether a menu of this kind is open anywhere: the menu of a
+ * selection, of a box for a text, of a title bar or "What's This?". One menu
+ * shows at a time; the menu bar leaves the keys to it meanwhile.
+ */
+export function isContextMenuOpen(): boolean {
+  return openMenus.size > 0;
+}
+
+/**
  * A menu that opens at a place of the window instead of below the menu bar,
  * like the menu of a selection. It is the menu of the menu bar, see
  * paint-menu, with its look, its entries and its keys, and it shows no
@@ -92,6 +106,7 @@ export class ContextMenu extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    openMenus.delete(this);
     window.removeEventListener('keydown', this.keyDownListener, true);
     window.removeEventListener('pointerdown', this.pointerDownListener, true);
     window.removeEventListener('resize', this.resizeListener);
@@ -130,6 +145,11 @@ export class ContextMenu extends LitElement {
   }
 
   updated(changedProperties: Map<string, unknown>): void {
+    if (this.position) {
+      openMenus.add(this);
+    } else {
+      openMenus.delete(this);
+    }
     // A menu that its owner closed without close() keeps nothing of before.
     if (changedProperties.has('position') && !this.position) {
       this.previousFocus = null;

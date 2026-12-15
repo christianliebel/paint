@@ -44,6 +44,10 @@ export class App extends LitElement {
   @state() areaText = '';
   @state() coordinateText = '';
   @state() helpText = defaultHelpText;
+  /**
+   * Whether the menu bar is active: an item marked or a menu open.
+   */
+  private isMenuBarActive = false;
   @state() drawingContext = DRAWING_CONTEXT;
   /**
    * Where the menu of a selection is open, in pixels of the window.
@@ -198,7 +202,15 @@ export class App extends LitElement {
     this.addEventListener('set-help-text', ((event: CustomEvent) => {
       this.helpText = event.detail ?? defaultHelpText;
     }) as EventListener);
+    this.addEventListener('menu-bar-active', ((event: CustomEvent<boolean>) => {
+      this.isMenuBarActive = event.detail;
+    }) as EventListener);
     this.addEventListener('coordinate', ((event: CustomEvent) => {
+      // Measured in Windows 95 Paint: while a menu of the menu bar is open,
+      // the coordinates in the status bar keep what they showed.
+      if (this.isMenuBarActive) {
+        return;
+      }
       this.coordinateText = event.detail
         ? `${event.detail.x},${event.detail.y}`
         : '';
@@ -219,12 +231,9 @@ export class App extends LitElement {
       event.detail(this.drawingContext);
     }) as EventListener);
     this.addEventListener('open-context-menu', ((event: CustomEvent<Point>) => {
-      // A menu of the menu bar that is still open closes. A click next to
-      // it does that otherwise, but the right button does not click.
-      const menuBar = this.shadowRoot?.querySelector<MenuBar>('paint-menu-bar');
-      if (menuBar) {
-        menuBar.activeMenu = null;
-      }
+      // A menu of the menu bar that is still open closes: one menu shows at
+      // a time.
+      this.shadowRoot?.querySelector<MenuBar>('paint-menu-bar')?.close();
       this.selectionMenuPosition = event.detail;
     }) as EventListener);
     this.addEventListener('close-context-menu', () => {

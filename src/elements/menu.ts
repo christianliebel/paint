@@ -16,6 +16,20 @@ import {
 import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
 
+/**
+ * What the pointer does on an entry of a menu that the menu bar controls,
+ * see Menu.controlled.
+ */
+export interface MenuPointerDetail {
+  type: 'highlight' | 'leave' | 'release' | 'click';
+  level: 0 | 1;
+  index: number;
+  button: number;
+  pointerType: string;
+  clientX: number;
+  clientY: number;
+}
+
 @customElement('paint-menu')
 export class Menu extends LitElement {
   @property() entries: (MenuEntry | MenuSeparator)[] = [];
@@ -34,6 +48,24 @@ export class Menu extends LitElement {
    * keyboard, or -1.
    */
   @state() highlighted = -1;
+  /**
+   * Whether the menu bar decides what the pointer does in this menu: the
+   * menu tells it with "menu-pointer" events what the pointer does and shows
+   * the highlight and the sub menu it is given.
+   */
+  @property({ type: Boolean }) controlled = false;
+  /**
+   * 0 for a menu of the menu bar, 1 for its sub menu.
+   */
+  @property({ type: Number }) level = 0;
+  /**
+   * The entry whose sub menu shows, or -1.
+   */
+  @property({ type: Number }) openSubmenu = -1;
+  /**
+   * The highlighted entry of the sub menu that shows, or -1.
+   */
+  @property({ type: Number }) subHighlighted = -1;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -51,9 +83,14 @@ export class Menu extends LitElement {
         color: var(--button-text);
       }
 
+      /*
+       * Measured in Windows 95 Paint, on View > Zoom: the sub menu's frame
+       * begins 5 columns left of the menu's last column and 3 rows above its
+       * entry, so that its first entry is level with it.
+       */
       :host(.submenu) {
         top: -3px;
-        left: 100%;
+        left: calc(100% - 3px);
       }
 
       div.frame {
@@ -212,12 +249,16 @@ export class Menu extends LitElement {
         aria-haspopup="${entry.entries ? 'menu' : nothing}"
         aria-expanded="${entry.entries ? index === this.highlighted : nothing}"
         aria-label="${entry.entries ? entry.caption : nothing}"
-        @click="${() => this.execute(entry)}"
-        @pointerup="${(event: PointerEvent) => this.onPointerUp(event, entry)}"
-        @pointerenter="${() => this.highlightUnderPointer(index)}"
-        @pointermove="${() => this.highlightUnderPointer(index)}"
-        @pointerdown="${() => this.highlightUnderPointer(index)}"
-        @pointerleave="${() => this.highlight(-1)}"
+        @click="${(event: MouseEvent) => this.onClick(event, entry, index)}"
+        @pointerup="${(event: PointerEvent) =>
+          this.onPointerUp(event, entry, index)}"
+        @pointerenter="${(event: PointerEvent) =>
+          this.highlightUnderPointer(event, index)}"
+        @pointermove="${(event: PointerEvent) =>
+          this.highlightUnderPointer(event, index)}"
+        @pointerdown="${(event: PointerEvent) =>
+          this.highlightUnderPointer(event, index)}"
+        @pointerleave="${(event: PointerEvent) => this.onPointerLeave(event)}"
       >
         <span class="selection">
           ${this.isChecked(entry)
@@ -240,16 +281,28 @@ export class Menu extends LitElement {
             ? html` <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 7">
                   <path d="M0,0v7h1V6h1V5h1V4h1V3H3V2H2V1H1V0H0z" />
                 </svg>
-                <paint-menu
-                  class="submenu"
-                  .label="${entry.caption}"
-                  .entries="${entry.entries}"
-                  .drawingContext="${this.drawingContext}"
-                ></paint-menu>`
+                ${this.renderSubmenu(entry, index)}`
             : ''}
         </span>
       </div>
     `;
+  }
+
+  /**
+   * Renders the sub menu of an entry while it shows.
+   */
+  private renderSubmenu(entry: MenuEntry, index: number): TemplateResult {
+    return index === this.openSubmenu
+      ? html`<paint-menu
+          class="submenu"
+          ?controlled="${this.controlled}"
+          level="1"
+          .highlighted="${this.subHighlighted}"
+          .label="${entry.caption}"
+          .entries="${entry.entries ?? []}"
+          .drawingContext="${this.drawingContext}"
+        ></paint-menu>`
+      : html``;
   }
 
   isChecked(entry: MenuEntry): boolean {
@@ -318,9 +371,22 @@ export class Menu extends LitElement {
    * that entry and a press on it take the highlight back, and the click
    * chooses that entry.
    */
-  private highlightUnderPointer(index: number): void {
-    if (this.highlighted !== index) {
+  private highlightUnderPointer(event: PointerEvent, index: number): void {
+    if (this.isFromSubmenu(event)) {
+      return;
+    }
+    if (this.controlled) {
+      this.tell('highlight', index, event);
+    } else if (this.highlighted !== index) {
       this.highlight(index);
+    }
+  }
+
+  private onPointerLeave(event: PointerEvent): void {
+    if (this.controlled) {
+      this.tell('leave', -1, event);
+    } else {
+      this.highlight(-1);
     }
   }
 
@@ -330,10 +396,68 @@ export class Menu extends LitElement {
    * opens with the press of the right button inside of a selection chooses
    * the entry the button is released on.
    */
-  private onPointerUp(event: PointerEvent, entry: MenuEntry): void {
-    if (event.button === 2) {
+  private onPointerUp(
+    event: PointerEvent,
+    entry: MenuEntry,
+    index: number,
+  ): void {
+    if (this.isFromSubmenu(event)) {
+      return;
+    }
+    if (this.controlled) {
+      this.tell('release', index, event);
+    } else if (event.button === 2) {
       this.execute(entry);
     }
+  }
+
+  private onClick(event: MouseEvent, entry: MenuEntry, index: number): void {
+    if (this.isFromSubmenu(event)) {
+      return;
+    }
+    if (this.controlled) {
+      this.tell('click', index, event);
+    } else {
+      this.execute(entry);
+    }
+  }
+
+  /**
+   * Returns whether an event comes from the sub menu that this menu holds
+   * in one of its entries, which tells of it itself.
+   */
+  private isFromSubmenu(event: Event): boolean {
+    const path = event.composedPath();
+    return path
+      .slice(0, path.indexOf(this))
+      .some((target) => target instanceof Menu);
+  }
+
+  /**
+   * Tells the menu bar what the pointer does on an entry of this menu (-1
+   * for none), see controlled.
+   */
+  private tell(
+    type: 'highlight' | 'leave' | 'release' | 'click',
+    index: number,
+    event: MouseEvent,
+  ): void {
+    const pointerType = 'pointerType' in event ? event.pointerType : 'mouse';
+    this.dispatchEvent(
+      new CustomEvent<MenuPointerDetail>('menu-pointer', {
+        detail: {
+          type,
+          level: this.level ? 1 : 0,
+          index,
+          button: event.button,
+          pointerType: String(pointerType),
+          clientX: event.clientX,
+          clientY: event.clientY,
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   private renderShortcut({ shortcut }: MenuEntry): TemplateResult {
