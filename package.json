@@ -25,6 +25,7 @@
   },
   "homepage": "https://github.com/christianliebel/paint#readme",
   "dependencies": {
+    "98.css": "^0.1.21",
     "browser-fs-access": "^0.39.0",
     "hotkeys-js": "^4.1.4",
     "lit": "^3.3.3"
