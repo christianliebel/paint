@@ -216,6 +216,38 @@ export class Canvas extends LitElement {
       }
 
       /*
+       * What the user draws and types does not take the look of the page's
+       * text: the canvases draw text with the smoothing, the spacing, the
+       * font features and the direction they inherit, and the field of the
+       * Text tool lays out its lines with these and the other properties
+       * below. They are kept at their initial values here, so that a page
+       * that sets them for its own text changes neither the picture nor the
+       * box for a text, which shows what will be drawn.
+       */
+      canvas,
+      paint-text-area {
+        -webkit-font-smoothing: auto;
+        -moz-osx-font-smoothing: auto;
+        text-rendering: auto;
+        font-kerning: auto;
+        font-feature-settings: normal;
+        font-variant: normal;
+        font-variation-settings: normal;
+        font-optical-sizing: auto;
+        font-stretch: normal;
+        font-synthesis: initial;
+        letter-spacing: normal;
+        word-spacing: normal;
+        text-transform: none;
+        text-indent: 0;
+        text-align: start;
+        tab-size: 8;
+        word-break: normal;
+        hyphens: manual;
+        direction: ltr;
+      }
+
+      /*
        * The scroll bars lie inside the inner edge of the frame, the vertical
        * one to the right of the picture and the horizontal one below it. A
        * bar that is not needed takes no room. Measured in Windows 95 Paint:
