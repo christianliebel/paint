@@ -171,19 +171,14 @@ export class WindowTitleMenu extends LitElement {
     const hasSize =
       window.hasAttribute('tool') &&
       (window.hasAttribute('sizable') || window.hasAttribute('bar'));
-    return getTitleMenuEntries(hasSize).map(
+    return getTitleMenuEntries(hasSize, !window.closeDisabled).map(
       ({ command, caption, mnemonic, shortcut, isDefault }) => ({
         caption,
         mnemonic,
         shortcut,
         isDefault,
         helpText: '',
-        instance: {
-          execute: () => this.run(window, command),
-          // Not measured: the menu of a message box whose close button is
-          // grey, whose Close is grey here as well.
-          canExecute: () => command !== 'close' || !window.closeDisabled,
-        },
+        instance: { execute: () => this.run(window, command) },
       }),
     );
   }

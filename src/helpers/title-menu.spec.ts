@@ -47,16 +47,26 @@ const size = (inputs: TitleModeInput[]) =>
   run(getSizeStep, startSize(), inputs);
 
 describe('getTitleMenuEntries', () => {
-  // Measured in Windows 95 Paint: the menu of a tool window and of a dialog.
+  // Measured in Windows 95 Paint: the menu of a tool window, of a dialog,
+  // and of the range message of Stretch and Skew, whose close button is grey.
   test.each`
-    case              | hasSize  | captions
-    ${'tool windows'} | ${true}  | ${'Move Size Close'}
-    ${'dialogs'}      | ${false} | ${'Move Close'}
+    case                  | hasSize  | canClose | captions
+    ${'tool windows'}     | ${true}  | ${true}  | ${'Move Size Close'}
+    ${'dialogs'}          | ${false} | ${true}  | ${'Move Close'}
+    ${'a grey close box'} | ${false} | ${false} | ${'Move'}
   `(
     '$case',
-    ({ hasSize, captions }: { hasSize: boolean; captions: string }) => {
+    ({
+      hasSize,
+      canClose,
+      captions,
+    }: {
+      hasSize: boolean;
+      canClose: boolean;
+      captions: string;
+    }) => {
       expect(
-        getTitleMenuEntries(hasSize)
+        getTitleMenuEntries(hasSize, canClose)
           .map(({ caption }) => caption)
           .join(' '),
       ).toBe(captions);
@@ -64,7 +74,7 @@ describe('getTitleMenuEntries', () => {
   );
 
   test('M, S and C underlined, Close in bold with Alt+F4', () => {
-    expect(getTitleMenuEntries(true)).toEqual([
+    expect(getTitleMenuEntries(true, true)).toEqual([
       { command: 'move', caption: 'Move', mnemonic: 'M' },
       { command: 'size', caption: 'Size', mnemonic: 'S' },
       {
@@ -89,26 +99,29 @@ describe('getKeyMenuPlace', () => {
 });
 
 describe('isTitleMenuKey', () => {
-  const event = (code: string, altKey: boolean, ctrlKey = false) => ({
-    code,
-    altKey,
-    ctrlKey,
-    metaKey: false,
-  });
+  const event = (
+    code: string,
+    altKey: boolean,
+    ctrlKey = false,
+    metaKey = false,
+  ) => ({ code, altKey, ctrlKey, metaKey });
 
   test.each`
-    case                | input                         | opens
-    ${'Alt+Space'}      | ${event('Space', true)}       | ${true}
-    ${'Space alone'}    | ${event('Space', false)}      | ${false}
-    ${'Alt+Minus'}      | ${event('Minus', true)}       | ${false}
-    ${'Ctrl+Alt+Space'} | ${event('Space', true, true)} | ${false}
+    case                                 | input                                | opens
+    ${'Alt+Space'}                       | ${event('Space', true)}              | ${true}
+    ${'Space alone'}                     | ${event('Space', false)}             | ${false}
+    ${'Alt+Minus'}                       | ${event('Minus', true)}              | ${false}
+    ${'Not measured: Ctrl+Alt+Space'}    | ${event('Space', true, true)}        | ${false}
+    ${'Not measured: Alt+Command+Space'} | ${event('Space', true, false, true)} | ${false}
+    ${'Not measured: Ctrl+Space'}        | ${event('Space', false, true)}       | ${false}
   `('$case', ({ input, opens }: { input: KeyboardEvent; opens: boolean }) => {
     expect(isTitleMenuKey(input)).toBe(opens);
   });
 });
 
 describe('leavesMenuWaiting', () => {
-  // Measured in Windows 95 Paint, in the dialogs.
+  // Measured in Windows 95 Paint, in the dialogs and in two message boxes
+  // (the question to save, the range message of Stretch and Skew).
   test.each`
     case                                       | opener       | closedBy    | waits
     ${'Alt+Space, then Esc: one more Esc'}     | ${'key'}     | ${'Escape'} | ${true}
@@ -281,6 +294,28 @@ describe('getSizeStep', () => {
     expect([state.handle, state.by]).toEqual([
       { horizontal: 'left', vertical: 'top' },
       { x: 0, y: -9 },
+    ]);
+  });
+
+  // Not measured: Left after the right side was chosen, Down as the first
+  // key.
+  test('Left moves the right side back', () => {
+    expect(
+      size([
+        key('ArrowRight'),
+        key('ArrowRight'),
+        key('ArrowLeft'),
+        key('ArrowLeft'),
+      ]).state.by,
+    ).toEqual({ x: -9, y: 0 });
+  });
+
+  test('Down first chooses the bottom side only', () => {
+    const { state } = size([key('ArrowDown'), key('ArrowDown')]);
+    expect([state.handle, state.by, getSizeCursor(state)]).toEqual([
+      { horizontal: 'middle', vertical: 'bottom' },
+      { x: 0, y: 9 },
+      'ns-resize',
     ]);
   });
 
