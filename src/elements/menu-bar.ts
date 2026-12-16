@@ -219,7 +219,8 @@ export class MenuBar extends LitElement {
                 this.onItemPointerDown(event, index)}"
               @pointerup="${(event: PointerEvent) =>
                 this.onItemPointerUp(event)}"
-              @pointerenter="${() => this.onItemEnter(index)}"
+              @pointerenter="${(event: PointerEvent) =>
+                this.onItemEnter(event, index)}"
               @mousedown="${(event: MouseEvent) => event.preventDefault()}"
             >
               ${renderMnemonic(entry.caption, entry.mnemonic)}
@@ -370,8 +371,10 @@ export class MenuBar extends LitElement {
     }
   }
 
-  private onItemEnter(item: number): void {
-    this.setState(enterMenuBarItem(this.state, this.entries, item));
+  private onItemEnter(event: PointerEvent, item: number): void {
+    this.setState(
+      enterMenuBarItem(this.state, this.entries, item, event.pointerType),
+    );
   }
 
   /**

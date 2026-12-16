@@ -619,3 +619,56 @@ test.each<[string, MenuBarState]>([
 ])('another window made active: %s', (_, state) => {
   expect(blurMenuBar(state)).toEqual(MENU_BAR_OFF);
 });
+
+/**
+ * The application's own: a finger has no hover, and the browser tells that
+ * it entered an item just before its press. Windows 95 has no touch.
+ */
+describe('a finger on the bar', () => {
+  /**
+   * A tap: the finger enters the item, presses and lifts.
+   */
+  const tap = (state: MenuBarState, item: number, type = 'touch') =>
+    releaseMenuBarItem(
+      pressMenuBarItem(enterMenuBarItem(state, MENUS, item, type), MENUS, item),
+    );
+
+  test('a tap on another item opens its menu', () => {
+    const file = tap(MENU_BAR_OFF, FILE);
+    expect(shape(file)).toEqual(shape(open(FILE)));
+    const edit = tap(file, EDIT);
+    expect(shape(edit)).toEqual(shape(open(EDIT)));
+    expect(shape(tap(edit, VIEW))).toEqual(shape(open(VIEW)));
+  });
+
+  test("a tap on the open menu's item closes it", () => {
+    expect(tap(tap(MENU_BAR_OFF, FILE), FILE)).toEqual(MENU_BAR_OFF);
+    expect(tap(tap(tap(MENU_BAR_OFF, FILE), EDIT), EDIT)).toEqual(MENU_BAR_OFF);
+  });
+
+  test('a tap on an item while the keys made the bar active', () => {
+    expect(shape(tap(active(FILE), EDIT))).toEqual(shape(open(EDIT)));
+  });
+
+  test('a finger slid along the bar and lifted', () => {
+    // Pressed on File, which the press opened, slid to Edit: Edit stays.
+    const pressed = pressMenuBarItem(MENU_BAR_OFF, MENUS, FILE);
+    const slid = enterMenuBarItem(pressed, MENUS, EDIT, 'touch');
+    expect(shape(releaseMenuBarItem(slid))).toEqual(shape(open(EDIT)));
+    // Pressed on the open File, slid to Edit: everything closes, as with
+    // the mouse.
+    // A tap on Edit, whose menu the slide left open, closes it.
+    expect(tap(releaseMenuBarItem(slid), EDIT)).toEqual(MENU_BAR_OFF);
+    const again = pressMenuBarItem(open(FILE), MENUS, FILE);
+    const slidOn = enterMenuBarItem(again, MENUS, EDIT, 'touch');
+    expect(releaseMenuBarItem(slidOn)).toEqual(MENU_BAR_OFF);
+  });
+
+  // Measured with the mouse: entering Edit opens it, a click on it then
+  // closes everything at the release. A pen hovers as the mouse does.
+  test.each(['mouse', 'pen'])('the %s is unchanged', (type) => {
+    expect(tap(tap(MENU_BAR_OFF, FILE, type), EDIT, type)).toEqual(
+      MENU_BAR_OFF,
+    );
+  });
+});
