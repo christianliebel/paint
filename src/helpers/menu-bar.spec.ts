@@ -1,5 +1,6 @@
 import type { MenuEntry, MenuSeparator } from '../models/menu';
 import {
+  blurMenuBar,
   clickMenuBarEntry,
   enterMenuBarItem,
   getMenuBarHelpText,
@@ -17,6 +18,7 @@ import {
   releaseMenuBarEntry,
   releaseMenuBarItem,
   releaseOutsideMenuBar,
+  SUB_MENU_DELAY,
 } from './menu-bar';
 
 /**
@@ -101,7 +103,8 @@ function keys(
     const step = getMenuBarKeyStep(
       state,
       MENUS,
-      keyOf(key, !!alt),
+      // A browser tells of Alt held at the press of Alt itself as well.
+      keyOf(key, !!alt || (!up && key === 'Alt')),
       up ? 'up' : 'down',
       isEnabled,
     );
@@ -147,14 +150,21 @@ describe('the mouse on the menu bar', () => {
   // item of the open menu pressed again closes it at the release.
   test('the open item closes its menu at the release', () => {
     const opened = pressMenuBarItem(MENU_BAR_OFF, MENUS, VIEW);
-    expect(releaseMenuBarItem(opened, VIEW).open).toBe(true);
+    expect(releaseMenuBarItem(opened).open).toBe(true);
     const pressedAgain = pressMenuBarItem(open(VIEW), MENUS, VIEW);
     expect(pressedAgain.open).toBe(true);
-    expect(releaseMenuBarItem(pressedAgain, VIEW)).toEqual(MENU_BAR_OFF);
+    expect(releaseMenuBarItem(pressedAgain)).toEqual(MENU_BAR_OFF);
     // Measured: held from View along the bar and released on Image.
     const dragged = enterMenuBarItem(opened, MENUS, IMAGE);
-    expect(shape(releaseMenuBarItem(dragged, IMAGE))).toEqual(
-      shape(open(IMAGE)),
+    expect(shape(releaseMenuBarItem(dragged))).toEqual(shape(open(IMAGE)));
+    // Measured: pressed again on View's open menu, moved to Image (its menu
+    // opens) and released there: everything closes.
+    const movedOn = enterMenuBarItem(pressedAgain, MENUS, IMAGE);
+    expect(shape(movedOn)).toEqual(shape(open(IMAGE)));
+    expect(releaseMenuBarItem(movedOn)).toEqual(MENU_BAR_OFF);
+    // Measured: a press on the item marked by Alt opens its menu.
+    expect(shape(pressMenuBarItem(active(VIEW), MENUS, VIEW))).toEqual(
+      shape(open(VIEW)),
     );
   });
 
@@ -280,11 +290,9 @@ describe('the keys', () => {
     ['Alt released', ['Alt', '^Alt'], active(FILE)],
     ['F10 released', ['F10', '^F10'], active(FILE)],
     ['Alt+V', ['Alt', 'Alt+v', '^v', '^Alt'], open(VIEW, 0)],
-    [
-      'Alt and a letter that is no mnemonic',
-      ['Alt', 'Alt+q', '^Alt'],
-      MENU_BAR_OFF,
-    ],
+    ['Alt+Q, which no item has', ['Alt', 'Alt+q', '^q', '^Alt'], MENU_BAR_OFF],
+    // Not measured: the release of another key than the one pressed.
+    ['Alt pressed, F10 released', ['Alt', '^F10'], MENU_BAR_OFF],
   ])('%s', (_, names, expected) => {
     expect(shape(keys(MENU_BAR_OFF, ...names).state)).toEqual(shape(expected));
   });
@@ -303,6 +311,7 @@ describe('the keys', () => {
     ['another letter ends it', FILE, ['q'], MENU_BAR_OFF],
     ['Esc ends it', VIEW, ['Escape'], MENU_BAR_OFF],
     ['Alt ends it at the press', VIEW, ['Alt'], MENU_BAR_OFF],
+    ['Alt ends it, its release too', VIEW, ['Alt', '^Alt'], MENU_BAR_OFF],
   ])('%s', (_, item, names, expected) => {
     expect(shape(keys(active(item), ...names).state)).toEqual(shape(expected));
   });
@@ -407,7 +416,14 @@ describe('the keys', () => {
     ['Alt closes everything', open(VIEW, 0), ['Alt', '^Alt'], MENU_BAR_OFF],
     ['F10 closes everything', open(VIEW, 0), ['F10', '^F10'], MENU_BAR_OFF],
     ['Alt+I opens Image', open(VIEW, 0), ['Alt', 'Alt+i'], open(IMAGE, 0)],
+    ['I without Alt in View', open(VIEW, 0), ['i'], open(VIEW, 0)],
     ['Esc: the bar stays active', open(VIEW, 0), ['Escape'], active(VIEW)],
+    [
+      'Enter on Zoom opens its sub menu',
+      open(VIEW, ZOOM),
+      ['Enter'],
+      open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 }),
+    ],
     [
       'Esc closes the sub menu first',
       open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0, subActive: true }),
@@ -481,4 +497,113 @@ describe('getMenuBarHelpText', () => {
     expect(getMenuBarHelpText(state, menus)).toBe(text);
     expect(isMenuBarActive(state)).toBe(text !== undefined);
   });
+});
+
+describe('the delay of the sub menus', () => {
+  // Measured: open between 0.38 and 0.44 s after the pointer arrives.
+  test('is 400 ms', () => {
+    expect(SUB_MENU_DELAY).toBe(400);
+  });
+});
+
+/**
+ * Cases that were not measured in Windows 95: what the rules do there is
+ * the application's choice.
+ */
+describe('not measured', () => {
+  const step = (start: MenuBarState, name: string, more?: object) =>
+    getMenuBarKeyStep(
+      start,
+      MENUS,
+      { ...keyOf(name), ...more },
+      'down',
+      isEnabled,
+    ).state;
+
+  // Ctrl+Alt is AltGr on many keyboards; the Command key belongs to the
+  // browser.
+  test.each([[{ ctrlKey: true }], [{ metaKey: true }]])(
+    'Alt+E with %j opens nothing',
+    (more) => {
+      expect(step(MENU_BAR_OFF, 'e', { altKey: true, ...more })).toEqual(
+        MENU_BAR_OFF,
+      );
+      expect(step(active(FILE), 'e', { altKey: false, ...more })).toEqual(
+        active(FILE),
+      );
+    },
+  );
+
+  test('a held Alt or F10 is one press', () => {
+    const held = keys(open(VIEW, 0), 'Alt').state;
+    const repeated = getMenuBarKeyStep(
+      held,
+      MENUS,
+      { ...keyOf('Alt', true), repeat: true },
+      'down',
+      isEnabled,
+    ).state;
+    expect(shape(keys(repeated, '^Alt').state)).toEqual(shape(MENU_BAR_OFF));
+    const f10 = getMenuBarKeyStep(
+      active(VIEW),
+      MENUS,
+      { ...keyOf('F10'), repeat: true },
+      'down',
+      isEnabled,
+    ).state;
+    expect(f10).toEqual(active(VIEW));
+  });
+
+  test('F10 while the bar is only active ends it', () => {
+    expect(shape(keys(active(VIEW), 'F10', '^F10').state)).toEqual(
+      shape(MENU_BAR_OFF),
+    );
+  });
+
+  // Alt+S: S is the mnemonic of Status Bar, but of no item of the bar.
+  test("Alt with an entry's mnemonic in the open menu does nothing", () => {
+    expect(shape(keys(open(VIEW, 0), 'Alt+s').state)).toEqual(
+      shape(open(VIEW, 0)),
+    );
+  });
+
+  test('Down in the menu closes a sub menu the pointer opened', () => {
+    expect(
+      shape(keys(open(VIEW, ZOOM, { sub: ZOOM }), 'ArrowDown').state),
+    ).toEqual(shape(open(VIEW, VIEW_BITMAP)));
+    expect(
+      shape(keys(open(VIEW, ZOOM, { sub: ZOOM }), 'ArrowUp').state),
+    ).toEqual(shape(open(VIEW, 2)));
+  });
+
+  test('presses and releases outside while the bar is only active', () => {
+    expect(releaseOutsideMenuBar(active(FILE))).toEqual(active(FILE));
+    expect(pressOutsideMenuBar(active(FILE), 2)).toEqual(MENU_BAR_OFF);
+  });
+
+  test('no sub menu shows while no menu is open', () => {
+    const marked = { ...active(VIEW), highlight: ZOOM };
+    expect(passSubMenuDelay(marked, MENUS)).toBe(marked);
+  });
+
+  // The application's own: Alt pressed, the browser's window loses the
+  // focus, Alt released elsewhere.
+  test('a lost focus forgets the pressed Alt', () => {
+    const armed = keys(MENU_BAR_OFF, 'Alt').state;
+    expect(armed.armed).toBe('Alt');
+    expect(shape(keys(blurMenuBar(armed), '^Alt').state)).toEqual(
+      shape(MENU_BAR_OFF),
+    );
+  });
+});
+
+// Measured: another window made active closes a menu opened by the mouse,
+// one opened by the keys and the bar made active by Alt.
+test.each<[string, MenuBarState]>([
+  ['a menu', open(VIEW, 1)],
+  ['a sub menu', open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 1 })],
+  ['the active bar', active(FILE)],
+  ['nothing', MENU_BAR_OFF],
+])('another window made active: %s', (_, state) => {
+  expect(blurMenuBar(state)).toEqual(MENU_BAR_OFF);
 });

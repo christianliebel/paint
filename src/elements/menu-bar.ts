@@ -5,6 +5,7 @@ import { isDialogOpen } from '../helpers/dialog';
 import { getFocusedElement } from '../helpers/get-focused-element';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import {
+  blurMenuBar,
   clickMenuBarEntry,
   enterMenuBarItem,
   getMenuBarHelpText,
@@ -24,11 +25,27 @@ import {
   releaseOutsideMenuBar,
   SUB_MENU_DELAY,
 } from '../helpers/menu-bar';
+import { blockNextClick } from '../helpers/block-next-click';
 import { isMenuEntryEnabled } from '../helpers/menu-keys';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry } from '../models/menu';
 import { isContextMenuOpen } from './context-menu';
 import type { Menu, MenuPointerDetail } from './menu';
+
+/**
+ * The application that was pressed last, which takes the keys
+ * of the bare page when a page holds more than one application.
+ */
+let lastPressed: Element | undefined;
+
+/**
+ * Returns whether a key's target is a field that takes typed text.
+ */
+const isTextField = (target: EventTarget | undefined): boolean =>
+  target instanceof HTMLTextAreaElement ||
+  (target instanceof HTMLInputElement &&
+    !['button', 'checkbox', 'radio'].includes(target.type)) ||
+  (target instanceof HTMLElement && target.isContentEditable);
 
 /**
  * The menu bar with the application's menus: what the mouse, the keys and
@@ -49,6 +66,11 @@ import type { Menu, MenuPointerDetail } from './menu';
  * entry with a sub menu opens it at once, as a click does. Alt with a key
  * that types a character into a text field (the Option key of a Mac) is
  * left to the field.
+ *
+ * Measured in Windows 95 Paint: Alt+V with the menu of a selection open
+ * closes that menu and opens View. Not measured: Alt+F4 while the bar is
+ * active: Alt ends the bar at its press (measured), so F4 then quits as
+ * with the bar not active (reasoned, never sent to Windows 95).
  */
 @customElement('paint-menu-bar')
 export class MenuBar extends LitElement {
@@ -95,6 +117,12 @@ export class MenuBar extends LitElement {
   private readonly contextMenuListener = (event: Event): void =>
     this.onPageContextMenu(event);
   private readonly resizeListener = (): void => this.close();
+  private readonly blurListener = (): void => this.onWindowBlur();
+  private readonly visibilityListener = (): void => {
+    if (document.hidden) {
+      this.onWindowBlur();
+    }
+  };
 
   static get styles(): CSSResultGroup {
     return css`
@@ -148,6 +176,8 @@ export class MenuBar extends LitElement {
     // As the other menus: a menu that might no longer be seen as a whole
     // closes when the browser's window changes its size. Not measured.
     window.addEventListener('resize', this.resizeListener);
+    window.addEventListener('blur', this.blurListener);
+    document.addEventListener('visibilitychange', this.visibilityListener);
   }
 
   disconnectedCallback(): void {
@@ -158,6 +188,11 @@ export class MenuBar extends LitElement {
     window.removeEventListener('pointerup', this.pointerUpListener, true);
     window.removeEventListener('contextmenu', this.contextMenuListener, true);
     window.removeEventListener('resize', this.resizeListener);
+    window.removeEventListener('blur', this.blurListener);
+    document.removeEventListener('visibilitychange', this.visibilityListener);
+    if (lastPressed === this.getApp()) {
+      lastPressed = undefined;
+    }
     clearTimeout(this.subMenuTimer);
   }
 
@@ -180,7 +215,7 @@ export class MenuBar extends LitElement {
               @pointerdown="${(event: PointerEvent) =>
                 this.onItemPointerDown(event, index)}"
               @pointerup="${(event: PointerEvent) =>
-                this.onItemPointerUp(event, index)}"
+                this.onItemPointerUp(event)}"
               @pointerenter="${() => this.onItemEnter(index)}"
               @mousedown="${(event: MouseEvent) => event.preventDefault()}"
             >
@@ -279,6 +314,27 @@ export class MenuBar extends LitElement {
   }
 
   /**
+   * Takes the step of a release of the button. If it closed the menu, by
+   * choosing an entry or not, the click that follows is kept from what lay
+   * below the menu, see blockNextClick().
+   */
+  private release(step: MenuBarStep | MenuBarState): void {
+    const wasOpen = this.state.open;
+    this.apply('state' in step ? step : { state: step });
+    if (wasOpen && !this.state.open) {
+      blockNextClick();
+    }
+  }
+
+  /**
+   * What the bar does when the browser's window loses the focus or the page
+   * is hidden, see blurMenuBar().
+   */
+  private onWindowBlur(): void {
+    this.setState(blurMenuBar(this.state));
+  }
+
+  /**
    * Starts the delay of the sub menus again, see SUB_MENU_DELAY.
    */
   private restartSubMenuDelay(): void {
@@ -304,9 +360,9 @@ export class MenuBar extends LitElement {
     }
   }
 
-  private onItemPointerUp(event: PointerEvent, item: number): void {
+  private onItemPointerUp(event: PointerEvent): void {
     if (this.isOnItem(event) && event.button === 0) {
-      this.setState(releaseMenuBarItem(this.state, item));
+      this.release(releaseMenuBarItem(this.state));
     }
   }
 
@@ -334,7 +390,7 @@ export class MenuBar extends LitElement {
     } else if (type === 'click' && level === 0) {
       this.setState(clickMenuBarEntry(state, entries, index));
     } else if (type === 'release' && button === 0) {
-      this.apply(
+      this.release(
         releaseMenuBarEntry(state, entries, level, index, this.isEnabled),
       );
     }
@@ -396,6 +452,10 @@ export class MenuBar extends LitElement {
   }
 
   private onPagePointerDown(event: PointerEvent): void {
+    const app = this.getApp();
+    if (event.composedPath().includes(app)) {
+      lastPressed = app;
+    }
     if (this.isOnBar(event)) {
       this.heldFromBar = event.button === 0;
       return;
@@ -411,7 +471,7 @@ export class MenuBar extends LitElement {
 
   private onPagePointerUp(event: PointerEvent): void {
     if (this.heldFromBar && !this.isOnBar(event)) {
-      this.setState(releaseOutsideMenuBar(this.state));
+      this.release(releaseOutsideMenuBar(this.state));
     }
     if (event.button === 0) {
       this.heldFromBar = false;
@@ -445,25 +505,35 @@ export class MenuBar extends LitElement {
     }
     const path = event.composedPath();
     const target = path[0];
-    const app = (this.getRootNode() as ShadowRoot).host ?? this;
-    const isOwn = path.includes(app);
+    const isOwn = path.includes(this.getApp());
     const isPage =
       target === window ||
       target === document ||
       target === document.body ||
       target === document.documentElement;
-    if (!isOwn && !isPage) {
+    // A key of the bare page belongs to the application that was pressed
+    // last, if the page holds more than one.
+    if (
+      !isOwn &&
+      !(isPage && (!lastPressed || lastPressed === this.getApp()))
+    ) {
       return false;
     }
     // The application's own: Alt with a key that types a character into a
-    // field, as the Option key of a Mac does, is left to the field.
-    const typesInto =
-      event.altKey &&
-      event.key.length === 1 &&
-      !/^[a-z]$/i.test(event.key) &&
-      target instanceof HTMLElement &&
-      (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT');
-    return !typesInto && !(event.altKey && event.key === 'Dead');
+    // field, as the Option key of a Mac does (Option+E is a dead key, Option+V
+    // types "√"), is left to the field that has the focus. Anywhere else the
+    // place of the key counts, see getMenuBarItem().
+    const typesCharacter =
+      event.key === 'Dead' ||
+      (event.key.length === 1 && !/^[a-z]$/i.test(event.key));
+    return !(event.altKey && typesCharacter && isTextField(target));
+  }
+
+  /**
+   * Returns the application this bar belongs to.
+   */
+  private getApp(): Element {
+    return (this.getRootNode() as ShadowRoot).host ?? this;
   }
 
   private onKey(event: KeyboardEvent, type: 'down' | 'up'): void {

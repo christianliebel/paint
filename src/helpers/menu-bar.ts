@@ -90,7 +90,8 @@ export interface MenuBarStep {
 export type MenuBarKey = Pick<
   KeyboardEvent,
   'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey'
->;
+> &
+  Partial<Pick<KeyboardEvent, 'repeat'>>;
 
 /**
  * Returns whether an entry opens a sub menu.
@@ -166,17 +167,15 @@ export function pressMenuBarItem(
 
 /**
  * Returns what the release of the left button on an item of the bar does:
- * it closes the open menu if the button was pressed on its item while it
- * was open, see pressMenuBarItem(). Measured in Windows 95 Paint: the bar is
- * not active afterwards.
+ * it closes the open menu if the button was pressed on the item of the menu
+ * that was open, see pressMenuBarItem(), also when it was moved to another
+ * item before. Measured in Windows 95 Paint: the bar is not active
+ * afterwards; pressed again on View's open menu, moved to Image (whose menu
+ * opened meanwhile) and released there, everything closed as well, while a
+ * press that opened View and was released on Image left Image open.
  */
-export function releaseMenuBarItem(
-  state: MenuBarState,
-  item: number,
-): MenuBarState {
-  return state.closeAtRelease && state.item === item
-    ? MENU_BAR_OFF
-    : { ...state, closeAtRelease: false };
+export function releaseMenuBarItem(state: MenuBarState): MenuBarState {
+  return state.closeAtRelease ? MENU_BAR_OFF : state;
 }
 
 /**
@@ -186,7 +185,9 @@ export function releaseMenuBarItem(
  * active, nothing: no frame, no colour, the status bar keeps its text. With
  * a menu open, the item's menu opens at once, nothing highlighted, also
  * while the button is held after a press on another item. With the bar
- * made active by Alt, the mark moves to the item and no menu opens.
+ * made active by Alt, the mark moves to the item and no menu opens. A
+ * press on the item of the open menu that moves on still closes everything
+ * at its release, see releaseMenuBarItem().
  */
 export function enterMenuBarItem(
   state: MenuBarState,
@@ -197,7 +198,7 @@ export function enterMenuBarItem(
     return state;
   }
   return state.open
-    ? { ...openMenu(menus, item, false), closeAtRelease: false }
+    ? { ...openMenu(menus, item, false), closeAtRelease: state.closeAtRelease }
     : { ...state, item };
 }
 
@@ -378,8 +379,8 @@ export function isMenuBarHoldingRightButton(
  * Measured in Windows 95 Paint: nothing happens at the press of Alt or F10;
  * at the release the bar is active with File marked, as an open menu's
  * item, and no menu opens. Shift+F10 does what F10 does. Alt+V opens View
- * with its first entry highlighted. Not measured: Alt with a letter that is
- * no mnemonic, which does nothing here.
+ * with its first entry highlighted; Alt+Q, which no item has, did nothing,
+ * and the bar was not active afterwards.
  */
 function getOffKeyStep(
   state: MenuBarState,
@@ -606,7 +607,9 @@ function getEntryKeyStep(
 
 /**
  * Returns what choosing an entry with Enter or its mnemonic does: an entry
- * with a sub menu opens it, any other is chosen.
+ * with a sub menu opens it, any other is chosen. Measured in Windows 95
+ * Paint: Zoom's mnemonic and Enter on Zoom open its sub menu with the
+ * first entry highlighted.
  */
 function chooseByKey(
   state: MenuBarState,
@@ -635,6 +638,12 @@ export function getMenuBarKeyStep(
   type: 'down' | 'up',
   isEnabled: (entry: MenuEntry) => boolean,
 ): MenuBarStep {
+  // Not measured: a held Alt or F10 is one press; the repeats of its press
+  // change nothing, so a held Alt that closed the bar does not make it
+  // active again at its release.
+  if (key.repeat && (key.key === 'Alt' || key.key === 'F10')) {
+    return { state };
+  }
   if (state.item < 0) {
     return { state: getOffKeyStep(state, menus, key, type) };
   }
@@ -672,6 +681,22 @@ export function getMenuBarHelpText(
       ? parent.entries[state.subHighlight]
       : entries[state.highlight];
   return state.open && entry && !('separator' in entry) ? entry.helpText : '';
+}
+
+/**
+ * Returns what the bar does when the browser's window loses the focus or
+ * the page is hidden: everything closes, and a key held since then counts
+ * no longer, so Alt pressed before and released after does not make the
+ * bar active.
+ *
+ * Measured in Windows 95 Paint: a click on the task bar made another window
+ * active, and it closed a menu opened by the mouse, one opened by Alt+V and
+ * the bar made active by Alt alike; the status bar said "For Help, click
+ * Help Topics on the Help Menu.". The application's own: a browser tells of
+ * a window that loses the focus, not of the window that gains it.
+ */
+export function blurMenuBar(state: MenuBarState): MenuBarState {
+  return state.item >= 0 || state.armed ? MENU_BAR_OFF : state;
 }
 
 /**
