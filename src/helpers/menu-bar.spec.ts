@@ -251,6 +251,18 @@ describe('the pointer in a menu and the sub menu', () => {
     expect(inSub).toEqual({ ...shown, subHighlight: 2, subActive: true });
   });
 
+  // Not measured: from Zoom across View Bitmap into the sub menu before it
+  // closed; Zoom stays highlighted while the pointer is in its sub menu.
+  test('crossing another entry into the sub menu', () => {
+    const crossing = open(VIEW, VIEW_BITMAP, { sub: ZOOM });
+    const [inSub, restarts] = highlightMenuBarEntry(crossing, 1, 0);
+    expect(restarts).toBe(false);
+    expect(shape(inSub)).toEqual(
+      shape(open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 })),
+    );
+    expect(passSubMenuDelay(inSub, MENUS).sub).toBe(ZOOM);
+  });
+
   // Measured: a click on Zoom opens its sub menu at once.
   test('a click on an entry', () => {
     expect(shape(clickMenuBarEntry(open(VIEW, ZOOM), MENUS, ZOOM))).toEqual(

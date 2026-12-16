@@ -219,7 +219,13 @@ export function highlightMenuBarEntry(
   index: number,
 ): [MenuBarState, boolean] {
   if (level === 1) {
-    return [{ ...state, subHighlight: index, subActive: true }, false];
+    // Zoom is highlighted again while the pointer is in its sub menu, so
+    // the delay that began on another entry does not close it. Not
+    // measured: the pointer that crosses View Bitmap into the sub menu.
+    return [
+      { ...state, highlight: state.sub, subHighlight: index, subActive: true },
+      false,
+    ];
   }
   if (index === state.highlight) {
     // Not measured: the pointer back on the entry of the sub menu it was
