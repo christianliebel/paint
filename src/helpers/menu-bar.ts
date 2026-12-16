@@ -47,6 +47,12 @@ export interface MenuBarState {
    * menu: the button was pressed on it while the menu was open already.
    */
   closeAtRelease?: boolean;
+  /**
+   * The item whose menu a finger opened by entering it, before the finger's
+   * press on it, see pressMenuBarItem(). Only a finger sets it, see
+   * enterMenuBarItem().
+   */
+  touchOpened?: number;
 }
 
 /**
@@ -160,7 +166,17 @@ export function pressMenuBarItem(
   item: number,
 ): MenuBarState {
   if (state.open && state.item === item) {
-    return { ...state, closeAtRelease: true, armed: undefined };
+    // The application's own: a finger has no hover. Touching another item
+    // while a menu is open enters it first, which opens its menu; the press
+    // of that touch opens it, as the mouse's press on a closed item does,
+    // and does not close it again at the release.
+    const opensIt = state.touchOpened === item;
+    return {
+      ...state,
+      closeAtRelease: !opensIt,
+      touchOpened: undefined,
+      armed: undefined,
+    };
   }
   return openMenu(menus, item, false);
 }
@@ -175,7 +191,14 @@ export function pressMenuBarItem(
  * press that opened View and was released on Image left Image open.
  */
 export function releaseMenuBarItem(state: MenuBarState): MenuBarState {
-  return state.closeAtRelease ? MENU_BAR_OFF : state;
+  // A finger lifted on the bar forgets the item it entered: its next tap
+  // there closes the menu.
+  if (state.closeAtRelease) {
+    return MENU_BAR_OFF;
+  }
+  return state.touchOpened === undefined
+    ? state
+    : { ...state, touchOpened: undefined };
 }
 
 /**
@@ -193,12 +216,17 @@ export function enterMenuBarItem(
   state: MenuBarState,
   menus: MenuEntry[],
   item: number,
+  pointerType = 'mouse',
 ): MenuBarState {
   if (state.item < 0 || state.item === item) {
     return state;
   }
   return state.open
-    ? { ...openMenu(menus, item, false), closeAtRelease: state.closeAtRelease }
+    ? {
+        ...openMenu(menus, item, false),
+        closeAtRelease: state.closeAtRelease,
+        touchOpened: pointerType === 'touch' ? item : undefined,
+      }
     : { ...state, item };
 }
 
