@@ -461,10 +461,8 @@ export class MenuBar extends LitElement {
    * menu here as a press elsewhere does.
    */
   private isOnBar(event: Event): boolean {
-    const items = [...(this.shadowRoot?.querySelectorAll('li') ?? [])];
-    return event
-      .composedPath()
-      .some((target) => items.includes(target as HTMLLIElement));
+    const items = new Set<EventTarget>(this.shadowRoot?.querySelectorAll('li'));
+    return event.composedPath().some((target) => items.has(target));
   }
 
   private onPagePointerDown(event: PointerEvent): void {
