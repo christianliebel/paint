@@ -101,7 +101,7 @@ describe('blockNextClick', () => {
         },
       } as unknown as Window;
       blockNextClick(counting, (callback) => timers.push(callback));
-      expect([...heard.keys()].sort()).toEqual([
+      expect([...heard.keys()].sort((a, b) => a.localeCompare(b))).toEqual([
         'click',
         'keydown',
         'pointerdown',
