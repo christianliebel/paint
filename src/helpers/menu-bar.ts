@@ -50,7 +50,8 @@ export interface MenuBarState {
   /**
    * The item whose menu a finger opened by entering it, before the finger's
    * press on it, see pressMenuBarItem(). Only a finger sets it, see
-   * enterMenuBarItem().
+   * enterMenuBarItem(), and it does not outlive that finger's touch, see
+   * endMenuBarPointer().
    */
   touchOpened?: number;
 }
@@ -193,9 +194,19 @@ export function pressMenuBarItem(
 export function releaseMenuBarItem(state: MenuBarState): MenuBarState {
   // A finger lifted on the bar forgets the item it entered: its next tap
   // there closes the menu.
-  if (state.closeAtRelease) {
-    return MENU_BAR_OFF;
-  }
+  return state.closeAtRelease ? MENU_BAR_OFF : endMenuBarPointer(state);
+}
+
+/**
+ * Returns the state of the bar once a pointer has been lifted or its touch
+ * was called off, wherever on the page that happened. The application's
+ * own: what a finger's enter left for its own press (see enterMenuBarItem())
+ * does not outlive the touch. Otherwise a finger slid from one item to the
+ * next and lifted in the menu, on a grey entry for example, would leave it
+ * behind, and the next tap or click on the open menu's item would not close
+ * the menu.
+ */
+export function endMenuBarPointer(state: MenuBarState): MenuBarState {
   return state.touchOpened === undefined
     ? state
     : { ...state, touchOpened: undefined };
