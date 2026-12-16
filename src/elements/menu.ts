@@ -146,7 +146,7 @@ export class Menu extends LitElement {
        * Measured in Windows 95 Paint, in View: the check mark, 7 by 7 pixels,
        * lies in the entry's rows 5 to 11 and the menu's columns 9 to 15; the
        * arrow of an entry with a sub menu, 4 by 7 pixels, in the entry's rows
-       * 4 to 10, its last column 8 columns left of the menu's last one.
+       * 4 to 10, its last column 9 columns left of the menu's last one.
        */
       .menu-entry .selection svg {
         height: 9px;
@@ -159,7 +159,7 @@ export class Menu extends LitElement {
       .menu-entry .opener svg {
         height: 7px;
         width: 4px;
-        margin-left: 10px;
+        margin-left: 9px;
         position: relative;
         top: -1px;
       }
