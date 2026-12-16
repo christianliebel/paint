@@ -25,7 +25,10 @@ import {
   releaseOutsideMenuBar,
   SUB_MENU_DELAY,
 } from '../helpers/menu-bar';
-import { blockNextClick } from '../helpers/block-next-click';
+import {
+  blockNextClick,
+  followsReleaseWithClick,
+} from '../helpers/block-next-click';
 import { isMenuEntryEnabled } from '../helpers/menu-keys';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry } from '../models/menu';
@@ -315,13 +318,14 @@ export class MenuBar extends LitElement {
 
   /**
    * Takes the step of a release of the button. If it closed the menu, by
-   * choosing an entry or not, the click that follows is kept from what lay
-   * below the menu, see blockNextClick().
+   * choosing an entry or not, and a click follows such a release of this
+   * kind of pointer, that click is kept from what lay below the menu, see
+   * blockNextClick().
    */
-  private release(step: MenuBarStep | MenuBarState): void {
+  private release(step: MenuBarStep | MenuBarState, pointerType: string): void {
     const wasOpen = this.state.open;
     this.apply('state' in step ? step : { state: step });
-    if (wasOpen && !this.state.open) {
+    if (wasOpen && !this.state.open && followsReleaseWithClick(pointerType)) {
       blockNextClick();
     }
   }
@@ -362,7 +366,7 @@ export class MenuBar extends LitElement {
 
   private onItemPointerUp(event: PointerEvent): void {
     if (this.isOnItem(event) && event.button === 0) {
-      this.release(releaseMenuBarItem(this.state));
+      this.release(releaseMenuBarItem(this.state), event.pointerType);
     }
   }
 
@@ -377,7 +381,7 @@ export class MenuBar extends LitElement {
     if (this.isResting(detail)) {
       return;
     }
-    const { type, level, index, button } = detail;
+    const { type, level, index, button, pointerType } = detail;
     const { state, entries } = this;
     if (type === 'highlight') {
       const [next, restart] = highlightMenuBarEntry(state, level, index);
@@ -392,6 +396,7 @@ export class MenuBar extends LitElement {
     } else if (type === 'release' && button === 0) {
       this.release(
         releaseMenuBarEntry(state, entries, level, index, this.isEnabled),
+        pointerType,
       );
     }
   }
@@ -471,7 +476,7 @@ export class MenuBar extends LitElement {
 
   private onPagePointerUp(event: PointerEvent): void {
     if (this.heldFromBar && !this.isOnBar(event)) {
-      this.release(releaseOutsideMenuBar(this.state));
+      this.release(releaseOutsideMenuBar(this.state), event.pointerType);
     }
     if (event.button === 0) {
       this.heldFromBar = false;

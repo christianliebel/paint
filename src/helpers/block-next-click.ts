@@ -11,6 +11,18 @@ type Page = Pick<Window, 'addEventListener' | 'removeEventListener'>;
 export const CLICK_FOLLOWS_WITHIN = 500;
 
 /**
+ * Returns whether a click follows the release of the given kind of pointer
+ * when what was under it has gone by then. The application's own, as seen
+ * in the browser: the click of a finger is sent a moment after the finger
+ * is lifted, to whatever lies there then; the mouse and the pen send none
+ * after such a release, so a watch for it would only catch a later click
+ * that somebody means.
+ */
+export function followsReleaseWithClick(pointerType: string): boolean {
+  return pointerType === 'touch';
+}
+
+/**
  * Keeps the click that follows a release of a button from the page: the
  * release has already done what the click would do, like choosing an entry
  * of a menu, and the menu that was under the pointer has gone, so the click
