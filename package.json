@@ -40,7 +40,7 @@
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.75.0",
     "cypress": "^16.5.0",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.9",
     "generate-license-file": "^4.2.5",
     "globals": "^17.15.0",
