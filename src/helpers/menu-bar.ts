@@ -638,9 +638,11 @@ export function getMenuBarKeyStep(
   type: 'down' | 'up',
   isEnabled: (entry: MenuEntry) => boolean,
 ): MenuBarStep {
-  // Not measured: a held Alt or F10 is one press; the repeats of its press
-  // change nothing, so a held Alt that closed the bar does not make it
-  // active again at its release.
+  // A held Alt or F10 is one press: the repeats of its press change nothing,
+  // so a held Alt that closed the bar does not make it active again at its
+  // release. Measured in Windows 95 Paint: Alt held on the active bar and
+  // released left the bar not active. Not measured: whether repeats of the
+  // key arrive there at all. Every other key repeats as usual.
   if (key.repeat && (key.key === 'Alt' || key.key === 'F10')) {
     return { state };
   }

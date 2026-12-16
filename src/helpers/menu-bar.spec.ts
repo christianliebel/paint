@@ -554,6 +554,18 @@ describe('not measured', () => {
     expect(f10).toEqual(active(VIEW));
   });
 
+  test('a held arrow key repeats', () => {
+    const repeated = getMenuBarKeyStep(
+      open(VIEW, 0),
+      MENUS,
+      { ...keyOf('ArrowDown'), repeat: true },
+      'down',
+      isEnabled,
+    ).state;
+    expect(repeated).toEqual(keys(open(VIEW, 0), 'ArrowDown').state);
+    expect(repeated).not.toEqual(open(VIEW, 0));
+  });
+
   test('F10 while the bar is only active ends it', () => {
     expect(shape(keys(active(VIEW), 'F10', '^F10').state)).toEqual(
       shape(MENU_BAR_OFF),
