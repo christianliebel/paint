@@ -207,7 +207,8 @@ export class App extends LitElement {
     }) as EventListener);
     this.addEventListener('coordinate', ((event: CustomEvent) => {
       // Measured in Windows 95 Paint: while a menu of the menu bar is open,
-      // the coordinates in the status bar keep what they showed.
+      // the coordinates in the status bar keep what they showed. Not
+      // measured: the bar active without a menu, which keeps them as well.
       if (this.isMenuBarActive) {
         return;
       }
