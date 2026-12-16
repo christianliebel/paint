@@ -138,10 +138,6 @@ export class Menu extends LitElement {
         text-decoration: underline;
       }
 
-      .menu-entry:not(.highlighted) paint-menu {
-        display: none;
-      }
-
       /*
        * Measured in Windows 95 Paint, in View: the check mark, 7 by 7 pixels,
        * lies in the entry's rows 5 to 11 and the menu's columns 9 to 15; the
@@ -247,7 +243,7 @@ export class Menu extends LitElement {
         aria-checked="${hasCheck ? this.isChecked(entry) : nothing}"
         aria-disabled="${this.isDisabled(entry)}"
         aria-haspopup="${entry.entries ? 'menu' : nothing}"
-        aria-expanded="${entry.entries ? index === this.highlighted : nothing}"
+        aria-expanded="${entry.entries ? index === this.openSubmenu : nothing}"
         aria-label="${entry.entries ? entry.caption : nothing}"
         @click="${(event: MouseEvent) => this.onClick(event, entry, index)}"
         @pointerup="${(event: PointerEvent) =>
@@ -426,11 +422,22 @@ export class Menu extends LitElement {
    * Returns whether an event comes from the sub menu that this menu holds
    * in one of its entries, which tells of it itself.
    */
-  private isFromSubmenu(event: Event): boolean {
+  private isFromSubmenu(event: MouseEvent): boolean {
     const path = event.composedPath();
-    return path
-      .slice(0, path.indexOf(this))
-      .some((target) => target instanceof Menu);
+    if (path.slice(0, path.indexOf(this)).some((t) => t instanceof Menu)) {
+      return true;
+    }
+    // The pointer that enters the sub menu enters its entry as well.
+    const rect = this.renderRoot
+      .querySelector('paint-menu')
+      ?.getBoundingClientRect();
+    return (
+      !!rect &&
+      event.clientX >= rect.left &&
+      event.clientX < rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY < rect.bottom
+    );
   }
 
   /**
