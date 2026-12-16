@@ -129,8 +129,9 @@ export class ThumbnailDialog extends LitElement {
       /*
        * Measured in Windows 95 Paint: one silver row below the title bar,
        * then a sunken edge of 2 pixels around the view: grey and black at
-       * the top and the left, white and silver at the bottom and the right,
-       * which cover the corners they share with the others.
+       * the top and the left, white and the light edge colour (at True
+       * Color) at the bottom and the right, which cover the corners they
+       * share with the others.
        */
       .content {
         box-sizing: border-box;
@@ -144,7 +145,7 @@ export class ThumbnailDialog extends LitElement {
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-dark),
-          inset -2px -2px var(--button-face),
+          inset -2px -2px var(--button-face-light),
           inset 2px 2px var(--button-darker);
       }
 

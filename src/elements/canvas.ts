@@ -225,15 +225,17 @@ export class Canvas extends LitElement {
        * The scroll bars lie inside the inner edge of the frame, the vertical
        * one to the right of the picture and the horizontal one below it. A
        * bar that is not needed takes no room. Measured in Windows 95 Paint:
-       * where both bars meet, a square of the button face fills the corner.
+       * where both bars meet, a square of the button face fills the corner;
+       * at True Color the frame's inner edge is black above and left and the
+       * light edge colour below and right.
        */
       div.frame {
         height: 100%;
 
         box-sizing: border-box;
         border: 1px solid var(--button-darker);
-        border-bottom-color: var(--button-face);
-        border-right-color: var(--button-face);
+        border-bottom-color: var(--button-face-light);
+        border-right-color: var(--button-face-light);
 
         overflow: hidden;
 

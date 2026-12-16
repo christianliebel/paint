@@ -67,6 +67,19 @@ export class App extends LitElement {
     return css`
       :host {
         --button-face: rgb(192 192 192);
+        /*
+         * The system's light colour of 3D edges, between the face and the
+         * white of --button-light. Measured in Windows 95 Paint at True
+         * Color: the outer upper and left line of windows, menus, the arrows
+         * and the thumb of scroll bars and the arrows of combo boxes, the
+         * inner upper and left line of push buttons and of title bar buttons
+         * (their inner lower and right line while they are pushed), the
+         * inner lower and right line of fields, of the picture's frame and
+         * of the thumbnail's picture, and the light part of the inner ring
+         * of option buttons. A screen of 256 colours shows the face colour
+         * there instead.
+         */
+        --button-face-light: rgb(223 223 223);
         --button-light: white;
         --button-dark: rgb(128 128 128);
         --button-darker: black;
@@ -104,6 +117,8 @@ export class App extends LitElement {
       @media (prefers-color-scheme: dark) {
         :host {
           --button-face: rgb(64 64 64);
+          /* Not measured: the dark scheme keeps the face colour here. */
+          --button-face-light: rgb(64 64 64);
           --button-light: rgb(128 128 128);
           --button-dark: rgb(32 32 32);
           --button-text: white;

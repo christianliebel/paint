@@ -37,7 +37,9 @@ export class TitleBarButton extends LitElement {
        * Measured in Windows 95 Paint, on the question-mark button and the
        * close button of a dialog: a white line above and left, a black one
        * below and right that covers the corners they share, and a grey
-       * line inside it below and right.
+       * line inside it below and right; at True Color the line inside the
+       * white one, above and left, is the light edge colour, and the grey
+       * line covers the corners it shares with it.
        */
       :host {
         box-sizing: border-box;
@@ -47,7 +49,8 @@ export class TitleBarButton extends LitElement {
         box-shadow:
           inset -1px -1px var(--button-darker),
           inset 1px 1px var(--button-light),
-          inset -2px -2px var(--button-dark);
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
         background-color: var(--button-face);
         color: var(--button-text);
       }
@@ -64,15 +67,15 @@ export class TitleBarButton extends LitElement {
        * Measured in Windows 95 Paint, on the question-mark button: pushed,
        * it has a black line above and left, a white one below and right
        * that covers the corners they share, and inside them a grey line
-       * above and left and one of button face below and right that covers
-       * theirs.
+       * above and left and one of the light edge colour (at True Color)
+       * below and right that covers theirs.
        */
       :host(:active:hover),
       :host([pressed]) {
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-darker),
-          inset -2px -2px var(--button-face),
+          inset -2px -2px var(--button-face-light),
           inset 2px 2px var(--button-dark);
       }
 
@@ -94,7 +97,8 @@ export class TitleBarButton extends LitElement {
         box-shadow:
           inset -1px -1px var(--button-darker),
           inset 1px 1px var(--button-light),
-          inset -2px -2px var(--button-dark);
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
       }
 
       :host([disabled]:active:hover) svg {
@@ -111,7 +115,9 @@ export class TitleBarButton extends LitElement {
 
       /*
        * The edges are shadows, so that the lower and the right edge cover
-       * the corners they share with the upper and the left one.
+       * the corners they share with the upper and the left one. Measured in
+       * Windows 95 Paint at True Color: at rest, the line inside the white
+       * one is the light edge colour, as on the buttons of the dialogs.
        */
       :host([small]),
       :host([small]:active:hover) {
@@ -121,7 +127,8 @@ export class TitleBarButton extends LitElement {
         box-shadow:
           inset -1px -1px var(--button-darker),
           inset 1px 1px var(--button-light),
-          inset -2px -2px var(--button-dark);
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
       }
 
       :host([small]:active:hover) {

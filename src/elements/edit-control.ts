@@ -170,7 +170,9 @@ export const editControlStyles = css`
     cursor: text;
     /*
      * The rings, the first layer on top: white right and below, dark grey
-     * above and left, light grey and black the same one pixel further in.
+     * above and left, the light edge colour and black the same one pixel
+     * further in (measured in Windows 95 Paint at True Color; a screen of
+     * 256 colours shows the face colour for the light edge colour).
      */
     background:
       linear-gradient(var(--button-light), var(--button-light)) right 0 top 0 /
@@ -181,10 +183,10 @@ export const editControlStyles = css`
         100% 1px,
       linear-gradient(var(--button-dark), var(--button-dark)) left 0 top 0 / 1px
         100%,
-      linear-gradient(var(--button-face), var(--button-face)) right 1px top 0 /
-        1px 100%,
-      linear-gradient(var(--button-face), var(--button-face)) left 0 bottom
-        1px / 100% 1px,
+      linear-gradient(var(--button-face-light), var(--button-face-light)) right
+        1px top 0 / 1px 100%,
+      linear-gradient(var(--button-face-light), var(--button-face-light)) left 0
+        bottom 1px / 100% 1px,
       linear-gradient(var(--button-darker), var(--button-darker)) left 0 top
         1px / 100% 1px,
       linear-gradient(var(--button-darker), var(--button-darker)) left 1px top

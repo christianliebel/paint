@@ -145,8 +145,9 @@ export class ScrollBar extends LitElement {
        * raised. They are the button face with a light line along the top
        * and the left of their inner edge, a dark one along the bottom and
        * the right, and the darkest color along the bottom and the right of
-       * their outer edge. The outer edge is the button face along the top
-       * and the left. The bottom and the right reach into the corners.
+       * their outer edge. The outer edge is the light edge colour along the
+       * top and the left (at True Color). The bottom and the right reach
+       * into the corners.
        */
       div.button,
       div.thumb {
@@ -154,7 +155,7 @@ export class ScrollBar extends LitElement {
         background-color: var(--button-face);
         box-shadow:
           inset -1px -1px var(--button-darker),
-          inset 1px 1px var(--button-face),
+          inset 1px 1px var(--button-face-light),
           inset -2px -2px var(--button-dark),
           inset 2px 2px var(--button-light);
       }

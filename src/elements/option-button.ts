@@ -299,8 +299,12 @@ export const optionButtonStyles = css`
     fill: var(--button-light);
   }
 
+  /*
+   * Measured in Windows 95 Paint at True Color: the inner ring's arc below
+   * and right is the light edge colour, also when the button is greyed.
+   */
   .option-button path.light {
-    fill: var(--button-face);
+    fill: var(--button-face-light);
   }
 
   .option-button path.inside {

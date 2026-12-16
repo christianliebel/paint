@@ -14,6 +14,12 @@ export class Button extends LitElement {
         box-sizing: border-box;
       }
 
+      /*
+       * Measured in Windows 95 Paint at True Color: the line inside the white
+       * one, above and left, is the light edge colour; the grey line below
+       * and right covers the corners it shares with it. With the focus it
+       * lies one line further in; held, the button has none.
+       */
       :host {
         display: inline-block;
 
@@ -23,6 +29,7 @@ export class Button extends LitElement {
         border: 1px solid var(--button-light);
         border-right-color: var(--button-darker);
         border-bottom-color: var(--button-darker);
+        box-shadow: inset 1px 1px var(--button-face-light);
 
         width: 75px;
         height: 23px;
@@ -58,6 +65,7 @@ export class Button extends LitElement {
       :host(:focus) div.inline-border {
         border-top-color: var(--button-light);
         border-left-color: var(--button-light);
+        box-shadow: inset 1px 1px var(--button-face-light);
 
         padding-right: 1px;
         padding-bottom: 1px;
@@ -75,6 +83,7 @@ export class Button extends LitElement {
 
       :host(:active:hover) div.inline-border {
         border-color: var(--button-dark);
+        box-shadow: none;
 
         padding-right: 2px;
         padding-bottom: 2px;

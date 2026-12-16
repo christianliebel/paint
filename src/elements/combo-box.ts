@@ -71,7 +71,9 @@ export class ComboBox extends LitElement {
     return css`
       /*
        * The edges are shadows, so that the lower and the right edge cover
-       * the corners they share with the upper and the left one.
+       * the corners they share with the upper and the left one. Measured in
+       * Windows 95 Paint at True Color: the inner line below and right is
+       * the light edge colour.
        */
       :host {
         position: relative;
@@ -81,7 +83,7 @@ export class ComboBox extends LitElement {
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-dark),
-          inset -2px -2px var(--button-face),
+          inset -2px -2px var(--button-face-light),
           inset 2px 2px var(--button-darker);
         color: black;
         line-height: 13px;
@@ -135,8 +137,9 @@ export class ComboBox extends LitElement {
        * Measured in Windows 95 Paint: the field with the focus is navy with a
        * dotted frame whose pixels are black and inverted navy in turn,
        * inverted where the column and the row in the window add up to an
-       * even number; while its list is open it is plain. The highlighted
-       * entry of the font list has the same frame.
+       * even number; while its list is open it is plain. At True Color
+       * inverted navy is rgb(255 255 127); 256 colours showed yellow. The
+       * highlighted entry of the font list has the same frame.
        */
       :host(:not([open])) div.field:focus .text,
       :host(:not([editable])) .entry.highlighted {
@@ -145,9 +148,9 @@ export class ComboBox extends LitElement {
           linear-gradient(var(--highlight), var(--highlight)) padding-box,
           conic-gradient(
               black 25%,
-              rgb(255 255 0) 0 50%,
+              rgb(255 255 127) 0 50%,
               black 0 75%,
-              rgb(255 255 0) 0
+              rgb(255 255 127) 0
             )
             0 0 / 2px 2px border-box;
         color: var(--highlight-text);
@@ -168,12 +171,16 @@ export class ComboBox extends LitElement {
         margin-left: 2px;
       }
 
+      /*
+       * Measured in Windows 95 Paint at True Color: the outer line above and
+       * left is the light edge colour, as on the arrows of the scroll bars.
+       */
       .arrow {
         flex: none;
         width: 16px;
         box-shadow:
           inset -1px -1px var(--button-darker),
-          inset 1px 1px var(--button-face),
+          inset 1px 1px var(--button-face-light),
           inset -2px -2px var(--button-dark),
           inset 2px 2px var(--button-light);
         background-color: var(--button-face);
