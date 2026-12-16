@@ -107,7 +107,9 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
     cursor: text;
     /*
      * The rings, the first layer on top: white right and below, dark grey
-     * above and left, light grey and black the same one pixel further in.
+     * above and left, the light edge colour and black the same one pixel
+     * further in (measured in Windows 95 Paint at True Color; a screen of
+     * 256 colours shows the face colour for the light edge colour).
      */
     background:
       linear-gradient(var(--button-light), var(--button-light)) right 0 top 0 /
@@ -118,10 +120,10 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
         100% 1px,
       linear-gradient(var(--button-dark), var(--button-dark)) left 0 top 0 / 1px
         100%,
-      linear-gradient(var(--button-face), var(--button-face)) right 1px top 0 /
-        1px 100%,
-      linear-gradient(var(--button-face), var(--button-face)) left 0 bottom
-        1px / 100% 1px,
+      linear-gradient(var(--button-face-light), var(--button-face-light)) right
+        1px top 0 / 1px 100%,
+      linear-gradient(var(--button-face-light), var(--button-face-light)) left 0
+        bottom 1px / 100% 1px,
       linear-gradient(var(--button-darker), var(--button-darker)) left 0 top
         1px / 100% 1px,
       linear-gradient(var(--button-darker), var(--button-darker)) left 1px top
@@ -255,8 +257,12 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
     fill: var(--button-light);
   }
 
+  /*
+   * Measured in Windows 95 Paint at True Color: the inner ring's arc below
+   * and right is the light edge colour, also when the button is greyed.
+   */
   .option-button path.light {
-    fill: var(--button-face);
+    fill: var(--button-face-light);
   }
 
   .option-button path.inside {
@@ -1338,8 +1344,9 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
       /*
        * Measured in Windows 95 Paint: one silver row below the title bar,
        * then a sunken edge of 2 pixels around the view: grey and black at
-       * the top and the left, white and silver at the bottom and the right,
-       * which cover the corners they share with the others.
+       * the top and the left, white and the light edge colour (at True
+       * Color) at the bottom and the right, which cover the corners they
+       * share with the others.
        */
       .content {
         box-sizing: border-box;
@@ -1353,7 +1360,7 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-dark),
-          inset -2px -2px var(--button-face),
+          inset -2px -2px var(--button-face-light),
           inset 2px 2px var(--button-darker);
       }
 
@@ -1604,8 +1611,12 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
         d="M12,1h7v1H12zM1,2h1v1H1zM11,2h1v1H11zM19,2h1v1H19zM1,3h2v1H1zM10,3h1v1H10zM14,3h2v1H14zM20,3h1v1H20zM1,4h3v1H1zM9,4h1v4H9zM13,4h1v4H13zM16,4h1v4H16zM21,4h1v3H21zM1,5h4v1H1zM1,6h5v1H1zM1,7h6v1H1zM20,7h1v1H20zM1,8h7v1H1zM9,8h5v1H9zM15,8h1v1H15zM19,8h1v1H19zM1,9h8v1H1zM14,9h1v1H14zM18,9h1v1H18zM1,10h5v1H1zM13,10h1v3H13zM17,10h1v3H17zM1,11h2v1H1zM4,11h2v1H4zM1,12h1v1H1zM5,12h2v2H5zM14,13h3v1H14zM6,14h2v2H6zM13,14h1v1H13zM17,14h1v1H17zM12,15h1v1H12zM18,15h1v1H18zM7,16h2v2H7zM13,16h1v1H13zM17,16h1v1H17zM14,17h3v1H14z"
       />
     </svg>`}getDialogRoot(){let e=this.window?.getRootNode();return e instanceof ShadowRoot?e:void 0}isInFront(){let e=this.getDialogRoot()?.host,t=[...e?.parentNode?.children??[]].filter(e=>!(e instanceof tu));return!!e&&t[t.length-1]===e}getHit({x:e,y:t}){let n=this.getDialogRoot(),r=(n?.host.getRootNode())?.elementsFromPoint(e,t).find(e=>!(e instanceof tu));if(n&&r===n.host)return Ft([...n.querySelectorAll(`input:disabled`)],{x:e,y:t},e=>nu(e.getBoundingClientRect()))??n.elementsFromPoint(e,t).find(e=>n.contains(e))}getPartOf(e){let t=this.getDialogRoot();if(!t||!e)return;let n=Rl(e,(Ql[t.host.localName]??[]).map(({key:e,selectors:n})=>({key:e,elements:n.map(e=>t.querySelector(e)).filter(e=>!!e)})),(e,t)=>e.contains(t)),r=n&&Ll(n.elements.map(e=>nu(e.getBoundingClientRect())));return n&&r?{key:n.key,box:r}:void 0}getTarget(e){let t=this.getHit(e),n=this.window?.shadowRoot;if(!t)return`outside`;if(n?.host===t){let t=n.elementsFromPoint(e.x,e.y).find(e=>n.contains(e));return t?.closest(`paint-window-title-bar-button[help]`)?`help-button`:t?.closest(`paint-window-title-bar-button[close]`)?`close-button`:t?.closest(`div.title-bar`)?`title-bar`:`face`}return this.getPartOf(t)?t instanceof HTMLInputElement&&t.type===`text`&&!t.disabled?`field`:`part`:`face`}handle(e,t){let n=Gl(this.helpState,e),{state:r}=n;if(n.hide&&this.hide(),n.close&&this.window?.onClose(),n.titleMenu&&this.window?.holdTitleMenu(),n.show){let e=this.getPartOf(n.show===`focused`?kc():t&&this.getHit(t));e?this.show(e):r=`idle`}return n.menu&&t&&(this.menuPart=this.getPartOf(this.getHit(t)),this.menuPosition=this.menuPart?{...t}:void 0,this.focusBeforeMenu=kc()),this.setHelpState(r,t),n}setHelpState(e,t){this.helpState=e,(this.window?.shadowRoot?.querySelector(`paint-window-title-bar-button[help]`))?.toggleAttribute(`pressed`,e===`question`),this.movePointer(t)}movePointer(e){let t=this.window?.getBoundingClientRect();this.pointer=this.helpState===`question`&&e&&t&&ru(e,t)?e:void 0}show(e){this.window&&!this.shown&&(this.wasInactive=this.window.inactive,this.window.inactive=!0),this.shown=e,this.helpState=`shown`}hide(){this.shown&&this.window&&(this.window.inactive=this.wasInactive),this.shown=void 0}get isMenuOpen(){return!!this.menuPosition}get state(){return this.helpState}hasFocus(){let e=kc(),t=this.window?.getRootNode();return!!e&&t instanceof ShadowRoot&&t.contains(e)}onCatcherDown(e){e.preventDefault(),(e.button===0||e.button===2)&&this.handle({type:`press`,button:e.button===0?`left`:`right`,target:this.getTarget(au(e))},au(e))}onCatcherUp(e){(e.button===0||e.button===2)&&this.handle({type:`release`,button:e.button===0?`left`:`right`,target:this.getTarget(au(e))},au(e))}onCatcherMove(e){this.movePointer(au(e))}handleMenuKey(e){return(this.renderRoot.querySelector(`paint-context-menu`)?.shadowRoot?.querySelector(`paint-menu`))?.handleKey(e)&&this.onMenuClosed(),{state:this.helpState,swallow:!0}}onMenuClosed(){if(!this.menuPosition)return;this.menuPosition=void 0,this.menuPart=void 0,this.setHelpState(this.shown?`shown`:`idle`);let e=this.focusBeforeMenu;this.focusBeforeMenu=null,e instanceof HTMLElement&&e.isConnected&&e.focus({preventScroll:!0})}};S([b()],iu.prototype,`helpState`,void 0),S([b()],iu.prototype,`pointer`,void 0),S([b()],iu.prototype,`shown`,void 0),S([b()],iu.prototype,`menuPosition`,void 0),iu=tu=S([v(`paint-window-help`)],iu);var au=({clientX:e,clientY:t})=>({x:e,y:t}),ou=({button:e})=>({0:`left`,2:`right`})[e],su=[],cu=()=>{let e=su[su.length-1];return e?.isInFront()?e:void 0};function lu(e){let t=document.createElement(`paint-window-help`);t.window=e,(document.querySelector(`paint-app`)?.shadowRoot??document.body).appendChild(t),su.push(t)}function uu(e){let t=su.find(t=>t.window===e);return!!t&&(t.state!==`idle`||t.isMenuOpen)}xl(uu);function du(e){let t=su.findIndex(t=>t.window===e);t>=0&&(su[t].remove(),su.splice(t,1))}addEventListener(`keydown`,e=>{let t=cu();t&&(t.state!==`idle`||t.isMenuOpen||t.hasFocus())&&(t.isMenuOpen?t.handleMenuKey(e):t.handle({type:`key`,key:e.key,shiftKey:e.shiftKey})).swallow&&(e.preventDefault(),e.stopImmediatePropagation())},!0);var fu=(e,t)=>{let n=cu(),r=ou(e);if(!n||!r||n.isMenuOpen||n.state===`question`)return;let i=au(e),a=n.handle({type:t,button:r,target:n.getTarget(i)},i);(a.keepFocus||a.state===`held`)&&e.preventDefault()};addEventListener(`pointerdown`,e=>fu(e,`press`),!0),addEventListener(`pointerup`,e=>fu(e,`release`),!0),addEventListener(`contextmenu`,e=>{let t=cu();t?.state!==`question`&&t?.getTarget(au(e))===`part`&&e.preventDefault()},!0);var pu=class extends _{static get styles(){return o`
+      /*
+       * Measured in Windows 95 Paint at True Color: the frame's outer line is
+       * the light edge colour above and left and black below and right.
+       */
       :host {
-        border: 1px solid var(--button-face);
+        border: 1px solid var(--button-face-light);
         border-right-color: var(--button-darker);
         border-bottom-color: var(--button-darker);
         background-color: var(--button-face);
@@ -1656,7 +1667,7 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
         padding: 1px;
         box-shadow:
           inset -1px -1px var(--button-darker),
-          inset 1px 1px var(--button-face);
+          inset 1px 1px var(--button-face-light);
       }
 
       :host([tool]) .wrapper {
@@ -1726,7 +1737,9 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
        * Measured in Windows 95 Paint, on the question-mark button and the
        * close button of a dialog: a white line above and left, a black one
        * below and right that covers the corners they share, and a grey
-       * line inside it below and right.
+       * line inside it below and right; at True Color the line inside the
+       * white one, above and left, is the light edge colour, and the grey
+       * line covers the corners it shares with it.
        */
       :host {
         box-sizing: border-box;
@@ -1736,7 +1749,8 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
         box-shadow:
           inset -1px -1px var(--button-darker),
           inset 1px 1px var(--button-light),
-          inset -2px -2px var(--button-dark);
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
         background-color: var(--button-face);
         color: var(--button-text);
       }
@@ -1753,15 +1767,15 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
        * Measured in Windows 95 Paint, on the question-mark button: pushed,
        * it has a black line above and left, a white one below and right
        * that covers the corners they share, and inside them a grey line
-       * above and left and one of button face below and right that covers
-       * theirs.
+       * above and left and one of the light edge colour (at True Color)
+       * below and right that covers theirs.
        */
       :host(:active:hover),
       :host([pressed]) {
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-darker),
-          inset -2px -2px var(--button-face),
+          inset -2px -2px var(--button-face-light),
           inset 2px 2px var(--button-dark);
       }
 
@@ -1783,7 +1797,8 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
         box-shadow:
           inset -1px -1px var(--button-darker),
           inset 1px 1px var(--button-light),
-          inset -2px -2px var(--button-dark);
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
       }
 
       :host([disabled]:active:hover) svg {
@@ -1800,7 +1815,9 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
 
       /*
        * The edges are shadows, so that the lower and the right edge cover
-       * the corners they share with the upper and the left one.
+       * the corners they share with the upper and the left one. Measured in
+       * Windows 95 Paint at True Color: at rest, the line inside the white
+       * one is the light edge colour, as on the buttons of the dialogs.
        */
       :host([small]),
       :host([small]:active:hover) {
@@ -1810,7 +1827,8 @@ Close some programs, and then try again.`,`error`,`Paint`)}var ft=`paint.canvasS
         box-shadow:
           inset -1px -1px var(--button-darker),
           inset 1px 1px var(--button-light),
-          inset -2px -2px var(--button-dark);
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
       }
 
       :host([small]:active:hover) {
@@ -1860,6 +1878,19 @@ Would you like the bitmap enlarged?`,`question`,`Paint`,`yes-no-cancel`);if(t!==
 Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisabled:!0,width:Nf})}var Ff=class{execute(e){let{selection:t}=e;if(t||q(e),t?.pixels){let{data:n}=t.pixels;for(let e=0;e<n.length;e++)e%4!=3&&(n[e]=255-n[e]);E(e.element);return}let{canvas:n,context:r,history:i}=e;if(r&&n){let e=r.globalCompositeOperation;r.globalCompositeOperation=`difference`,r.fillStyle=`white`,t?r.fillRect(t.x,t.y,t.width,t.height):r.fillRect(0,0,n.width,n.height),r.globalCompositeOperation=e,i?.commit()}}},If=class e{async execute(t){q(t);let{context:n,canvas:r,previewCanvas:i,history:a}=t,o=await ot(`paint-dialog-flip-and-rotate`);o&&r&&n&&i&&a&&e.flipOrRotate(o,r,i,n,a)}static flipOrRotate(t,n,r,i,a){let o=e.cloneCanvas(n);t.action===`flip`?e.flip(t.param,n,i):t.action===`rotate`&&e.rotate(t.param,n,r,i),i.drawImage(o,0,0),i.setTransform(1,0,0,1,0,0),a.commit()}static cloneCanvas(e){let t=document.createElement(`canvas`);return t.width=e.width,t.height=e.height,t.getContext(`2d`)?.drawImage(e,0,0),t}static flip(e,t,n){e===`horizontal`?(n.translate(t.width,0),n.scale(-1,1)):e===`vertical`&&(n.translate(0,t.height),n.scale(1,-1))}static rotate(t,n,r,i){t===90?(e.rotateCanvas(n,r),i.translate(n.width,0),i.rotate(e.getRadianAngle(90))):t===180?(i.translate(n.width,n.height),i.rotate(e.getRadianAngle(180))):t===270&&(e.rotateCanvas(n,r),i.translate(0,n.height),i.rotate(e.getRadianAngle(270)))}static rotateCanvas(e,t){let{height:n,width:r}=e;e.height=t.height=r,e.width=t.width=n}static getRadianAngle(e){return e*Math.PI/180}};function Lf(e,t){return e+Math.trunc(e*(t-100)/100)}function Rf(e,t){return Math.round(e*qf(t))}function zf(e,t,n){let r=n?e-1:e+1;return Array.from({length:e},(e,n)=>Math.round((r-n)*qf(t)))}function Bf(e,t,n,r,i){let{width:a,height:o}=Hf(t,n,r),s=e.createImageData(a,o),c=Kf(s);return Gf(c,a,i),Uf(Kf(t),t.width,c,a,n,r),s}function Vf(e,t,n,r){let{width:i,height:a}=Hf(t,n,r),o=new Uint8Array(i*a);for(let n=0;n<t.height;n++){let r=n*t.width;o.set(e.subarray(r,r+t.width),n*i)}return o}function Hf({width:e,height:t},n,r){let i=Rf(n?t:e,r);return n?{width:e+i,height:t}:{width:e,height:t+i}}function Uf(e,t,n,r,i,a){let o=e.length/t,s=n.length/r,c=zf(i?o:t,a,i);for(let a=0;a<o;a++)for(let o=0;o<t;o++){let l=i?o+c[a]:o,u=i?a:a+c[o];u<s&&(n[u*r+l]=e[a*t+o])}}function Wf(e,t,n){return{x:e.x+Math.trunc((e.width-t)/2),y:e.y+Math.trunc((e.height-n)/2),width:t,height:n}}function Gf(e,t,n){let r=({r:e,g:t,b:n})=>new Uint32Array(new Uint8Array([e,t,n,255]).buffer)[0];if(typeof n!=`function`)e.fill(r(n));else for(let i=0;i<e.length;i++)e[i]=r(n(i%t,Math.floor(i/t)))}function Kf({data:e}){return new Uint32Array(e.buffer,e.byteOffset,e.byteLength/4)}function qf(e){return Math.tan(e*Math.PI/180)}var Jf=class e{async execute(t){t.selection||(t.element?.endText?.(),q(t));let n=await ot(`paint-dialog-stretch-skew`);if(!n)return;let r=dr(t);r.selection?await e.changeSelection(r,n):await e.changePicture(r,n),E(r.element)}static async changeSelection(t,n){let{colors:r,context:i,selection:a}=t;if(!a||!i)return;let o=n.stretchHorizontal?Lf(a.width,n.percent):a.width,s=n.stretchHorizontal?a.height:Lf(a.height,n.percent);if(o!==a.width||s!==a.height){if(!await e.fits(o,s))return;Ja(t,{...a,width:o,height:s})}let{skewHorizontal:c,degrees:l}=n,u=Rf(c?a.height:a.width,l);if(!(l>0&&await e.fits(a.width+(c?u:0),a.height+(c?0:u)))||(qa(t,!1),!a.pixels))return;a.mask&&=Vf(a.mask,a,c,l);let d=Hf(a.pixels,c,l),f=Wf(a,d.width,d.height);a.pixels=Bf(i,a.pixels,c,l,Lr(r.secondary,t)),a.leftOutWhite=void 0,Object.assign(a,f)}static async changePicture(t,n){let{canvas:r,colors:i,context:a}=t;if(!r||!a)return;let o=n.stretchHorizontal?Lf(r.width,n.percent):r.width,s=n.stretchHorizontal?r.height:Lf(r.height,n.percent);if(o!==r.width||s!==r.height){if(!await e.replacePicture(t,o,s,e=>Wa(a,e,o,s,t.blackAndWhite)))return;ht({width:o,height:s})}if(n.degrees>0){let{skewHorizontal:o,degrees:s}=n,c=Lr(i.secondary,t),l=Rf(o?r.height:r.width,s);await e.replacePicture(t,r.width+(o?l:0),r.height+(o?0:l),e=>Bf(a,e,o,s,c))}}static async fits(e,t){return ut(e,t)?!0:(await dt(),!1)}static async replacePicture(t,n,r,i){let{canvas:a,context:o,history:s}=t;if(!a||!o||!await e.fits(n,r))return!1;let c=i(o.getImageData(0,0,a.width,a.height));return lf(t,c.width,c.height),o.putImageData(c,0,0),s?.commit(),!0}},Yf={caption:`Flip/Rotate...`,mnemonic:`F`,helpText:`Flips or rotates the picture or a selection.`,instance:new If},Xf={caption:`Stretch/Skew...`,mnemonic:`S`,shortcut:`Ctrl+W`,helpText:`Stretches or skews the picture or a selection.`,instance:new Jf},Zf={caption:`Invert Colors`,mnemonic:`I`,shortcut:`Ctrl+I`,helpText:`Inverts the colors of the picture or a selection.`,instance:new Ff},Qf={caption:`Image`,mnemonic:`I`,helpText:``,entries:[Yf,Xf,Zf,{caption:`Attributes...`,mnemonic:`A`,shortcut:`Ctrl+E`,helpText:`Changes the attributes of the picture.`,instance:new Mf},{caption:`Clear Image`,mnemonic:`C`,shortcut:`Ctrl+Shft+N`,helpText:`Clears the picture or selection.`,instance:new Tf}]},$f=class{async execute({palette:e}){let t=e.length,n=4+t*4,r=24+t*4,i=new ArrayBuffer(r),a=new Uint8Array(i),o=new DataView(i),s=new TextEncoder;a.set(s.encode(`RIFF`)),o.setUint32(4,r-8,!0),a.set(s.encode(`PAL `),8),a.set(s.encode(`data`),12),o.setUint32(16,n,!0),o.setUint16(20,768,!0),o.setUint16(22,t,!0);let c=document.createElement(`canvas`).getContext(`2d`);for(let n=0;n<t;n++){c.fillStyle=e[n],c.fillRect(0,0,1,1);let[t,r,i]=c.getImageData(0,0,1,1).data,a=24+n*4;o.setUint8(a,t),o.setUint8(a+1,r),o.setUint8(a+2,i),o.setUint8(a+3,0)}await hd(new Blob([i],{type:`application/octet-stream`}),{fileName:`untitled.pal`,extensions:[`.pal`],description:`Palette`})}},ep=class{async execute(e){try{let t=await pd({extensions:[`.pal`],description:`Palette`});await this.updateContextFromFile(t,e)}catch{}}async updateContextFromFile(e,t){try{let n=await e.arrayBuffer();this.readPalette(n).forEach((e,n)=>t.palette[n]=e),E(t.element)}catch{await st(`${e.name}\nPaint cannot open this file.\nThis file is not in the correct format.`,`warning`,`Paint`)}}readPalette(e){let t=new DataView(e),n=new TextDecoder;if(n.decode(e.slice(0,4))!==`RIFF`)throw Error(`Non-RIFF palettes are not supported.`);if(n.decode(e.slice(8,12))!==`PAL `)throw Error(`Only PAL form types are supported.`);if(n.decode(e.slice(12,16))!==`data`)throw Error(`Expected a data chunk.`);let r=[],i=t.getUint16(22,!0);for(let e=0;e<i;e++){let n=24+e*4,i=t.getUint8(n),a=t.getUint8(n+1),o=t.getUint8(n+2);r.push(`rgb(${i} ${a} ${o})`)}return r.slice(0,26)}},tp=class{isChecked({drawOpaque:e}){return e}execute(e){e.drawOpaque=!e.drawOpaque,E(e.element)}},np={caption:`Options`,mnemonic:`O`,helpText:``,entries:[{caption:`Edit Colors...`,mnemonic:`E`,helpText:`Creates a new color.`,instance:new class{execute(e){e.element?.dispatchEvent(new CustomEvent(`edit-color`))}}},{caption:`Get Colors...`,mnemonic:`G`,helpText:`Uses a previously saved palette of colors.`,instance:new ep},{caption:`Save Colors...`,mnemonic:`S`,helpText:`Saves the current palette of colors to a file.`,instance:new $f},{caption:`Draw Opaque`,mnemonic:`D`,helpText:`Makes the current selection either opaque or transparent.`,instance:new tp}]},rp=class{async execute(e){let t=await ot(`paint-dialog-custom-zoom`,{currentMagnifierSize:e.magnifierSize});t?.magnifierSize?(xs(e,t.magnifierSize),E(e.element)):P(e)?.releaseKeys()}},ip=class{canExecute(e){return e.magnifierSize!==4}execute(e){xs(e,4),E(e.element)}},ap=class{canExecute(e){return e.magnifierSize!==1}execute(e){xs(e,1),E(e.element)}},op=class{isChecked(e){return e.text.showToolbar??!1}canExecute(e){return e.text.active}execute(e){if(e.text.showToolbar=!e.text.showToolbar,jo(e),E(e.element),e.view.textToolbar){let t=e.element?.getRootNode();requestAnimationFrame(()=>t?.querySelector(`paint-dialog-text-toolbar`)?.focus())}}},sp=class{async execute(e){let{canvas:t,selection:n}=e;if(!t)return;if(P(e)?.blockKeys(),!n?.pixels){await t.requestFullscreen();return}let{view:r,discard:i}=this.createView(e,t);try{await r.requestFullscreen()}catch(e){throw i(),e}}createView(e,t){let{ownerDocument:n}=t,r=n.createElement(`canvas`);r.width=t.width,r.height=t.height,r.style.imageRendering=`pixelated`;let i=r.getContext(`2d`);i?.drawImage(t,0,0),Xa({...e,context:i});let a=!1,o=()=>{n.exitFullscreen().catch(()=>{})},s=e=>{e.repeat||(a=!0,o())},c=()=>{n.removeEventListener(`keydown`,s,!0),n.removeEventListener(`pointerdown`,s,!0),r.remove()};return n.addEventListener(`keydown`,s,!0),n.addEventListener(`pointerdown`,s,!0),r.addEventListener(`fullscreenchange`,()=>{n.fullscreenElement===r?a&&o():c()}),n.body.append(r),{view:r,discard:c}}},cp=class{isChecked({view:{statusBar:e}}){return e}execute(e){e.view.statusBar=!e.view.statusBar,E(e.element)}},lp=class{isChecked({view:{toolBox:e}}){return e}execute(e){cr(e,`toolBox`,!e.view.toolBox),E(e.element)}},up=class{isChecked({view:{colorBox:e}}){return e}execute(e){cr(e,`colorBox`,!e.view.colorBox),E(e.element)}},dp=class{canExecute(e){return e.magnifierSize>=4}isChecked(e){return this.canExecute(e)&&e.showGrid==1}execute(e){e.showGrid=!e.showGrid,E(e.element)}},fp={caption:`Text Toolbar`,mnemonic:`e`,helpText:`Shows or hides the text toolbar.`,instance:new op},pp=[Af,Cf,{caption:`View`,mnemonic:`V`,helpText:``,entries:[{caption:`Tool Box`,shortcut:`Ctrl+T`,mnemonic:`T`,helpText:`Shows or hides the tool box.`,instance:new lp},{caption:`Color Box`,shortcut:`Ctrl+A`,mnemonic:`C`,helpText:`Shows or hides the color box.`,instance:new up},{caption:`Status Bar`,mnemonic:`S`,helpText:`Shows or hides the status bar.`,instance:new cp},{separator:!0},{caption:`Zoom`,mnemonic:`Z`,helpText:``,entries:[{caption:`Normal Size`,mnemonic:`N`,shortcut:`Ctrl+PgUp`,helpText:`Zooms the picture to 100%.`,instance:new ap},{caption:`Large Size`,mnemonic:`L`,shortcut:`Ctrl+PgDn`,helpText:`Zooms the picture to 400%.`,instance:new ip},{caption:`Custom...`,mnemonic:`u`,helpText:`Zooms the picture.`,instance:new rp},{separator:!0},{caption:`Show Grid`,mnemonic:`G`,shortcut:`Ctrl+G`,helpText:`Shows or hides the grid.`,instance:new dp},{caption:`Show Thumbnail`,mnemonic:`h`,helpText:`Shows or hides the thumbnail view of the picture.`,instance:new Dl}]},{caption:`View Bitmap`,mnemonic:`V`,shortcut:`Ctrl+F`,helpText:`Displays the entire picture.`,instance:new sp},fp]},Qf,np,jf],mp=[gf,_f,vf,yf,bf,{separator:!0},xf,Sf,{separator:!0},{...Yf,mnemonic:`R`},Xf,Zf],hp=`For Help, click Help Topics on the Help Menu.`,gp=class extends _{static get styles(){return o`
       :host {
         --button-face: rgb(192 192 192);
+        /*
+         * The system's light colour of 3D edges, between the face and the
+         * white of --button-light. Measured in Windows 95 Paint at True
+         * Color: the outer upper and left line of windows, menus, the arrows
+         * and the thumb of scroll bars and the arrows of combo boxes, the
+         * inner upper and left line of push buttons and of title bar buttons
+         * (their inner lower and right line while they are pushed), the
+         * inner lower and right line of fields, of the picture's frame and
+         * of the thumbnail's picture, and the light part of the inner ring
+         * of option buttons. A screen of 256 colours shows the face colour
+         * there instead.
+         */
+        --button-face-light: rgb(223 223 223);
         --button-light: white;
         --button-dark: rgb(128 128 128);
         --button-darker: black;
@@ -1897,6 +1928,8 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
       @media (prefers-color-scheme: dark) {
         :host {
           --button-face: rgb(64 64 64);
+          /* Not measured: the dark scheme keeps the face colour here. */
+          --button-face-light: rgb(64 64 64);
           --button-light: rgb(128 128 128);
           --button-dark: rgb(32 32 32);
           --button-text: white;
@@ -2101,6 +2134,12 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
         box-sizing: border-box;
       }
 
+      /*
+       * Measured in Windows 95 Paint at True Color: the line inside the white
+       * one, above and left, is the light edge colour; the grey line below
+       * and right covers the corners it shares with it. With the focus it
+       * lies one line further in; held, the button has none.
+       */
       :host {
         display: inline-block;
 
@@ -2110,6 +2149,7 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
         border: 1px solid var(--button-light);
         border-right-color: var(--button-darker);
         border-bottom-color: var(--button-darker);
+        box-shadow: inset 1px 1px var(--button-face-light);
 
         width: 75px;
         height: 23px;
@@ -2145,6 +2185,7 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
       :host(:focus) div.inline-border {
         border-top-color: var(--button-light);
         border-left-color: var(--button-light);
+        box-shadow: inset 1px 1px var(--button-face-light);
 
         padding-right: 1px;
         padding-bottom: 1px;
@@ -2162,6 +2203,7 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
 
       :host(:active:hover) div.inline-border {
         border-color: var(--button-dark);
+        box-shadow: none;
 
         padding-right: 2px;
         padding-bottom: 2px;
@@ -2224,15 +2266,17 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
        * The scroll bars lie inside the inner edge of the frame, the vertical
        * one to the right of the picture and the horizontal one below it. A
        * bar that is not needed takes no room. Measured in Windows 95 Paint:
-       * where both bars meet, a square of the button face fills the corner.
+       * where both bars meet, a square of the button face fills the corner;
+       * at True Color the frame's inner edge is black above and left and the
+       * light edge colour below and right.
        */
       div.frame {
         height: 100%;
 
         box-sizing: border-box;
         border: 1px solid var(--button-darker);
-        border-bottom-color: var(--button-face);
-        border-right-color: var(--button-face);
+        border-bottom-color: var(--button-face-light);
+        border-right-color: var(--button-face-light);
 
         overflow: hidden;
 
@@ -2703,7 +2747,9 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
     `}renderPattern(e){return this.blackAndWhite?Hp(e,Gp,0):void 0}};S([y()],Kp.prototype,`primaryColor`,void 0),S([y()],Kp.prototype,`secondaryColor`,void 0),S([y({type:Boolean})],Kp.prototype,`blackAndWhite`,void 0),Kp=S([v(`paint-color-switcher`)],Kp);function qp(e,t,n){let r={ArrowDown:t+1,ArrowUp:t-1,PageDown:Math.max(t,0)+4,PageUp:t-4,Home:0,End:n-1};if(e in r&&n!==0)return Math.min(Math.max(r[e],0),n-1)}function Jp(e,t,n){let r=n.toLocaleLowerCase();for(let n=1;n<=e.length;n++){let i=(t+n)%e.length;if(e[i].toLocaleLowerCase().startsWith(r))return i}}function Yp(e,t,n){let r=Math.max(0,n-5);return e<t?e:e>=t+5?Math.min(e-5+1,r):Math.min(t,r)}var Y=class extends _{constructor(...e){super(...e),this.entries=[],this.value=``,this.editable=!1,this.symbol=!1,this.rowHeight=13,this.open=!1,this.highlighted=-1,this.first=0,this.keyed=!1,this.documentPointerDown=e=>{e.composedPath().includes(this)||this.closeList()}}static get styles(){return o`
       /*
        * The edges are shadows, so that the lower and the right edge cover
-       * the corners they share with the upper and the left one.
+       * the corners they share with the upper and the left one. Measured in
+       * Windows 95 Paint at True Color: the inner line below and right is
+       * the light edge colour.
        */
       :host {
         position: relative;
@@ -2713,7 +2759,7 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-dark),
-          inset -2px -2px var(--button-face),
+          inset -2px -2px var(--button-face-light),
           inset 2px 2px var(--button-darker);
         color: black;
         line-height: 13px;
@@ -2767,8 +2813,9 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
        * Measured in Windows 95 Paint: the field with the focus is navy with a
        * dotted frame whose pixels are black and inverted navy in turn,
        * inverted where the column and the row in the window add up to an
-       * even number; while its list is open it is plain. The highlighted
-       * entry of the font list has the same frame.
+       * even number; while its list is open it is plain. At True Color
+       * inverted navy is rgb(255 255 127); 256 colours showed yellow. The
+       * highlighted entry of the font list has the same frame.
        */
       :host(:not([open])) div.field:focus .text,
       :host(:not([editable])) .entry.highlighted {
@@ -2777,9 +2824,9 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
           linear-gradient(var(--highlight), var(--highlight)) padding-box,
           conic-gradient(
               black 25%,
-              rgb(255 255 0) 0 50%,
+              rgb(255 255 127) 0 50%,
               black 0 75%,
-              rgb(255 255 0) 0
+              rgb(255 255 127) 0
             )
             0 0 / 2px 2px border-box;
         color: var(--highlight-text);
@@ -2800,12 +2847,16 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
         margin-left: 2px;
       }
 
+      /*
+       * Measured in Windows 95 Paint at True Color: the outer line above and
+       * left is the light edge colour, as on the arrows of the scroll bars.
+       */
       .arrow {
         flex: none;
         width: 16px;
         box-shadow:
           inset -1px -1px var(--button-darker),
-          inset 1px 1px var(--button-face),
+          inset 1px 1px var(--button-face-light),
           inset -2px -2px var(--button-dark),
           inset 2px 2px var(--button-light);
         background-color: var(--button-face);
@@ -2961,6 +3012,10 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
         align-items: flex-end;
       }
     `}render(){return h`<slot></slot>`}};Qp=S([v(`paint-inset-container`)],Qp);function $p({instance:e,entries:t},n){return!!(t||e&&(!e.canExecute||e.canExecute(n)))}function em(e,t,{key:n,ctrlKey:r,metaKey:i},a){switch(n){case`ArrowDown`:return tm(e,t,1);case`ArrowUp`:return tm(e,t,-1);case`Enter`:return nm(e[t],t,a);case`Escape`:case`Alt`:case`F10`:return{type:`close`}}if(n.length!==1||r||i)return{type:`none`};let o=e.some(e=>!(`separator`in e)&&e.mnemonic),s=o?({mnemonic:e})=>e??``:({caption:e})=>e.charAt(0),c=e.flatMap((e,t)=>!(`separator`in e)&&s(e).toLowerCase()===n.toLowerCase()?[t]:[]);return!o&&c.length>1?{type:`close`}:c.length===0?{type:`none`}:nm(e[c[0]],c[0],a)}function tm(e,t,n){let r=e.length,i=t<0&&n<0?r:t;for(let t=0;t<r;t++)if(i=(i+n+r)%r,!(`separator`in e[i]))return{type:`highlight`,index:i};return{type:`none`}}function nm(e,t,n){return e&&!(`separator`in e)&&n(e)?{type:`choose`,index:t}:{type:`close`}}var rm,X=rm=class extends _{static get styles(){return o`
+      /*
+       * Measured in Windows 95 Paint at True Color: the frame's outer line is
+       * the light edge colour above and left and black below and right.
+       */
       :host {
         position: absolute;
         top: 100%;
@@ -2969,8 +3024,8 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
         display: inline-block;
         box-sizing: border-box;
         border: 1px solid var(--button-darker);
-        border-top: 1px solid var(--button-face);
-        border-left: 1px solid var(--button-face);
+        border-top: 1px solid var(--button-face-light);
+        border-left: 1px solid var(--button-face-light);
         background-color: var(--button-face);
         color: var(--button-text);
       }
@@ -3244,8 +3299,9 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
        * raised. They are the button face with a light line along the top
        * and the left of their inner edge, a dark one along the bottom and
        * the right, and the darkest color along the bottom and the right of
-       * their outer edge. The outer edge is the button face along the top
-       * and the left. The bottom and the right reach into the corners.
+       * their outer edge. The outer edge is the light edge colour along the
+       * top and the left (at True Color). The bottom and the right reach
+       * into the corners.
        */
       div.button,
       div.thumb {
@@ -3253,7 +3309,7 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
         background-color: var(--button-face);
         box-shadow:
           inset -1px -1px var(--button-darker),
-          inset 1px 1px var(--button-face),
+          inset 1px 1px var(--button-face-light),
           inset -2px -2px var(--button-dark),
           inset 2px 2px var(--button-light);
       }
