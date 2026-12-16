@@ -62,8 +62,12 @@ export class Window extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      /*
+       * Measured in Windows 95 Paint at True Color: the frame's outer line is
+       * the light edge colour above and left and black below and right.
+       */
       :host {
-        border: 1px solid var(--button-face);
+        border: 1px solid var(--button-face-light);
         border-right-color: var(--button-darker);
         border-bottom-color: var(--button-darker);
         background-color: var(--button-face);
@@ -114,7 +118,7 @@ export class Window extends LitElement {
         padding: 1px;
         box-shadow:
           inset -1px -1px var(--button-darker),
-          inset 1px 1px var(--button-face);
+          inset 1px 1px var(--button-face-light);
       }
 
       :host([tool]) .wrapper {

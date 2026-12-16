@@ -69,6 +69,10 @@ export class Menu extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      /*
+       * Measured in Windows 95 Paint at True Color: the frame's outer line is
+       * the light edge colour above and left and black below and right.
+       */
       :host {
         position: absolute;
         top: 100%;
@@ -77,8 +81,8 @@ export class Menu extends LitElement {
         display: inline-block;
         box-sizing: border-box;
         border: 1px solid var(--button-darker);
-        border-top: 1px solid var(--button-face);
-        border-left: 1px solid var(--button-face);
+        border-top: 1px solid var(--button-face-light);
+        border-left: 1px solid var(--button-face-light);
         background-color: var(--button-face);
         color: var(--button-text);
       }
