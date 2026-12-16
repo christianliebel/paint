@@ -2,6 +2,7 @@ import type { MenuEntry, MenuSeparator } from '../models/menu';
 import {
   blurMenuBar,
   clickMenuBarEntry,
+  endMenuBarPointer,
   enterMenuBarItem,
   getMenuBarHelpText,
   getMenuBarItem,
@@ -626,11 +627,18 @@ test.each<[string, MenuBarState]>([
  */
 describe('a finger on the bar', () => {
   /**
-   * A tap: the finger enters the item, presses and lifts.
+   * A tap: the finger enters the item, presses and lifts; the page hears the
+   * lift before the item does.
    */
   const tap = (state: MenuBarState, item: number, type = 'touch') =>
     releaseMenuBarItem(
-      pressMenuBarItem(enterMenuBarItem(state, MENUS, item, type), MENUS, item),
+      endMenuBarPointer(
+        pressMenuBarItem(
+          enterMenuBarItem(state, MENUS, item, type),
+          MENUS,
+          item,
+        ),
+      ),
     );
 
   test('a tap on another item opens its menu', () => {
@@ -655,17 +663,51 @@ describe('a finger on the bar', () => {
     const pressed = pressMenuBarItem(MENU_BAR_OFF, MENUS, FILE);
     const slid = enterMenuBarItem(pressed, MENUS, EDIT, 'touch');
     expect(shape(releaseMenuBarItem(slid))).toEqual(shape(open(EDIT)));
-    // Pressed on the open File, slid to Edit: everything closes, as with
-    // the mouse.
     // A tap on Edit, whose menu the slide left open, closes it.
     expect(tap(releaseMenuBarItem(slid), EDIT)).toEqual(MENU_BAR_OFF);
+    // Pressed on the open File, slid to Edit: everything closes, as with
+    // the mouse.
     const again = pressMenuBarItem(open(FILE), MENUS, FILE);
     const slidOn = enterMenuBarItem(again, MENUS, EDIT, 'touch');
     expect(releaseMenuBarItem(slidOn)).toEqual(MENU_BAR_OFF);
   });
 
+  test("what a finger's enter left does not outlive its touch", () => {
+    // Pressed on File, slid to Edit, lifted in the menu on a grey entry,
+    // which leaves the menu open: the next tap on Edit closes it, and so
+    // does a click of the mouse there.
+    const pressed = pressMenuBarItem(MENU_BAR_OFF, MENUS, FILE);
+    const slid = enterMenuBarItem(pressed, MENUS, EDIT, 'touch');
+    expect(slid.touchOpened).toBe(EDIT);
+    const lifted = endMenuBarPointer(slid);
+    expect(lifted.touchOpened).toBeUndefined();
+    expect(shape(lifted)).toEqual(shape(open(EDIT)));
+    expect(tap(lifted, EDIT)).toEqual(MENU_BAR_OFF);
+    expect(tap(lifted, EDIT, 'mouse')).toEqual(MENU_BAR_OFF);
+    // Nothing to forget: the state itself comes back.
+    expect(endMenuBarPointer(lifted)).toBe(lifted);
+  });
+
+  test('only a finger leaves something for its press', () => {
+    // The press takes what the enter left, whatever it does with it.
+    const entered = enterMenuBarItem(open(FILE), MENUS, EDIT, 'touch');
+    expect(pressMenuBarItem(entered, MENUS, EDIT).touchOpened).toBeUndefined();
+    // The mouse entering the next item takes a finger's leftover away.
+    expect(
+      enterMenuBarItem(entered, MENUS, VIEW, 'mouse').touchOpened,
+    ).toBeUndefined();
+    // A pointer of no named kind counts as the mouse.
+    const unnamed = enterMenuBarItem(open(FILE), MENUS, EDIT);
+    expect(unnamed.touchOpened).toBeUndefined();
+    expect(releaseMenuBarItem(pressMenuBarItem(unnamed, MENUS, EDIT))).toEqual(
+      MENU_BAR_OFF,
+    );
+  });
+
   // Measured with the mouse: entering Edit opens it, a click on it then
-  // closes everything at the release. A pen hovers as the mouse does.
+  // closes everything at the release. The pen is treated as the mouse; not
+  // measured: a pen that cannot hover enters an item only with its press,
+  // like a finger, and then closes the menu as the mouse's click does.
   test.each(['mouse', 'pen'])('the %s is unchanged', (type) => {
     expect(tap(tap(MENU_BAR_OFF, FILE, type), EDIT, type)).toEqual(
       MENU_BAR_OFF,

@@ -20,6 +20,7 @@ import {
   passSubMenuDelay,
   pressMenuBarItem,
   pressOutsideMenuBar,
+  endMenuBarPointer,
   releaseMenuBarEntry,
   releaseMenuBarItem,
   releaseOutsideMenuBar,
@@ -117,6 +118,7 @@ export class MenuBar extends LitElement {
     this.onPagePointerDown(event);
   private readonly pointerUpListener = (event: PointerEvent): void =>
     this.onPagePointerUp(event);
+  private readonly pointerCancelListener = (): void => this.onPointerEnd();
   private readonly contextMenuListener = (event: Event): void =>
     this.onPageContextMenu(event);
   private readonly resizeListener = (): void => this.close();
@@ -175,6 +177,7 @@ export class MenuBar extends LitElement {
     window.addEventListener('keyup', this.keyUpListener, true);
     window.addEventListener('pointerdown', this.pointerDownListener, true);
     window.addEventListener('pointerup', this.pointerUpListener, true);
+    window.addEventListener('pointercancel', this.pointerCancelListener, true);
     window.addEventListener('contextmenu', this.contextMenuListener, true);
     // As the other menus: a menu that might no longer be seen as a whole
     // closes when the browser's window changes its size. Not measured.
@@ -189,6 +192,11 @@ export class MenuBar extends LitElement {
     window.removeEventListener('keyup', this.keyUpListener, true);
     window.removeEventListener('pointerdown', this.pointerDownListener, true);
     window.removeEventListener('pointerup', this.pointerUpListener, true);
+    window.removeEventListener(
+      'pointercancel',
+      this.pointerCancelListener,
+      true,
+    );
     window.removeEventListener('contextmenu', this.contextMenuListener, true);
     window.removeEventListener('resize', this.resizeListener);
     window.removeEventListener('blur', this.blurListener);
@@ -478,11 +486,23 @@ export class MenuBar extends LitElement {
   }
 
   private onPagePointerUp(event: PointerEvent): void {
+    this.onPointerEnd();
     if (this.heldFromBar && !this.isOnBar(event)) {
       this.release(releaseOutsideMenuBar(this.state), event.pointerType);
     }
     if (event.button === 0) {
       this.heldFromBar = false;
+    }
+  }
+
+  /**
+   * A pointer was lifted or its touch was called off, anywhere on the page,
+   * see endMenuBarPointer(). The page hears it before the bar's own items.
+   */
+  private onPointerEnd(): void {
+    const state = endMenuBarPointer(this.state);
+    if (state !== this.state) {
+      this.state = state;
     }
   }
 
