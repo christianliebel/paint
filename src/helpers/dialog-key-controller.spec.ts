@@ -345,6 +345,40 @@ describe('DialogKeys', () => {
     expect(letter).not.toHaveBeenCalled();
   });
 
+  test('lets Alt and a letter act once, not again after a later message', async () => {
+    const closes: (() => void)[] = [];
+    let message: Promise<void> = Promise.resolve();
+    const { keys, letter } = pressHeldCancel((dialog) => {
+      message = showMessageUntilClosed(dialog.keys, closes);
+    });
+    closes[0]();
+    await message;
+
+    const later = showMessageUntilClosed(keys, closes);
+    closes[1]();
+    await later;
+    keys.hostDisconnected();
+
+    expect(letter).toHaveBeenCalledTimes(1);
+  });
+
+  test('forgets the letter of a press once the dialog is taken off the page', async () => {
+    const closes: (() => void)[] = [];
+    let message: Promise<void> = Promise.resolve();
+    const { keys, letter } = pressHeldCancel((dialog) => {
+      message = showMessageUntilClosed(dialog.keys, closes);
+    });
+
+    // Put back into the page while its message is still up.
+    keys.hostDisconnected();
+    keys.hostConnected();
+    closes[0]();
+    await message;
+    keys.hostDisconnected();
+
+    expect(letter).not.toHaveBeenCalled();
+  });
+
   describe('after Alt pressed and released alone', () => {
     /**
      * Returns a connected dialog that Alt was pressed and released in.
@@ -597,17 +631,18 @@ describe('DialogKeys', () => {
       expect(dialog.ok.click).toHaveBeenCalledTimes(1);
     });
 
-    test('keeps the key while another dialog stays open', () => {
-      // A message box closed by a repeat: the one that follows it takes the
-      // repeats as well.
+    test('lets the second message box take the repeat that closed the first', () => {
+      // Measured in Windows 95 Paint: with two messages behind OK of Image
+      // > Attributes, the second key-down of a held Enter closed the first
+      // message and brought the second, which the next key-down closed.
       const dialog = createDialog();
       dialog.keys.hostConnected();
       sendKey('keydown', 'Enter');
       void dialog.keys.showMessage(() => new Promise(() => undefined));
       const first = createDialog();
       first.keys.hostConnected();
+      first.ok.click.mockImplementation(() => first.keys.hostDisconnected());
       sendKey('keydown', 'Enter', true);
-      first.keys.hostDisconnected();
       const second = createDialog();
       second.keys.hostConnected();
 
@@ -616,7 +651,11 @@ describe('DialogKeys', () => {
       second.keys.hostDisconnected();
       dialog.keys.hostDisconnected();
 
-      expect(second.ok.click).toHaveBeenCalledTimes(1);
+      expect(
+        [first.ok.click, second.ok.click, dialog.ok.click].map(
+          (f) => f.mock.calls.length,
+        ),
+      ).toEqual([1, 1, 1]);
     });
 
     test('takes the repeats of a key that went down before it opened', () => {
