@@ -55,17 +55,29 @@ export class Button extends LitElement {
         height: 100%;
       }
 
-      :host(:focus) {
+      /*
+       * Measured in Windows 95 Paint at True Color: the default button (the
+       * attribute "default", see setDefaultButton()) has the black outer
+       * line of a focused one, without the dotted rectangle. Inside the black
+       * line, white above and left and 808080 below and right, the white
+       * covering the corners they share; inside the white line, above and
+       * left, the light edge colour, under the 808080.
+       */
+      :host(:focus),
+      :host([default]) {
         border-color: var(--button-darker);
         border-right-width: 2px;
         border-bottom-width: 2px;
         outline: none;
+        box-shadow:
+          inset 1px 1px var(--button-light),
+          inset -1px -1px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
       }
 
-      :host(:focus) div.inline-border {
-        border-top-color: var(--button-light);
-        border-left-color: var(--button-light);
-        box-shadow: inset 1px 1px var(--button-face-light);
+      :host(:focus) div.inline-border,
+      :host([default]) div.inline-border {
+        border-color: transparent;
 
         padding-right: 1px;
         padding-bottom: 1px;
@@ -79,6 +91,7 @@ export class Button extends LitElement {
         border-color: var(--button-darker);
         border-right-width: 1px;
         border-bottom-width: 1px;
+        box-shadow: none;
       }
 
       :host(:active:hover) div.inline-border {

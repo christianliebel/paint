@@ -21,7 +21,8 @@ import {
   type Side,
 } from '../../helpers/attributes-units';
 import { keepFocus } from '../../helpers/dialog-focus';
-import { handleDialogKey } from '../../helpers/dialog-keys';
+import { DialogKeys } from '../../helpers/dialog-key-controller';
+import { findMnemonic } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
 import { ARROW_KEY_STEPS } from '../../helpers/option-button';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
@@ -68,7 +69,7 @@ function showTooLongMessageBox(owner: Node): ReturnType<typeof showMessageBox> {
  * Width again; a field that Tab reaches has its text selected. Alt and the
  * underlined letter go to a field or choose a radio button or press
  * Default, and so does the letter alone where no field has the focus.
- * Enter is OK and Esc is Cancel.
+ * Enter presses the default button and Esc is Cancel, see DialogKeys.
  */
 @customElement('paint-dialog-attributes')
 export class Attributes extends LitElement {
@@ -83,11 +84,6 @@ export class Attributes extends LitElement {
    * was pressed with also when the dialog stays open.
    */
   keepUnit: (unit: AttributesUnit) => void = () => undefined;
-
-  /**
-   * Whether a message box of the dialog is shown. It takes the keys then.
-   */
-  private showsMessage = false;
 
   readonly units = [
     { value: 'inches', label: 'Inches', mnemonic: 'I' },
@@ -240,33 +236,23 @@ export class Attributes extends LitElement {
   }
 
   /**
-   * The underlined letters, and what they do.
+   * The keys of the dialog: the shared ones, the underlined letters and
+   * what they do, and the arrow keys of Units.
    */
-  private readonly mnemonics: Record<string, () => void> = {
-    W: () => this.focusField('width'),
-    H: () => this.focusField('height'),
-    I: () => void this.chooseUnit('inches', true),
-    M: () => void this.chooseUnit('cm', true),
-    P: () => void this.chooseUnit('pels', true),
-    B: () => this.chooseColor('black-and-white'),
-    L: () => this.chooseColor('colors'),
-    D: () => this.onDefault(),
-  };
-
-  private readonly keyDownListener = (event: KeyboardEvent): void =>
-    this.onKeyDown(event);
-
-  connectedCallback(): void {
-    super.connectedCallback();
-    // The dialog takes the keys wherever the focus is, before the
-    // application sees them.
-    window.addEventListener('keydown', this.keyDownListener, true);
-  }
-
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    window.removeEventListener('keydown', this.keyDownListener, true);
-  }
+  protected readonly keys = new DialogKeys(this, {
+    cancel: () => this.onCancel(),
+    mnemonic: findMnemonic({
+      w: () => this.focusField('width'),
+      h: () => this.focusField('height'),
+      i: () => void this.chooseUnit('inches', true),
+      m: () => void this.chooseUnit('cm', true),
+      p: () => void this.chooseUnit('pels', true),
+      b: () => this.chooseColor('black-and-white'),
+      l: () => this.chooseColor('colors'),
+      d: () => this.onDefault(),
+    }),
+    onOtherKey: (event) => this.onArrowKey(event),
+  });
 
   protected firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
@@ -393,12 +379,12 @@ export class Attributes extends LitElement {
    * take the keys meanwhile.
    */
   private async showTooLongMessage(count: 1 | 2): Promise<void> {
-    this.showsMessage = true;
-    await showTooLongMessageBox(this);
-    if (count === 2) {
+    await this.keys.showMessage(async () => {
       await showTooLongMessageBox(this);
-    }
-    this.showsMessage = false;
+      if (count === 2) {
+        await showTooLongMessageBox(this);
+      }
+    });
   }
 
   /**
@@ -442,45 +428,15 @@ export class Attributes extends LitElement {
     );
   }
 
-  private onKeyDown(event: KeyboardEvent): void {
-    if (this.showsMessage) {
-      return;
-    }
-
-    const handled = handleDialogKey(event, this.shadowRoot, {
-      ok: () => void this.onOk(),
-      cancel: () => this.onCancel(),
-    });
-    if (!handled) {
-      this.onOtherKey(event);
-    }
-  }
-
   /**
-   * Lets the arrow keys choose a unit, and an underlined letter do what its
-   * mnemonic does: with Alt, or alone where the focus is not in a field.
-   *
-   * Measured in Windows 95 Paint: with an option button or a push button
-   * focused, every underlined letter works alone (M chose Cm, W went to
-   * Width with its text selected, D pressed Default and the focus stayed, P
-   * chose Pels from Cancel); in a field the letter is typed.
+   * Lets the arrow keys choose a unit.
    */
-  private onOtherKey(event: KeyboardEvent): void {
+  private onArrowKey(event: KeyboardEvent): void {
     const target = event.composedPath()[0];
     const step = ARROW_KEY_STEPS[event.key];
-    const inField =
-      target instanceof HTMLInputElement && target.type === 'text';
     if (step && target instanceof HTMLInputElement && target.name === 'unit') {
       event.preventDefault();
       this.chooseNextUnit(target.value, step);
-    } else if ((event.altKey || !inField) && !event.ctrlKey && !event.metaKey) {
-      // The code of the key: Alt with a letter types another character on
-      // some keyboards.
-      const action = this.mnemonics[event.code.replace(/^Key/, '')];
-      if (action) {
-        event.preventDefault();
-        action();
-      }
     }
   }
 
@@ -499,7 +455,7 @@ export class Attributes extends LitElement {
    */
   async onOk(): Promise<void> {
     // A message box of the dialog is in front of it and is answered first.
-    if (this.showsMessage) {
+    if (this.keys.showsMessage) {
       return;
     }
 
