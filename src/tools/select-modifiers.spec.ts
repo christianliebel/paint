@@ -437,3 +437,19 @@ describe('FreeFormSelectTool with the Shift key', () => {
     expect(scene.picture.rows[100].slice(100, 107)).toBe(row);
   });
 });
+
+describe('SelectTool.keepsDragOnEscape()', () => {
+  // Measured in Windows 95 Paint: with Shift held, Esc does nothing while
+  // the box is moved, held, stretched by a handle or dragged out.
+  test.each([
+    ['a box that is held', ['at:115,115', 'down']],
+    ['a box that is moved', ['at:115,115', 'down', 'move:6,0']],
+    ['a handle that is dragged', ['at:131,115', 'down', 'move:10,0']],
+    ['a new box that is dragged out', ['at:50,50', 'down', 'move:30,30']],
+  ])('keeps %s with Shift held', (_name, steps) => {
+    const { tool } = runSteps([...BOX, ...steps]);
+
+    expect(tool.keepsDragOnEscape(true)).toBe(true);
+    expect(tool.keepsDragOnEscape(false)).toBe(false);
+  });
+});
