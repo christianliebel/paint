@@ -20,6 +20,7 @@ import {
   movesBox,
 } from '../helpers/selection-frame';
 import type { SelectionMenuRequest } from '../helpers/selection-menu';
+import { forgetLeftOutline } from '../helpers/selection-outline';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -167,6 +168,9 @@ export class SelectTool implements Tool {
     this.ignoresDrag = false;
 
     const { selection } = drawingContext;
+    if (forgetLeftOutline(drawingContext)) {
+      updateContext(drawingContext.element);
+    }
     const hit = this.hit(drawingContext, position);
     if (selection && hit && this.opensMenu) {
       this.ignoresDrag = true;
@@ -352,9 +356,19 @@ export class SelectTool implements Tool {
    * was lifted before the handle was pressed. It stays as the key has made
    * it here, for either of the two.
    *
-   * A known difference: after Esc, the outline of the box as it was at the
-   * key stays on the screen in Windows 95 Paint until the selection is
-   * repainted. It is not shown here; when it goes was not measured.
+   * Measured in Windows 95 Paint, with the Select tool and with the
+   * Free-Form Select tool alike: Esc after such a key leaves the outline
+   * that showed at the key on the screen, see Selection.lostOutline, also
+   * when the pointer has not moved since the key. It stays after the
+   * release, while the pointer rests or moves across it and when a menu
+   * opens over it and closes again. A press on the box, a move of the box
+   * and a press outside of it take it away, and so do Del, another tool and
+   * a scroll of the picture, see forgetLeftOutline(). The other button
+   * leaves no outline. Not measured: a press on a handle and a press of the
+   * other button on the box, which opens its menu, take it away here as
+   * well; the plus or the minus key afterwards leave it; at 400 % it is
+   * drawn as at normal size, on the outermost pixels of the screen of its
+   * box.
    */
   onDragCancel(
     drawingContext: DrawingContext,
@@ -373,6 +387,9 @@ export class SelectTool implements Tool {
 
     this.handle = undefined;
     selection.outline = undefined;
+    if (cause === 'escape') {
+      selection.leftOutline = selection.lostOutline;
+    }
     selection.lostOutline = undefined;
     if (cause === 'other-button') {
       if (this.liftedByKey) {

@@ -3,6 +3,7 @@ import { History } from '../helpers/history';
 import { scaleSelection } from '../helpers/scale-selection';
 import { stampSelection } from '../helpers/selection';
 import {
+  forgetLeftOutline,
   getOutlineStrokes,
   getShownOutlines,
 } from '../helpers/selection-outline';
@@ -283,6 +284,11 @@ function runStep(scene: Scene, step: string): void {
       scene.cancelled = true;
       return;
     case 'up:right':
+      return;
+    case 'scroll:right':
+    case 'scroll:left':
+      // The canvas hears of the scroll; the picture stays as it is.
+      forgetLeftOutline(drawingContext);
       return;
     case 'tool:pencil':
       chooseTool(scene);
@@ -655,6 +661,30 @@ describe('SelectTool with a key while a handle is held', () => {
     expect(selection?.pixels).toBeDefined();
     expect(selection?.lostOutline).toBeUndefined();
     expect(scene.picture.rows[100].slice(100, 131)).toBe('.'.repeat(31));
+  });
+
+  test('leaves the outline of the key on the screen at Esc', () => {
+    const scene = holdHandleAndScale();
+
+    ['move:10,0', 'key:esc', 'up'].forEach((step) => runStep(scene, step));
+
+    expect(scene.drawingContext.selection?.leftOutline).toEqual({
+      x: 100,
+      y: 100,
+      width: 46,
+      height: 31,
+    });
+  });
+
+  // Not measured: a press on a handle. It takes the outline away as well.
+  test('takes the outline that Esc has left away at a press on a handle', () => {
+    const scene = holdHandleAndScale();
+
+    ['key:esc', 'up', 'at:148,115', 'down'].forEach((step) =>
+      runStep(scene, step),
+    );
+
+    expect(scene.drawingContext.selection?.leftOutline).toBeUndefined();
   });
 
   test('gives the picture back at the other button, the frame scaled', () => {

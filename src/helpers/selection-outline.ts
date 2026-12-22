@@ -1,3 +1,4 @@
+import type { DrawingContext } from '../models/drawing-context';
 import type { Box, Selection } from '../models/selection';
 
 /**
@@ -56,12 +57,32 @@ export function getOutlineStrokes(
  * given selection is held: the box as it will be, and the outline that
  * showed when a key scaled the box, see Selection.lostOutline. Their
  * strokes take each other away where they meet, see getOutlineStrokes().
+ * After the drag, the outline that Esc has left, see
+ * Selection.leftOutline.
  */
 export function getShownOutlines(selection: Selection | null): Box[] {
-  const { outline, lostOutline } = selection ?? {};
+  const { outline, lostOutline, leftOutline } = selection ?? {};
   if (!outline) {
-    return [];
+    return leftOutline ? [leftOutline] : [];
   }
 
   return lostOutline ? [lostOutline, outline] : [outline];
+}
+
+/**
+ * Takes away the outline that Esc has left, see Selection.leftOutline.
+ * Returns whether there was one.
+ *
+ * Measured in Windows 95 Paint: it goes when the picture is scrolled, by one
+ * click on an arrow of a scroll bar, though the outline would still lie in
+ * view. Not measured: a scroll by the track or by the thumb of a bar or by
+ * the mouse wheel, which takes it away here as well.
+ */
+export function forgetLeftOutline({ selection }: DrawingContext): boolean {
+  if (!selection?.leftOutline) {
+    return false;
+  }
+
+  selection.leftOutline = undefined;
+  return true;
 }
