@@ -10,6 +10,7 @@ import {
   type HelpStep,
   type HelpTarget,
   joinBoxes,
+  keepsFocusFromMenu,
 } from '../../helpers/dialog-help';
 import { DIALOG_HELP_PARTS } from '../../helpers/dialog-help-parts';
 import { findPassedThrough, PASSED_THROUGH } from '../../helpers/dialog-focus';
@@ -557,11 +558,19 @@ addEventListener(
 const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
   const layer = front();
   const button = buttonOf(event);
-  if (!layer || !button || layer.isMenuOpen || layer.state === 'question') {
+  if (!layer || !button || layer.state === 'question') {
     return;
   }
 
   const point = pointOf(event);
+  if (layer.isMenuOpen) {
+    // The menu itself lies in the layer and has presses of its own.
+    const input = { type, button, target: layer.getTarget(point) };
+    if (!event.composedPath().includes(layer) && keepsFocusFromMenu(input)) {
+      event.preventDefault();
+    }
+    return;
+  }
   const step = layer.handle(
     { type, button, target: layer.getTarget(point) },
     point,
