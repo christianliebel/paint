@@ -56,10 +56,11 @@ function isSamePixel(first: Point | undefined, second: Point): boolean {
  * moves it: the box is lifted off the picture and follows the pointer, and
  * the secondary color shows where it was. With the Ctrl key held, the picture keeps the pixels and the box is a
  * copy of them; a box that floats already leaves a copy where it lies. With
- * the Shift key held, the box leaves a copy wherever the pointer gets to. A
- * press and a release without a move in between change nothing. A move by
- * one pixel of the screen is enough to lift the box, even if the pointer is
- * still over the same pixel of an enlarged picture.
+ * the Shift key held, the box leaves a copy wherever the pointer gets to.
+ * Both keys count as they are at the press, see leavesCopy(). A press and
+ * a release without a move in between change nothing. A move by one pixel
+ * of the screen is enough to lift the box, even if the pointer is still
+ * over the same pixel of an enlarged picture.
  *
  * A drag that begins on a handle of the frame stretches the box: the side
  * or the corner of the handle follows the pointer, and the box is lifted off
@@ -112,6 +113,12 @@ export class SelectTool implements Tool {
    */
   private scaledAt?: Point;
   /**
+   * While the selected box is held to be dragged: whether the Ctrl and the
+   * Shift key were held at the press, see leavesCopy() and leavesTrail().
+   */
+  private ctrlAtPress = false;
+  private shiftAtPress = false;
+  /**
    * While a handle of the frame is dragged: that handle.
    */
   private handle?: FrameHandle;
@@ -161,6 +168,8 @@ export class SelectTool implements Tool {
         this.heldAt = position;
         this.scaledInDrag = false;
         this.scaledAt = undefined;
+        this.ctrlAtPress = drawingContext.ctrlKey;
+        this.shiftAtPress = drawingContext.shiftKey;
       } else {
         this.handle = hit;
       }
@@ -435,7 +444,7 @@ export class SelectTool implements Tool {
     y: number,
     drawingContext: DrawingContext,
   ): void {
-    const { ctrlKey, element, selection, shiftKey } = drawingContext;
+    const { element, selection } = drawingContext;
     if (!selection || !this.grip) {
       return;
     }
@@ -443,7 +452,7 @@ export class SelectTool implements Tool {
     if (!selection.moving) {
       // The first move of this drag.
       selection.moving = true;
-      const leavesCopy = ctrlKey || shiftKey;
+      const leavesCopy = this.leavesCopy();
       if (!selection.pixels) {
         liftSelection(drawingContext, leavesCopy);
       } else if (leavesCopy) {
@@ -457,12 +466,53 @@ export class SelectTool implements Tool {
     selection.x = x - this.grip.x - shift.x;
     selection.y = y - this.grip.y - shift.y;
     this.scaledAt = undefined;
-    if (shiftKey) {
+    if (this.leavesTrail()) {
       stampSelection(drawingContext);
     }
     element?.dispatchEvent(
       new CustomEvent('selection-move', { bubbles: true, composed: true }),
     );
+  }
+
+  /**
+   * Returns whether the first move of the box that is held leaves a copy of
+   * it where it was: the Ctrl or the Shift key.
+   *
+   * Measured in Windows 95 Paint, with the Select tool and with the
+   * Free-Form Select tool alike: the keys count as they are at the press,
+   * not at the first move and not later. Either key held at the press and
+   * released before the first move leaves the copy. Either key pressed
+   * after the press, before the first move or after some, leaves no copy at
+   * all: the box is lifted and leaves the hole. A box that floats already
+   * is drawn into the picture where it lies by the first move, and the place
+   * it was lifted from keeps its hole. Read with both keys for the Select
+   * tool, with Ctrl and with Shift for the Free-Form Select tool. Not
+   * measured: a box that floats already, with a key released before the
+   * first move or pressed after the press. The press counts for it as well
+   * here.
+   */
+  private leavesCopy(): boolean {
+    return this.ctrlAtPress || this.shiftAtPress;
+  }
+
+  /**
+   * Returns whether this move of the box that is held leaves a copy of it
+   * where it is now: the Shift key.
+   *
+   * Measured in Windows 95 Paint, with the Select tool and with the
+   * Free-Form Select tool alike: Shift counts as it is at the press. Held at
+   * the press, it leaves a copy at every position the pointer reports, also
+   * when it is released before the first move or on the way; pressed after
+   * the press, it leaves none. The copies are drawn as the box is when it is
+   * let go: with the opaque option, each covers the ones before where they
+   * overlap. A box that floats already leaves its copies from where it lies
+   * on. Here a position counts when the canvas handles its pointer move:
+   * moves that follow each other faster than the canvas takes them are
+   * left out. Not measured: a box that floats already, with Shift released
+   * before the first move or pressed after the press.
+   */
+  private leavesTrail(): boolean {
+    return this.shiftAtPress;
   }
 
   private endMove(

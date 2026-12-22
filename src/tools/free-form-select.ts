@@ -32,6 +32,10 @@ import { SelectTool } from './select';
  * getAreaMenuPoint(). Inside of the box of the frame, the right button opens
  * the menu with the press, as with the Select tool.
  *
+ * Measured in Windows 95 Paint: Ctrl and Shift count as they are at the
+ * press that moves the area, as for the Select tool, see
+ * SelectTool.leavesCopy() and SelectTool.leavesTrail().
+ *
  * Where Windows 95 Paint differs from this, it does so by mistake. After
  * Clear Image while this tool is chosen, the next path brings up a message
  * that there is not enough memory and selects nothing. The other mouse
