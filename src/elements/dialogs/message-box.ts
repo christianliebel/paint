@@ -7,8 +7,9 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
+import { keepFocus } from '../../helpers/dialog-focus';
+import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { getFocusedElement } from '../../helpers/get-focused-element';
-import { getNextStop } from '../../helpers/get-next-stop';
 import { inlineStyle } from '../../helpers/inline-style';
 import { getAnswerByKey } from '../../helpers/message-box-keys';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
@@ -105,20 +106,41 @@ export class MessageBox extends LitElement {
    */
   private previousFocus: Element | null = null;
 
-  private readonly keyDownListener = (event: KeyboardEvent): void =>
-    this.onKeyDown(event);
+  /**
+   * Lets Esc close the message box: as Cancel where it has that button, and
+   * as its only button where it has one. Y and N press Yes and No, the
+   * buttons whose letters are underlined, see getAnswerByKey(). Enter and
+   * the space bar press the button that has the focus, the default button.
+   * Tab goes from button to button and stays in the message box: nothing
+   * behind it can be reached with the keyboard either. See DialogKeys.
+   *
+   * Measured in Windows 95 Paint: the question about black and white, which
+   * has Yes and No only, has to be answered: Esc left it open, Y answered
+   * Yes and N No. The question to save took N as No (Y was not tried there,
+   * as it would save). On the message of Image > Attributes about a text of
+   * more than five characters, Enter closed it at the press, and the space
+   * bar left it open while held and closed it at the release. Esc closed
+   * the range message of Stretch and Skew.
+   *
+   * A press on the message's face leaves the focus on the button that has
+   * it, as in the dialogs (see keepFocus()), so the default line stays on
+   * the button that Enter presses.
+   */
+  protected readonly keys = new DialogKeys(this, {
+    cancel: () => {
+      if (this.layout !== 'yes-no') {
+        this.onClose(this.layout === 'ok' ? 'ok' : 'cancel');
+      }
+    },
+    mnemonic: (event) => {
+      const answer = getAnswerByKey(event, this.layout);
+      return answer && (() => this.onClose(answer));
+    },
+  });
 
   connectedCallback(): void {
     super.connectedCallback();
     this.previousFocus = getFocusedElement();
-    // The message box lies in front of everything else and takes Esc before
-    // a dialog or the application behind it hears of the key.
-    window.addEventListener('keydown', this.keyDownListener, true);
-  }
-
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    window.removeEventListener('keydown', this.keyDownListener, true);
   }
 
   protected firstUpdated(_changedProperties: PropertyValues): void {
@@ -130,59 +152,6 @@ export class MessageBox extends LitElement {
       this.window?.center();
       this.shadowRoot?.querySelector<HTMLElement>('paint-button')?.focus();
     });
-  }
-
-  /**
-   * Lets Esc close the message box: as Cancel where it has that button, and
-   * as its only button where it has one. Y and N press Yes and No, the
-   * buttons whose letters are underlined, see getAnswerByKey(). Enter and the space bar press the
-   * button that has the focus. Tab goes from button to button and stays in
-   * the message box: nothing behind it can be reached with the keyboard
-   * either.
-   *
-   * Measured in Windows 95 Paint: the question about black and white, which
-   * has Yes and No only, has to be answered: Esc left it open, Y answered
-   * Yes and N No. The question to save took N as No (Y was not tried there,
-   * as it would save).
-   */
-  private onKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (this.layout !== 'yes-no') {
-        this.onClose(this.layout === 'ok' ? 'ok' : 'cancel');
-      }
-    } else if (this.answerByLetter(event)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    } else if (event.key === 'Tab') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      this.focusNextButton(event.shiftKey ? -1 : 1);
-    }
-  }
-
-  /**
-   * Presses Yes or No for its underlined letter, see getAnswerByKey().
-   * Returns whether it did.
-   */
-  private answerByLetter(event: KeyboardEvent): boolean {
-    const answer = getAnswerByKey(event, this.layout);
-    if (answer) {
-      this.onClose(answer);
-    }
-    return !!answer;
-  }
-
-  /**
-   * Gives the focus to the button after the one that has it, or before it,
-   * and goes on at the other end.
-   */
-  private focusNextButton(step: 1 | -1): void {
-    const buttons = [
-      ...(this.shadowRoot?.querySelectorAll<HTMLElement>('paint-button') ?? []),
-    ];
-    getNextStop(buttons, this.shadowRoot?.activeElement, step)?.focus();
   }
 
   /**
@@ -209,6 +178,7 @@ export class MessageBox extends LitElement {
         role="alertdialog"
         aria-describedby="prompt"
         @close="${this.onWindowClose}"
+        @mousedown="${keepFocus}"
       >
         <div class="content">
           ${this.getIcon()}
