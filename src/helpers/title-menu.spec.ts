@@ -147,11 +147,15 @@ describe('getWaitingKeyStep', () => {
   // Measured in Windows 95 Paint, in Image > Attributes; other keys: not
   // measured.
   test.each`
-    case                        | input       | step
-    ${'Enter opens it again'}   | ${'Enter'}  | ${'reopen'}
-    ${'Esc ends it'}            | ${'Escape'} | ${'end'}
-    ${'Tab ends it'}            | ${'Tab'}    | ${'end'}
-    ${'Not measured: a letter'} | ${'w'}      | ${'end'}
+    case                        | input          | step
+    ${'Enter opens it again'}   | ${'Enter'}     | ${'reopen'}
+    ${'Down opens it again'}    | ${'ArrowDown'} | ${'reopen'}
+    ${'Esc ends it'}            | ${'Escape'}    | ${'end'}
+    ${'Tab ends it'}            | ${'Tab'}       | ${'end'}
+    ${'Shift leaves it'}        | ${'Shift'}     | ${'wait'}
+    ${'Ctrl leaves it'}         | ${'Control'}   | ${'wait'}
+    ${'Not measured: a letter'} | ${'w'}         | ${'end'}
+    ${'Not measured: Up'}       | ${'ArrowUp'}   | ${'end'}
   `('$case', ({ input, step }: { input: string; step: string }) => {
     expect(getWaitingKeyStep(input)).toBe(step);
   });

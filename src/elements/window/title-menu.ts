@@ -267,8 +267,9 @@ export class WindowTitleMenu extends LitElement {
     }
     const waiting = this.waiting;
     if (waiting) {
-      this.waiting = undefined;
-      if (waiting.isConnected && getWaitingKeyStep(event.key) === 'reopen') {
+      const step = getWaitingKeyStep(event.key);
+      this.waiting = step === 'wait' ? waiting : undefined;
+      if (waiting.isConnected && step === 'reopen') {
         this.openByKey(waiting);
       }
       return waiting.isConnected;
@@ -278,7 +279,9 @@ export class WindowTitleMenu extends LitElement {
 
   /**
    * Ends the waiting of a menu, see leavesMenuWaiting(), at the press of a
-   * mouse button. Not measured.
+   * mouse button. Measured in Windows 95 Paint: a left click on the
+   * dialog's face ended it and did nothing else. Not measured: a press on a
+   * control or of another button, which ends it here as well.
    */
   endWaiting(): void {
     this.waiting = undefined;
