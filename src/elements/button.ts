@@ -170,9 +170,8 @@ export class Button extends LitElement {
    * A press of the mouse while the space bar is held on another button
    * does not press this one, see isPressRefused().
    *
-   * Measured with Enter held down in Image > Attributes: every repeat of
-   * the key acts again, as a press of its own (see DialogKeys for the
-   * repeats that reach a dialog it was opened by).
+   * Measured with Enter held down: every repeat of the key acts again, as
+   * a press of its own, see handleDialogKey().
    */
   constructor() {
     super();

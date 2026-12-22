@@ -25,15 +25,10 @@ function createButton() {
 type Button = ReturnType<typeof createButton>;
 
 /**
- * The shadow root of the application that the dialogs lie in.
- */
-const APP = {};
-
-/**
  * Returns a dialog with the buttons OK and Cancel and the controller of its
  * keys, which is connected.
  */
-function createDialog(app: object = APP, letter = jest.fn()) {
+function createDialog(letter = jest.fn()) {
   const ok = createButton();
   const cancelButton = createButton();
   const root = Object.assign(new EventTarget(), {
@@ -46,7 +41,6 @@ function createDialog(app: object = APP, letter = jest.fn()) {
     renderRoot: root,
     shadowRoot: root,
     isConnected: true,
-    getRootNode: () => app,
   };
   const cancel = jest.fn();
   const keys = new DialogKeys(host as unknown as LitElement, {
@@ -236,7 +230,7 @@ describe('DialogKeys', () => {
     'lets Alt and a letter do nothing after a press that %s',
     (_case, result) => {
       const letter = jest.fn();
-      const { cancelButton, root, keys, host } = createDialog(APP, letter);
+      const { cancelButton, root, keys, host } = createDialog(letter);
       keys.hostConnected();
       Object.assign(cancelButton, { spaceHeld: true });
       root.activeElement = cancelButton;
@@ -322,9 +316,11 @@ describe('DialogKeys', () => {
       expect(second.ok.click).toHaveBeenCalledTimes(1);
     });
 
-    test('forgets the key as the dialog it went down in closes', () => {
-      // A dialog closed by Enter: a dialog that opens afterwards, while the
-      // key is still down, must not count on that key.
+    test('takes the repeats of a key that went down before it opened', () => {
+      // Measured in Windows 95 Paint: Help > About Paint chosen with Enter
+      // in the menu, the key held, opened at the key-down and closed at the
+      // first repeat; Image > Attributes opened by the mouse with Enter
+      // held closed at the first repeat as well.
       const closed = createDialog();
       closed.keys.hostConnected();
       sendKey('keydown', 'Enter');
@@ -333,59 +329,11 @@ describe('DialogKeys', () => {
       keys.hostConnected();
 
       sendKey('keydown', 'Enter', true);
+      const atFirstRepeat = ok.click.mock.calls.length;
       sendKey('keydown', 'Enter', true);
       keys.hostDisconnected();
 
-      expect(ok.click).not.toHaveBeenCalled();
-    });
-
-    test('lets the dialogs of another application not count', () => {
-      // Two applications on one page: a dialog open in the other one does
-      // not make this one take the repeats.
-      const other = createDialog({});
-      other.keys.hostConnected();
-      sendKey('keydown', 'Enter');
-      const { ok, keys } = createDialog();
-      keys.hostConnected();
-
-      sendKey('keydown', 'Enter', true);
-      keys.hostDisconnected();
-      other.keys.hostDisconnected();
-
-      expect(other.ok.click).toHaveBeenCalledTimes(2);
-      expect(ok.click).not.toHaveBeenCalled();
-    });
-
-    test('keeps a skipped repeat from anything else', () => {
-      // Otherwise the push button that has the focus would take it.
-      const { keys } = createDialog();
-      keys.hostConnected();
-      const behind = jest.fn();
-      window.addEventListener('keydown', behind);
-
-      const event = sendKey('keydown', 'Enter', true);
-      window.removeEventListener('keydown', behind);
-      keys.hostDisconnected();
-
-      expect(event.defaultPrevented).toBe(true);
-      expect(behind).not.toHaveBeenCalled();
-    });
-
-    test('takes no repeat of a key that went down before it opened', () => {
-      // Not measured: Help > About Paint chosen with Enter in the menu, the
-      // key held. No dialog saw it go down.
-      const { ok, keys } = createDialog();
-      keys.hostConnected();
-
-      sendKey('keydown', 'Enter', true);
-      sendKey('keydown', 'Enter', true);
-      const whileHeld = ok.click.mock.calls.length;
-      sendKey('keyup', 'Enter');
-      sendKey('keydown', 'Enter');
-      sendKey('keydown', 'Enter', true);
-      keys.hostDisconnected();
-
-      expect(whileHeld).toBe(0);
+      expect(atFirstRepeat).toBe(1);
       expect(ok.click).toHaveBeenCalledTimes(2);
     });
   });
