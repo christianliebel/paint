@@ -39,6 +39,10 @@ import {
   VisibleBars,
 } from '../helpers/scroll-bar';
 import { showSelection } from '../helpers/selection';
+import {
+  getOutlineStrokes,
+  getShownOutlines,
+} from '../helpers/selection-outline';
 import type { SelectionMenuRequest } from '../helpers/selection-menu';
 import {
   getSelectionFrame,
@@ -387,7 +391,8 @@ export class Canvas extends LitElement {
        * pixel of what lies under it: white takes a color away from white,
        * and nothing is painted in between.
        */
-      div.outline {
+      div.outline,
+      div.outline-stroke {
         position: absolute;
         background-image: conic-gradient(
           white 25%,
@@ -852,31 +857,32 @@ export class Canvas extends LitElement {
 
   /**
    * Draws the outline of the box as it will be while a handle of the frame
-   * is dragged. Measured in Windows 95 Paint: the outline lies on the
-   * outermost pixels of the screen of that box, however much the picture is
-   * enlarged, and inverts those whose column and row, counted from the
-   * corner of the picture, add up to an odd number.
-   *
-   * After a key has scaled the box while the handle is held, the outline
-   * that showed at the key is drawn with it, see Selection.lostOutline. Both
-   * invert what lies under them, so where they lie on the same pixels, the
-   * picture shows as it is.
+   * is dragged, stroke by stroke, see getOutlineStrokes(). Every stroke
+   * inverts what lies under it, so where two strokes lie on the same
+   * pixels, also those of two outlines, see getShownOutlines(), the picture
+   * shows as it is.
    */
   private renderSelectionOutline(margin: number): TemplateResult {
-    const { outline, lostOutline } = this.drawingContext.selection ?? {};
-    if (!outline) {
-      return html``;
-    }
-
-    return html`${lostOutline ? this.renderOutline(lostOutline, margin) : ''}
-    ${this.renderOutline(outline, margin)}`;
+    const { magnifierSize, selection } = this.drawingContext;
+    return html`${getShownOutlines(selection).flatMap((box) =>
+      getOutlineStrokes(box, magnifierSize).map(
+        (stroke) =>
+          html`<div
+            class="outline-stroke"
+            style="${inlineStyle(getInvertingStyle(stroke, margin))}"
+          ></div>`,
+      ),
+    )}`;
   }
 
   /**
    * Draws the outline of the picture as it will be while one of its handles
    * is dragged. Measured in Windows 95 Paint: it looks like the outline of a
    * selected box whose handle is dragged, see renderSelectionOutline(), and
-   * lies on the outermost pixels of the size the picture gets.
+   * lies on the outermost pixels of the size the picture gets. Not measured:
+   * whether its lower right corner shows, as that of a selected box does
+   * not. It is drawn here as a ring of the outermost pixels, all four
+   * corners included.
    */
   private renderPictureOutline(): TemplateResult {
     const size = this.pictureDrag?.size;
@@ -907,9 +913,10 @@ export class Canvas extends LitElement {
   }
 
   /**
-   * Draws the outline of the given box of the picture, which lies the given
-   * number of pixels of the screen after the upper left corner of the area
-   * the outline is drawn in.
+   * Draws the outline of the given box of the picture as a ring of its
+   * outermost pixels of the screen, which lies the given number of pixels of
+   * the screen after the upper left corner of the area the outline is drawn
+   * in.
    */
   private renderOutline(box: Box, margin: number): TemplateResult {
     const { magnifierSize } = this.drawingContext;
@@ -921,16 +928,17 @@ export class Canvas extends LitElement {
       return html``;
     }
 
-    const left = x * magnifierSize;
-    const top = y * magnifierSize;
-    const style = inlineStyle({
-      left: `${left + margin}px`,
-      top: `${top + margin}px`,
-      width: `${width * magnifierSize}px`,
-      height: `${height * magnifierSize}px`,
-      // The pattern of two by two pixels begins at an even column and row.
-      'background-position': `${-(Math.abs(left) % 2)}px ${-(Math.abs(top) % 2)}px`,
-    });
+    const style = inlineStyle(
+      getInvertingStyle(
+        {
+          x: x * magnifierSize,
+          y: y * magnifierSize,
+          width: width * magnifierSize,
+          height: height * magnifierSize,
+        },
+        margin,
+      ),
+    );
     return html`<div class="outline" style="${style}"></div>`;
   }
 
@@ -1994,4 +2002,24 @@ function updateScrollBar(
     bar.visible = visible;
     bar.content = content;
   }
+}
+
+/**
+ * Returns the place and the size of an element that inverts every second
+ * pixel of the given box of the screen, which lies the given number of
+ * pixels of the screen after the upper left corner of the area the element
+ * is drawn in. The pattern of two by two pixels begins at an even column and
+ * row of the picture.
+ */
+function getInvertingStyle(
+  { x, y, width, height }: Box,
+  margin: number,
+): Record<string, string> {
+  return {
+    left: `${x + margin}px`,
+    top: `${y + margin}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+    'background-position': `${-(Math.abs(x) % 2)}px ${-(Math.abs(y) % 2)}px`,
+  };
 }
