@@ -10,6 +10,7 @@ import {
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { blockNextContextMenu } from '../helpers/block-context-menu';
+import { cancelDrag } from '../helpers/cancel-drag';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
 import { clearContext } from '../helpers/clear-context';
@@ -56,7 +57,7 @@ import type { Point } from '../models/point';
 import type { PointerPosition } from '../models/pointer-position';
 import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
-import type { Tool, ToolColor } from '../models/tool';
+import type { DragCancelCause, Tool, ToolColor } from '../models/tool';
 import type { ToolCursor } from '../models/tool-cursor';
 import type { ScrollBar } from './scroll-bar';
 import type { TextArea } from './text-area';
@@ -520,11 +521,13 @@ export class Canvas extends LitElement {
 
     if (this.pointerDown) {
       // Another tool was chosen while a button is held. What the tool was
-      // doing is cancelled, as with the other mouse button: the Airbrush
-      // would go on spraying otherwise, and the next tool would get the
-      // release of a drag it has never seen begin. A release is not made up
-      // for the tool: Pick Color and the Magnifier choose a tool with it,
-      // and that would replace the one that was just chosen.
+      // doing is cancelled as Esc cancels it (not measured: whether Windows
+      // 95 Paint takes it back as for Esc or as for the other mouse button,
+      // which differ for a handle of a selected box): the Airbrush would go
+      // on spraying otherwise, and the next tool would get the release of a
+      // drag it has never seen begin. A release is not made up for the
+      // tool: Pick Color and the Magnifier choose a tool with it, and that
+      // would replace the one that was just chosen.
       this.cancel();
     }
 
@@ -1175,7 +1178,7 @@ export class Canvas extends LitElement {
       // away, next to the picture for example.
       blockNextContextMenu();
       if (!this.tool?.keepsDragOnOtherButton?.()) {
-        this.cancel();
+        this.cancel('other-button');
         return;
       }
     }
@@ -1383,14 +1386,17 @@ export class Canvas extends LitElement {
    * Without a button held, Esc discards an open polygon or an unfinished
    * curve, lets go of a selected box and discards a text that is being
    * typed.
+   *
+   * The argument says what cancels: some tools take a drag back in another
+   * way for the other button than for Esc, see cancelDrag().
    */
-  cancel(): void {
+  cancel(cause: DragCancelCause = 'escape'): void {
     if (this.pictureDrag) {
       this.cancelPictureDrag();
       return;
     }
 
-    const { history, previewContext, selection, text } = this.drawingContext;
+    const { selection, text } = this.drawingContext;
     const wasPointerDown = this.pointerDown;
     this.pointerDown = false;
 
@@ -1405,12 +1411,8 @@ export class Canvas extends LitElement {
       this.finishTool();
     } else if (!wasPointerDown) {
       this.tool?.onCancel?.(this.drawingContext);
-    } else if (!this.tool?.onDragCancel?.(this.drawingContext)) {
-      // The tool has not taken the drag back itself: everything it has done
-      // since the last step goes.
-      this.tool?.onCancel?.(this.drawingContext);
-      clearContext(previewContext);
-      history?.revert();
+    } else {
+      cancelDrag(this.tool, this.drawingContext, cause);
     }
 
     if (wasPointerDown) {
@@ -1596,6 +1598,11 @@ export class Canvas extends LitElement {
     // again: it must not go on to let go of the box whose handle it has
     // just set free.
     if (!isInDialog && !isDialogOpen() && !this.cancelled) {
+      // Measured in Windows 95 Paint: some drags go on, see
+      // Tool.keepsDragOnEscape().
+      if (this.pointerDown && this.tool?.keepsDragOnEscape?.(event.shiftKey)) {
+        return;
+      }
       this.cancel();
     }
   }
