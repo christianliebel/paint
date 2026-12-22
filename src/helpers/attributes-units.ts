@@ -123,8 +123,10 @@ export interface SizeFields {
    */
   unit: AttributesUnit;
   /**
-   * The size in pixels the fields stand for as long as no field was typed
-   * into.
+   * The size in pixels the dialog last read: the one the fields stand for
+   * as long as no field was typed into, see readFields(), and the one a
+   * unit change after the message about five characters shows, see
+   * changeUnitUnread().
    */
   size: Size;
   /**
@@ -233,6 +235,32 @@ export function changeUnit(
 }
 
 /**
+ * Returns the fields after another unit was chosen while a field typed into
+ * had more than five characters, once the message about it was closed:
+ * they show the size the dialog last read in that unit, and the typed texts
+ * are not read.
+ *
+ * Measured in Windows 95 Paint: on 1024 by 768 pixels, "000300" or "123456"
+ * typed as the width, a unit change (a click on Inches, Alt+I, Alt+M, or I
+ * alone from Pels) brought the message once and then showed "10.67" by "8"
+ * in Inches and "27.2" by "20.21" in Cm; on 300 by 200, "3.13" by "2.8"; on
+ * 500 by 400, "5.21" by "4.17", not the "3.13" that "000300" would give.
+ * The size last read is the picture's as the dialog opens, then the one
+ * Default shows and the one every unit change without the message read
+ * from the fields: "500" typed and Alt+I showed "5.21" by "8", then
+ * "000300" typed and Alt+M showed "13.19" by "20.21" (500 by 768); Default,
+ * then "000300" and Alt+I showed "8.33" by "6.25" (800 by 600). A unit
+ * change that brings the message leaves that size as it is. This is
+ * Windows 95 Paint's own result.
+ */
+export function changeUnitUnread(
+  fields: SizeFields,
+  unit: AttributesUnit,
+): SizeFields {
+  return showSize(fields.size, unit);
+}
+
+/**
  * The most characters the text of a field may have.
  */
 export const MAX_FIELD_LENGTH = 5;
@@ -252,6 +280,24 @@ export function findTooLongField(fields: SizeFields): Side | undefined {
   return (['width', 'height'] as const).find(
     (side) => fields[side].length > MAX_FIELD_LENGTH,
   );
+}
+
+/**
+ * Returns the first field that is too long, see findTooLongField(), where
+ * a change to the given unit brings the message about five characters:
+ * only for another unit, and only once a field was typed into since the
+ * dialog opened, the unit was changed or OK was refused, see forgetTyping().
+ *
+ * Measured in Windows 95 Paint: after OK was refused for "000300", Inches
+ * brought no message; "000300" typed again and Inches brought it.
+ */
+export function findTooLongForUnit(
+  fields: SizeFields,
+  unit: AttributesUnit,
+): Side | undefined {
+  return unit !== fields.unit && fields.edited
+    ? findTooLongField(fields)
+    : undefined;
 }
 
 /**

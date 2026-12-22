@@ -9,9 +9,11 @@ import {
 import { customElement, state } from 'lit/decorators.js';
 import {
   changeUnit,
+  changeUnitUnread,
   countTooLongMessages,
   editField,
   findTooLongField,
+  findTooLongForUnit,
   forgetTyping,
   readFields,
   showDefaultSize,
@@ -340,33 +342,35 @@ export class Attributes extends LitElement {
    *
    * Measured in Windows 95 Paint: with a typed text of more than five
    * characters, another unit brings "Please enter no more than 5
-   * characters." once, and then the unit is changed anyway and the fields
-   * are converted from that text ("000300" by "200" in Pels showed "3.13" by
-   * "2.8" in Inches); the first field that is too long has the focus with
+   * characters." once, exactly once per change, and then the unit is
+   * changed anyway and the fields show the size the dialog last read, see
+   * changeUnitUnread(); the first field that is too long has the focus with
    * the caret at the start of its text (Width, also with both too long).
-   * Without typing, another unit brings no message (4000 by 4000 pixels shown
-   * in Cm as "105.54" by "105.26", then Pels), and neither does the unit that
-   * is chosen, chosen again with a long text. Esc afterwards keeps no unit:
-   * the dialog opened again with Pels after Inches had been chosen that way.
+   * After an OK refused for such a text, typing it again brings the message
+   * again at the next unit change. Without typing, another unit brings no
+   * message (4000 by 4000 pixels shown in Cm as "105.54" by "105.26", then
+   * Pels), and neither does the unit that is chosen, chosen again with a
+   * long text. Esc afterwards keeps no unit: the dialog opened again with
+   * Pels after Inches had been chosen that way.
    * Not measured: whether the radio button that was clicked shows as chosen
    * while the message is up (the message covers it); here it does.
    */
   private async chooseUnit(unit: AttributesUnit, focus = false): Promise<void> {
-    const tooLong =
-      unit !== this.fields.unit && this.fields.edited
-        ? findTooLongField(this.fields)
-        : undefined;
+    const tooLong = findTooLongForUnit(this.fields, unit);
     if (tooLong) {
-      await this.showTooLongMessage(1);
+      await this.showTooLongMessage(1, async () => {
+        this.fields = changeUnitUnread(this.fields, unit);
+        await this.updateComplete;
+        const input = this.getField(tooLong);
+        input?.focus();
+        input?.setSelectionRange(0, 0);
+      });
+      return;
     }
 
     this.fields = changeUnit(this.fields, unit);
     await this.updateComplete;
-    if (tooLong) {
-      const input = this.getField(tooLong);
-      input?.focus();
-      input?.setSelectionRange(0, 0);
-    } else if (focus) {
+    if (focus) {
       this.shadowRoot
         ?.querySelector<HTMLInputElement>(`input[value="${unit}"]`)
         ?.focus();
@@ -375,15 +379,19 @@ export class Attributes extends LitElement {
 
   /**
    * Shows the message about a text of more than five characters once or
-   * twice, the second only after the first was closed. The dialog does not
-   * take the keys meanwhile.
+   * twice, the second only after the first was closed, and then does what
+   * follows them in the dialog. The dialog does not take the keys meanwhile.
    */
-  private async showTooLongMessage(count: 1 | 2): Promise<void> {
+  private async showTooLongMessage(
+    count: 1 | 2,
+    then: () => Promise<void>,
+  ): Promise<void> {
     await this.keys.showMessage(async () => {
       await showTooLongMessageBox(this);
       if (count === 2) {
         await showTooLongMessageBox(this);
       }
+      await then();
     });
   }
 
@@ -463,10 +471,11 @@ export class Attributes extends LitElement {
     const tooLong = findTooLongField(fields);
     if (tooLong) {
       this.keepUnit(fields.unit);
-      await this.showTooLongMessage(countTooLongMessages(fields));
-      this.fields = forgetTyping(fields);
-      await this.updateComplete;
-      this.focusField(tooLong);
+      await this.showTooLongMessage(countTooLongMessages(fields), async () => {
+        this.fields = forgetTyping(fields);
+        await this.updateComplete;
+        this.focusField(tooLong);
+      });
       return;
     }
 
