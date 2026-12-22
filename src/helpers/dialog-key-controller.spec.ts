@@ -33,7 +33,7 @@ const APP = {};
  * Returns a dialog with the buttons OK and Cancel and the controller of its
  * keys, which is connected.
  */
-function createDialog(app: object = APP) {
+function createDialog(app: object = APP, letter = jest.fn()) {
   const ok = createButton();
   const cancelButton = createButton();
   const root = Object.assign(new EventTarget(), {
@@ -49,7 +49,10 @@ function createDialog(app: object = APP) {
     getRootNode: () => app,
   };
   const cancel = jest.fn();
-  const keys = new DialogKeys(host as unknown as LitElement, { cancel });
+  const keys = new DialogKeys(host as unknown as LitElement, {
+    cancel,
+    mnemonic: (event) => (event.key === 'i' ? letter : undefined),
+  });
   return { ok, cancelButton, root, cancel, keys, host };
 }
 
@@ -225,6 +228,40 @@ describe('DialogKeys', () => {
     expect(keys.showsMessage).toBe(false);
     keys.hostDisconnected();
   });
+
+  test.each([
+    ['brings a message box', 'message'],
+    ['closes the dialog', 'close'],
+  ])(
+    'lets Alt and a letter do nothing after a press that %s',
+    (_case, result) => {
+      const letter = jest.fn();
+      const { cancelButton, root, keys, host } = createDialog(APP, letter);
+      keys.hostConnected();
+      Object.assign(cancelButton, { spaceHeld: true });
+      root.activeElement = cancelButton;
+      cancelButton.click.mockImplementation(() => {
+        if (result === 'message') {
+          void keys.showMessage(() => new Promise(() => undefined));
+        } else {
+          host.isConnected = false;
+        }
+      });
+
+      window.dispatchEvent(
+        Object.assign(new Event('keydown', { cancelable: true }), {
+          key: 'i',
+          code: 'KeyI',
+          altKey: true,
+          composedPath: () => [cancelButton],
+        }),
+      );
+      keys.hostDisconnected();
+
+      expect(cancelButton.click).toHaveBeenCalledTimes(1);
+      expect(letter).not.toHaveBeenCalled();
+    },
+  );
 
   describe('with Enter held', () => {
     test('presses again at every repeat of a key pressed in the dialog', () => {

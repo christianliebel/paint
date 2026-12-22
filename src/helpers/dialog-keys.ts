@@ -12,6 +12,11 @@ export interface DialogKeyActions {
    * findMnemonic().
    */
   mnemonic?: (event: KeyboardEvent) => (() => void) | undefined;
+  /**
+   * Returns whether the dialog still takes keys: not once it is closed, nor
+   * while a message box of it lies in front of it.
+   */
+  takesKeys?: () => boolean;
 }
 
 /**
@@ -24,7 +29,9 @@ type TabStopCandidate = Pick<HTMLElement, 'tagName'> &
  * A push button of a dialog, as far as the keys need it (`paint-button`).
  */
 interface PushButton {
+  readonly spaceHeld?: boolean;
   click(): void;
+  forgetSpace(): void;
   toggleAttribute(name: string, force: boolean): boolean;
 }
 
@@ -140,6 +147,35 @@ export function clearDefaultButton(
 }
 
 /**
+ * Returns the push button of a dialog that has the focus while the space
+ * bar is held on it, if any.
+ */
+export function getHeldButton(
+  root: Pick<ShadowRoot, 'activeElement'> | null | undefined,
+): PushButton | undefined {
+  const button = root?.activeElement as Partial<PushButton> | null | undefined;
+  return button?.spaceHeld ? (button as PushButton) : undefined;
+}
+
+/**
+ * Returns whether a press of the mouse on a push button is refused because
+ * the space bar is held on another push button of the dialog.
+ *
+ * Measured in Windows 95 Paint: with the space bar held on Cancel of Image
+ * > Attributes, a click on Default did not press Default; Cancel showed at
+ * rest, kept the focus and the default line, and the release of the space
+ * bar did nothing (see keepFocus()). The same click without the space bar
+ * pressed Default.
+ */
+export function isPressRefused(
+  root: Pick<ShadowRoot, 'activeElement'> | null | undefined,
+  button: unknown,
+): boolean {
+  const held = getHeldButton(root);
+  return held !== undefined && held !== button;
+}
+
+/**
  * Returns the letter or digit that a key press stands for when it chooses
  * an underlined letter or digit, in lower case, or undefined: a letter as
  * getKeyLetter() says, a digit by the key it types or by its place.
@@ -196,6 +232,17 @@ function takesEnter(target: Partial<Element> | undefined): boolean {
   return target?.tagName === 'PAINT-BUTTON';
 }
 
+/**
+ * Presses the push button that the space bar is held on, if any, and
+ * returns whether there was one: its release then does nothing more.
+ */
+function pressHeldButton(root: ShadowRoot | null): boolean {
+  const held = getHeldButton(root);
+  held?.forgetSpace();
+  held?.click();
+  return held !== undefined;
+}
+
 function swallow(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -210,11 +257,23 @@ function swallow(event: KeyboardEvent): void {
  *
  * Enter held down presses again at every repeat, see DialogKeys for the
  * repeats that reach a dialog that the key opened.
+ *
+ * Measured in Windows 95 Paint, with the space bar held on a push button:
+ * Tab presses that button, and the focus goes on (Cancel closed View > Zoom
+ * > Custom without a change, OK closed it with the zoom chosen, Default of
+ * Image > Attributes filled in its size; Tab in a message box answered with
+ * the held button). Shift+Tab does not press it: the focus and the default
+ * line go to the part before, and the release does nothing. Alt with an
+ * underlined letter presses it, and then the letter moves the focus (Alt+W
+ * with Default held gave the default size and the caret at the start of
+ * Width; Alt+H with Cancel held closed the dialog); the letter alone does
+ * not press it. A press of the mouse elsewhere takes no focus from it, see
+ * keepFocus().
  */
 export function handleDialogKey(
   event: KeyboardEvent,
   root: ShadowRoot | null,
-  { cancel, mnemonic }: DialogKeyActions,
+  { cancel, mnemonic, takesKeys }: DialogKeyActions,
 ): boolean {
   if (event.key === 'Escape') {
     swallow(event);
@@ -231,13 +290,20 @@ export function handleDialogKey(
   }
   if (event.key === 'Tab') {
     swallow(event);
+    const held = event.shiftKey ? undefined : getHeldButton(root);
     focusNextStop(root, event.shiftKey ? -1 : 1);
+    held?.click();
     return true;
   }
   const action = isMnemonicPress(event, target) ? mnemonic?.(event) : undefined;
   if (action) {
     swallow(event);
-    action();
+    // Not measured: a press of the held button that closes the dialog or
+    // brings a message box of it; the letter then does nothing.
+    const pressed = event.altKey && pressHeldButton(root);
+    if (!pressed || takesKeys?.() !== false) {
+      action();
+    }
     return true;
   }
   return false;

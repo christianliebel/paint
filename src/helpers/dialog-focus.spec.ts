@@ -1,4 +1,4 @@
-import { findPassedThrough, takesFocus } from './dialog-focus';
+import { findPassedThrough, keepFocus, takesFocus } from './dialog-focus';
 
 describe('takesFocus', () => {
   // Measured in Windows 95 Paint: a press on a disabled option button or on
@@ -43,5 +43,53 @@ describe('findPassedThrough', () => {
     expect(findPassedThrough(fields, point, ({ box }) => box)?.name).toBe(
       expected,
     );
+  });
+});
+
+describe('keepFocus', () => {
+  /**
+   * Returns a press on a part of a dialog whose focused part is given.
+   */
+  function createPress(
+    path: { tagName: string }[],
+    activeElement?: { spaceHeld: boolean; forgetSpace: jest.Mock },
+  ) {
+    const root = { activeElement };
+    return {
+      currentTarget: { getRootNode: () => root },
+      composedPath: () => path,
+      preventDefault: jest.fn(),
+    };
+  }
+
+  const FIELD = [{ tagName: 'INPUT' }];
+
+  test('lets a field take the focus', () => {
+    const event = createPress(FIELD);
+
+    keepFocus(event as unknown as MouseEvent);
+
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  test('keeps the focus on the face of the dialog', () => {
+    const event = createPress([{ tagName: 'DIV' }]);
+
+    keepFocus(event as unknown as MouseEvent);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+  });
+
+  test('keeps the focus on a button held with the space bar', () => {
+    // Measured in Windows 95 Paint: with the space bar held on Default, a
+    // click into Width took no focus, and Default showed at rest without
+    // being pressed.
+    const held = { spaceHeld: true, forgetSpace: jest.fn() };
+    const event = createPress(FIELD, held);
+
+    keepFocus(event as unknown as MouseEvent);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(held.forgetSpace).toHaveBeenCalled();
   });
 });
