@@ -13,10 +13,11 @@ export interface DialogKeyActions {
    */
   mnemonic?: (event: KeyboardEvent) => (() => void) | undefined;
   /**
-   * Returns whether the dialog still takes keys: not once it is closed, nor
-   * while a message box of it lies in front of it.
+   * Lets what an underlined letter does act after its key pressed the push
+   * button that the space bar was held on, as far as the dialog is still
+   * there; by default it acts at once.
    */
-  takesKeys?: () => boolean;
+  afterPress?: (action: () => void) => void;
 }
 
 /**
@@ -277,17 +278,22 @@ function swallow(event: KeyboardEvent): void {
  * underlined letter presses it, and then the letter moves the focus (Alt+W
  * with Default held gave the default size and the caret at the start of
  * Width; Alt+H with Cancel held closed the dialog); the letter alone does
- * not press it. A press of the mouse elsewhere takes no focus from it, see
- * keepFocus().
+ * not press it. Alt with a letter or digit that no control has, or that
+ * stands for a disabled one, does not press it either: the button shows at
+ * rest, and the release of the space bar does nothing (Alt+X with Default
+ * of Image > Attributes held; Alt+9 and Alt+1 with OK of Flip and Rotate
+ * held while the angles were disabled). Alt pressed and released alone
+ * does the same, see Button. A press of the mouse elsewhere takes no focus
+ * from it, see keepFocus().
  */
 export function handleDialogKey(
   event: KeyboardEvent,
   root: ShadowRoot | null,
-  { cancel, mnemonic, takesKeys }: DialogKeyActions,
+  actions: DialogKeyActions,
 ): boolean {
   if (event.key === 'Escape') {
     swallow(event);
-    cancel();
+    actions.cancel();
     return true;
   }
   const target = event.composedPath()[0] as Partial<Element> | undefined;
@@ -305,16 +311,34 @@ export function handleDialogKey(
     held?.click();
     return true;
   }
-  const action = isMnemonicPress(event, target) ? mnemonic?.(event) : undefined;
-  if (action) {
-    swallow(event);
-    // Not measured: a press of the held button that closes the dialog or
-    // brings a message box of it; the letter then does nothing.
-    const pressed = event.altKey && pressHeldButton(root);
-    if (!pressed || takesKeys?.() !== false) {
-      action();
-    }
-    return true;
+  return handleMnemonic(event, root, target, actions);
+}
+
+/**
+ * Does what the underlined letter or digit of a key press does, see
+ * handleDialogKey(), and returns whether it had one.
+ */
+function handleMnemonic(
+  event: KeyboardEvent,
+  root: ShadowRoot | null,
+  target: unknown,
+  { mnemonic, afterPress }: DialogKeyActions,
+): boolean {
+  if (!isMnemonicPress(event, target)) {
+    return false;
   }
-  return false;
+  const action = mnemonic?.(event);
+  if (!action) {
+    if (event.altKey && getMnemonicKey(event) !== undefined) {
+      getHeldButton(root)?.forgetSpace();
+    }
+    return false;
+  }
+  swallow(event);
+  if (event.altKey && pressHeldButton(root) && afterPress) {
+    afterPress(action);
+  } else {
+    action();
+  }
+  return true;
 }

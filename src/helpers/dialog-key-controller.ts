@@ -41,9 +41,15 @@ export class DialogKeys implements ReactiveController {
    */
   private messages = 0;
 
+  /**
+   * What underlined letters do once the message boxes of the dialog are
+   * closed, see afterPress().
+   */
+  private afterMessages: (() => void)[] = [];
+
   private readonly actions: DialogKeyActions = {
     ...this.options,
-    takesKeys: () => this.host.isConnected && !this.showsMessage,
+    afterPress: (action) => this.afterPress(action),
   };
 
   constructor(
@@ -63,8 +69,11 @@ export class DialogKeys implements ReactiveController {
 
   /**
    * Shows a message box of the dialog, see showsMessage, and resolves with
-   * what it resolves with. No push button of the dialog shows the default
-   * line meanwhile, see clearDefaultButton().
+   * what it resolves with. `show` shows the message boxes and does what
+   * follows them in the dialog: an underlined letter whose key pressed a
+   * push button that brought them acts after all of it, see afterPress().
+   * No push button of the dialog shows the default line meanwhile, see
+   * clearDefaultButton().
    */
   async showMessage<T>(show: () => Promise<T>): Promise<T> {
     this.messages++;
@@ -74,6 +83,11 @@ export class DialogKeys implements ReactiveController {
     } finally {
       this.messages--;
       this.showDefaultButton();
+      if (!this.showsMessage) {
+        this.afterMessages
+          .splice(0)
+          .forEach((action) => this.afterPress(action));
+      }
     }
   }
 
@@ -86,6 +100,7 @@ export class DialogKeys implements ReactiveController {
   }
 
   hostDisconnected(): void {
+    this.afterMessages = [];
     window.removeEventListener('keydown', this.keyDownListener, true);
     this.host.renderRoot.removeEventListener('focusin', this.focusListener);
     this.host.renderRoot.removeEventListener('focusout', this.blurListener);
@@ -107,6 +122,30 @@ export class DialogKeys implements ReactiveController {
       clearDefaultButton(root);
     } else {
       setDefaultButton(root, focused);
+    }
+  }
+
+  /**
+   * Lets an underlined letter act after its key pressed the push button
+   * that the space bar was held on: at once, after the message boxes that
+   * the button brought, or not at all if the button closed the dialog.
+   *
+   * Measured in Windows 95 Paint: Alt+H with the space bar held on Cancel
+   * of Image > Attributes closed the dialog. With the space bar held on OK
+   * and "123456" typed in Width, Alt+M brought the two messages of the
+   * refused OK, and after them the dialog showed Cm chosen: the letter
+   * acted as well. When behind the messages Cm was chosen could not be
+   * seen; here it is after them. Not measured: the same with the message
+   * of Image > Stretch and Skew, which is treated like this one.
+   */
+  private afterPress(action: () => void): void {
+    if (!this.host.isConnected) {
+      return;
+    }
+    if (this.showsMessage) {
+      this.afterMessages.push(action);
+    } else {
+      action();
     }
   }
 
