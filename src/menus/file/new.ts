@@ -23,14 +23,14 @@ export class NewAction implements MenuAction {
       // replaced in the drawing context of now, and the application hears
       // of all of it at the end.
       const current = getCurrentContext(drawingContext);
-      // Measured in Windows 95 Paint: after black and white, the new
-      // picture was filled with the secondary color of before, a grey, and
-      // then the colors were black and white. (On the screen of 256 colors
-      // it was measured with, the grey showed as the nearest color of the
-      // palette: 212 as C0C0C0, 159 as 808080.)
-      const background = current.blackAndWhite
-        ? current.colors.secondary
-        : DEFAULT_COLORS.secondary;
+      // Measured in Windows 95 Paint: the new picture is filled with the
+      // secondary color of before, and then the colors are black and white
+      // (on a screen of True Color, with red and with 0AC81E, by Ctrl+N and
+      // by the menu). After black and white, that color is a grey, and the
+      // new picture is in colors. (On a screen of 256 colors, the grey
+      // showed as the nearest color of the palette: 212 as C0C0C0, 159 as
+      // 808080.)
+      const background = current.colors.secondary;
       current.blackAndWhite = false;
       current.palette = [...DEFAULT_PALETTE];
       current.colors = { ...DEFAULT_COLORS, secondary: background };
