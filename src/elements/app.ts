@@ -282,6 +282,12 @@ export class App extends LitElement {
 
         if ('shortcut' in entry && typeof entry.shortcut === 'string') {
           hotkeys(normalizeHotkey(entry.shortcut), () => {
+            // An application that was taken off the page neither acts nor
+            // takes the key from the page: its shortcuts stay registered
+            // for when it is put back.
+            if (!this.isConnected) {
+              return true;
+            }
             // Measured in Windows 95 Paint: the shortcuts of the menus do
             // nothing while a mouse button is held in the picture. A dialog
             // takes the keys as well: Ctrl+I with a button of it in focus
