@@ -476,10 +476,10 @@ export class StretchSkew extends LitElement {
     for (const field of STRETCH_SKEW_FIELDS) {
       const message = checkStretchSkewField(field, this.values[field.name]);
       if (message) {
-        await this.keys.showMessage(() =>
-          showMessageBox(this, message, 'warning', 'Paint'),
-        );
-        this.focusField(field.name);
+        await this.keys.showMessage(async () => {
+          await showMessageBox(this, message, 'warning', 'Paint');
+          this.focusField(field.name);
+        });
         return;
       }
     }

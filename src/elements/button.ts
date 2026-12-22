@@ -170,6 +170,15 @@ export class Button extends LitElement {
    * A press of the mouse while the space bar is held on another button
    * does not press this one, see isPressRefused().
    *
+   * Measured with the space bar held on Default of Image > Attributes: Alt
+   * pressed and released alone showed the button at rest without pressing
+   * it, and the release of the space bar then did nothing. Not measured:
+   * whether the button shows at rest already while Alt is down; here it
+   * does at the release of Alt, as Alt with a letter presses the button.
+   * Not measured either: Alt alone on the buttons of the other dialogs and
+   * of message boxes, and Alt that went down before the space bar; they
+   * are treated the same here.
+   *
    * Measured with Enter held down: every repeat of the key acts again, as
    * a press of its own, see handleDialogKey().
    */
@@ -190,6 +199,8 @@ export class Button extends LitElement {
         e.preventDefault();
         this.forgetSpace();
         this.dispatchEvent(new MouseEvent('click'));
+      } else if (e.key === 'Alt') {
+        this.forgetSpace();
       }
     });
     this.addEventListener('blur', () => {

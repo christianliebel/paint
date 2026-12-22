@@ -484,16 +484,17 @@ describe('handleDialogKey', () => {
   );
 
   test.each([
-    ['still takes keys', true, 1],
-    ['was closed or shows a message box', false, 0],
+    ['leaves it to the dialog when', true, 0],
+    ['lets it act at once without', false, 1],
   ])(
-    'lets Alt and a letter act after the held button if the dialog %s',
-    (_case, takes, letters) => {
+    'a letter after the press of the held button %s the dialog says',
+    (_case, later, atOnce) => {
       // Measured in Windows 95 Paint: Alt+W with Default held, where the
-      // letter acts after the press, and Alt+H with Cancel held, which
-      // closes the dialog. Not measured: a press that brings a message box.
+      // letter acts after the press; see DialogKeys for a press that
+      // closes the dialog or brings a message box.
       const held = createPart('PAINT-BUTTON', { spaceHeld: true });
       const event = createEvent('i', held, { code: 'KeyI', altKey: true });
+      const afterPress = jest.fn();
 
       handleDialogKey(
         event as unknown as KeyboardEvent,
@@ -501,30 +502,64 @@ describe('handleDialogKey', () => {
         {
           cancel,
           mnemonic: findMnemonic({ i: mnemonicAction }),
-          takesKeys: () => takes,
+          ...(later ? { afterPress } : {}),
         },
       );
 
       expect(held.click).toHaveBeenCalledTimes(1);
-      expect(mnemonicAction).toHaveBeenCalledTimes(letters);
+      expect(afterPress.mock.calls).toEqual(later ? [[mnemonicAction]] : []);
+      expect(mnemonicAction).toHaveBeenCalledTimes(atOnce);
     },
   );
 
-  test('lets a letter act without a held button whatever the dialog says', () => {
+  test('lets a letter act at once without a held button', () => {
     const event = createEvent('i', CHOSEN, { code: 'KeyI', altKey: true });
+    const afterPress = jest.fn();
 
     handleDialogKey(
       event as unknown as KeyboardEvent,
       createRoot(PARTS, CHOSEN),
-      {
-        cancel,
-        mnemonic: findMnemonic({ i: mnemonicAction }),
-        takesKeys: () => false,
-      },
+      { cancel, mnemonic: findMnemonic({ i: mnemonicAction }), afterPress },
     );
 
     expect(mnemonicAction).toHaveBeenCalledTimes(1);
+    expect(afterPress).not.toHaveBeenCalled();
   });
+
+  test.each([
+    ['Alt and a letter no control has', 'x', { code: 'KeyX', altKey: true }, 1],
+    [
+      'Alt and a digit no control has',
+      '9',
+      { code: 'Digit9', altKey: true },
+      1,
+    ],
+    ['Alt itself', 'Alt', { code: 'AltLeft', altKey: true }, 0],
+    ['a letter alone', 'x', { code: 'KeyX' }, 0],
+    [
+      'Ctrl+Alt and a letter',
+      'x',
+      { code: 'KeyX', altKey: true, ctrlKey: true },
+      0,
+    ],
+  ])(
+    'lets the held button go without a press at %s (%#)',
+    (_case, key, options, forgotten) => {
+      // Measured in Windows 95 Paint: Alt+X with the space bar held on
+      // Default of Image > Attributes, and Alt+9 or Alt+1 with it held on
+      // OK of Flip and Rotate while the angles were disabled: the button
+      // showed at rest, was not pressed, and the release did nothing. Alt
+      // must not let it go as it goes down, as Alt and a letter of a
+      // control press it. Not measured: a letter alone, and Ctrl with Alt
+      // (as AltGr types); they leave it held.
+      const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+      const event = createEvent(key, held, options);
+
+      expect(press(event, createRoot([WIDTH, held], held))).toBe(false);
+      expect(held.forgetSpace).toHaveBeenCalledTimes(forgotten);
+      expect(held.click).not.toHaveBeenCalled();
+    },
+  );
 
   test('presses no button with Tab where the space bar is not held', () => {
     press(createEvent('Tab', OK), createRoot(PARTS, OK));

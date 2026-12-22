@@ -47,8 +47,8 @@ type Degree = 90 | 180 | 270;
  * button has the focus (R, 2). Enter presses the default button and Esc and
  * the close button are Cancel, see DialogKeys. OK and Cancel have no
  * underlined letter. The digit of a disabled angle counts as no underlined
- * letter at all: with the space bar held on a push button, Alt with it
- * does not press that button either (not measured).
+ * letter at all: with the space bar held on OK, Alt+9 or Alt+1 while the
+ * angles were disabled did not press it, see handleDialogKey().
  */
 @customElement('paint-dialog-flip-and-rotate')
 export class FlipAndRotate extends LitElement {

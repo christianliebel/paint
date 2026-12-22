@@ -67,6 +67,19 @@ function sendKey(type: 'keydown' | 'keyup', key: string, repeat = false) {
   return event;
 }
 
+/**
+ * Shows a message box of a dialog that stays until the function that it
+ * adds to `closes` is called.
+ */
+function showMessageUntilClosed(
+  keys: DialogKeys,
+  closes: (() => void)[],
+): Promise<void> {
+  return keys.showMessage(
+    () => new Promise<void>((resolve) => closes.push(resolve)),
+  );
+}
+
 function focusOut(target: EventTarget, relatedTarget: unknown): void {
   target.dispatchEvent(Object.assign(new Event('focusout'), { relatedTarget }));
 }
@@ -172,10 +185,7 @@ describe('DialogKeys', () => {
     const { ok, cancel, keys } = createDialog();
     keys.hostConnected();
     const closes: (() => void)[] = [];
-    const show = () =>
-      keys.showMessage(
-        () => new Promise<void>((resolve) => closes.push(resolve)),
-      );
+    const show = () => showMessageUntilClosed(keys, closes);
 
     const first = show();
     const second = show();
@@ -223,39 +233,66 @@ describe('DialogKeys', () => {
     keys.hostDisconnected();
   });
 
-  test.each([
-    ['brings a message box', 'message'],
-    ['closes the dialog', 'close'],
-  ])(
-    'lets Alt and a letter do nothing after a press that %s',
-    (_case, result) => {
-      const letter = jest.fn();
-      const { cancelButton, root, keys, host } = createDialog(letter);
-      keys.hostConnected();
-      Object.assign(cancelButton, { spaceHeld: true });
-      root.activeElement = cancelButton;
-      cancelButton.click.mockImplementation(() => {
-        if (result === 'message') {
-          void keys.showMessage(() => new Promise(() => undefined));
-        } else {
-          host.isConnected = false;
-        }
-      });
+  /**
+   * Sends Alt+I with the space bar held on Cancel, whose press does what
+   * `press` says.
+   */
+  function pressHeldCancel(
+    press: (dialog: ReturnType<typeof createDialog>) => void,
+  ) {
+    const letter = jest.fn();
+    const dialog = createDialog(letter);
+    const { cancelButton, root, keys } = dialog;
+    keys.hostConnected();
+    Object.assign(cancelButton, { spaceHeld: true });
+    root.activeElement = cancelButton;
+    cancelButton.click.mockImplementation(() => press(dialog));
+    window.dispatchEvent(
+      Object.assign(new Event('keydown', { cancelable: true }), {
+        key: 'i',
+        code: 'KeyI',
+        altKey: true,
+        composedPath: () => [cancelButton],
+      }),
+    );
+    return { ...dialog, letter };
+  }
 
-      window.dispatchEvent(
-        Object.assign(new Event('keydown', { cancelable: true }), {
-          key: 'i',
-          code: 'KeyI',
-          altKey: true,
-          composedPath: () => [cancelButton],
-        }),
-      );
-      keys.hostDisconnected();
+  test('lets Alt and a letter act after the messages of the press', async () => {
+    // Measured in Windows 95 Paint: with the space bar held on OK of Image >
+    // Attributes and "123456" in Width, Alt+M brought the two messages of
+    // the refused OK, and after them the dialog showed Cm chosen.
+    const closes: (() => void)[] = [];
+    let messages: Promise<void>[] = [];
+    const { keys, letter } = pressHeldCancel((dialog) => {
+      messages = [
+        showMessageUntilClosed(dialog.keys, closes),
+        showMessageUntilClosed(dialog.keys, closes),
+      ];
+    });
 
-      expect(cancelButton.click).toHaveBeenCalledTimes(1);
-      expect(letter).not.toHaveBeenCalled();
-    },
-  );
+    const withTwo = letter.mock.calls.length;
+    closes[0]();
+    await messages[0];
+    const withOne = letter.mock.calls.length;
+    closes[1]();
+    await messages[1];
+    keys.hostDisconnected();
+
+    expect([withTwo, withOne]).toEqual([0, 0]);
+    expect(letter).toHaveBeenCalledTimes(1);
+  });
+
+  test('lets Alt and a letter do nothing after a press that closes the dialog', () => {
+    // Measured in Windows 95 Paint: Alt+H with the space bar held on Cancel
+    // of Image > Attributes closed the dialog.
+    const { keys, letter } = pressHeldCancel((dialog) => {
+      dialog.host.isConnected = false;
+    });
+    keys.hostDisconnected();
+
+    expect(letter).not.toHaveBeenCalled();
+  });
 
   describe('with Enter held', () => {
     test('presses again at every repeat of a key pressed in the dialog', () => {
