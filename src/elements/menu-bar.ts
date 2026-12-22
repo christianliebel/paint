@@ -369,7 +369,15 @@ export class MenuBar extends LitElement {
     this.resting = undefined;
     if (event.button === 0) {
       this.heldFromBar = true;
-      this.setState(pressMenuBarItem(this.state, this.entries, item));
+      this.setState(
+        pressMenuBarItem(
+          this.state,
+          this.entries,
+          item,
+          event.timeStamp,
+          event.pointerType,
+        ),
+      );
     }
   }
 

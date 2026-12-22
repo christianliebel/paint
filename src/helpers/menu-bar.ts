@@ -48,6 +48,11 @@ export interface MenuBarState {
    */
   closeAtRelease?: boolean;
   /**
+   * When the press of the left button that opened the menu came, as the
+   * time stamp of its event, see DOUBLE_CLICK_TIME.
+   */
+  openedAt?: number;
+  /**
    * The item whose menu a finger opened by entering it, before the finger's
    * press on it, see pressMenuBarItem(). Only a finger sets it, see
    * enterMenuBarItem(), and it does not outlive that finger's touch, see
@@ -81,6 +86,26 @@ export const MENU_BAR_OFF: MenuBarState = {
  * from 358 to 416 ms and closed in one from 400 to 463 ms.
  */
 export const SUB_MENU_DELAY = 400;
+
+/**
+ * How long after the press that opened a menu a press on its item counts as
+ * the second one of a double click, in milliseconds: the menu stays open.
+ *
+ * Measured in Windows 95 Paint: two clicks on View, the second press coming
+ * a set pause after the first release; each click was a press, 0.08 s, a
+ * release and 0.08 s, so the presses were about 0.16 s further apart than
+ * the pause, plus the time the commands took. With pauses of 150 to 300 ms (ten runs)
+ * the menu stayed open after the second click, nothing highlighted, the
+ * same pixels as after one click; with 315 ms it closed once and stayed
+ * open once; with 330 to 800 ms it closed, the bar not active. So it stays
+ * open up to about 0.46 s from press to press, and closes from about
+ * 0.49 s, each plus the commands' time. Not read directly: the limit itself, timed from press to press,
+ * and the double-click time set in that Windows. The readings fit 500 ms,
+ * the double-click time Windows has by default, which is taken here. Not
+ * measured either: how far the pointer may move between the two clicks
+ * (the readings clicked on one point), which does not count here.
+ */
+export const DOUBLE_CLICK_TIME = 500;
 
 /**
  * What follows from an input: the new state, and the entry that is chosen,
@@ -157,29 +182,41 @@ export function getMenuBarItem(
  * nothing highlighted, also while the bar was made active by Alt; its
  * release changes nothing. Pressed again on the item of the open menu, the
  * menu stays open while the button is held and closes at the release, see
- * releaseMenuBarItem(). Not built: pressed again 0.3 s after the click that
- * opened it, the menu stayed open also after the release, as for a double
- * click.
+ * releaseMenuBarItem(), unless the press is the second one of a double
+ * click, see DOUBLE_CLICK_TIME: then the menu stays open after the release
+ * as well. The time is that of the press's event; without one, no press
+ * counts as the second one of a double click.
+ *
+ * The application's own: only the presses of a mouse and a pen make a
+ * double click. A second tap of a finger on the open item closes the menu,
+ * however quickly it follows the first.
  */
 export function pressMenuBarItem(
   state: MenuBarState,
   menus: MenuEntry[],
   item: number,
+  time = Number.NaN,
+  pointerType = 'mouse',
 ): MenuBarState {
+  // A time that is no number makes no double click.
+  const clickTime = pointerType === 'touch' ? Number.NaN : time;
   if (state.open && state.item === item) {
     // The application's own: a finger has no hover. Touching another item
     // while a menu is open enters it first, which opens its menu; the press
     // of that touch opens it, as the mouse's press on a closed item does,
     // and does not close it again at the release.
     const opensIt = state.touchOpened === item;
+    const isDoubleClick =
+      clickTime - (state.openedAt ?? Number.NaN) < DOUBLE_CLICK_TIME;
     return {
       ...state,
-      closeAtRelease: !opensIt,
+      closeAtRelease: !opensIt && !isDoubleClick,
+      openedAt: undefined,
       touchOpened: undefined,
       armed: undefined,
     };
   }
-  return openMenu(menus, item, false);
+  return { ...openMenu(menus, item, false), openedAt: clickTime };
 }
 
 /**
