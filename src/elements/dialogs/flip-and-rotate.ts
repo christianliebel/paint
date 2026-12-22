@@ -7,7 +7,13 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { focusWhenShown, keepFocus } from '../../helpers/dialog-focus';
+import {
+  focusWhenShown,
+  focusWhenUpdated,
+  keepFocus,
+} from '../../helpers/dialog-focus';
+import { DialogKeys } from '../../helpers/dialog-key-controller';
+import { findMnemonic } from '../../helpers/dialog-keys';
 import {
   optionButtonStyles,
   optionGroupStyles,
@@ -26,6 +32,24 @@ interface RotateResult {
 
 export type FlipRotateResult = FlipResult | RotateResult;
 
+type Degree = 90 | 180 | 270;
+
+/**
+ * The dialog of Image > Flip/Rotate.
+ *
+ * Measured in Windows 95 Paint: Tab goes from the chosen option button of
+ * the first group (one stop for the group) to the chosen angle while Rotate
+ * by angle is chosen, to OK and to Cancel, and Shift+Tab the other way.
+ * Alt+F, Alt+V and Alt+R choose Flip horizontal, Flip vertical and Rotate
+ * by angle with the focus (Rotate by angle enables the angles at once), and
+ * Alt+9, Alt+1 and Alt+2 the angles, only while they are enabled; the
+ * letter or digit alone does the same where an option button or a push
+ * button has the focus (R, 2). Enter presses the default button and Esc and
+ * the close button are Cancel, see DialogKeys. OK and Cancel have no
+ * underlined letter. The digit of a disabled angle counts as no underlined
+ * letter at all: with the space bar held on a push button, Alt with it
+ * does not press that button either (not measured).
+ */
 @customElement('paint-dialog-flip-and-rotate')
 export class FlipAndRotate extends LitElement {
   static get styles(): CSSResultGroup {
@@ -178,7 +202,24 @@ export class FlipAndRotate extends LitElement {
       mnemonic: '2',
     },
   ] as const;
-  @state() selectedDegree: 90 | 180 | 270 = this.degrees[0].value;
+  @state() selectedDegree: Degree = this.degrees[0].value;
+
+  protected readonly keys = new DialogKeys(this, {
+    cancel: () => this.onCancel(),
+    mnemonic: (event) =>
+      findMnemonic({
+        f: () => this.chooseMode('flip-horizontal'),
+        v: () => this.chooseMode('flip-vertical'),
+        r: () => this.chooseMode('rotate'),
+        ...(this.selectedMode === 'rotate'
+          ? {
+              9: () => this.chooseDegree(90),
+              1: () => this.chooseDegree(180),
+              2: () => this.chooseDegree(270),
+            }
+          : {}),
+      })(event),
+  });
 
   protected firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
@@ -239,6 +280,22 @@ export class FlipAndRotate extends LitElement {
         </div>
       </paint-window>
     `;
+  }
+
+  /**
+   * Chooses a mode and gives its option button the focus.
+   */
+  private chooseMode(mode: string): void {
+    this.selectedMode = mode;
+    focusWhenUpdated(this, `input[value="${mode}"]`);
+  }
+
+  /**
+   * Chooses an angle and gives its option button the focus.
+   */
+  private chooseDegree(degree: Degree): void {
+    this.selectedDegree = degree;
+    focusWhenUpdated(this, `input[value="${degree}"]`);
   }
 
   getFlipRotateParams(): FlipRotateResult {
