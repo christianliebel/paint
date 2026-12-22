@@ -15,6 +15,12 @@ export interface ToolColor {
   fill: { key: 'primary' | 'secondary'; value: string };
 }
 
+/**
+ * What cancels a drag while a mouse button is held: the Esc key, or the
+ * other mouse button.
+ */
+export type DragCancelCause = 'escape' | 'other-button';
+
 export interface Tool {
   onPointerHover?(
     x?: number,
@@ -78,12 +84,16 @@ export interface Tool {
    */
   onCancel?(drawingContext: DrawingContext): boolean;
   /**
-   * Called when the other mouse button or the Esc key cancels a drag.
+   * Called when the other mouse button or the Esc key cancels a drag; the
+   * second argument says which of the two it is.
    * Returns true if the tool has taken the drag back itself and the picture
    * is as it should be. Otherwise the canvas discards what the tool was
    * doing {@see onCancel}, and the picture goes back to its last step.
    */
-  onDragCancel?(drawingContext: DrawingContext): boolean;
+  onDragCancel?(
+    drawingContext: DrawingContext,
+    cause: DragCancelCause,
+  ): boolean;
   /**
    * Called when the plus or the minus key is about to make the selected box
    * larger or smaller while a mouse button is held.
@@ -96,6 +106,12 @@ export interface Tool {
    * leaves the drag as it is instead of cancelling it.
    */
   keepsDragOnOtherButton?(): boolean;
+  /**
+   * Returns whether the Esc key, pressed while a button is held, leaves the
+   * drag as it is instead of cancelling it. The argument says whether the
+   * Shift key is held at that moment.
+   */
+  keepsDragOnEscape?(shiftKey: boolean): boolean;
   /**
    * Returns the pointer to show at the given pixel of the picture, as a CSS
    * cursor, if it is not the usual pointer of the tool there. The last

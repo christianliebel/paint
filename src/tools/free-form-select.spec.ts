@@ -1,4 +1,4 @@
-import { clearContext } from '../helpers/clear-context';
+import { cancelDrag } from '../helpers/cancel-drag';
 import { History } from '../helpers/history';
 import { scaleSelection } from '../helpers/scale-selection';
 import { clearSelection, stampSelection } from '../helpers/selection';
@@ -7,7 +7,7 @@ import { ClearSelectionAction } from '../menus/edit/clear-selection';
 import { UndoAction } from '../menus/edit/undo';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
-import type { ToolColor } from '../models/tool';
+import type { DragCancelCause, ToolColor } from '../models/tool';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
 import { rightButtonColor } from '../testing/win95-shapes';
@@ -102,12 +102,11 @@ function dragAlong(stage: Stage, positions: Point[]): void {
 /**
  * Cancels a drag with the other button or Esc as the canvas does.
  */
-function cancelDrag({ tool, drawingContext, preview }: Stage): void {
-  if (!tool.onDragCancel(drawingContext)) {
-    tool.onCancel(drawingContext);
-    clearContext(preview as unknown as CanvasRenderingContext2D);
-    drawingContext.history?.revert();
-  }
+function cancel(
+  { tool, drawingContext }: Stage,
+  cause: DragCancelCause = 'escape',
+): void {
+  cancelDrag(tool, drawingContext, cause);
 }
 
 /**
@@ -408,7 +407,7 @@ describe('FreeFormSelectTool while a path is dragged', () => {
     const stage = createStage(createWhiteRows(20, 20));
 
     pressAndMove(stage, toPoints('5,5;15,5;15,15'));
-    cancelDrag(stage);
+    cancel(stage);
     new ClearSelectionAction().execute(stage.drawingContext);
 
     expect(stage.drawingContext.selection).toBeNull();
@@ -564,16 +563,16 @@ function runSceneStep(
   { x: dx, y: dy }: Point = { x: 0, y: 0 },
 ): void {
   const { drawingContext } = stage;
-  const [action, cancel] = step.split('!');
+  const [action, cancelBy] = step.split('!');
   const [kind, value = '', key] = action.split(':');
   switch (kind) {
     case 'path':
     case 'drag':
       drawingContext.ctrlKey = key === 'ctrl';
       drawingContext.shiftKey = key === 'shift';
-      if (cancel) {
+      if (cancelBy) {
         pressAndMove(stage, toPoints(value, dx, dy));
-        cancelDrag(stage);
+        cancel(stage);
       } else {
         dragAlong(stage, toPoints(value, dx, dy));
       }
