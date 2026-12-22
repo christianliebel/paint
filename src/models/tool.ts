@@ -113,6 +113,17 @@ export interface Tool {
    */
   keepsDragOnEscape?(shiftKey: boolean): boolean;
   /**
+   * Returns whether the status bar shows no position while the pointer is at
+   * the given pixel of the picture. The last argument is where the pointer
+   * is on the screen, as for a press.
+   */
+  hidesPosition?(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    screenPosition?: Point,
+  ): boolean;
+  /**
    * Returns the pointer to show at the given pixel of the picture, as a CSS
    * cursor, if it is not the usual pointer of the tool there. The last
    * argument is where the pointer is on the screen, as for a press.

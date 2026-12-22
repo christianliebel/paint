@@ -939,3 +939,112 @@ describe('SelectTool and a picture that has changed', () => {
     expect(scene.drawingContext.document.dirty).toBe(isChanged);
   });
 });
+
+describe('SelectTool and the position in the status bar', () => {
+  // Measured in Windows 95 Paint: the box (100, 100) to (130, 130). The
+  // position is empty from three pixels before the box to three after it,
+  // corners included, and shows from the fourth pixel on.
+  test.each([
+    [97, 105, true],
+    [96, 105, false],
+    [133, 105, true],
+    [134, 105, false],
+    [105, 97, true],
+    [105, 96, false],
+    [105, 133, true],
+    [105, 134, false],
+    [97, 97, true],
+    [96, 97, false],
+    [133, 133, true],
+    [133, 134, false],
+    [115, 115, true],
+  ])('hides it at (%i, %i) around a selected box: %s', (x, y, isHidden) => {
+    const { tool, drawingContext } = runSteps(BOX);
+
+    expect(tool.hidesPosition(x, y, drawingContext)).toBe(isHidden);
+  });
+
+  // Measured in Windows 95 Paint at 400 %: the box (20, 20) to (31, 31),
+  // which lies from 80 to 127 on the screen, counted from the corner of the
+  // picture. The border is three pixels of the screen wide.
+  test.each([
+    [76, false],
+    [77, true],
+    [130, true],
+    [131, false],
+  ])('hides it at %i on the screen at 400 %%: %s', (column, isHidden) => {
+    const { tool, drawingContext } = createScene();
+    drawingContext.magnifierSize = 4;
+    drawingContext.selection = { x: 20, y: 20, width: 12, height: 12 };
+    const at = (screen: number): number => Math.floor(screen / 4);
+
+    expect(
+      tool.hidesPosition(at(column), 25, drawingContext, {
+        x: column,
+        y: 100,
+      }),
+    ).toBe(isHidden);
+    expect(
+      tool.hidesPosition(25, at(column), drawingContext, {
+        x: 100,
+        y: column,
+      }),
+    ).toBe(isHidden);
+  });
+
+  // Measured in Windows 95 Paint: a handle held, also with the pointer
+  // outside of the border; the box held before and while it is moved; the
+  // release, a click on a handle and a cancelled drag of a handle.
+  test.each([
+    ['a handle that is dragged', ['at:131,115', 'down', 'move:15,0'], true],
+    ['a box that is held', ['at:115,115', 'down'], true],
+    ['a box that is moved', ['at:115,115', 'down', 'move:20,0'], false],
+    ['a box after the move', ['drag:115,115,20,0', 'at:135,115'], true],
+    ['a click on a handle', ['at:131,115', 'click', 'at:115,115'], true],
+    [
+      'a cancelled drag of a handle',
+      ['at:131,115', 'down', 'move:10,0', 'key:esc', 'up', 'at:115,115'],
+      true,
+    ],
+  ])('tells whether it hides it for %s', (_name, steps, isHidden) => {
+    const { tool, drawingContext, pointer } = runSteps([...BOX, ...steps]);
+
+    expect(tool.hidesPosition(pointer.x, pointer.y, drawingContext)).toBe(
+      isHidden,
+    );
+  });
+
+  test('shows it far from a box that floats', () => {
+    const { tool, drawingContext } = runSteps([...BOX, 'drag:115,115,100,100']);
+
+    expect(tool.hidesPosition(196, 205, drawingContext)).toBe(false);
+    expect(tool.hidesPosition(197, 205, drawingContext)).toBe(true);
+  });
+
+  // Measured in Windows 95 Paint: the area (89, 89) to (141, 141) of the
+  // Free-Form Select tool, and its right handle dragged by 10.
+  test.each([
+    ['inside of the area', ['at:115,115'], true],
+    ['outside of the area', ['at:300,300'], false],
+    ['a handle that is dragged', ['at:142,115', 'down', 'move:10,0'], true],
+  ])(
+    'tells with the Free-Form Select tool whether it hides it for %s',
+    (_name, steps, isHidden) => {
+      const { tool, drawingContext, pointer } = runSteps([
+        'diag:100,100,31',
+        'tool:freeform',
+        'at:90,90',
+        'down',
+        'move:50,0',
+        'move:0,50',
+        'move:-50,0',
+        'up',
+        ...steps,
+      ]);
+
+      expect(tool.hidesPosition(pointer.x, pointer.y, drawingContext)).toBe(
+        isHidden,
+      );
+    },
+  );
+});
