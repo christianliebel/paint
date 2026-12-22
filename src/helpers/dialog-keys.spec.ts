@@ -271,11 +271,15 @@ describe('getHeldButton', () => {
 
 describe('isPressRefused', () => {
   // Measured in Windows 95 Paint: with the space bar held on Cancel, a
-  // click on Default did not press it; without the space bar it did.
+  // click on Default did not press it; without the space bar it did. With
+  // the space bar held on OK of View > Zoom > Custom, a click on 200 % did
+  // not choose it.
   const held = createPart('PAINT-BUTTON', { spaceHeld: true });
 
   test.each([
     ['another button, the space bar held on Cancel', held, OK, true],
+    ['an option button, the space bar held on OK', held, OTHER, true],
+    ['an option button, the space bar not held', OK, OTHER, false],
     ['the held button itself', held, held, false],
     ['a button, the space bar not held', CANCEL, OK, false],
     ['a button, nothing focused', undefined, OK, false],

@@ -159,14 +159,16 @@ export function getHeldButton(
 }
 
 /**
- * Returns whether a press of the mouse on a push button is refused because
- * the space bar is held on another push button of the dialog.
+ * Returns whether a press of the mouse on a push button or an option button
+ * is refused because the space bar is held on another push button of the
+ * dialog: it chooses and presses nothing.
  *
  * Measured in Windows 95 Paint: with the space bar held on Cancel of Image
  * > Attributes, a click on Default did not press Default; Cancel showed at
  * rest, kept the focus and the default line, and the release of the space
  * bar did nothing (see keepFocus()). The same click without the space bar
- * pressed Default.
+ * pressed Default. With the space bar held on OK of View > Zoom > Custom, a
+ * click on the option button 200 % did not choose it.
  */
 export function isPressRefused(
   root: Pick<ShadowRoot, 'activeElement'> | null | undefined,
