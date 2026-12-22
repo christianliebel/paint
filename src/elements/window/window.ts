@@ -291,13 +291,16 @@ export class Window extends LitElement {
    */
   private onTitlePress(event: PointerEvent): void {
     if (event.button === 2 && this.isOnTitle(event)) {
-      getTitleMenu().pressTitle(this);
+      getTitleMenu(this)?.pressTitle(this);
     }
   }
 
   private onTitleRelease(event: PointerEvent): void {
     if (event.button === 2 && this.isOnTitle(event)) {
-      getTitleMenu().releaseTitle(this, { x: event.clientX, y: event.clientY });
+      getTitleMenu(this)?.releaseTitle(this, {
+        x: event.clientX,
+        y: event.clientY,
+      });
     }
   }
 
@@ -306,7 +309,7 @@ export class Window extends LitElement {
    * dialog, which catches the press itself, see getHelpStep().
    */
   holdTitleMenu(): void {
-    getTitleMenu().pressTitle(this);
+    getTitleMenu(this)?.pressTitle(this);
   }
 
   /**
