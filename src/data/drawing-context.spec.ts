@@ -1,4 +1,5 @@
 import { createStorage } from '../testing/storage';
+import { createDrawingContext } from './drawing-context';
 
 type Loaded = typeof import('./drawing-context');
 
@@ -35,5 +36,27 @@ describe('the drawing context at the start', () => {
     [{}, false],
   ])('with %j has the thumbnail on: %s', (values, on) => {
     expect(isThumbnailOnAtStart(values)).toBe(on);
+  });
+});
+
+// Two applications on one page: what one changes in place, such as its
+// colors or its box for a text, the other must not see.
+describe('createDrawingContext', () => {
+  test('shares no part with another drawing context', () => {
+    const first = createDrawingContext();
+    const second = createDrawingContext();
+    const parts = Object.entries(first).filter(
+      ([key, value]) =>
+        typeof value === 'object' &&
+        value !== null &&
+        !['tool', 'previousEditingTool'].includes(key),
+    );
+
+    expect(parts.map(([key]) => key)).toEqual(
+      expect.arrayContaining(['colors', 'palette', 'view', 'document', 'text']),
+    );
+    for (const [key, value] of parts) {
+      expect(second[key as keyof typeof second]).not.toBe(value);
+    }
   });
 });

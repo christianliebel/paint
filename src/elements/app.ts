@@ -1,7 +1,7 @@
 import hotkeys from 'hotkeys-js';
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { createDrawingContext } from '../data/drawing-context';
 import { getShownBarOffset, pressDockedBar } from '../helpers/bar-drag';
 import {
   changeToolSize,
@@ -48,7 +48,7 @@ export class App extends LitElement {
    * Whether the menu bar is active: an item marked or a menu open.
    */
   private isMenuBarActive = false;
-  @state() drawingContext = DRAWING_CONTEXT;
+  @state() drawingContext = createDrawingContext();
   /**
    * Where the menu of a selection is open, in pixels of the window.
    */
@@ -211,7 +211,6 @@ export class App extends LitElement {
     this.areaText = '';
     this.coordinateText = '';
     this.helpText = defaultHelpText;
-    this.drawingContext = DRAWING_CONTEXT;
     // TODO: Overall architecture…
     this.drawingContext.history = new History(this.drawingContext);
     this.addEventListener('set-help-text', ((event: CustomEvent) => {
