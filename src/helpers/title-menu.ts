@@ -123,18 +123,32 @@ export function leavesMenuWaiting(
 }
 
 /**
- * What a key does while the menu of a title bar waits: it opens the menu
- * again, with Move highlighted, or it ends the waiting. Either way the key
- * does nothing else.
- *
- * Measured in Windows 95 Paint, in Image > Attributes: Enter opened the
- * menu again with Move highlighted; Esc ended the waiting without closing
- * the dialog; Tab moved no focus, and the next Esc closed the dialog. Not
- * measured: every other key, which ends the waiting like Tab here, and a
- * press of a mouse button, which ends it here and does what it does anyway.
+ * The keys that open the waiting menu again, and those that leave it
+ * waiting, see getWaitingKeyStep().
  */
-export function getWaitingKeyStep(key: string): 'reopen' | 'end' {
-  return key === 'Enter' ? 'reopen' : 'end';
+const REOPENING_KEYS = new Set(['Enter', 'ArrowDown']);
+const WAITING_KEYS = new Set(['Shift', 'Control']);
+
+/**
+ * What a key does while the menu of a title bar waits: it opens the menu
+ * again, with Move highlighted, it ends the waiting, or it leaves the menu
+ * waiting. Either way the key does nothing else.
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes: Enter and Down
+ * opened the menu again with Move highlighted; Esc ended the waiting
+ * without closing the dialog; Tab moved no focus, and the next Esc closed
+ * the dialog. Shift or Ctrl pressed and released alone left the menu
+ * waiting: the next Esc did not close the dialog, the one after did.
+ * Shift+Tab ended it and moved no focus, as Tab does. A left click on the
+ * dialog's face ended it and did nothing else. Not measured: every other
+ * key, which ends the waiting like Tab here, and a press on a control or
+ * of another button, which ends it here and does what it does anyway.
+ */
+export function getWaitingKeyStep(key: string): 'reopen' | 'end' | 'wait' {
+  if (REOPENING_KEYS.has(key)) {
+    return 'reopen';
+  }
+  return WAITING_KEYS.has(key) ? 'wait' : 'end';
 }
 
 /**
