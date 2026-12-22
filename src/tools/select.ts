@@ -679,6 +679,16 @@ export class SelectTool implements Tool {
     selection.outline = undefined;
     if (hasMoved && !isSameBox) {
       stretchSelection(drawingContext, box);
+    } else {
+      // Measured in Windows 95 Paint with the Select tool: a handle pressed
+      // and released in the same pixel leaves the picture and the frame as
+      // they were, but the box counts as lifted, with its hole, as if it had
+      // been moved: Del clears it to the secondary color, a move shows the
+      // hole, and Undo lets go of it and keeps the last step. A handle
+      // dragged away and back to where the box ends does the same. With the
+      // Free-Form Select tool, Undo after such a click keeps the last step
+      // as well; Del and a move were not read with it.
+      liftSelection(drawingContext, false);
     }
     dispatchAreaEndEvent(element);
     updateContext(element);

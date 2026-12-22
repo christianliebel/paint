@@ -961,9 +961,11 @@ describe('SelectTool with a handle of the frame', () => {
   });
 
   // The handle takes hold two pixels after the box as well, where the
-  // pointer's column is not the first one after the box.
+  // pointer's column is not the first one after the box. Measured in
+  // Windows 95: a click on a handle lifts the box, and the picture stays as
+  // it was.
   test('does not stretch at a release in the pixel of the press', () => {
-    const { tool, drawingContext } = createSelectedStage();
+    const { tool, picture, drawingContext } = createSelectedStage();
 
     tool.onPointerDown(5, 2, drawingContext, undefined, { x: 5.2, y: 2.5 });
     tool.onPointerMove(5, 2, drawingContext, undefined, { x: 5.8, y: 2.1 });
@@ -971,7 +973,11 @@ describe('SelectTool with a handle of the frame', () => {
 
     expect(drawingContext.selection).toMatchObject({ x: 1, width: 3 });
     expect(drawingContext.selection?.outline).toBeUndefined();
-    expect(drawingContext.selection?.pixels).toBeUndefined();
+    // Measured in Windows 95 Paint: the box is lifted with its hole, which
+    // its pixels cover while it floats.
+    expect(tool.isDrawing(drawingContext)).toBe(true);
+    expect(picture.rows[1]).toBe('.bbb....');
+    expect(picture.rows[2]).toBe('.bbb....');
   });
 
   // Measured in Windows 95 at 400 %: the handles take hold in pixels of the
@@ -1009,7 +1015,6 @@ describe('SelectTool with a handle of the frame', () => {
 
     expect(drawingContext.selection).toMatchObject({ x: 1, width: 3 });
     expect(drawingContext.selection?.outline).toBeUndefined();
-    expect(drawingContext.selection?.pixels).toBeUndefined();
   });
 
   // Measured in Windows 95: the other mouse button or Esc take back the
