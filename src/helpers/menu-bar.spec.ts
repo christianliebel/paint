@@ -169,6 +169,60 @@ describe('the mouse on the menu bar', () => {
     );
   });
 
+  // Measured: two clicks on View whose presses came up to about 0.46 s
+  // apart kept the menu open, nothing highlighted; from about 0.49 s apart
+  // the second click closed it, each plus the time the commands took.
+  // Windows' default of 500 ms fits; the limit itself was not read.
+  test.each([
+    [310, true],
+    [460, true],
+    [520, false],
+    [960, false],
+  ])('a second press %i ms after the first: open %s', (pause, stays) => {
+    const opened = pressMenuBarItem(MENU_BAR_OFF, MENUS, VIEW, 1000);
+    const second = pressMenuBarItem(
+      releaseMenuBarItem(opened),
+      MENUS,
+      VIEW,
+      1000 + pause,
+    );
+    expect(shape(releaseMenuBarItem(second))).toEqual(
+      shape(stays ? open(VIEW) : MENU_BAR_OFF),
+    );
+  });
+
+  // Not measured: a third quick click is the first of the next double
+  // click; a menu that the pointer opened along the bar, without a press,
+  // has no first click. A pen clicks as the mouse does.
+  test('a double click counts from the press that opened the menu', () => {
+    const opened = pressMenuBarItem(MENU_BAR_OFF, MENUS, VIEW, 1000, 'pen');
+    const second = releaseMenuBarItem(
+      pressMenuBarItem(opened, MENUS, VIEW, 1200, 'pen'),
+    );
+    expect(shape(second)).toEqual(shape(open(VIEW)));
+    const third = pressMenuBarItem(second, MENUS, VIEW, 1300);
+    expect(releaseMenuBarItem(third)).toEqual(MENU_BAR_OFF);
+    const entered = enterMenuBarItem(opened, MENUS, IMAGE);
+    const pressed = pressMenuBarItem(entered, MENUS, IMAGE, 1100);
+    expect(releaseMenuBarItem(pressed)).toEqual(MENU_BAR_OFF);
+  });
+
+  // The application's own: a second tap of a finger on the open item
+  // closes the menu, however quickly it follows.
+  test('two quick taps make no double click', () => {
+    const tapped = releaseMenuBarItem(
+      endMenuBarPointer(
+        pressMenuBarItem(MENU_BAR_OFF, MENUS, VIEW, 1000, 'touch'),
+      ),
+    );
+    expect(shape(tapped)).toEqual(shape(open(VIEW)));
+    const again = pressMenuBarItem(tapped, MENUS, VIEW, 1100, 'touch');
+    expect(releaseMenuBarItem(again)).toEqual(MENU_BAR_OFF);
+    // A mouse press after a tap is no second click either.
+    const clicked = pressMenuBarItem(tapped, MENUS, VIEW, 1100);
+    expect(releaseMenuBarItem(clicked)).toEqual(MENU_BAR_OFF);
+  });
+
   // Measured: the item under the pointer shows nothing while no menu is
   // open; with a menu open, its menu opens; with the bar made active by
   // Alt, the mark moves.
