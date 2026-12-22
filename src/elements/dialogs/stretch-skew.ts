@@ -517,7 +517,7 @@ export class StretchSkew extends LitElement {
       const message = checkStretchSkewField(field, this.values[field.name]);
       if (message) {
         this.showsMessage = true;
-        await showMessageBox(message, 'warning', 'Paint');
+        await showMessageBox(this, message, 'warning', 'Paint');
         this.showsMessage = false;
         this.focusField(field.name);
         return;

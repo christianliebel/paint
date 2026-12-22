@@ -8,12 +8,13 @@ import { showDialog } from './dialog';
 // TODO: Allow to disable the close box
 
 export function showMessageBox(
+  owner: Node | null,
   prompt: string,
   icon: MessageBoxIcon = null,
   title = '',
   layout: DialogLayout = 'ok',
 ): Promise<MessageBoxResult | undefined> {
-  return showDialog('paint-dialog-message-box', {
+  return showDialog(owner, 'paint-dialog-message-box', {
     prompt,
     icon,
     title,

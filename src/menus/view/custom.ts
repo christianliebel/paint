@@ -7,9 +7,13 @@ import type { MenuAction } from '../../models/menu-action';
 
 export class CustomAction implements MenuAction {
   async execute(drawingContext: DrawingContext): Promise<void> {
-    const result = await showDialog('paint-dialog-custom-zoom', {
-      currentMagnifierSize: drawingContext.magnifierSize,
-    });
+    const result = await showDialog(
+      drawingContext.element,
+      'paint-dialog-custom-zoom',
+      {
+        currentMagnifierSize: drawingContext.magnifierSize,
+      },
+    );
     if (result?.magnifierSize) {
       setMagnifierSize(drawingContext, result.magnifierSize);
       updateContext(drawingContext.element);
