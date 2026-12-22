@@ -105,8 +105,8 @@ export class SelectTool implements Tool {
    */
   private scaledInDrag = false;
   /**
-   * While the selected box is held to be dragged: the pixel of the screen
-   * that the pointer was at last.
+   * While the selected box or a handle of its frame is held: the pixel of
+   * the screen that the pointer was at last.
    */
   private heldAt?: Point;
   /**
@@ -124,6 +124,14 @@ export class SelectTool implements Tool {
    * While a handle of the frame is dragged: that handle.
    */
   private handle?: FrameHandle;
+  /**
+   * While a handle of the frame is dragged: where the box was and how large
+   * it was at the press, whether the plus or the minus key has scaled it
+   * since then, see onScaleWhileHeld(), and whether that key has lifted it.
+   */
+  private handleBox?: Box;
+  private scaledWhileHandleHeld = false;
+  private liftedByKey = false;
   /**
    * Where on the screen the button was pressed.
    */
@@ -149,8 +157,12 @@ export class SelectTool implements Tool {
   ): void {
     const position = this.onScreen(x, y, drawingContext, screenPosition);
     this.pressPosition = position;
+    this.heldAt = position;
+    this.scaledAt = undefined;
     this.grip = undefined;
     this.handle = undefined;
+    this.scaledWhileHandleHeld = false;
+    this.liftedByKey = false;
     this.opensMenu = color?.stroke.key === 'secondary';
     this.ignoresDrag = false;
 
@@ -167,13 +179,13 @@ export class SelectTool implements Tool {
     if (selection && hit) {
       if (movesBox(hit)) {
         this.grip = { x: x - selection.x, y: y - selection.y };
-        this.heldAt = position;
         this.scaledInDrag = false;
-        this.scaledAt = undefined;
         this.ctrlAtPress = drawingContext.ctrlKey;
         this.shiftAtPress = drawingContext.shiftKey;
       } else {
         this.handle = hit;
+        const { x: left, y: top, width, height } = selection;
+        this.handleBox = { x: left, y: top, width, height };
       }
       return;
     }
@@ -205,8 +217,11 @@ export class SelectTool implements Tool {
       return;
     }
 
-    if (this.grip) {
+    if (this.grip || this.handle) {
       this.heldAt = position;
+    }
+
+    if (this.grip) {
       // A pointer that trembles inside of the pixel it was in when a key
       // scaled the box has not moved either, see endMove().
       const hasLeft = !isSamePixel(this.scaledAt, position);
@@ -217,7 +232,10 @@ export class SelectTool implements Tool {
     }
 
     if (this.handle) {
-      if (selection?.outline || !this.isAtPress(position)) {
+      // As for a move: the outline shows from the first move on, and after
+      // a key that has scaled the box, from the first move after the key.
+      const still = isSamePixel(this.scaledAt ?? this.pressPosition, position);
+      if (selection?.outline || !still) {
         this.showStretch(x, y, drawingContext);
       }
       return;
@@ -324,6 +342,19 @@ export class SelectTool implements Tool {
    * Del afterwards removes the frame and clears nothing, a move takes a copy
    * along and leaves no hole, and Undo removes the frame and takes back
    * nothing: the cancelled stretch is the step that Undo takes.
+   *
+   * Measured in Windows 95 Paint with the Select tool: after a key has
+   * scaled the box while the handle was held, see onScaleWhileHeld(), Esc
+   * leaves the scaled box, lifted off the picture with its hole. The other
+   * button gives the picture back as it was before the key, with the frame
+   * where the key has put it, and Del then clears nothing either: the box
+   * is a copy of the picture where its frame is. Not measured: a box that
+   * was lifted before the handle was pressed. It stays as the key has made
+   * it here, for either of the two.
+   *
+   * A known difference: after Esc, the outline of the box as it was at the
+   * key stays on the screen in Windows 95 Paint until the selection is
+   * repainted. It is not shown here; when it goes was not measured.
    */
   onDragCancel(
     drawingContext: DrawingContext,
@@ -342,7 +373,12 @@ export class SelectTool implements Tool {
 
     this.handle = undefined;
     selection.outline = undefined;
+    selection.lostOutline = undefined;
     if (cause === 'other-button') {
+      if (this.liftedByKey) {
+        drawingContext.history?.revert();
+        selection.pixels = undefined;
+      }
       liftSelection(drawingContext, true);
     }
     dispatchAreaEndEvent(element);
@@ -592,14 +628,49 @@ export class SelectTool implements Tool {
   /**
    * Tells the tool that the plus or the minus key is about to make the
    * selected box larger or smaller while a mouse button is held. Returns
-   * whether the keys count: only while the box itself is held, to be moved.
+   * whether the keys count: while the box itself is held, to be moved, and
+   * while a handle of its frame is held.
    *
    * Measured in Windows 95 Paint: the keys scale a box that is being
    * dragged, and one that is held and has not been moved yet, around its
-   * middle. While a new box is dragged out or a handle of the frame is
-   * dragged, they change nothing.
+   * middle. While a new box is dragged out, they change nothing.
+   *
+   * Measured in Windows 95 Paint with the Select tool, the right handle held
+   * and moved to the right: a key while a handle is held takes the outline
+   * away and draws the box scaled at once, with its frame, lifted off the
+   * picture with its hole. The status bar keeps the size it showed. From
+   * the first move after the key on, an outline shows again, but the one of
+   * the key is still counted as drawn: both show, and they take each other
+   * away where they meet, see Selection.lostOutline. With the box of 31 by
+   * 31 pixels at (100, 100) and the pointer at x = 146 at the key, this
+   * leaves the columns 145 and 146 at x = 147, and a box from 145 to the
+   * pointer's column minus 1 further on. The outline and the size in the
+   * status bar are those of the box of the press, stretched by the
+   * pointer's whole way, and the release stretches that box, see
+   * endStretch(): the size that the key has given the box is lost. A key
+   * before the first move leaves no outline to be counted: the outline that
+   * follows is the usual one. With the Free-Form Select tool, the area is
+   * scaled at once and the release stretches the area of the press in the
+   * same way.
+   *
+   * Not measured: the outline after the key for the other handles, for a
+   * move up or down or to the left, after a second key, and with the
+   * Free-Form Select tool. It follows the same rule here.
    */
-  onScaleWhileHeld(): boolean {
+  onScaleWhileHeld(drawingContext: DrawingContext): boolean {
+    const { selection } = drawingContext;
+    if (this.handle && selection) {
+      this.liftedByKey ||= !selection.pixels;
+      liftSelection(drawingContext, false);
+      // The outline that was drawn last, also when a key before has taken
+      // it away and the pointer has not moved since.
+      selection.lostOutline = selection.outline ?? selection.lostOutline;
+      this.scaledWhileHandleHeld = true;
+      this.scaledAt = this.heldAt;
+      selection.outline = undefined;
+      return true;
+    }
+
     if (!this.grip) {
       return false;
     }
@@ -643,7 +714,12 @@ export class SelectTool implements Tool {
       return;
     }
 
-    const box = this.getStretchedBox(selection, this.handle, x, y);
+    const box = this.getStretchedBox(
+      this.handleBox ?? selection,
+      this.handle,
+      x,
+      y,
+    );
     selection.outline = box;
     element?.dispatchEvent(
       new CustomEvent('coordinate', { bubbles: true, composed: true }),
@@ -669,14 +745,27 @@ export class SelectTool implements Tool {
 
     // As for a move: a release in the pixel of the screen that the button
     // was pressed in has stretched nothing.
-    const hasMoved = !!selection.outline || !this.isAtPress(screenPosition);
-    const box = this.getStretchedBox(selection, handle, x, y);
+    const hasMoved =
+      !!selection.outline ||
+      this.scaledWhileHandleHeld ||
+      !this.isAtPress(screenPosition);
+    // Measured in Windows 95 Paint: after a key has scaled the box, the
+    // handle sets the side of the box of the press. A box of 31 by 31 pixels
+    // at (100, 100), its right handle pressed at x = 131 and held at 147,
+    // 156 or 176, made 62 by 62 pixels at (85, 85) by the plus key and
+    // released, is 47, 56 or 76 by 31 pixels at (100, 100), stretched from
+    // the 62 columns and rows of the scaled box: its diagonal shows one pixel
+    // and two in turns, row by row. Pressed, scaled by the key and released
+    // without a move, it is 31 by 31 pixels again, from the scaled pixels as
+    // well.
+    const box = this.getStretchedBox(this.handleBox ?? selection, handle, x, y);
     const isSameBox =
       box.x === selection.x &&
       box.y === selection.y &&
       box.width === selection.width &&
       box.height === selection.height;
     selection.outline = undefined;
+    selection.lostOutline = undefined;
     if (hasMoved && !isSameBox) {
       stretchSelection(drawingContext, box);
     } else {

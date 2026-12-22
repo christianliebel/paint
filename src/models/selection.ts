@@ -67,4 +67,13 @@ export interface Selection extends Box {
    * button is released. Its outline shows meanwhile.
    */
   outline?: Box;
+
+  /**
+   * While a handle of the frame is dragged, after the plus or the minus key
+   * has scaled the box: the outline that showed when the key was pressed.
+   * The key has taken it away, but it is drawn together with the outline,
+   * and where the two meet, they take each other away, see
+   * SelectTool.onScaleWhileHeld().
+   */
+  lostOutline?: Box;
 }

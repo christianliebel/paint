@@ -856,10 +856,20 @@ export class Canvas extends LitElement {
    * outermost pixels of the screen of that box, however much the picture is
    * enlarged, and inverts those whose column and row, counted from the
    * corner of the picture, add up to an odd number.
+   *
+   * After a key has scaled the box while the handle is held, the outline
+   * that showed at the key is drawn with it, see Selection.lostOutline. Both
+   * invert what lies under them, so where they lie on the same pixels, the
+   * picture shows as it is.
    */
   private renderSelectionOutline(margin: number): TemplateResult {
-    const { outline } = this.drawingContext.selection ?? {};
-    return outline ? this.renderOutline(outline, margin) : html``;
+    const { outline, lostOutline } = this.drawingContext.selection ?? {};
+    if (!outline) {
+      return html``;
+    }
+
+    return html`${lostOutline ? this.renderOutline(lostOutline, margin) : ''}
+    ${this.renderOutline(outline, margin)}`;
   }
 
   /**

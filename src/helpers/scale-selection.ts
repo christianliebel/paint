@@ -71,8 +71,10 @@ export function getScaledBox(box: Box, step: number): Box {
  *
  * Measured in Windows 95 Paint: while the box is held by a mouse button, the
  * keys make it larger or smaller around its middle as well, whether the
- * pointer has moved it yet or not, see SelectTool. While a new box is
- * dragged out or a handle of the frame is dragged, they change nothing.
+ * pointer has moved it yet or not, see SelectTool. While a handle of the
+ * frame is held, the box is shown scaled, but the release stretches the box
+ * as it was before, see SelectTool.onScaleWhileHeld(). While a new box is
+ * dragged out, they change nothing.
  */
 export function scaleSelection(
   drawingContext: DrawingContext,
@@ -89,7 +91,10 @@ export function scaleSelection(
   }
 
   // While a button is held, the tool says whether it holds the box itself.
-  if (isPointerHeld(drawingContext) && !tool.instance?.onScaleWhileHeld?.()) {
+  if (
+    isPointerHeld(drawingContext) &&
+    !tool.instance?.onScaleWhileHeld?.(drawingContext)
+  ) {
     return false;
   }
 
