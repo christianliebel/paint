@@ -54,8 +54,14 @@ export class App extends LitElement {
    */
   @state() selectionMenuPosition?: Point;
 
-  private readonly beforeUnloadListener?: (event: BeforeUnloadEvent) => void;
-  private readonly keyDownListener?: (event: KeyboardEvent) => void;
+  /**
+   * The listeners on the window, which an application on the page has and
+   * one taken off it has not, see connectedCallback().
+   */
+  private readonly beforeUnloadListener = (event: BeforeUnloadEvent): void =>
+    this.onBeforeUnload(event);
+  private readonly keyDownListener = (event: KeyboardEvent): void =>
+    this.onKeyDown(event);
   /**
    * Lays the bars out anew when the page changes its size, see
    * getShownBarOffset().
@@ -257,13 +263,6 @@ export class App extends LitElement {
     this.addEventListener('canvas-ready', () =>
       getLaunchImage(this.drawingContext),
     );
-
-    this.beforeUnloadListener = this.onBeforeUnload.bind(this);
-    window.addEventListener('beforeunload', this.beforeUnloadListener);
-
-    this.keyDownListener = this.onKeyDown.bind(this);
-    window.addEventListener('keydown', this.keyDownListener);
-    window.addEventListener('resize', this.resizeListener);
 
     registerDragDrop(this);
 
@@ -493,15 +492,24 @@ export class App extends LitElement {
     }
   }
 
+  /**
+   * Adds the listeners on the window each time the application is put on the
+   * page, also when it is put back after it was taken off. A listener that
+   * is added twice is still heard once.
+   */
+  connectedCallback(): void {
+    super.connectedCallback();
+
+    window.addEventListener('beforeunload', this.beforeUnloadListener);
+    window.addEventListener('keydown', this.keyDownListener);
+    window.addEventListener('resize', this.resizeListener);
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
-    if (this.beforeUnloadListener) {
-      window.removeEventListener('beforeunload', this.beforeUnloadListener);
-    }
-    if (this.keyDownListener) {
-      window.removeEventListener('keydown', this.keyDownListener);
-    }
+    window.removeEventListener('beforeunload', this.beforeUnloadListener);
+    window.removeEventListener('keydown', this.keyDownListener);
     window.removeEventListener('resize', this.resizeListener);
   }
 }
