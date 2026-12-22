@@ -406,6 +406,19 @@ describe('a unit change after the message about five characters', () => {
     ]);
   });
 
+  // Measured in Windows 95 Paint: the unit that is chosen, chosen again
+  // (Alt+P, a click on Pels, the arrows at Pels, with the width "0050"),
+  // left the texts as they were. Not measured: the same with a text of more
+  // than five characters, which brings no message here.
+  it('brings no message for the unit that is chosen', () => {
+    const typed = typeWidth(showSize(SIZE_1024, 'pels'), '000300');
+
+    expect([
+      findTooLongForUnit(typed, 'pels'),
+      findTooLongForUnit(typed, 'cm'),
+    ]).toEqual([undefined, 'width']);
+  });
+
   // Measured in Windows 95 Paint, on 1024 by 768: OK refused for "000300",
   // then "000300" typed again and Alt+I brought the message again and then
   // "10.67" by "8".
