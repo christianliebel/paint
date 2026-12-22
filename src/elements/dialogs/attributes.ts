@@ -482,13 +482,22 @@ export class Attributes extends LitElement {
   }
 
   /**
-   * Shows the size of the screen in the unit that is chosen.
+   * Shows the size of the screen in the unit that is chosen. A field that
+   * has the focus shows the caret at the start of its new text.
    *
    * Measured in Windows 95 Paint: Default changes neither the unit nor the
-   * colours that are chosen.
+   * colours that are chosen. Pressed by Tab while the space bar was held on
+   * it, the focus went on to Width, which showed "800" with the caret at its
+   * start, nothing selected (one reading).
    */
   onDefault(): void {
     const { width, height } = screen;
     this.fields = showDefaultSize(this.fields, { width, height });
+    void this.updateComplete.then(() => {
+      const focused = this.shadowRoot?.activeElement;
+      if (focused instanceof HTMLInputElement && focused.type === 'text') {
+        focused.setSelectionRange(0, 0);
+      }
+    });
   }
 }

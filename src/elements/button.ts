@@ -1,5 +1,6 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement } from 'lit/decorators.js';
+import { isPressRefused } from '../helpers/dialog-keys';
 
 // TODO: Disabled State
 // TODO: Check padding inside focus box
@@ -87,14 +88,24 @@ export class Button extends LitElement {
         border: 1px dotted var(--button-text);
       }
 
-      :host(:active:hover) {
+      /*
+       * Measured in Windows 95 Paint at True Color: held, by the mouse or by
+       * the space bar, the button has the black outer line and inside it one
+       * line of 808080 on all four sides; the caption lies one pixel further
+       * right and down, the dotted rectangle stays where it was. A button
+       * that loses the focus while the mouse button is held on it is drawn
+       * at rest.
+       */
+      :host(:focus:active:hover),
+      :host([pushed]) {
         border-color: var(--button-darker);
         border-right-width: 1px;
         border-bottom-width: 1px;
         box-shadow: none;
       }
 
-      :host(:active:hover) div.inline-border {
+      :host(:focus:active:hover) div.inline-border,
+      :host([pushed]) div.inline-border {
         border-color: var(--button-dark);
         box-shadow: none;
 
@@ -102,9 +113,13 @@ export class Button extends LitElement {
         padding-bottom: 2px;
       }
 
-      :host(:active:hover) div.focus-border {
-        padding-top: 1px;
-        padding-left: 1px;
+      /*
+       * Room of two pixels above and left of the centred caption and none
+       * below and right moves it by one whole pixel each way.
+       */
+      :host(:focus:active:hover) div.focus-border,
+      :host([pushed]) div.focus-border {
+        padding: 2px 0 0 2px;
       }
 
       path {
@@ -119,9 +134,19 @@ export class Button extends LitElement {
 
   /**
    * Whether the space bar went down while the button had the focus and has
-   * not come up yet.
+   * not come up yet. The button shows pushed meanwhile.
    */
-  private spaceHeld = false;
+  get spaceHeld(): boolean {
+    return this.hasAttribute('pushed');
+  }
+
+  /**
+   * Whether the release of the mouse button that is held on the button does
+   * nothing: it was pressed there while the button had the focus and the
+   * focus has gone away since, or while the space bar was held on another
+   * button.
+   */
+  private pressLost = false;
 
   /**
    * Lets both Enter keys and the space bar press the button that has the
@@ -132,28 +157,71 @@ export class Button extends LitElement {
    * presses it when it goes down, the space bar when it comes up again; the
    * message stays while the space bar is held. The text of the field that
    * gets the focus afterwards stays as it was.
+   *
+   * Measured in the dialogs: the button shows pushed while the space bar is
+   * held and acts at the release. Enter while the space bar is held presses
+   * the button, which shows at rest again, and the release then does
+   * nothing more. A press of the left mouse button on the button, then a key
+   * that takes the focus away from it (Tab, or Alt with a letter), draws the
+   * button at rest, and the release of the mouse button does nothing. The
+   * space bar while the mouse button is held does nothing; the release of
+   * the mouse button presses the button. (Tab while the space bar is held is
+   * the dialog's, see handleDialogKey().)
+   * A press of the mouse while the space bar is held on another button
+   * does not press this one, see isPressRefused().
+   *
+   * Measured with Enter held down in Image > Attributes: every repeat of
+   * the key acts again, as a press of its own (see DialogKeys for the
+   * repeats that reach a dialog it was opened by).
    */
   constructor() {
     super();
     this.addEventListener('keydown', (e: KeyboardEvent) => {
       if (['Enter', 'NumpadEnter'].includes(e.code)) {
         e.preventDefault();
+        this.forgetSpace();
         this.dispatchEvent(new MouseEvent('click'));
       } else if (e.code === 'Space') {
         e.preventDefault();
-        this.spaceHeld = true;
+        this.toggleAttribute('pushed', !this.matches(':active'));
       }
     });
     this.addEventListener('keyup', (e: KeyboardEvent) => {
       if (e.code === 'Space' && this.spaceHeld) {
         e.preventDefault();
-        this.spaceHeld = false;
+        this.forgetSpace();
         this.dispatchEvent(new MouseEvent('click'));
       }
     });
     this.addEventListener('blur', () => {
-      this.spaceHeld = false;
+      this.forgetSpace();
+      this.pressLost = this.matches(':active');
     });
+    this.addEventListener('pointerdown', () => {
+      this.pressLost = isPressRefused(
+        this.getRootNode() as ShadowRoot | Document,
+        this,
+      );
+    });
+    // Heard before the dialog's own listener.
+    this.addEventListener(
+      'click',
+      (event) => {
+        if (this.pressLost && event.isTrusted) {
+          event.stopImmediatePropagation();
+        }
+        this.pressLost = false;
+      },
+      { capture: true },
+    );
+  }
+
+  /**
+   * Ends the pushed look of a held space bar without pressing the button:
+   * its release then does nothing.
+   */
+  forgetSpace(): void {
+    this.removeAttribute('pushed');
   }
 
   render(): TemplateResult {

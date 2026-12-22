@@ -1,5 +1,6 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
+import { getHeldButton } from './dialog-keys';
 
 /**
  * The parts of an element that decide whether a press gives it the focus.
@@ -31,7 +32,18 @@ export function takesFocus(path: readonly FocusCandidate[]): boolean {
  * they are treated alike.
  */
 export function keepFocus(event: MouseEvent): void {
-  if (!takesFocus(event.composedPath() as FocusCandidate[])) {
+  const root = (event.currentTarget as Partial<Node> | null)?.getRootNode?.();
+  const held = getHeldButton(root as ShadowRoot | undefined);
+  if (held) {
+    // Measured in Windows 95 Paint: with the space bar held on Default of
+    // Image > Attributes, a click into Width took no focus, and Default
+    // showed at rest without being pressed; the release then did nothing.
+    // A click on another push button (Default with Cancel held) did the
+    // same and did not press that button either, see isPressRefused().
+    // Not measured: a press on other parts meanwhile, treated alike.
+    event.preventDefault();
+    held.forgetSpace();
+  } else if (!takesFocus(event.composedPath() as FocusCandidate[])) {
     event.preventDefault();
   }
 }

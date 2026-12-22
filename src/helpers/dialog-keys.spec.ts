@@ -4,9 +4,11 @@ import {
   findMnemonic,
   focusNextStop,
   getDefaultButton,
+  getHeldButton,
   getMnemonicKey,
   handleDialogKey,
   isMnemonicPress,
+  isPressRefused,
   isTabStop,
   setDefaultButton,
 } from './dialog-keys';
@@ -18,7 +20,9 @@ import {
  */
 function createPart(
   tagName: string,
-  input?: Partial<Pick<HTMLInputElement, 'type' | 'checked' | 'disabled'>>,
+  input?: Partial<Pick<HTMLInputElement, 'type' | 'checked' | 'disabled'>> & {
+    spaceHeld?: boolean;
+  },
 ) {
   return {
     tagName,
@@ -26,6 +30,7 @@ function createPart(
     focus: jest.fn(),
     select: jest.fn(),
     click: jest.fn(),
+    forgetSpace: jest.fn(),
     toggleAttribute: jest.fn(),
   };
 }
@@ -235,6 +240,34 @@ describe('clearDefaultButton', () => {
   });
 });
 
+describe('getHeldButton', () => {
+  const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+
+  test.each([
+    ['a button with the space bar held', held, held],
+    ['a button without it', OK, undefined],
+    ['a field', WIDTH, undefined],
+    ['nothing', undefined, undefined],
+  ])('finds it with %s focused', (_case, focused, expected) => {
+    expect(getHeldButton(createRoot(PARTS, focused))).toBe(expected);
+  });
+});
+
+describe('isPressRefused', () => {
+  // Measured in Windows 95 Paint: with the space bar held on Cancel, a
+  // click on Default did not press it; without the space bar it did.
+  const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+
+  test.each([
+    ['another button, the space bar held on Cancel', held, OK, true],
+    ['the held button itself', held, held, false],
+    ['a button, the space bar not held', CANCEL, OK, false],
+    ['a button, nothing focused', undefined, OK, false],
+  ])('says for %s: %p', (_case, focused, pressed, expected) => {
+    expect(isPressRefused(createRoot(PARTS, focused), pressed)).toBe(expected);
+  });
+});
+
 describe('getMnemonicKey', () => {
   test.each([
     // Letters as getKeyLetter() takes them, also by their place.
@@ -383,6 +416,102 @@ describe('handleDialogKey', () => {
     expect(next.focus).toHaveBeenCalled();
     // Otherwise the browser would move the focus a second time.
     expect(event.preventDefault).toHaveBeenCalled();
+  });
+
+  test('presses a button held with the space bar after Tab moved on', () => {
+    // Measured in Windows 95 Paint: Tab while the space bar is held on
+    // Cancel closed the dialog; on Default it filled in the default size,
+    // and the focus went on to Width.
+    const order: string[] = [];
+    const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+    held.click.mockImplementation(() => order.push('click'));
+    WIDTH.focus.mockImplementation(() => order.push('focus'));
+    const event = createEvent('Tab', held);
+
+    expect(press(event, createRoot([WIDTH, held], held))).toBe(true);
+    expect(order).toEqual(['focus', 'click']);
+  });
+
+  test('presses no held button with Shift+Tab', () => {
+    // Measured in Windows 95 Paint: Shift+Tab with the space bar held on
+    // Default did not press it; the focus went to Cancel.
+    const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+    const before = createPart('PAINT-BUTTON');
+    const event = createEvent('Tab', held, { shiftKey: true });
+
+    expect(press(event, createRoot([WIDTH, before, held], held))).toBe(true);
+    expect(before.focus).toHaveBeenCalled();
+    expect(held.click).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['with Alt presses it first', { altKey: true }, ['click', 'letter']],
+    ['alone does not press it', {}, ['letter']],
+  ])(
+    'a letter while the space bar is held on a button %s',
+    (_case, options, expected) => {
+      // Measured in Windows 95 Paint: Alt+W with Default held gave the
+      // default size, then Width had the focus; H alone with Cancel held
+      // went to Height and pressed nothing.
+      const order: string[] = [];
+      const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+      held.click.mockImplementation(() => order.push('click'));
+      mnemonicAction.mockImplementation(() => order.push('letter'));
+      const event = createEvent('i', held, { code: 'KeyI', ...options });
+
+      expect(press(event, createRoot([WIDTH, held], held))).toBe(true);
+      expect(order).toEqual(expected);
+      expect(held.forgetSpace).toHaveBeenCalledTimes(expected.length - 1);
+    },
+  );
+
+  test.each([
+    ['still takes keys', true, 1],
+    ['was closed or shows a message box', false, 0],
+  ])(
+    'lets Alt and a letter act after the held button if the dialog %s',
+    (_case, takes, letters) => {
+      // Measured in Windows 95 Paint: Alt+W with Default held, where the
+      // letter acts after the press, and Alt+H with Cancel held, which
+      // closes the dialog. Not measured: a press that brings a message box.
+      const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+      const event = createEvent('i', held, { code: 'KeyI', altKey: true });
+
+      handleDialogKey(
+        event as unknown as KeyboardEvent,
+        createRoot([WIDTH, held], held),
+        {
+          cancel,
+          mnemonic: findMnemonic({ i: mnemonicAction }),
+          takesKeys: () => takes,
+        },
+      );
+
+      expect(held.click).toHaveBeenCalledTimes(1);
+      expect(mnemonicAction).toHaveBeenCalledTimes(letters);
+    },
+  );
+
+  test('lets a letter act without a held button whatever the dialog says', () => {
+    const event = createEvent('i', CHOSEN, { code: 'KeyI', altKey: true });
+
+    handleDialogKey(
+      event as unknown as KeyboardEvent,
+      createRoot(PARTS, CHOSEN),
+      {
+        cancel,
+        mnemonic: findMnemonic({ i: mnemonicAction }),
+        takesKeys: () => false,
+      },
+    );
+
+    expect(mnemonicAction).toHaveBeenCalledTimes(1);
+  });
+
+  test('presses no button with Tab where the space bar is not held', () => {
+    press(createEvent('Tab', OK), createRoot(PARTS, OK));
+
+    expect(OK.click).not.toHaveBeenCalled();
   });
 
   test.each([

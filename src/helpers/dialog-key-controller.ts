@@ -73,6 +73,11 @@ export class DialogKeys implements ReactiveController {
    */
   private openIn?: Node;
 
+  private readonly actions: DialogKeyActions = {
+    ...this.options,
+    takesKeys: () => this.host.isConnected && !this.showsMessage,
+  };
+
   constructor(
     private readonly host: LitElement,
     private readonly options: DialogKeyOptions,
@@ -158,7 +163,7 @@ export class DialogKeys implements ReactiveController {
         return;
       }
     }
-    if (!handleDialogKey(event, this.host.shadowRoot, this.options)) {
+    if (!handleDialogKey(event, this.host.shadowRoot, this.actions)) {
       this.options.onOtherKey?.(event);
     }
   }
