@@ -364,6 +364,24 @@ describe('handleDialogKey', () => {
     expect(event.stopImmediatePropagation).toHaveBeenCalled();
   });
 
+  test('lets Esc press the push button held with the space bar', () => {
+    // Measured in Windows 95 Paint: with the space bar held on OK, Esc
+    // closed Image > Attributes, Stretch and Skew, Flip and Rotate and
+    // View > Zoom > Custom with their changes applied; with No held in the
+    // question to enlarge the picture for a paste, Esc answered No.
+    const order: string[] = [];
+    const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+    held.click.mockImplementation(() => order.push('press'));
+    cancel.mockImplementation(() => order.push('cancel'));
+    const event = createEvent('Escape', held);
+
+    expect(press(event, createRoot([WIDTH, held, CANCEL], held))).toBe(true);
+    // Cancel follows as far as the dialog is still there, see DialogKeys.
+    expect(order).toEqual(['press', 'cancel']);
+    expect(held.forgetSpace).toHaveBeenCalledTimes(1);
+    expect(event.stopImmediatePropagation).toHaveBeenCalled();
+  });
+
   test.each([
     ['a field', WIDTH],
     ['an option button', CHOSEN],

@@ -234,6 +234,50 @@ describe('DialogKeys', () => {
   });
 
   /**
+   * Sends Esc with the space bar held on Cancel, whose press does what
+   * `press` says.
+   */
+  function escapeHeldCancel(
+    press: (dialog: ReturnType<typeof createDialog>) => void,
+  ) {
+    const dialog = createDialog();
+    const { cancelButton, root, keys } = dialog;
+    keys.hostConnected();
+    Object.assign(cancelButton, { spaceHeld: true });
+    root.activeElement = cancelButton;
+    cancelButton.click.mockImplementation(() => press(dialog));
+    window.dispatchEvent(
+      Object.assign(new Event('keydown', { cancelable: true }), {
+        key: 'Escape',
+        code: 'Escape',
+        composedPath: () => [cancelButton],
+      }),
+    );
+    keys.hostDisconnected();
+    return dialog;
+  }
+
+  test('lets Esc close the dialog after a held button that leaves it open', () => {
+    // Measured in Windows 95 Paint: with the space bar held on Default of
+    // Image > Attributes, Esc closed the dialog.
+    const { cancel, cancelButton } = escapeHeldCancel(() => undefined);
+
+    expect(
+      [cancelButton.click, cancel].map((f) => f.mock.calls.length),
+    ).toEqual([1, 1]);
+  });
+
+  test('lets Esc do nothing more after a held button that closed the dialog', () => {
+    // Measured in Windows 95 Paint: with the space bar held on OK, Esc
+    // closed the dialogs with their changes applied.
+    const { cancel } = escapeHeldCancel((dialog) => {
+      dialog.host.isConnected = false;
+    });
+
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  /**
    * Sends Alt+I with the space bar held on Cancel, whose press does what
    * `press` says.
    */
