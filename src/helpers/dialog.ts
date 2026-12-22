@@ -87,7 +87,7 @@ export function showDialog(
 
     dialog.addEventListener('close', (event: unknown) => {
       openDialogs.delete(dialog);
-      app.removeChild(dialog);
+      dialog.remove();
       notifyActivity();
       res((event as CustomEvent).detail);
     });

@@ -23,6 +23,9 @@ function createDocument(): FakeDialog[] {
             return !!this.parentNode?.host.isConnected;
           },
           close: ((): void => undefined) as FakeDialog['close'],
+          remove(): void {
+            this.parentNode = undefined;
+          },
           addEventListener: (
             _type: string,
             listener: (event: unknown) => void,
@@ -105,8 +108,9 @@ describe('showDialog', () => {
 
     expect(second.host.shadowRoot.appendChild).toHaveBeenCalledWith(dialogs[0]);
     expect(first.host.shadowRoot.appendChild).not.toHaveBeenCalled();
+    expect(dialogs[0].isConnected).toBe(true);
     dialogs[0].close();
-    expect(second.host.shadowRoot.removeChild).toHaveBeenCalledWith(dialogs[0]);
+    expect(dialogs[0].isConnected).toBe(false);
   });
 
   // Nothing could close a dialog that is not shown: it would keep the keys
