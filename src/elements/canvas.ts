@@ -1329,7 +1329,7 @@ export class Canvas extends LitElement {
     this.setLastPointerPosition(position);
     const { x, y } = this.getCoordinates(position);
     if (this.inCanvas) {
-      this.dispatchCoordinates(x, y);
+      this.dispatchCoordinates(x, y, this.getScreenPosition(position));
     }
 
     if (this.tool?.onPointerHover) {
@@ -1376,7 +1376,7 @@ export class Canvas extends LitElement {
 
     // During a drag, some tools show where it started. Afterwards, the status
     // bar shows the position of the pointer again.
-    this.dispatchCoordinates(x, y);
+    this.dispatchCoordinates(x, y, this.getScreenPosition(event));
     this.textBoxHeld = false;
     this.updateCursor();
 
@@ -1429,6 +1429,9 @@ export class Canvas extends LitElement {
 
     const { selection, text } = this.drawingContext;
     const wasPointerDown = this.pointerDown;
+    // Measured in Windows 95 Paint: after the drag of a handle of a selected
+    // box is cancelled, the status bar keeps the empty position it showed.
+    const keepsNoPosition = wasPointerDown && !this.showsPosition();
     this.pointerDown = false;
 
     if (!wasPointerDown && text.active) {
@@ -1464,10 +1467,33 @@ export class Canvas extends LitElement {
         new CustomEvent('area', { bubbles: true, composed: true }),
       );
     }
-    if (this.lastPointerPosition) {
+    if (this.lastPointerPosition && !keepsNoPosition) {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
-      this.dispatchCoordinates(x, y);
+      this.dispatchCoordinates(
+        x,
+        y,
+        this.getScreenPosition(this.lastPointerPosition),
+      );
     }
+  }
+
+  /**
+   * Returns whether the tool lets the status bar show the position of the
+   * pointer where it was last, see Tool.hidesPosition().
+   */
+  private showsPosition(): boolean {
+    const position = this.lastPointerPosition;
+    if (!position) {
+      return false;
+    }
+
+    const { x, y } = this.getCoordinates(position);
+    return !this.tool?.hidesPosition?.(
+      x,
+      y,
+      this.drawingContext,
+      this.getScreenPosition(position),
+    );
   }
 
   /**
@@ -1669,9 +1695,14 @@ export class Canvas extends LitElement {
 
   /**
    * Shows the given position in the status bar. If the pointer is outside the
-   * canvas, the position is removed from the status bar instead.
+   * canvas, or the tool shows no position there, see Tool.hidesPosition(), the
+   * position is removed from the status bar instead.
    */
-  private dispatchCoordinates(x: number, y: number): void {
+  private dispatchCoordinates(
+    x: number,
+    y: number,
+    screenPosition: Point,
+  ): void {
     // Measured in Windows 95 Paint: over an open box for a text and over its
     // frame, the position does not change, nor while the box is moved or its
     // size is changed.
@@ -1680,8 +1711,11 @@ export class Canvas extends LitElement {
     }
 
     const { canvas } = this.drawingContext;
+    const isShown =
+      this.inCanvas &&
+      !this.tool?.hidesPosition?.(x, y, this.drawingContext, screenPosition);
     const detail =
-      this.inCanvas && canvas
+      isShown && canvas
         ? {
             x: Math.max(0, Math.min(canvas.width, x)),
             y: Math.max(0, Math.min(canvas.height, y)),

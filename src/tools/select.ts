@@ -429,6 +429,42 @@ export class SelectTool implements Tool {
   }
 
   /**
+   * Returns whether the status bar shows no position for the pointer at the
+   * given pixel.
+   *
+   * Measured in Windows 95 Paint, with the Select tool and with the
+   * Free-Form Select tool alike: while a box is selected, the position is
+   * empty where a press would take hold of the box or of a handle, up to
+   * three pixels of the screen around the box, with square corners, and it
+   * shows from the fourth pixel on, where the pointer is the cross. That
+   * holds for every side and corner, for a pasted box and at 400 %, where
+   * the three pixels are pixels of the screen as well. While a handle is
+   * dragged, the position is empty wherever the pointer is, also outside of
+   * that border; while the box is held and not moved yet, it is empty too,
+   * and while it is moved, it shows. After the release, after a click on a
+   * handle and after a drag that was cancelled, it is empty around the box
+   * again. While a new box is dragged out, the status bar shows where the
+   * drag began, see dragArea().
+   */
+  hidesPosition(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    screenPosition?: Point,
+  ): boolean {
+    if (this.handle) {
+      return true;
+    }
+
+    if (this.grip) {
+      return !drawingContext.selection?.moving;
+    }
+
+    const position = this.onScreen(x, y, drawingContext, screenPosition);
+    return !!this.hit(drawingContext, position);
+  }
+
+  /**
    * The pointer shows what a press does where it is: a double arrow on a
    * handle, in the direction the handle stretches the box in, and the arrow
    * to all four sides where the box can be moved.
