@@ -75,8 +75,8 @@ function isSamePixel(first: Point | undefined, second: Point): boolean {
  * A press outside of the box lets go of it: it becomes part of the picture
  * where it lies. So does choosing another tool, showing the picture in
  * another size, the Esc key and every command that makes a tool finish what
- * it is drawing, like Save. Everything that was done with the box since it
- * was selected is one step for Undo. Undo while the box still floats, and
+ * it is drawing, like Save. Lifting the box and letting go of it are a step
+ * for Undo each, see lift(). Undo while the box still floats, and
  * the other mouse button or Esc while it is dragged, take all of it back
  * and leave nothing selected; Esc does not while the Shift key is held, see
  * keepsDragOnEscape(). Undo with a box that has not been moved lets go of
@@ -392,15 +392,16 @@ export class SelectTool implements Tool {
     selection.outline = undefined;
     if (cause === 'escape') {
       selection.leftOutline = selection.lostOutline;
+      this.lift(drawingContext, false);
+    } else if (this.scaledWhileHandleHeld) {
+      // The step of the lift holds the picture before the box was lifted.
+      drawingContext.history?.revert();
+      selection.pixels = undefined;
+      liftSelection(drawingContext, true);
+    } else {
+      this.lift(drawingContext, true);
     }
     selection.lostOutline = undefined;
-    if (cause === 'other-button') {
-      if (this.scaledWhileHandleHeld) {
-        drawingContext.history?.revert();
-        selection.pixels = undefined;
-      }
-      liftSelection(drawingContext, true);
-    }
     dispatchAreaEndEvent(element);
     updateContext(element);
     return true;
@@ -546,7 +547,7 @@ export class SelectTool implements Tool {
       selection.moving = true;
       const leavesCopy = this.leavesCopy();
       if (!selection.pixels) {
-        liftSelection(drawingContext, leavesCopy);
+        this.lift(drawingContext, leavesCopy);
       } else if (leavesCopy) {
         stampSelection(drawingContext);
       }
@@ -564,6 +565,40 @@ export class SelectTool implements Tool {
     element?.dispatchEvent(
       new CustomEvent('selection-move', { bubbles: true, composed: true }),
     );
+  }
+
+  /**
+   * Lifts the selected box off the picture, unless it floats already, see
+   * liftSelection(). The picture as it was before is recorded as a step of
+   * its own first, so that letting go of the box later is a second one.
+   *
+   * Measured in Windows 95 Paint with the Select tool: a click on a handle
+   * and a drag of a handle that the other button or Esc takes back mark the
+   * picture as changed, while a box that is only selected does not: File >
+   * New asks whether to save it. Let go of afterwards, by a press outside of
+   * it or by Esc, the box leaves two steps that Undo takes back one by one
+   * and that change nothing that shows; the third Undo takes back the step
+   * before, and Repeat gives the two back in turn. A box that was moved and
+   * let go leaves two steps as well: the first Undo takes back the move, the
+   * second changes nothing, the third takes back the step before. The steps
+   * count towards the three that Undo keeps. Measured as well: the plus
+   * and the minus key on a box that is not held lift it without a step of
+   * their own, see scaleSelection(): plus, minus, minus and Esc are one
+   * step for Undo.
+   *
+   * Not measured: the Free-Form Select tool, which does the same here; a
+   * box stretched by a handle and let go, which leaves two steps here as a
+   * moved box does, the second Undo changing nothing that shows (one Undo
+   * after it was read, and it takes back the stretch); a move that the
+   * other button or Esc has taken back, which leaves the step of the lift
+   * here, so the first Undo afterwards changes nothing that shows and the
+   * picture counts as changed.
+   */
+  private lift(drawingContext: DrawingContext, keepsPixels: boolean): void {
+    if (!drawingContext.selection?.pixels) {
+      drawingContext.history?.commit();
+    }
+    liftSelection(drawingContext, keepsPixels);
   }
 
   /**
@@ -680,6 +715,10 @@ export class SelectTool implements Tool {
   onScaleWhileHeld(drawingContext: DrawingContext): boolean {
     const { selection } = drawingContext;
     if (this.handle && selection) {
+      // Not measured: Undo after the key. The key lifts the box without a
+      // step of its own here, so letting go of it later is one step, after
+      // the release, Esc or the other button alike, and Esc or the other
+      // button leave the picture as not changed.
       liftSelection(drawingContext, false);
       // The outline that was drawn last, also when a key before has taken
       // it away and the pointer has not moved since.
@@ -785,18 +824,17 @@ export class SelectTool implements Tool {
       box.height === selection.height;
     selection.outline = undefined;
     selection.lostOutline = undefined;
+    // Measured in Windows 95 Paint with the Select tool: a handle pressed
+    // and released in the same pixel leaves the picture and the frame as
+    // they were, but the box counts as lifted, with its hole, as if it had
+    // been moved: Del clears it to the secondary color, a move shows the
+    // hole, and Undo lets go of it and keeps the last step. A handle
+    // dragged away and back to where the box ends does the same. With the
+    // Free-Form Select tool, Undo after such a click keeps the last step
+    // as well; Del and a move were not read with it.
+    this.lift(drawingContext, false);
     if (hasMoved && !isSameBox) {
       stretchSelection(drawingContext, box);
-    } else {
-      // Measured in Windows 95 Paint with the Select tool: a handle pressed
-      // and released in the same pixel leaves the picture and the frame as
-      // they were, but the box counts as lifted, with its hole, as if it had
-      // been moved: Del clears it to the secondary color, a move shows the
-      // hole, and Undo lets go of it and keeps the last step. A handle
-      // dragged away and back to where the box ends does the same. With the
-      // Free-Form Select tool, Undo after such a click keeps the last step
-      // as well; Del and a move were not read with it.
-      liftSelection(drawingContext, false);
     }
     dispatchAreaEndEvent(element);
     updateContext(element);
