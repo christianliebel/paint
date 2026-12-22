@@ -7,6 +7,10 @@ import {
   getTextBoxWidth,
   staysAtEnd,
 } from '../helpers/option-button';
+import {
+  onOptionButtonClick,
+  onOptionButtonMouseDown,
+} from '../helpers/option-button-press';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 
 /**
@@ -80,19 +84,6 @@ function releaseSpace(event: Event): void {
 }
 
 /**
- * Keeps the focus and the look of the option buttons from a button other
- * than the left one.
- *
- * Measured in Windows 95 Paint: the right button neither chooses an option
- * button nor gives it the focus, and does not show it pressed.
- */
-function onMouseDown(event: MouseEvent): void {
-  if (event.button !== 0) {
-    event.preventDefault();
-  }
-}
-
-/**
  * Renders an option button: an `<input type="radio">` that keeps the state,
  * the focus and the keys, under a circle of whole pixels and the caption.
  * The input lies over the whole control. The dialog includes
@@ -150,7 +141,8 @@ export function renderOptionButton({
       @keyup="${(event: KeyboardEvent) =>
         event.key === ' ' && releaseSpace(event)}"
       @blur="${releaseSpace}"
-      @mousedown="${onMouseDown}"
+      @mousedown="${onOptionButtonMouseDown}"
+      @click="${onOptionButtonClick}"
     /><svg class="circle" viewBox="0 0 12 12" aria-hidden="true">
       <path
         class="shadow"
