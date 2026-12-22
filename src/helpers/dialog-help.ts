@@ -404,7 +404,8 @@ const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
  * Returns what a key does to the help of a dialog.
  *
  * Measured in Windows 95 Paint: a letter and Esc take a help window away,
- * and neither acts on the dialog besides; Ctrl alone does not. With the
+ * and neither acts on the dialog besides; Ctrl, Shift and Alt alone,
+ * pressed and released, do not. With the
  * question mark, Esc ends it and leaves the dialog open, F1 shows the help
  * window of the part that has the focus, every other key that was tried
  * (Tab, Alt+I, the space bar, a letter) does nothing. Without it, Shift+F1
@@ -415,8 +416,8 @@ const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
  * has no such window, so F1 is left to the browser here, which shows its
  * own help, as it does without a dialog.
  *
- * Not measured: Shift, Alt and the Windows key alone on a help window (they
- * do not take it away here), Shift+F1 with the question mark (as F1 here).
+ * Not measured: the Windows key alone on a help window (it does not take it
+ * away here), Shift+F1 with the question mark (as F1 here).
  */
 function getKeyStep(
   state: HelpState,
