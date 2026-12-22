@@ -37,9 +37,9 @@ interface PushButton {
 
 /**
  * The parts of a dialog that Tab can stop at: fields, option buttons and
- * push buttons.
+ * push buttons, and the links that the application's own About dialog has.
  */
-const STOPS = 'input, paint-button';
+const STOPS = 'input, paint-button, a[href]';
 
 /**
  * Returns whether Tab stops at a part of a dialog: at a button, at a field
@@ -226,10 +226,11 @@ export function isMnemonicPress(
 }
 
 /**
- * Returns whether a part takes Enter itself: a push button presses itself.
+ * Returns whether a part takes Enter itself: a push button presses itself,
+ * a link of the application's own About dialog opens.
  */
 function takesEnter(target: Partial<Element> | undefined): boolean {
-  return target?.tagName === 'PAINT-BUTTON';
+  return target?.tagName === 'PAINT-BUTTON' || target?.tagName === 'A';
 }
 
 /**
