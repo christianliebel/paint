@@ -42,6 +42,7 @@ describe('NewAction', () => {
         },
       },
       view: { thumbnail: false },
+      colors: { primary: '#000000', secondary: '#FFFFFF' },
     } as unknown as DrawingContext;
 
     resizePictureMock.mockReset();
@@ -104,24 +105,34 @@ describe('NewAction', () => {
     });
   });
 
-  test('fills a new picture in colors with white', async () => {
-    const filled: string[] = [];
-    Object.assign(drawingContext, {
-      canvas: { width: 10, height: 10 },
-      context: {
-        fillStyle: '',
-        fillRect() {
-          filled.push(String(this.fillStyle));
+  // Measured in Windows 95 Paint on a screen of True Color: the new picture
+  // is filled with the secondary color of before, red or 0AC81E, and the
+  // colors are black and white again.
+  test.each(['#FF0000', '#0AC81E'])(
+    'fills a new picture in colors with the secondary color %s',
+    async (secondary) => {
+      const filled: string[] = [];
+      Object.assign(drawingContext, {
+        canvas: { width: 10, height: 10 },
+        context: {
+          fillStyle: '',
+          fillRect() {
+            filled.push(String(this.fillStyle));
+          },
         },
-      },
-      blackAndWhite: false,
-      colors: { primary: '#FF0000', secondary: '#00FF00' },
-    });
+        blackAndWhite: false,
+        colors: { primary: '#000000', secondary },
+      });
 
-    await new NewAction().execute(drawingContext);
+      await new NewAction().execute(drawingContext);
 
-    expect(filled).toEqual(['#FFFFFF']);
-  });
+      expect(filled).toEqual([secondary]);
+      expect(drawingContext.colors).toEqual({
+        primary: '#000000',
+        secondary: '#FFFFFF',
+      });
+    },
+  );
 
   test('starts an untitled document without unsaved changes', async () => {
     await new NewAction().execute(drawingContext);
@@ -243,7 +254,7 @@ describe('NewAction', () => {
         width,
         height,
       );
-      // The whole picture is white.
+      // The whole picture is filled with the secondary color, white.
       expect(fillRect).toHaveBeenLastCalledWith(0, 0, width, height);
       expect(drawingContext.context?.fillStyle).toBe('#FFFFFF');
     });
