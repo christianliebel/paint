@@ -1024,7 +1024,7 @@ describe('SelectTool with a handle of the frame', () => {
     stage.tool.onPointerMove(7, 3, stage.drawingContext);
 
     // The canvas leaves the picture and the floating box alone.
-    expect(stage.tool.onDragCancel(stage.drawingContext)).toBe(true);
+    expect(stage.tool.onDragCancel(stage.drawingContext, 'escape')).toBe(true);
 
     expect(stage.calls).toEqual([]);
     expect(stage.drawingContext.selection).toMatchObject({
@@ -1046,7 +1046,7 @@ describe('SelectTool with a handle of the frame', () => {
     tool.onPointerDown(...press, drawingContext);
     tool.onPointerMove(6, 3, drawingContext);
 
-    expect(tool.onDragCancel(drawingContext)).toBe(false);
+    expect(tool.onDragCancel(drawingContext, 'escape')).toBe(false);
   });
 
   // A press on a handle is not a press next to the box.
@@ -1139,7 +1139,7 @@ describe('SelectTool with the right button', () => {
     const { tool, drawingContext } = createSelectedStage();
     tool.onPointerDown(2, 1, drawingContext, rightButtonColor);
 
-    expect(tool.onDragCancel(drawingContext)).toBe(true);
+    expect(tool.onDragCancel(drawingContext, 'escape')).toBe(true);
     expect(drawingContext.selection).toEqual({
       x: 1,
       y: 1,

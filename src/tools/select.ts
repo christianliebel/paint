@@ -24,7 +24,7 @@ import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Box, Selection } from '../models/selection';
-import type { Tool, ToolColor } from '../models/tool';
+import type { DragCancelCause, Tool, ToolColor } from '../models/tool';
 
 /**
  * The place of the frame that stands for the box itself.
@@ -67,8 +67,9 @@ function isSamePixel(first: Point | undefined, second: Point): boolean {
  * the picture and stretched when the button is released, see
  * stretchSelection(). Until then, only an outline shows the box as it will
  * be, and the status bar its size. The Shift and the Ctrl key change nothing
- * about that. The other mouse button or Esc take back this drag alone: the
- * box stays selected as it was.
+ * about that. Esc takes back this drag alone: the box stays selected as it
+ * was. The other mouse button does so too, but leaves the box like a copy,
+ * see onDragCancel().
  *
  * A press outside of the box lets go of it: it becomes part of the picture
  * where it lies. So does choosing another tool, showing the picture in
@@ -316,8 +317,18 @@ export class SelectTool implements Tool {
    * stays selected as it was before that drag, moved or stretched or not.
    * Every other drag is left to the canvas, which takes back everything
    * that was done with the box.
+   *
+   * Measured in Windows 95 Paint, with the Select tool and with the
+   * Free-Form Select tool alike: the other mouse button leaves a box that
+   * was not lifted like a copy that floats above its pixels, unlike Esc.
+   * Del afterwards removes the frame and clears nothing, a move takes a copy
+   * along and leaves no hole, and Undo removes the frame and takes back
+   * nothing: the cancelled stretch is the step that Undo takes.
    */
-  onDragCancel(drawingContext: DrawingContext): boolean {
+  onDragCancel(
+    drawingContext: DrawingContext,
+    cause: DragCancelCause,
+  ): boolean {
     const { element, selection } = drawingContext;
     if (this.ignoresDrag) {
       // The press of the right button has changed nothing.
@@ -331,6 +342,9 @@ export class SelectTool implements Tool {
 
     this.handle = undefined;
     selection.outline = undefined;
+    if (cause === 'other-button') {
+      liftSelection(drawingContext, true);
+    }
     dispatchAreaEndEvent(element);
     updateContext(element);
     return true;

@@ -572,7 +572,7 @@ function runSceneStep(
       drawingContext.shiftKey = key === 'shift';
       if (cancelBy) {
         pressAndMove(stage, toPoints(value, dx, dy));
-        cancel(stage);
+        cancel(stage, cancelBy === 'other' ? 'other-button' : 'escape');
       } else {
         dragAlong(stage, toPoints(value, dx, dy));
       }
