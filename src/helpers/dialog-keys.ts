@@ -13,9 +13,9 @@ export interface DialogKeyActions {
    */
   mnemonic?: (event: KeyboardEvent) => (() => void) | undefined;
   /**
-   * Lets what an underlined letter does act after its key pressed the push
-   * button that the space bar was held on, as far as the dialog is still
-   * there; by default it acts at once.
+   * Lets what a key does (an underlined letter, or Cancel for Esc) act
+   * after the key pressed the push button that the space bar was held on,
+   * as far as the dialog is still there; by default it acts at once.
    */
   afterPress?: (action: () => void) => void;
 }
@@ -252,10 +252,13 @@ function swallow(event: KeyboardEvent): void {
 
 /**
  * Handles the keys every dialog shares, and returns whether it did: Esc is
- * Cancel; Enter presses the default button, see getDefaultButton() (a push
- * button that has the focus takes Enter itself); Tab and Shift+Tab go from
- * part to part; the underlined letters and digits do what the dialog says,
- * see isMnemonicPress(). Any other key is left to the dialog.
+ * Cancel, after it pressed the push button that the space bar is held on,
+ * as far as the dialog is still there (see DialogKeyActions.afterPress);
+ * Enter presses the default button, see getDefaultButton() (a push button
+ * that has the focus takes Enter itself, also while the space bar is held
+ * on it, see Button); Tab and Shift+Tab go from part to part; the
+ * underlined letters and digits do what the dialog says, see
+ * isMnemonicPress(). Any other key is left to the dialog.
  *
  * Enter held down presses again at every repeat.
  *
@@ -270,6 +273,20 @@ function swallow(event: KeyboardEvent): void {
  * key-down closes the first and brings the second.
  *
  * Measured in Windows 95 Paint, with the space bar held on a push button:
+ * Esc and Enter both press that button, not Cancel and not the default
+ * button: OK held and Esc applied the dialog's change in Image > Attributes
+ * (the new width), Stretch and Skew (50 %), Flip and Rotate (the flip) and
+ * View > Zoom > Custom (400 %); Cancel held and Enter closed Flip and
+ * Rotate without the flip; in the question to enlarge the picture for a
+ * paste, Yes held and Esc enlarged it, No held and Enter or Esc did not.
+ * The release afterwards does nothing more. With the space bar held on
+ * Default of Image > Attributes, Esc closed the dialog: whether Default
+ * was pressed before could not be seen; here it is, as Esc presses the
+ * held button everywhere else. Not measured: a message box with OK only;
+ * the question about black and white, which Esc alone does not close (Esc
+ * presses the held button there as well); OK held with a text of more
+ * than five characters, where Esc closes the dialog after the messages
+ * here, as a letter acts after them.
  * Tab presses that button, and the focus goes on (Cancel closed View > Zoom
  * > Custom without a change, OK closed it with the zoom chosen, Default of
  * Image > Attributes filled in its size; Tab in a message box answered with
@@ -293,7 +310,11 @@ export function handleDialogKey(
 ): boolean {
   if (event.key === 'Escape') {
     swallow(event);
-    actions.cancel();
+    if (pressHeldButton(root) && actions.afterPress) {
+      actions.afterPress(actions.cancel);
+    } else {
+      actions.cancel();
+    }
     return true;
   }
   const target = event.composedPath()[0] as Partial<Element> | undefined;
