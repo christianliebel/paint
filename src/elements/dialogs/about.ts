@@ -9,6 +9,7 @@ import {
 import { customElement, property } from 'lit/decorators.js';
 import { focusWhenShown } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
+import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 
 /**
  * The dialog of Help > About Paint.
@@ -25,6 +26,7 @@ export class About extends LitElement {
 
   protected readonly keys = new DialogKeys(this, {
     cancel: () => this.onOK(),
+    titleMenu: getDialogTitleMenu(this),
   });
 
   static get styles(): CSSResultGroup {

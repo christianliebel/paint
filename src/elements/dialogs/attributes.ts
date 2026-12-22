@@ -26,6 +26,7 @@ import { keepFocus } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
+import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import { ARROW_KEY_STEPS } from '../../helpers/option-button';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import { editControlStyles, renderEditControl } from '../edit-control';
@@ -243,6 +244,7 @@ export class Attributes extends LitElement {
    */
   protected readonly keys = new DialogKeys(this, {
     cancel: () => this.onCancel(),
+    titleMenu: getDialogTitleMenu(this),
     mnemonic: findMnemonic({
       w: () => this.focusField('width'),
       h: () => this.focusField('height'),

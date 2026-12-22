@@ -15,6 +15,7 @@ import {
 } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
+import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import {
   optionButtonStyles,
   optionGroupStyles,
@@ -44,6 +45,7 @@ export class CustomZoom extends LitElement {
 
   protected readonly keys = new DialogKeys(this, {
     cancel: () => this.onCancel(),
+    titleMenu: getDialogTitleMenu(this),
     mnemonic: findMnemonic(
       Object.fromEntries(
         MAGNIFIER_SIZES.map((size) => [
