@@ -136,6 +136,8 @@ export class MessageBox extends LitElement {
       const answer = getAnswerByKey(event, this.layout);
       return answer && (() => this.onClose(answer));
     },
+    // Not measured: Alt pressed and released alone in a message box.
+    waitsAfterAlt: false,
   });
 
   connectedCallback(): void {

@@ -10,6 +10,7 @@ import { customElement, query, queryAll, state } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { showMessageBox } from '../../helpers/message-box';
+import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import {
   checkStretchSkewField,
   getStretchSkewFieldByKey,
@@ -283,6 +284,7 @@ export class StretchSkew extends LitElement {
    */
   protected readonly keys = new DialogKeys(this, {
     cancel: () => this.onCancel(),
+    titleMenu: getDialogTitleMenu(this),
     mnemonic: (event) => {
       const field = getStretchSkewFieldByKey(event);
       return field && (() => this.chooseByMnemonic(field));

@@ -1,5 +1,5 @@
 import type { LitElement } from 'lit';
-import { DialogKeys } from './dialog-key-controller';
+import { DialogKeys, type DialogKeyOptions } from './dialog-key-controller';
 
 /**
  * Returns a push button that records which attributes it was given.
@@ -28,7 +28,7 @@ type Button = ReturnType<typeof createButton>;
  * Returns a dialog with the buttons OK and Cancel and the controller of its
  * keys, which is connected.
  */
-function createDialog(letter = jest.fn()) {
+function createDialog(letter = jest.fn(), extra?: Partial<DialogKeyOptions>) {
   const ok = createButton();
   const cancelButton = createButton();
   const root = Object.assign(new EventTarget(), {
@@ -46,6 +46,7 @@ function createDialog(letter = jest.fn()) {
   const keys = new DialogKeys(host as unknown as LitElement, {
     cancel,
     mnemonic: (event) => (event.key === 'i' ? letter : undefined),
+    ...extra,
   });
   return { ok, cancelButton, root, cancel, keys, host };
 }
@@ -57,10 +58,16 @@ function isDefault(button: Button): boolean {
 /**
  * Sends a key event to the window, as the keyboard does, and returns it.
  */
-function sendKey(type: 'keydown' | 'keyup', key: string, repeat = false) {
+function sendKey(
+  type: 'keydown' | 'keyup',
+  key: string,
+  repeat = false,
+  modifiers?: Partial<Pick<KeyboardEvent, 'ctrlKey'>>,
+) {
   const event = Object.assign(new Event(type, { cancelable: true }), {
     key,
     repeat,
+    ...modifiers,
     composedPath: () => [],
   });
   window.dispatchEvent(event);
@@ -336,6 +343,221 @@ describe('DialogKeys', () => {
     keys.hostDisconnected();
 
     expect(letter).not.toHaveBeenCalled();
+  });
+
+  describe('after Alt pressed and released alone', () => {
+    /**
+     * Returns a connected dialog that Alt was pressed and released in.
+     */
+    function tapAlt(extra?: Partial<DialogKeyOptions>) {
+      const dialog = createDialog(jest.fn(), extra);
+      dialog.keys.hostConnected();
+      sendKey('keydown', 'Alt');
+      sendKey('keyup', 'Alt');
+      return dialog;
+    }
+
+    test('lets the first Esc only end the mode', () => {
+      // Measured in Windows 95 Paint: the first Esc did not close Image >
+      // Attributes, the second did.
+      const { cancel, keys } = tapAlt();
+
+      const first = sendKey('keydown', 'Escape');
+      const atFirst = cancel.mock.calls.length;
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect([atFirst, first.defaultPrevented]).toEqual([0, true]);
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('ends the mode at a press of the mouse in the dialog', () => {
+      // Measured in Windows 95 Paint: after a click into Width, one Esc
+      // closed the dialog.
+      const { cancel, keys, root } = tapAlt();
+
+      root.dispatchEvent(new Event('pointerdown'));
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('opens the menu of the title bar with Down', () => {
+      // Measured in Windows 95 Paint: Alt and then Down opened the
+      // dialog's menu.
+      const open = jest.fn();
+      const { keys } = tapAlt({ titleMenu: { open, isOpen: () => false } });
+
+      sendKey('keydown', 'ArrowDown');
+      keys.hostDisconnected();
+
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    test('takes the letter that ends the mode', () => {
+      // Measured in Windows 95 Paint: the letter I was not typed into Width.
+      const { keys } = tapAlt();
+
+      const letter = sendKey('keydown', 'i');
+      keys.hostDisconnected();
+
+      expect(letter.defaultPrevented).toBe(true);
+    });
+
+    test('lets Ctrl with a letter end the mode and act', () => {
+      // Not measured in a dialog.
+      const { cancel, keys } = tapAlt();
+
+      const paste = sendKey('keydown', 'v', false, { ctrlKey: true });
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(paste.defaultPrevented).toBe(false);
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not wait after Alt+Space, which an earlier listener takes', () => {
+      // Measured in Windows 95 Paint: Alt+Space and then three Esc closed
+      // the dialog (the menu, its waiting, the dialog); the title bar's
+      // menu takes the space bar before the dialog hears it.
+      const { cancel, keys } = createDialog();
+      const takeSpace = (event: Event) => {
+        if ((event as KeyboardEvent).key === ' ') {
+          event.stopImmediatePropagation();
+        }
+      };
+      window.addEventListener('keydown', takeSpace, true);
+      keys.hostConnected();
+
+      sendKey('keydown', 'Alt');
+      sendKey('keydown', ' ');
+      sendKey('keyup', ' ');
+      sendKey('keyup', 'Alt');
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+      window.removeEventListener('keydown', takeSpace, true);
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not wait after Alt released while the title menu is open', () => {
+      const { cancel, keys } = createDialog(jest.fn(), {
+        titleMenu: { open: jest.fn(), isOpen: () => true },
+      });
+      keys.hostConnected();
+
+      sendKey('keydown', 'Alt');
+      sendKey('keyup', 'Alt');
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not wait after Alt released when the window lost the focus', () => {
+      // Alt+Tab on Windows: the release comes back without its press.
+      const { cancel, keys } = createDialog();
+      keys.hostConnected();
+
+      sendKey('keydown', 'Alt');
+      window.dispatchEvent(new Event('blur'));
+      sendKey('keyup', 'Alt');
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not wait after Alt released while its message box shows', async () => {
+      const { cancel, keys } = createDialog();
+      keys.hostConnected();
+      const closes: (() => void)[] = [];
+
+      sendKey('keydown', 'Alt');
+      const message = showMessageUntilClosed(keys, closes);
+      sendKey('keyup', 'Alt');
+      closes[0]();
+      await message;
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('takes no key while its message box shows', () => {
+      const { keys } = createDialog();
+      keys.hostConnected();
+      void keys.showMessage(() => new Promise(() => undefined));
+
+      const f10 = sendKey('keydown', 'F10');
+      keys.hostDisconnected();
+
+      expect(f10.defaultPrevented).toBe(false);
+    });
+
+    test('does not wait in a message box', () => {
+      // Not measured: Alt alone in a message box, which does not wait here.
+      const { cancel, keys } = tapAlt({ waitsAfterAlt: false });
+
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not wait once the dialog was put back into the page', () => {
+      const { cancel, keys } = tapAlt();
+
+      keys.hostDisconnected();
+      keys.hostConnected();
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('takes no F10 in a message box', () => {
+      const { keys } = createDialog(jest.fn(), { waitsAfterAlt: false });
+      keys.hostConnected();
+
+      const event = sendKey('keydown', 'F10');
+      keys.hostDisconnected();
+
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    test.each([true, false])(
+      'takes away every listener it adds (waits: %p)',
+      (waitsAfterAlt) => {
+        const { keys, root } = createDialog(jest.fn(), { waitsAfterAlt });
+        const listeners = new Map<string, number>();
+        const count = (target: EventTarget) => {
+          for (const [name, add] of [
+            ['addEventListener', 1],
+            ['removeEventListener', -1],
+          ] as const) {
+            jest
+              .spyOn(target, name)
+              .mockImplementation((...[type, listener]: unknown[]) => {
+                const id = `${String(type)} ${String(listener)}`;
+                listeners.set(id, (listeners.get(id) ?? 0) + add);
+              });
+          }
+        };
+        count(window);
+        count(root);
+
+        keys.hostConnected();
+        const added = [...listeners.values()].filter((n) => n > 0).length;
+        keys.hostDisconnected();
+        jest.restoreAllMocks();
+
+        expect(added).toBe(waitsAfterAlt ? 6 : 3);
+        // Taking away one that was never added does nothing.
+        expect([...listeners.values()].every((n) => n <= 0)).toBe(true);
+      },
+    );
   });
 
   describe('with Enter held', () => {
