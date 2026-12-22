@@ -367,6 +367,8 @@ describe('the question mark', () => {
       shown | key x | idle hide swallow
       shown | key Escape | idle hide swallow
       shown | key Control | shown
+      shown | key Shift | shown
+      shown | key Alt | shown
       shown | press left part | idle hide
       shown | press right part | idle keepFocus hide
       shown | press left help-button | held hide
@@ -378,7 +380,7 @@ describe('the question mark', () => {
       held | release right part | held (not measured)
       idle | release left help-button | idle (not measured)
       shown | release left part | shown (not measured)
-      shown | key Shift | shown (not measured)
+      shown | key Meta | shown (not measured)
     `).map((row) => row.join(' ').replace(' (not measured)', '').split(' | ')),
   )('%s: %s gives %s', (state, input, step) => {
     expect(getHelpStep(state as HelpState, toInput(input.split(' ')))).toEqual(
