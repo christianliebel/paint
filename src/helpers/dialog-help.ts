@@ -352,6 +352,24 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
 }
 
 /**
+ * Returns whether a press keeps the focus where it is while the menu
+ * "What's This?" of a part is open without the question mark. The press
+ * closes the menu and does what it does anyway; a press of the right button
+ * on a part then keeps the focus as it does without the menu, see
+ * getHelpStep().
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes: with "What's This?"
+ * open on Pels, the right button pressed on Inches closed the menu at the
+ * press, and its release opened "What's This?" at Inches; Width kept the
+ * focus with its text selected, and Pels stayed chosen. A click on Cancel
+ * closed the menu and the dialog. Not measured: the right button on the
+ * other parts, which keep the focus here as Inches does.
+ */
+export function keepsFocusFromMenu(input: HelpInput): boolean {
+  return !!getHelpStep('idle', input).keepFocus;
+}
+
+/**
  * Returns what the right button does without the question mark or with it.
  */
 function getRightButtonStep(

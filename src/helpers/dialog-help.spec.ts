@@ -10,6 +10,7 @@ import {
   type HelpState,
   type HelpStep,
   joinBoxes,
+  keepsFocusFromMenu,
   placeHelpWindow,
 } from './dialog-help';
 
@@ -386,5 +387,21 @@ describe('the question mark', () => {
     expect(getHelpStep(state as HelpState, toInput(input.split(' ')))).toEqual(
       toStep(step.split(' ')),
     );
+  });
+});
+
+describe('a press while the menu "What\'s This?" is open', () => {
+  // Measured in Windows 95 Paint, in Image > Attributes with the menu open
+  // on Pels: the right button pressed on Inches left the focus on Width,
+  // and a click on Cancel acted as without the menu. Not measured: a field
+  // for text and the face, which are left to the browser here.
+  test.each<[HelpInput, boolean]>([
+    [{ type: 'press', button: 'right', target: 'part' }, true],
+    [{ type: 'release', button: 'right', target: 'part' }, false],
+    [{ type: 'press', button: 'left', target: 'part' }, false],
+    [{ type: 'press', button: 'right', target: 'field' }, false],
+    [{ type: 'press', button: 'right', target: 'face' }, false],
+  ])('%j keeps the focus: %s', (input, keeps) => {
+    expect(keepsFocusFromMenu(input)).toBe(keeps);
   });
 });
