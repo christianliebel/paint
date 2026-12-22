@@ -159,37 +159,20 @@ describe('getPathLine', () => {
 });
 
 describe('getPathLineColor', () => {
-  // Not measured: colors that the color box does not offer.
-  test.each<[string, [number, number, number], string]>([
-    ['almost white', [250, 250, 250], '#808080'],
-    ['almost black', [10, 0, 5], '#ffffff'],
-    ['dark red', [120, 0, 0], '#00ffff'],
-  ])(
-    'takes the color of the nearest color of the table for %s',
-    (_name, [r, g, b], color) => {
-      expect(getPathLineColor(r, g, b)).toBe(color);
-    },
-  );
-
-  // Measured in Windows 95 Paint, in black and white: the line is black over
-  // white and white over black.
+  // Measured in Windows 95 Paint on a screen of True Color: the line over
+  // stripes of these colors.
   test.each<[[number, number, number], string]>([
     [[255, 255, 255], '#000000'],
     [[0, 0, 0], '#ffffff'],
-  ])('in black and white, over %p is %s', ([r, g, b], color) => {
-    expect(getPathLineColor(r, g, b, true)).toBe(color);
+    [[255, 0, 0], '#00ffff'],
+    [[0, 255, 0], '#ff00ff'],
+    [[255, 255, 0], '#0000ff'],
+    [[128, 128, 128], '#7f7f7f'],
+    [[200, 150, 100], '#37699b'],
+    [[0, 0, 255], '#ffff00'],
+  ])('over %p is %s', ([r, g, b], color) => {
+    expect(getPathLineColor(r, g, b)).toBe(color);
   });
-
-  // Not measured: other colors in black and white, as in a file of one bit.
-  test.each<[number, number, number]>([
-    [0, 0, 255],
-    [128, 128, 128],
-  ])(
-    'keeps the color of the table over %i, %i, %i in black and white',
-    (r, g, b) => {
-      expect(getPathLineColor(r, g, b, true)).toBe(getPathLineColor(r, g, b));
-    },
-  );
 });
 
 describe('drawPathLine', () => {
@@ -204,41 +187,29 @@ describe('drawPathLine', () => {
 
     drawPathLine({ x: 0, y: 0 }, { x: 0, y: 2 }, drawingContext);
 
-    // The column left of the picture is left out. Grey is not a color of
-    // the palette of the specs.
-    expect(preview.rows).toEqual(['?   ', '?   ', '?   ']);
+    // The column left of the picture is left out.
+    expect(preview.rows).toEqual(['#   ', '#   ', '#   ']);
   });
 
-  test('draws the line in the color that the picture under it asks for', () => {
-    const picture = new Picture(['##..', '##..']);
-    const preview = new Picture(['    ', '    ']);
-    const drawingContext = {
-      canvas: picture,
-      context: picture,
-      previewContext: preview,
-    } as unknown as DrawingContext;
+  // Measured in Windows 95 Paint: white over black, black over white, in
+  // colors (on a screen of True Color) and in black and white (on a screen
+  // of 256 colors). The line keeps its own colors: no patterns.
+  test.each([false, true])(
+    'draws the line in the inverted colors of the picture under it (black and white: %p)',
+    (blackAndWhite) => {
+      const picture = new Picture(['##..', '##..']);
+      const preview = new Picture(['    ', '    ']);
+      const drawingContext = {
+        canvas: picture,
+        context: picture,
+        previewContext: preview,
+        blackAndWhite,
+      } as unknown as DrawingContext;
 
-    drawPathLine({ x: 1, y: 1 }, { x: 3, y: 1 }, drawingContext);
+      drawPathLine({ x: 1, y: 1 }, { x: 3, y: 1 }, drawingContext);
 
-    // White over black, grey over white.
-    expect(preview.rows).toEqual(['..??', '..??']);
-  });
-
-  // Measured in Windows 95 Paint, in black and white: white over black,
-  // black over white. The line keeps its own colors: no patterns.
-  test('draws the line in black and white in black and white', () => {
-    const picture = new Picture(['##..', '##..']);
-    const preview = new Picture(['    ', '    ']);
-    const drawingContext = {
-      canvas: picture,
-      context: picture,
-      previewContext: preview,
-      blackAndWhite: true,
-    } as unknown as DrawingContext;
-
-    drawPathLine({ x: 1, y: 1 }, { x: 3, y: 1 }, drawingContext);
-
-    expect(preview.rows).toEqual(['..##', '..##']);
-    expect(setSolidFillStyle).toHaveBeenCalledWith(preview, '#000000');
-  });
+      expect(preview.rows).toEqual(['..##', '..##']);
+      expect(setSolidFillStyle).toHaveBeenCalledWith(preview, '#000000');
+    },
+  );
 });
