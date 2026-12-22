@@ -157,16 +157,20 @@ function getBrightness({ r, g, b }: Rgb): number {
  * Returns whether a color becomes white when the picture is converted to
  * black and white. The other colors become black: there is no dithering.
  *
- * Measured in Windows 95 Paint: 808080 (brightness 128), C0C0C0, FFFF00,
- * 00FF00 and 00FFFF became white; 808040 (brightness 121), 808000, 800000,
- * 008000, 008080, 000080, 800080, FF0000, 0000FF and FF00FF black. The cut
- * lies somewhere above 121 and at most at 128: other colors cannot be
- * measured there, as Windows 95 Paint keeps the picture in the colors of a
- * screen of 256 colors, which turns colors close to these into them before
- * the conversion (greys from 100 to 140 became 808080 and then white).
+ * Measured in Windows 95 Paint on a screen of True Color, with 74 colors
+ * typed into Edit Colors and one color of the color box; the colors of the
+ * color box measured on a screen of 256 colors fit too: a color becomes
+ * white exactly when red + 2 green + blue is at least 508, so the parts
+ * weigh 1/4, 1/2 and 1/4 here, not 0.30, 0.59 and 0.11. Grey 127 became
+ * white and 126 black; 00FE00 white and 00FD00 black; FE00FE and FD00FF
+ * white and FC00FF black; 0080FC white and 0081F8 black; A05EA0 white and
+ * A05CA0 black. 0080FF, A060A0 and FF00FF became white, 00FC00 black.
+ * This is Windows 95 Paint's own result: drawing in black and white weighs
+ * the parts differently, see getPatternLevel(), so FF00FF draws a pattern
+ * with more black than white but becomes white.
  */
-export function becomesWhite(color: Rgb): boolean {
-  return getBrightness(color) >= 128;
+export function becomesWhite({ r, g, b }: Rgb): boolean {
+  return r + 2 * g + b >= 508;
 }
 
 /**
@@ -242,10 +246,11 @@ export function parseColor(color: string): Rgb | undefined {
  * picture is converted to black and white: black or white, see
  * becomesWhite(). A text that is not a color stays as it is.
  *
- * Measured in Windows 95 Paint: the primary and the secondary color became
- * black or white by the same cut as the picture and drew so (FF0000 and
- * FFFF00 became black and white, 808080 and 0000FF white and black, 808040
- * and C0C0C0 black and white).
+ * Measured in Windows 95 Paint on a screen of 256 colors: the primary and
+ * the secondary color became black or white by the same cut as the picture
+ * and drew so (FF0000 and FFFF00 became black and white, 808080 and 0000FF
+ * white and black, 808040 and C0C0C0 black and white). Not measured: other
+ * colors on a screen of True Color; they follow becomesWhite().
  */
 export function getBlackOrWhite(color: string): string {
   const rgb = parseColor(color);

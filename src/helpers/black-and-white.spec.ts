@@ -103,10 +103,15 @@ const COLORS = { blackAndWhite: false };
 
 describe('becomesWhite and convertToBlackAndWhite', () => {
   // Measured in Windows 95 Paint: colors of the picture converted to black
-  // and white.
+  // and white. On a screen of True Color: 808080, 808040, the pairs on both
+  // sides of the cut, and colors where 0.30 red + 0.59 green + 0.11 blue
+  // gives the other result (0080FF, A060A0, FF00FF, 00FC00, 00FD00). The
+  // other colors of the color box were measured on a screen of 256 colors.
   test.each([
-    ...'808080 c0c0c0 ffff00 00ff00 00ffff'.split(' ').map((c) => [c, true]),
-    ...'808040 800000 808000 008000 008080 000080 800080 ff0000 0000ff ff00ff'
+    ...'808080 c0c0c0 ffff00 00ff00 00ffff 7f7f7f 00fe00 fe00fe fd00ff 0080fc a05ea0 0080ff a060a0 ff00ff'
+      .split(' ')
+      .map((c) => [c, true]),
+    ...'808040 800000 808000 008000 008080 000080 800080 ff0000 0000ff 7e7e7e 00fd00 fc00ff 0081f8 a05ca0 00fc00'
       .split(' ')
       .map((c) => [c, false]),
   ] as [string, boolean][])('%s becomes white: %p', (color, white) => {
