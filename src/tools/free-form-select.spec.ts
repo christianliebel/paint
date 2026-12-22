@@ -290,7 +290,7 @@ describe('FreeFormSelectTool while a path is dragged', () => {
 
       pressAndMove(stage, toPoints(cornersText, dx, dy));
 
-      // The line is grey on white, and nothing else is drawn.
+      // The line is black on white, and nothing else is drawn.
       const { data } = stage.preview.getImageData(0, 0, width, height);
       const drawn = createWhiteRows(width, height)
         .slice(1, -1)
@@ -301,10 +301,10 @@ describe('FreeFormSelectTool while a path is dragged', () => {
               if (data[index + 3] === 0) {
                 return '.';
               }
-              const isGrey = [0, 1, 2].every(
-                (part) => data[index + part] === 0x80,
+              const isBlack = [0, 1, 2].every(
+                (part) => data[index + part] === 0,
               );
-              return isGrey ? '#' : 'x';
+              return isBlack ? '#' : 'x';
             })
             .join(''),
         );
