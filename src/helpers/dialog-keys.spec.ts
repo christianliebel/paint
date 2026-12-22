@@ -7,6 +7,7 @@ import {
   getHeldButton,
   getMnemonicKey,
   handleDialogKey,
+  isAltKey,
   isMnemonicPress,
   isPressRefused,
   isTabStop,
@@ -280,6 +281,20 @@ describe('isPressRefused', () => {
     ['a button, nothing focused', undefined, OK, false],
   ])('says for %s: %p', (_case, focused, pressed, expected) => {
     expect(isPressRefused(createRoot(PARTS, focused), pressed)).toBe(expected);
+  });
+});
+
+describe('isAltKey', () => {
+  // Measured in Windows 95 Paint: the right Alt key with the space bar held
+  // on a push button did what the left one does.
+  test.each([
+    ['Alt', true],
+    ['AltGraph', true],
+    ['Control', false],
+    ['Shift', false],
+    ['a', false],
+  ])('takes %p as an Alt key: %p', (key, expected) => {
+    expect(isAltKey(key)).toBe(expected);
   });
 });
 

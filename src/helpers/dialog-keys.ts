@@ -177,6 +177,21 @@ export function isPressRefused(
 }
 
 /**
+ * Returns whether a key is one of the two Alt keys: the browser names the
+ * right one AltGraph where the keyboard's layout makes it AltGr, and Alt
+ * elsewhere.
+ *
+ * Measured in Windows 95 Paint, with the right Alt key of a US keyboard:
+ * with the space bar held on Default of Image > Attributes or on OK of Flip
+ * and Rotate, AltGr pressed and released did what Alt alone does (the
+ * button at rest and not pressed, the first Esc afterwards eaten). Not
+ * measured: other layouts, where the key is AltGr.
+ */
+export function isAltKey(key: string): boolean {
+  return key === 'Alt' || key === 'AltGraph';
+}
+
+/**
  * Returns the letter or digit that a key press stands for when it chooses
  * an underlined letter or digit, in lower case, or undefined: a letter as
  * getKeyLetter() says, a digit by the key it types or by its place.

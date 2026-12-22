@@ -1,6 +1,6 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { isPressRefused } from '../helpers/dialog-keys';
+import { isAltKey, isPressRefused } from '../helpers/dialog-keys';
 
 // TODO: Disabled State
 // TODO: Check padding inside focus box
@@ -172,7 +172,8 @@ export class Button extends LitElement {
    *
    * Measured with the space bar held on Default of Image > Attributes: Alt
    * pressed and released alone showed the button at rest without pressing
-   * it, and the release of the space bar then did nothing. Not measured:
+   * it, and the release of the space bar then did nothing; AltGr the same,
+   * there and on OK of Flip and Rotate, see isAltKey(). Not measured:
    * whether the button shows at rest already while Alt is down; here it
    * does at the release of Alt, as Alt with a letter presses the button.
    * Not measured either: Alt alone on the buttons of the other dialogs and
@@ -199,7 +200,7 @@ export class Button extends LitElement {
         e.preventDefault();
         this.forgetSpace();
         this.dispatchEvent(new MouseEvent('click'));
-      } else if (e.key === 'Alt') {
+      } else if (isAltKey(e.key)) {
         this.forgetSpace();
       }
     });
