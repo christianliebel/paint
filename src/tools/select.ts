@@ -127,12 +127,11 @@ export class SelectTool implements Tool {
   private handle?: FrameHandle;
   /**
    * While a handle of the frame is dragged: where the box was and how large
-   * it was at the press, whether the plus or the minus key has scaled it
-   * since then, see onScaleWhileHeld(), and whether that key has lifted it.
+   * it was at the press, and whether the plus or the minus key has scaled it
+   * since then, see onScaleWhileHeld().
    */
   private handleBox?: Box;
   private scaledWhileHandleHeld = false;
-  private liftedByKey = false;
   /**
    * Where on the screen the button was pressed.
    */
@@ -163,7 +162,6 @@ export class SelectTool implements Tool {
     this.grip = undefined;
     this.handle = undefined;
     this.scaledWhileHandleHeld = false;
-    this.liftedByKey = false;
     this.opensMenu = color?.stroke.key === 'secondary';
     this.ignoresDrag = false;
 
@@ -352,9 +350,14 @@ export class SelectTool implements Tool {
    * leaves the scaled box, lifted off the picture with its hole. The other
    * button gives the picture back as it was before the key, with the frame
    * where the key has put it, and Del then clears nothing either: the box
-   * is a copy of the picture where its frame is. Not measured: a box that
-   * was lifted before the handle was pressed. It stays as the key has made
-   * it here, for either of the two.
+   * is a copy of the picture where its frame is. A box that floated already,
+   * moved before the handle was pressed, gets its move taken back as well:
+   * the picture is as it was before the box was first lifted, without the
+   * hole, and the frame stays empty where the key has put it. Not measured:
+   * a box that floats for another reason, pasted, flipped, scaled by a key
+   * or stretched before; it goes back to the last step here as the moved
+   * box does. Esc with a box that floated already: it stays as the key has
+   * made it here, with its hole.
    *
    * Measured in Windows 95 Paint, with the Select tool and with the
    * Free-Form Select tool alike: Esc after such a key leaves the outline
@@ -392,7 +395,7 @@ export class SelectTool implements Tool {
     }
     selection.lostOutline = undefined;
     if (cause === 'other-button') {
-      if (this.liftedByKey) {
+      if (this.scaledWhileHandleHeld) {
         drawingContext.history?.revert();
         selection.pixels = undefined;
       }
@@ -677,7 +680,6 @@ export class SelectTool implements Tool {
   onScaleWhileHeld(drawingContext: DrawingContext): boolean {
     const { selection } = drawingContext;
     if (this.handle && selection) {
-      this.liftedByKey ||= !selection.pixels;
       liftSelection(drawingContext, false);
       // The outline that was drawn last, also when a key before has taken
       // it away and the pointer has not moved since.

@@ -769,15 +769,14 @@ describe('SelectTool with a key while a handle is held', () => {
     });
   });
 
-  // Not measured: a box that floats already when its handle is pressed. It
-  // keeps its hole and stays as the key has made it here, also when the
-  // other button cancels the drag.
-  test('leaves a box that floated before scaled at the other button', () => {
+  // Measured in Windows 95 Paint: a box moved by 20 first, its right handle
+  // held 15 to the right, the plus key, then the other button.
+  test('takes back the move of a box that floated at the other button', () => {
     const scene = runSteps([
       'secondary:red',
       ...BOX,
-      'drag:115,115,1,0',
-      'at:132,115',
+      'drag:115,115,20,0',
+      'at:151,115',
       'down',
       'move:15,0',
       'key:kp_add',
@@ -787,12 +786,13 @@ describe('SelectTool with a key while a handle is held', () => {
     ]);
 
     expect(scene.drawingContext.selection).toMatchObject({
-      x: 86,
+      x: 105,
       y: 85,
       width: 62,
       height: 62,
     });
-    expect(scene.picture.rows[110][100]).toBe('r');
+    // The diagonal where it was first, and no hole.
+    expect(scene.picture.rows[110].slice(100, 112)).toBe('..........#.');
   });
 
   // Not measured: a second key while the handle is held. The outline that
