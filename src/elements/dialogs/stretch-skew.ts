@@ -8,7 +8,7 @@ import {
 } from 'lit';
 import { customElement, query, queryAll, state } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
-import { handleDialogKey } from '../../helpers/dialog-keys';
+import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { showMessageBox } from '../../helpers/message-box';
 import {
   checkStretchSkewField,
@@ -47,8 +47,9 @@ const PLACE = { x: 27, y: 78 };
  * time. Tab goes from the chosen radio button of a group to its field, then
  * to OK and to Cancel. Alt and the underlined letter choose a radio button,
  * and so does the letter alone where no field has the focus; the arrow keys
- * move through the radio buttons of a group and choose them. Enter is OK,
- * unless the focus is on Cancel, and Esc is Cancel.
+ * move through the option buttons of a group and choose them. Enter presses
+ * the default button, OK unless the focus is on Cancel, and Esc is Cancel,
+ * see DialogKeys.
  *
  * The parts lie where they lie in Windows 95, in pixels of the area below
  * the title bar.
@@ -273,25 +274,20 @@ export class StretchSkew extends LitElement {
   }
 
   /**
-   * Whether a message box of the dialog is shown. It takes the keys then.
+   * The keys of the dialog: the shared ones and the underlined letters.
+   *
+   * Measured in Windows 95 Paint: Tab goes from the chosen option button of
+   * Stretch to its field, to the chosen option button of Skew and its field,
+   * then to OK and to Cancel. A field that Tab reaches has its text
+   * selected.
    */
-  private showsMessage = false;
-
-  private readonly keyDownListener = (event: KeyboardEvent): void =>
-    this.onKeyDown(event);
-
-  connectedCallback(): void {
-    super.connectedCallback();
-    // The dialog takes the keys wherever the focus is, also on the title
-    // bar, before the application sees them: Esc must not let go of the
-    // selected box behind it.
-    window.addEventListener('keydown', this.keyDownListener, true);
-  }
-
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    window.removeEventListener('keydown', this.keyDownListener, true);
-  }
+  protected readonly keys = new DialogKeys(this, {
+    cancel: () => this.onCancel(),
+    mnemonic: (event) => {
+      const field = getStretchSkewFieldByKey(event);
+      return field && (() => this.chooseByMnemonic(field));
+    },
+  });
 
   protected firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
@@ -459,46 +455,10 @@ export class StretchSkew extends LitElement {
   }
 
   /**
-   * Handles the keys of the dialog: the keys every dialog with fields shares
-   * go to the shared helper {@see handleDialogKey}, and the others are this
-   * dialog's mnemonics.
-   *
-   * Measured in Windows 95 Paint: Tab goes from the chosen radio button of
-   * Stretch to its field, to the chosen radio button of Skew and its field,
-   * then to OK and to Cancel. A field that Tab reaches has its text
-   * selected.
+   * Chooses the option button whose underlined letter was pressed and gives
+   * it the focus.
    */
-  private onKeyDown(event: KeyboardEvent): void {
-    if (this.showsMessage) {
-      return;
-    }
-
-    const handled = handleDialogKey(event, this.shadowRoot, {
-      ok: () => void this.onOk(),
-      cancel: () => this.onCancel(),
-    });
-    if (!handled) {
-      this.chooseByMnemonic(event, event.composedPath()[0]);
-    }
-  }
-
-  /**
-   * Chooses the radio button whose underlined letter was pressed, with Alt,
-   * or alone where no field has the focus, and gives it the focus.
-   */
-  private chooseByMnemonic(event: KeyboardEvent, target: EventTarget): void {
-    const inField =
-      target instanceof HTMLInputElement && target.type === 'text';
-    if (event.ctrlKey || event.metaKey || (inField && !event.altKey)) {
-      return;
-    }
-
-    const field = getStretchSkewFieldByKey(event);
-    if (!field) {
-      return;
-    }
-
-    event.preventDefault();
+  private chooseByMnemonic(field: StretchSkewField): void {
     this.choose(field.group, field.horizontal);
     void this.updateComplete.then(() =>
       this.shadowRoot
@@ -509,16 +469,16 @@ export class StretchSkew extends LitElement {
 
   async onOk(): Promise<void> {
     // A message box of the dialog is in front of it and is answered first.
-    if (this.showsMessage) {
+    if (this.keys.showsMessage) {
       return;
     }
 
     for (const field of STRETCH_SKEW_FIELDS) {
       const message = checkStretchSkewField(field, this.values[field.name]);
       if (message) {
-        this.showsMessage = true;
-        await showMessageBox(this, message, 'warning', 'Paint');
-        this.showsMessage = false;
+        await this.keys.showMessage(() =>
+          showMessageBox(this, message, 'warning', 'Paint'),
+        );
         this.focusField(field.name);
         return;
       }
