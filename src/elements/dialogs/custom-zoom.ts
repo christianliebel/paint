@@ -8,7 +8,13 @@ import {
 } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { MAGNIFIER_SIZES } from '../../data/magnifier-sizes';
-import { focusWhenShown, keepFocus } from '../../helpers/dialog-focus';
+import {
+  focusWhenShown,
+  focusWhenUpdated,
+  keepFocus,
+} from '../../helpers/dialog-focus';
+import { DialogKeys } from '../../helpers/dialog-key-controller';
+import { findMnemonic } from '../../helpers/dialog-keys';
 import {
   optionButtonStyles,
   optionGroupStyles,
@@ -19,11 +25,34 @@ export interface CustomZoomResult {
   magnifierSize: number;
 }
 
+/**
+ * The dialog of View > Zoom > Custom.
+ *
+ * Measured in Windows 95 Paint: Tab goes from the chosen option button (one
+ * stop for the group) to OK and to Cancel, and Shift+Tab the other way.
+ * Alt and a digit, or the digit alone where an option button or a push
+ * button has the focus, choose the option button of that size with the
+ * focus (Alt+4, 8 alone). Enter presses the default button and Esc and the
+ * close button are Cancel, see DialogKeys. OK and Cancel have no underlined
+ * letter.
+ */
 @customElement('paint-dialog-custom-zoom')
 export class CustomZoom extends LitElement {
   @property({ type: Number, attribute: false }) currentMagnifierSize = 1;
 
   @state() selectedMagnifierSize = 1;
+
+  protected readonly keys = new DialogKeys(this, {
+    cancel: () => this.onCancel(),
+    mnemonic: findMnemonic(
+      Object.fromEntries(
+        MAGNIFIER_SIZES.map((size) => [
+          size.toString(),
+          () => this.chooseSize(size),
+        ]),
+      ),
+    ),
+  });
 
   static get styles(): CSSResultGroup {
     return css`
@@ -181,6 +210,14 @@ export class CustomZoom extends LitElement {
         </div>
       </paint-window>
     `;
+  }
+
+  /**
+   * Chooses a size and gives its option button the focus.
+   */
+  private chooseSize(size: number): void {
+    this.selectedMagnifierSize = size;
+    focusWhenUpdated(this, `input[value="${size}"]`);
   }
 
   onOk(): void {

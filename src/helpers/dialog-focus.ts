@@ -64,6 +64,19 @@ export function focusWhenShown(
 }
 
 /**
+ * Gives a part of a dialog the focus once the dialog has rendered what
+ * changed, for a key that chooses an option button.
+ */
+export function focusWhenUpdated(
+  dialog: { updateComplete: Promise<unknown>; shadowRoot: ShadowRoot | null },
+  selector: string,
+): void {
+  void dialog.updateComplete.then(() =>
+    dialog.shadowRoot?.querySelector<HTMLElement>(selector)?.focus(),
+  );
+}
+
+/**
  * The parts of a dialog that let a press through to the dialog's face, so
  * that it keeps the focus where it is (see keepFocus): disabled fields and
  * disabled option buttons. The browser leaves them out where it looks for
