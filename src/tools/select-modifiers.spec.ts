@@ -821,3 +821,121 @@ describe('SelectTool with a key while a handle is held', () => {
     });
   });
 });
+
+describe('SelectTool with Undo and Repeat after the box is let go', () => {
+  // Measured in Windows 95 Paint: three steps before the box, Clear Image,
+  // the diagonal and a line below it, then the box selected and let go by
+  // a press outside of it.
+  function letGo(steps: string[]): Scene {
+    const scene = createScene();
+    // The step of Clear Image.
+    scene.drawingContext.history?.commit();
+    return runSteps(
+      [
+        'diag:100,100,31',
+        'line:100,140,30,0',
+        ...BOX,
+        ...steps,
+        'at:300,300',
+        'click',
+      ],
+      scene,
+    );
+  }
+
+  /**
+   * Returns whether Undo and Repeat can be chosen, as the Edit menu shows
+   * them, after each of the given steps.
+   */
+  function menuStates(scene: Scene, steps: string[]): boolean[][] {
+    const { drawingContext } = scene;
+    return steps.map((step) => {
+      runStep(scene, step);
+      return [
+        new UndoAction().canExecute(drawingContext),
+        new RedoAction().canExecute(drawingContext),
+      ];
+    });
+  }
+
+  const FOUR_UNDOS = ['key:ctrl-z', 'key:ctrl-z', 'key:ctrl-z', 'key:ctrl-z'];
+  const HANDLE_CLICK = ['at:131,115', 'down', 'up'];
+  const CANCELLED = ['at:131,115', 'down', 'move:10,0', 'down:right', 'up'];
+
+  test.each([
+    ['a box only selected', []],
+    ['a click on a handle', HANDLE_CLICK],
+    ['a drag of a handle cancelled by the other button', CANCELLED],
+  ])('offers Undo three times after %s', (_name, steps) => {
+    const scene = letGo(steps);
+
+    expect(menuStates(scene, FOUR_UNDOS)).toEqual([
+      [true, true],
+      [true, true],
+      [false, true],
+      [false, true],
+    ]);
+  });
+
+  test('records no step for the key while a handle is held', () => {
+    // Not measured: Undo after the key. Letting go is the only step here,
+    // so the second Undo takes back the diagonal, and there is none left.
+    const scene = runSteps([
+      ...BOX,
+      'at:131,115',
+      'down',
+      'move:15,0',
+      'key:kp_add',
+      'key:esc',
+      'up',
+      'at:300,300',
+      'click',
+      'key:ctrl-z',
+      'key:ctrl-z',
+    ]);
+
+    expect(scene.picture.rows[110][110]).toBe('.');
+    expect(new UndoAction().canExecute(scene.drawingContext)).toBe(false);
+  });
+
+  test.each([
+    [1, [false, false]],
+    [2, [true, false]],
+    [3, [true, true]],
+  ])('offers Repeat after %i Undo and a click on a handle', (undos, states) => {
+    const scene = letGo(HANDLE_CLICK);
+    FOUR_UNDOS.slice(0, undos).forEach((step) => runStep(scene, step));
+
+    expect(
+      menuStates(scene, ['key:f4', 'key:f4']).map(([, repeat]) => repeat),
+    ).toEqual(states);
+  });
+});
+
+describe('SelectTool and a picture that has changed', () => {
+  // Measured in Windows 95 Paint: on a picture that has not changed, File >
+  // New asks whether to save it after a click on a handle and after a drag
+  // of a handle that the other button or Esc takes back, but not with a box
+  // that is only selected.
+  test.each([
+    ['a box only selected', [], false],
+    ['a click on a handle', ['at:131,115', 'down', 'up'], true],
+    [
+      'a drag of a handle cancelled by the other button',
+      ['at:131,115', 'down', 'move:10,0', 'down:right', 'up:right', 'up'],
+      true,
+    ],
+    [
+      'a drag of a handle cancelled by Esc',
+      ['at:131,115', 'down', 'move:10,0', 'key:esc', 'up'],
+      true,
+    ],
+  ])('tells whether %s counts as a change', (_name, steps, isChanged) => {
+    const scene = createScene();
+    scene.drawingContext.document.dirty = false;
+
+    runSteps(['drag:100,100,30,30', ...steps], scene);
+
+    expect(scene.drawingContext.document.dirty).toBe(isChanged);
+  });
+});

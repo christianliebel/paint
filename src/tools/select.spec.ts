@@ -549,11 +549,12 @@ describe('SelectTool with a selected box', () => {
         [5, 3],
       ]),
     ];
-    expect(stage.calls).toEqual([]);
+    // Lifting the box is a step of its own, see SelectTool.lift().
+    expect(stage.calls).toEqual(['commit']);
 
     // The box lies at (4, 3) now. Its frame ends three pixels above it.
     stage.tool.onPointerDown(5, -1, stage.drawingContext);
-    expect(stage.calls).toEqual(['commit']);
+    expect(stage.calls).toEqual(['commit', 'commit']);
 
     // The canvas records nothing for the release of the move. For the other
     // one it records a step if the picture has changed, which it has not.
@@ -596,7 +597,8 @@ describe('SelectTool with a selected box', () => {
     // That is all Undo has to do.
     expect(stage.tool.onCancel(stage.drawingContext)).toBe(true);
 
-    expect(stage.calls).toEqual(['revert']);
+    // The step of the lift holds the picture before the box was lifted.
+    expect(stage.calls).toEqual(['commit', 'revert']);
     expect(stage.drawingContext.selection).toBeNull();
     expect(stage.tool.isDrawing(stage.drawingContext)).toBe(false);
   });
@@ -950,7 +952,8 @@ describe('SelectTool with a handle of the frame', () => {
     ]);
     letGo(stage);
 
-    expect(stage.calls).toEqual([]);
+    // The first move has lifted the box, the second drag lifts nothing.
+    expect(stage.calls).toEqual(['commit']);
     expect(stage.picture.rows).toEqual([
       '........',
       '.bbb....',
@@ -1031,7 +1034,8 @@ describe('SelectTool with a handle of the frame', () => {
     // The canvas leaves the picture and the floating box alone.
     expect(stage.tool.onDragCancel(stage.drawingContext, 'escape')).toBe(true);
 
-    expect(stage.calls).toEqual([]);
+    // Only the first move has recorded a step, as it has lifted the box.
+    expect(stage.calls).toEqual(['commit']);
     expect(stage.drawingContext.selection).toMatchObject({
       x: 2,
       y: 2,
@@ -1064,7 +1068,8 @@ describe('SelectTool with a handle of the frame', () => {
 
     stage.tool.onPointerDown(6, 3, stage.drawingContext);
 
-    expect(stage.calls).toEqual([]);
+    // The step of the move's lift, and none for the press.
+    expect(stage.calls).toEqual(['commit']);
     expect(stage.drawingContext.selection?.pixels).toBeTruthy();
   });
 });
