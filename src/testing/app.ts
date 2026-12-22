@@ -12,7 +12,6 @@ export interface FakeElement {
 export interface FakeShadowRoot {
   host: FakeElement;
   appendChild: jest.Mock;
-  removeChild: jest.Mock;
 }
 
 /**
@@ -27,9 +26,6 @@ export function createElement(
   const shadowRoot = {
     appendChild: jest.fn((child: { parentNode?: unknown }) => {
       child.parentNode = shadowRoot;
-    }),
-    removeChild: jest.fn((child: { parentNode?: unknown }) => {
-      child.parentNode = undefined;
     }),
   } as unknown as FakeShadowRoot;
   const page = root ?? {};
