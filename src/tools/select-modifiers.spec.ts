@@ -2,8 +2,14 @@ import { cancelDrag } from '../helpers/cancel-drag';
 import { History } from '../helpers/history';
 import { scaleSelection } from '../helpers/scale-selection';
 import { stampSelection } from '../helpers/selection';
+import {
+  getOutlineStrokes,
+  getShownOutlines,
+} from '../helpers/selection-outline';
 import { ClearSelectionAction } from '../menus/edit/clear-selection';
+import { RedoAction } from '../menus/edit/redo';
 import { UndoAction } from '../menus/edit/undo';
+import type { MenuAction } from '../models/menu-action';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Size } from '../models/size';
@@ -191,17 +197,85 @@ function pressEsc(scene: Scene): void {
 }
 
 /**
+ * Chooses another tool, as the tool box does: the tool that was chosen lets
+ * go of the box, and that is a step if it has changed the picture.
+ */
+function chooseTool(scene: Scene, tool?: SelectTool): void {
+  const { drawingContext } = scene;
+  if (drawingContext.tool.instance?.onFinish?.(drawingContext)) {
+    drawingContext.history?.commit();
+  }
+  drawingContext.tool.instance = tool;
+  if (tool) {
+    scene.tool = tool;
+  }
+}
+
+/**
+ * Carries out a command of the menus, if it can be chosen.
+ */
+function choose(action: MenuAction, drawingContext: DrawingContext): void {
+  if (action.canExecute?.(drawingContext) ?? true) {
+    action.execute(drawingContext);
+  }
+}
+
+/**
+ * Carries out the steps of a scene that are keys, see
+ * win95-select-modifiers.txt. Returns whether the step was one of them.
+ */
+function runKey(scene: Scene, step: string): boolean {
+  const { drawingContext } = scene;
+  switch (step) {
+    case 'key:esc':
+      pressEsc(scene);
+      return true;
+    case 'key:delete':
+      new ClearSelectionAction().execute(drawingContext);
+      return true;
+    case 'key:ctrl-z':
+      choose(new UndoAction(), drawingContext);
+      return true;
+    case 'key:f4':
+      choose(new RedoAction(), drawingContext);
+      return true;
+    case 'key:kp_add':
+    case 'keydown:kp_add':
+      scaleSelection(drawingContext, 1);
+      return true;
+    case 'key:kp_subtract':
+    case 'keydown:kp_subtract':
+      scaleSelection(drawingContext, -1);
+      return true;
+    case 'keyup:kp_add':
+    case 'keyup:kp_subtract':
+    case 'menu':
+      // A menu that opens over the picture and closes again changes nothing.
+      return true;
+  }
+  return false;
+}
+
+/**
  * Carries out a step of a scene, see win95-select-modifiers.txt.
  */
 function runStep(scene: Scene, step: string): void {
   const { drawingContext, keys } = scene;
   const [kind, value = ''] = step.split(':');
   const [x, y, dx, dy] = value.split(',').map(Number);
+  if (runKey(scene, step)) {
+    return;
+  }
+
   switch (`${kind}:${value}`) {
     case 'down:':
       press(scene);
       return;
     case 'up:':
+      release(scene);
+      return;
+    case 'click:':
+      press(scene);
       release(scene);
       return;
     case 'down:right':
@@ -210,17 +284,11 @@ function runStep(scene: Scene, step: string): void {
       return;
     case 'up:right':
       return;
-    case 'key:esc':
-      pressEsc(scene);
+    case 'tool:pencil':
+      chooseTool(scene);
       return;
-    case 'key:delete':
-      new ClearSelectionAction().execute(drawingContext);
-      return;
-    case 'key:ctrl-z':
-      new UndoAction().execute(drawingContext);
-      return;
-    case 'key:kp_add':
-      scaleSelection(drawingContext, 1);
+    case 'tool:select':
+      chooseTool(scene, new SelectTool());
       return;
     case 'secondary:red':
       drawingContext.colors.secondary = palette.r;
@@ -274,6 +342,37 @@ function runStep(scene: Scene, step: string): void {
 }
 
 /**
+ * Inverts the pixels of the rows that the outlines of the box invert where
+ * they show, see getShownOutlines(): white and black take each other's
+ * place, other colors become one that no symbol stands for.
+ */
+function showOutlines({ drawingContext, picture }: Scene): string[] {
+  const rows = picture.rows.map((row) => [...row]);
+  const inverted = new Set<string>();
+  getShownOutlines(drawingContext.selection)
+    .flatMap((box) => getOutlineStrokes(box, 1))
+    .forEach(({ x, y, width, height }) => {
+      for (let row = y; row < y + height; row++) {
+        for (let column = x; column < x + width; column++) {
+          const key = `${column},${row}`;
+          if ((column + row) % 2 !== 0 && !inverted.delete(key)) {
+            inverted.add(key);
+          }
+        }
+      }
+    });
+  const opposite: Record<string, string> = { '.': '#', '#': '.' };
+  inverted.forEach((key) => {
+    const [column, row] = key.split(',').map(Number);
+    const symbol = rows[row]?.[column];
+    if (symbol) {
+      rows[row][column] = opposite[symbol] ?? '?';
+    }
+  });
+  return rows.map((row) => row.join(''));
+}
+
+/**
  * Returns the given part of the rows, with "?" wherever the expected rows
  * have it.
  */
@@ -311,7 +410,7 @@ describe('SelectTool in scenes measured in Windows 95 Paint', () => {
     }
 
     const box = part.split(',').map(Number);
-    expect(readPart(scene.picture.rows, box, expected)).toEqual(expected);
+    expect(readPart(showOutlines(scene), box, expected)).toEqual(expected);
   });
 });
 
