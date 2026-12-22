@@ -76,4 +76,11 @@ export interface Selection extends Box {
    * SelectTool.onScaleWhileHeld().
    */
   lostOutline?: Box;
+
+  /**
+   * After Esc has taken back the drag of a handle in which a key scaled the
+   * box: the outline that showed at the key, which stays on the screen, see
+   * SelectTool.onDragCancel().
+   */
+  leftOutline?: Box;
 }

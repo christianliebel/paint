@@ -1,5 +1,10 @@
+import type { DrawingContext } from '../models/drawing-context';
 import type { Box } from '../models/selection';
-import { getOutlineStrokes, getShownOutlines } from './selection-outline';
+import {
+  forgetLeftOutline,
+  getOutlineStrokes,
+  getShownOutlines,
+} from './selection-outline';
 
 describe('getOutlineStrokes()', () => {
   // Measured in Windows 95 Paint: the box (100, 100) to (145, 130) while
@@ -73,5 +78,32 @@ describe('getShownOutlines()', () => {
       lostOutline,
       outline,
     ]);
+  });
+
+  test('shows the outline that Esc has left once the drag is over', () => {
+    expect(
+      getShownOutlines({
+        ...outline,
+        outline: undefined,
+        leftOutline: outline,
+      }),
+    ).toEqual([outline]);
+  });
+});
+
+describe('forgetLeftOutline()', () => {
+  test('takes the outline that Esc has left away once', () => {
+    const selection = {
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      leftOutline: { x: 0, y: 0, width: 5, height: 5 },
+    };
+    const drawingContext = { selection } as unknown as DrawingContext;
+
+    expect(forgetLeftOutline(drawingContext)).toBe(true);
+    expect(selection.leftOutline).toBeUndefined();
+    expect(forgetLeftOutline(drawingContext)).toBe(false);
   });
 });

@@ -40,6 +40,7 @@ import {
 } from '../helpers/scroll-bar';
 import { showSelection } from '../helpers/selection';
 import {
+  forgetLeftOutline,
   getOutlineStrokes,
   getShownOutlines,
 } from '../helpers/selection-outline';
@@ -643,7 +644,7 @@ export class Canvas extends LitElement {
         <div
           class="scroll-container"
           id="picture-area"
-          @scroll="${this.syncScrollBars}"
+          @scroll="${this.onScroll}"
           @pointerdown="${this.onMarginPointerDown}"
           @contextmenu="${this.onMarginContextMenu}"
           @lostpointercapture="${this.onLostPointerCapture}"
@@ -772,6 +773,18 @@ export class Canvas extends LitElement {
       this.scrollBars = { horizontal, vertical };
     } else {
       this.scrollToPendingPosition(true);
+    }
+    this.syncScrollBars();
+  }
+
+  /**
+   * Follows a scroll of the picture: the bars show where it is scrolled to,
+   * and the outline that Esc has left after the drag of a handle goes, see
+   * forgetLeftOutline().
+   */
+  private onScroll(): void {
+    if (forgetLeftOutline(this.drawingContext)) {
+      this.requestUpdate();
     }
     this.syncScrollBars();
   }
