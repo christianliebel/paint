@@ -47,7 +47,10 @@ export class StretchSkewAction implements MenuAction {
       finishDrawing(drawingContext);
     }
 
-    const result = await showDialog('paint-dialog-stretch-skew');
+    const result = await showDialog(
+      drawingContext.element,
+      'paint-dialog-stretch-skew',
+    );
     if (!result) {
       return;
     }
@@ -98,7 +101,7 @@ export class StretchSkewAction implements MenuAction {
       ? selection.height
       : getStretchedSize(selection.height, values.percent);
     if (width !== selection.width || height !== selection.height) {
-      if (!(await StretchSkewAction.fits(width, height))) {
+      if (!(await StretchSkewAction.fits(drawingContext, width, height))) {
         return;
       }
       stretchSelection(drawingContext, { ...selection, width, height });
@@ -112,6 +115,7 @@ export class StretchSkewAction implements MenuAction {
     const fitsSkewed =
       degrees > 0 &&
       (await StretchSkewAction.fits(
+        drawingContext,
         selection.width + (skewHorizontal ? growth : 0),
         selection.height + (skewHorizontal ? 0 : growth),
       ));
@@ -214,12 +218,16 @@ export class StretchSkewAction implements MenuAction {
    * Returns whether a picture or a box can get the given size, and brings
    * up the message for a picture that is too large if not.
    */
-  private static async fits(width: number, height: number): Promise<boolean> {
+  private static async fits(
+    { element }: DrawingContext,
+    width: number,
+    height: number,
+  ): Promise<boolean> {
     if (isSupportedCanvasSize(width, height)) {
       return true;
     }
 
-    await showCanvasSizeError();
+    await showCanvasSizeError(element);
     return false;
   }
 
@@ -240,7 +248,7 @@ export class StretchSkewAction implements MenuAction {
       return false;
     }
 
-    if (!(await StretchSkewAction.fits(width, height))) {
+    if (!(await StretchSkewAction.fits(drawingContext, width, height))) {
       return false;
     }
 

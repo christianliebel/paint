@@ -45,6 +45,7 @@ describe('loadFileAndAdjustCanvas', () => {
 
   function expectRejectedWithMessage(): void {
     expect(showMessageBoxMock).toHaveBeenCalledWith(
+      drawingContext.element,
       expect.stringContaining('not enough memory or resources'),
       'error',
       'Paint',

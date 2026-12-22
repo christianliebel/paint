@@ -33,14 +33,14 @@ export class AttributesAction implements MenuAction {
   async execute(drawingContext: DrawingContext): Promise<void> {
     finishDrawing(drawingContext);
 
-    const { previewCanvas, context } = drawingContext;
+    const { previewCanvas, context, element } = drawingContext;
     if (!previewCanvas || !context) {
       return;
     }
 
     const { canvas } = context;
     this.unit ??= getStoredAttributesUnit();
-    const result = await showDialog('paint-dialog-attributes', {
+    const result = await showDialog(element, 'paint-dialog-attributes', {
       fields: showSize(
         { width: canvas.width, height: canvas.height },
         this.unit,
@@ -58,6 +58,7 @@ export class AttributesAction implements MenuAction {
     const { width: newWidth, height: newHeight } = result;
     if (!this.isValidValue(newWidth) || !this.isValidValue(newHeight)) {
       await showMessageBox(
+        element,
         'Bitmaps must be greater than one pixel on a side.',
         'warning',
         'Paint',
@@ -66,13 +67,13 @@ export class AttributesAction implements MenuAction {
     }
 
     if (!isSupportedCanvasSize(newWidth, newHeight)) {
-      await showCanvasSizeError();
+      await showCanvasSizeError(element);
       return;
     }
 
     const convert =
       result.color === 'black-and-white' && !drawingContext.blackAndWhite;
-    const answer = convert ? await askToConvert() : undefined;
+    const answer = convert ? await askToConvert(element) : undefined;
 
     // Measured in Windows 95 Paint: OK with the size the picture has changes
     // nothing. No step is recorded, the picture does not count as changed,
@@ -131,8 +132,10 @@ const QUESTION_WIDTH = 497;
  * text break follows the browser's font, whose letters have other widths.
  * No converts nothing.
  */
-function askToConvert(): Promise<MessageBoxResult | undefined> {
-  return showDialog('paint-dialog-message-box', {
+function askToConvert(
+  owner: Node | null,
+): Promise<MessageBoxResult | undefined> {
+  return showDialog(owner, 'paint-dialog-message-box', {
     prompt:
       'Converting to black and white cannot be undone.  This action affects ' +
       'the current file and may cause some loss of color information.\n' +

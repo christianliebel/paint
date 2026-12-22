@@ -123,6 +123,16 @@ function createContext(rows: string[]) {
 }
 
 /**
+ * Gives the drawing context the element of a canvas, in whose application
+ * the message about the size shows, and returns it.
+ */
+function withCanvasElement(drawingContext: DrawingContext): object {
+  const element = { dispatchEvent: () => true };
+  Object.assign(drawingContext, { element });
+  return element;
+}
+
+/**
  * The sizes that were remembered for the next new picture, in their order.
  */
 function getRememberedSizes(): [number, number][] {
@@ -215,6 +225,7 @@ describe('StretchSkewAction', () => {
     'leaves a picture as it is that would get too large %s',
     async (_case, fits, sizes) => {
       const { drawingContext, commit } = createContext(blank(4, 3));
+      const element = withCanvasElement(drawingContext);
       fits.forEach((value) =>
         isSupportedCanvasSizeMock.mockReturnValueOnce(value),
       );
@@ -226,7 +237,7 @@ describe('StretchSkewAction', () => {
 
       await action.execute(drawingContext);
 
-      expect(showCanvasSizeErrorMock).toHaveBeenCalledTimes(1);
+      expect(showCanvasSizeErrorMock.mock.calls).toEqual([[element]]);
       expect(resizePictureMock.mock.calls.map(([, w, h]) => [w, h])).toEqual(
         sizes,
       );
@@ -399,6 +410,7 @@ describe('StretchSkewAction', () => {
       'leaves a box as it is that would get too large %s',
       async (_case, fits, width) => {
         const { drawingContext, picture } = createSelection();
+        const element = withCanvasElement(drawingContext);
         fits.forEach((value) =>
           isSupportedCanvasSizeMock.mockReturnValueOnce(value),
         );
@@ -410,7 +422,7 @@ describe('StretchSkewAction', () => {
 
         await action.execute(drawingContext);
 
-        expect(showCanvasSizeErrorMock).toHaveBeenCalledTimes(1);
+        expect(showCanvasSizeErrorMock.mock.calls).toEqual([[element]]);
         expect(drawingContext.selection).toMatchObject({ width, height: 2 });
         // Only a box that was stretched has been lifted.
         expect(picture.rows[1]).toBe(width === 4 ? '.#.##...' : '.rrrr...');

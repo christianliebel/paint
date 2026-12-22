@@ -25,8 +25,13 @@ export function isSupportedCanvasSize(width: number, height: number): boolean {
   );
 }
 
-export async function showCanvasSizeError(): Promise<void> {
+/**
+ * Tells in the application of the given node that a picture of that size
+ * cannot be held.
+ */
+export async function showCanvasSizeError(owner: Node | null): Promise<void> {
   await showMessageBox(
+    owner,
     'There is not enough memory or resources to complete operation.\nClose some programs, and then try again.',
     'error',
     'Paint',

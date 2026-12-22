@@ -28,6 +28,7 @@ export async function handleUnsavedChanges(
   }
 
   const result = await showMessageBox(
+    drawingContext.element,
     `Save changes to ${drawingContext.document.title}?`,
     'warning',
     'Paint',

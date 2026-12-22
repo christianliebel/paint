@@ -29,6 +29,7 @@ export class GetColorsAction implements MenuAction {
       updateContext(drawingContext.element);
     } catch {
       await showMessageBox(
+        drawingContext.element,
         `${file.name}\nPaint cannot open this file.\nThis file is not in the correct format.`,
         'warning',
         'Paint',

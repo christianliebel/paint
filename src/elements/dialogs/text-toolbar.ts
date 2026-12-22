@@ -368,6 +368,7 @@ export class TextToolbarDialog extends LitElement {
     }
 
     void showMessageBox(
+      this,
       'The font size must be a numeric value.',
       'warning',
       'Paint',

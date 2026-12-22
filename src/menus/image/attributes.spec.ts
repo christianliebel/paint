@@ -64,8 +64,9 @@ describe('AttributesAction', () => {
    * Returns the fields the dialog was opened with the last time.
    */
   function shownFields(): unknown {
-    return (showDialogMock.mock.lastCall as [string, { fields: unknown }])[1]
-      .fields;
+    return (
+      showDialogMock.mock.lastCall as [Node, string, { fields: unknown }]
+    )[2].fields;
   }
 
   test('shows the size of the picture in Pels at first', async () => {
@@ -118,10 +119,14 @@ describe('AttributesAction', () => {
   // Paint does when OK brings its message about the size.
   test('keeps the unit of OK if the size is too large', async () => {
     answer(20000, 768, 'cm');
+    // The dialog and the message show in the application of the canvas.
+    const element = { localName: 'paint-canvas' };
+    Object.assign(drawingContext, { element });
 
     await new AttributesAction().execute(drawingContext);
 
-    expect(showCanvasSizeErrorMock).toHaveBeenCalledTimes(1);
+    expect(showDialogMock.mock.calls[0][0]).toBe(element);
+    expect(showCanvasSizeErrorMock.mock.calls).toEqual([[element]]);
     expect(resizePictureMock).not.toHaveBeenCalled();
     expect(storage().getItem(ATTRIBUTES_UNIT_KEY)).toBe('cm');
   });
@@ -132,7 +137,11 @@ describe('AttributesAction', () => {
   test('keeps the unit the dialog hands over before it is cancelled', async () => {
     const action = new AttributesAction();
     showDialogMock.mockImplementation(
-      async (_, { keepUnit }: { keepUnit: (unit: string) => void }) => {
+      async (
+        _owner,
+        _selector,
+        { keepUnit }: { keepUnit: (unit: string) => void },
+      ) => {
         keepUnit('inches');
         return undefined;
       },
@@ -198,6 +207,7 @@ describe('AttributesAction', () => {
     await new AttributesAction().execute(drawingContext);
 
     expect(showMessageBoxMock).toHaveBeenCalledWith(
+      drawingContext.element,
       'Bitmaps must be greater than one pixel on a side.',
       'warning',
       'Paint',
@@ -236,7 +246,7 @@ describe('AttributesAction', () => {
 
       await new AttributesAction().execute(drawingContext);
 
-      expect(showDialogMock.mock.lastCall?.[1]).toEqual(
+      expect(showDialogMock.mock.lastCall?.[2]).toEqual(
         expect.objectContaining({ color: 'black-and-white' }),
       );
     });
@@ -249,6 +259,7 @@ describe('AttributesAction', () => {
       await new AttributesAction().execute(drawingContext);
 
       expect(question()).toEqual([
+        drawingContext.element,
         'paint-dialog-message-box',
         expect.objectContaining({
           prompt: expect.stringContaining(

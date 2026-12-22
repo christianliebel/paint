@@ -87,6 +87,7 @@ describe('handleUnsavedChanges', () => {
     await handleUnsavedChanges(drawingContext);
 
     expect(showMessageBoxMock).toHaveBeenCalledWith(
+      drawingContext.element,
       'Save changes to image.png?',
       'warning',
       'Paint',

@@ -187,6 +187,7 @@ describe('pasteImage', () => {
     await pasteImage(createImage(101, 80), drawingContext);
 
     expect(showMessageBoxMock).toHaveBeenCalledWith(
+      drawingContext.element,
       expect.stringContaining('Would you like the bitmap enlarged?'),
       'question',
       'Paint',
@@ -244,6 +245,7 @@ describe('pasteImage', () => {
       expect(getImagePixelsMock).not.toHaveBeenCalled();
       expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
       expect(showMessageBoxMock).toHaveBeenCalledWith(
+        drawingContext.element,
         expect.stringContaining('not enough memory'),
         'error',
         'Paint',
@@ -252,6 +254,23 @@ describe('pasteImage', () => {
       expect(calls).toEqual([]);
     },
   );
+
+  // The bitmap enlarged to the larger image would be larger than a picture
+  // can be: the message shows in the application of the canvas.
+  test('does not enlarge the bitmap beyond what a picture can be', async () => {
+    showMessageBoxMock.mockResolvedValueOnce('yes');
+    Object.assign(drawingContext, { canvas: { width: 100, height: 8193 } });
+
+    await pasteImage(createImage(8193, 10), drawingContext);
+
+    expect(showMessageBoxMock).toHaveBeenLastCalledWith(
+      drawingContext.element,
+      expect.stringContaining('not enough memory'),
+      'error',
+      'Paint',
+    );
+    expect(drawingContext.selection).toBeNull();
+  });
 
   describe('while a text is being typed', () => {
     beforeEach(() => {

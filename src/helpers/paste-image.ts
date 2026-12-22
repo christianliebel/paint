@@ -56,7 +56,7 @@ export async function pasteImage(
   // The pixels of the image are read into memory, however little of them
   // the picture is going to keep.
   if (!isSupportedCanvasSize(image.width, image.height)) {
-    await showCanvasSizeError();
+    await showCanvasSizeError(drawingContext.element);
     return;
   }
 
@@ -69,6 +69,7 @@ export async function pasteImage(
   if (image.width > canvas.width || image.height > canvas.height) {
     // TODO: Windows flag in title bar
     const result = await showMessageBox(
+      drawingContext.element,
       'The image in the clipboard is larger than the bitmap.\nWould you like the bitmap enlarged?',
       'question',
       'Paint',
@@ -87,7 +88,7 @@ export async function pasteImage(
         height: Math.max(image.height, canvas.height),
       };
       if (!isSupportedCanvasSize(enlarged.width, enlarged.height)) {
-        await showCanvasSizeError();
+        await showCanvasSizeError(drawingContext.element);
         return;
       }
     }

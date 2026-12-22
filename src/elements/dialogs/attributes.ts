@@ -48,8 +48,9 @@ export interface AttributesResult {
  * Shows the message about a text of more than five characters and returns
  * when it was closed.
  */
-function showTooLongMessageBox(): ReturnType<typeof showMessageBox> {
+function showTooLongMessageBox(owner: Node): ReturnType<typeof showMessageBox> {
   return showMessageBox(
+    owner,
     'Please enter no more than 5 characters.',
     'warning',
     'Paint',
@@ -392,9 +393,9 @@ export class Attributes extends LitElement {
    */
   private async showTooLongMessage(count: 1 | 2): Promise<void> {
     this.showsMessage = true;
-    await showTooLongMessageBox();
+    await showTooLongMessageBox(this);
     if (count === 2) {
-      await showTooLongMessageBox();
+      await showTooLongMessageBox(this);
     }
     this.showsMessage = false;
   }

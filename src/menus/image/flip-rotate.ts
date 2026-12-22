@@ -32,7 +32,10 @@ export class FlipRotateAction implements MenuAction {
       finishDrawing(drawingContext);
     }
 
-    const result = await showDialog('paint-dialog-flip-and-rotate');
+    const result = await showDialog(
+      drawingContext.element,
+      'paint-dialog-flip-and-rotate',
+    );
     if (!result) {
       return;
     }

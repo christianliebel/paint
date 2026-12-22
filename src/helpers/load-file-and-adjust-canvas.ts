@@ -13,7 +13,7 @@ import { PNG_SIZE_HEADER_LENGTH, readPngSize } from './png-size';
  */
 export async function loadFileAndAdjustCanvas(
   file: File,
-  { canvas, previewCanvas, context }: DrawingContext,
+  { canvas, previewCanvas, context, element }: DrawingContext,
   onBeforeAdjust?: () => void,
 ): Promise<boolean> {
   // A PNG file declares its size in the header. Checking it first rejects an
@@ -29,7 +29,7 @@ export async function loadFileAndAdjustCanvas(
     declaredSize &&
     !isSupportedCanvasSize(declaredSize.width, declaredSize.height)
   ) {
-    await rejectCanvasSize();
+    await rejectCanvasSize(element);
   }
 
   const image = await getImageFromBlob(file);
@@ -38,7 +38,7 @@ export async function loadFileAndAdjustCanvas(
       image.close();
     }
 
-    await rejectCanvasSize();
+    await rejectCanvasSize(element);
   }
 
   if (canvas && previewCanvas && context) {
@@ -52,7 +52,7 @@ export async function loadFileAndAdjustCanvas(
   return isBlackAndWhiteBitmap(header);
 }
 
-async function rejectCanvasSize(): Promise<never> {
-  await showCanvasSizeError();
+async function rejectCanvasSize(owner: Node | null): Promise<never> {
+  await showCanvasSizeError(owner);
   throw new Error('The image exceeds the supported bitmap size.');
 }
