@@ -2,9 +2,11 @@ import { createStorage, createThrowingStorage } from '../testing/storage';
 import {
   ATTRIBUTES_UNIT_KEY,
   changeUnit,
+  changeUnitUnread,
   countTooLongMessages,
   editField,
   findTooLongField,
+  findTooLongForUnit,
   forgetTyping,
   formatSide,
   getStoredAttributesUnit,
@@ -321,6 +323,105 @@ describe('the fields of Image > Attributes', () => {
       '8.33',
       '6.25',
       { width: 799, height: 600 },
+    ]);
+  });
+});
+
+describe('a unit change after the message about five characters', () => {
+  /**
+   * Returns the fields of a picture of the given size after a text was
+   * typed as the width.
+   */
+  const typeWidth = (fields: SizeFields, text: string) =>
+    editField(fields, 'width', text);
+
+  // Measured in Windows 95 Paint: "000300" or "123456" typed as the width,
+  // then another unit, the message, and both fields showed the size before
+  // in the new unit; the typed text was not read.
+  test.each([
+    [SIZE_1024, '000300', 'inches', ['10.67', '8']],
+    [SIZE_1024, '123456', 'cm', ['27.2', '20.21']],
+    [{ width: 300, height: 200 }, '000300', 'inches', ['3.13', '2.8']],
+    [{ width: 300, height: 200 }, '123456', 'inches', ['3.13', '2.8']],
+    [SIZE_500, '000300', 'inches', ['5.21', '4.17']],
+    [SIZE_500, '123456', 'inches', ['5.21', '4.17']],
+  ] as const)(
+    'shows %p in %s for "%s" typed (%#)',
+    (size, text, unit, texts) => {
+      const fields = changeUnitUnread(
+        typeWidth(showSize(size, 'pels'), text),
+        unit,
+      );
+
+      expect(describeFields(fields)).toEqual([...texts, size]);
+      expect(fields.unit).toBe(unit);
+      // No second message comes.
+      expect(fields.edited).toBe(false);
+    },
+  );
+
+  // Measured in Windows 95 Paint, on 300 by 200: "0000200" as the height.
+  it('shows the size before for a height that is too long', () => {
+    const fields = editField(
+      showSize({ width: 300, height: 200 }, 'pels'),
+      'height',
+      '0000200',
+    );
+
+    expect(describeFields(changeUnitUnread(fields, 'inches'))).toEqual([
+      '3.13',
+      '2.8',
+      { width: 300, height: 200 },
+    ]);
+  });
+
+  // Measured in Windows 95 Paint, on 1024 by 768: "500" typed and Alt+I
+  // showed "5.21" by "8"; then "000300" typed and Alt+M showed "13.19" by
+  // "20.21", the 500 by 768 that the good change had read.
+  it('shows the size that the last unit change read', () => {
+    const inches = changeUnit(
+      typeWidth(showSize(SIZE_1024, 'pels'), '500'),
+      'inches',
+    );
+    const cm = changeUnitUnread(typeWidth(inches, '000300'), 'cm');
+
+    expect([inches, cm].map(describeFields)).toEqual([
+      ['5.21', '8', { width: 500, height: 768 }],
+      ['13.19', '20.21', { width: 500, height: 768 }],
+    ]);
+  });
+
+  // Measured in Windows 95 Paint, on 1024 by 768: Default, then "000300"
+  // typed and Alt+I showed "8.33" by "6.25".
+  it('shows the size that Default put in', () => {
+    const fields = typeWidth(
+      showDefaultSize(showSize(SIZE_1024, 'pels'), SCREEN),
+      '000300',
+    );
+
+    expect(describeFields(changeUnitUnread(fields, 'inches'))).toEqual([
+      '8.33',
+      '6.25',
+      SCREEN,
+    ]);
+  });
+
+  // Measured in Windows 95 Paint, on 1024 by 768: OK refused for "000300",
+  // then "000300" typed again and Alt+I brought the message again and then
+  // "10.67" by "8".
+  it('counts a text typed again after a refused OK', () => {
+    const refused = forgetTyping(
+      typeWidth(showSize(SIZE_1024, 'pels'), '000300'),
+    );
+    const typed = typeWidth(refused, '000300');
+
+    expect(
+      [refused, typed].map((fields) => findTooLongForUnit(fields, 'inches')),
+    ).toEqual([undefined, 'width']);
+    expect(describeFields(changeUnitUnread(typed, 'inches'))).toEqual([
+      '10.67',
+      '8',
+      SIZE_1024,
     ]);
   });
 });
