@@ -1,4 +1,9 @@
-import { findPassedThrough, keepFocus, takesFocus } from './dialog-focus';
+import {
+  findPassedThrough,
+  focusWhenUpdated,
+  keepFocus,
+  takesFocus,
+} from './dialog-focus';
 
 describe('takesFocus', () => {
   // Measured in Windows 95 Paint: a press on a disabled option button or on
@@ -91,5 +96,29 @@ describe('keepFocus', () => {
 
     expect(event.preventDefault).toHaveBeenCalled();
     expect(held.forgetSpace).toHaveBeenCalled();
+  });
+});
+
+describe('focusWhenUpdated', () => {
+  test('focuses the part once the dialog has rendered what changed', async () => {
+    const part = { focus: jest.fn() };
+    const querySelector = jest.fn(() => part);
+    let rendered: () => void = () => undefined;
+    const dialog = {
+      updateComplete: new Promise<void>((resolve) => (rendered = resolve)),
+      shadowRoot: { querySelector } as unknown as ShadowRoot,
+    };
+
+    focusWhenUpdated(dialog, 'input[value="4"]');
+    await Promise.resolve();
+
+    expect(part.focus).not.toHaveBeenCalled();
+
+    rendered();
+    await dialog.updateComplete;
+    await Promise.resolve();
+
+    expect(querySelector).toHaveBeenCalledWith('input[value="4"]');
+    expect(part.focus).toHaveBeenCalledTimes(1);
   });
 });
