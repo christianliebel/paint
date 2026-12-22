@@ -1,0 +1,439 @@
+import { cancelDrag } from '../helpers/cancel-drag';
+import { History } from '../helpers/history';
+import { scaleSelection } from '../helpers/scale-selection';
+import { stampSelection } from '../helpers/selection';
+import { ClearSelectionAction } from '../menus/edit/clear-selection';
+import { UndoAction } from '../menus/edit/undo';
+import type { DrawingContext } from '../models/drawing-context';
+import type { Point } from '../models/point';
+import type { Size } from '../models/size';
+import type { Tool } from '../models/tool';
+import { parseRows, readFixture } from '../testing/fixtures';
+import { palette, Picture } from '../testing/picture';
+import { FreeFormSelectTool } from './free-form-select';
+import { SelectTool } from './select';
+
+/**
+ * A Select tool, or a Free-Form Select tool, on a white picture, with the
+ * canvas around it as far as the scenes of win95-select-modifiers.txt need
+ * it: the pointer, the buttons and the keys that are held, the history of the
+ * picture, and the size the status bar shows.
+ */
+interface Scene {
+  tool: SelectTool;
+  picture: Picture;
+  drawingContext: DrawingContext;
+  element: { isPointerHeld: boolean };
+  pointer: Point;
+  keys: Set<string>;
+  /**
+   * Whether the left button is held, and whether its drag was cancelled.
+   */
+  held: boolean;
+  cancelled: boolean;
+  /**
+   * The size of the box that the status bar shows, if any.
+   */
+  size?: string;
+}
+
+function createScene(): Scene {
+  const picture = new Picture(
+    Array.from({ length: 240 }, () => '.'.repeat(300)),
+  );
+  const preview = new Picture(
+    Array.from({ length: 240 }, () => ' '.repeat(300)),
+  );
+  // The outline of a box that is being selected is not looked at here.
+  Object.assign(preview, { setLineDash: jest.fn(), strokeRect: jest.fn() });
+  const tool = new SelectTool();
+  const element = {
+    isPointerHeld: false,
+    dispatchEvent: ({ type, detail }: CustomEvent<Size | undefined>) => {
+      if (type === 'area') {
+        scene.size = detail && `${detail.width}x${detail.height}`;
+      }
+      return true;
+    },
+  };
+  const drawingContext = {
+    canvas: picture,
+    context: picture,
+    previewCanvas: {},
+    previewContext: preview,
+    colors: { primary: palette['#'], secondary: palette['.'] },
+    document: { dirty: false },
+    drawOpaque: true,
+    magnifierSize: 1,
+    selection: null,
+    ctrlKey: false,
+    shiftKey: false,
+    tool: { instance: tool },
+    element,
+  } as unknown as DrawingContext;
+  drawingContext.history = new History(drawingContext);
+  drawingContext.history.commit();
+  const scene: Scene = {
+    tool,
+    picture,
+    drawingContext,
+    element,
+    pointer: { x: 0, y: 0 },
+    keys: new Set(),
+    held: false,
+    cancelled: false,
+  };
+  return scene;
+}
+
+/**
+ * Draws black pixels from the first point by the given distance and records
+ * the step, as a release of the Line tool does. Only straight and diagonal
+ * lines are needed.
+ */
+function drawLine(
+  { drawingContext, picture }: Scene,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+): void {
+  picture.fillStyle = palette['#'];
+  for (let index = 0; index <= Math.max(Math.abs(dx), Math.abs(dy)); index++) {
+    picture.fillRect(
+      x + index * Math.sign(dx),
+      y + index * Math.sign(dy),
+      1,
+      1,
+    );
+  }
+  drawingContext.history?.commit();
+}
+
+/**
+ * Tells the tool which keys are held, as the canvas does with every event
+ * of the pointer.
+ */
+function pointerArgs(scene: Scene): [number, number, DrawingContext] {
+  const { drawingContext, keys, pointer } = scene;
+  drawingContext.shiftKey = keys.has('shift');
+  drawingContext.ctrlKey = keys.has('ctrl');
+  return [pointer.x, pointer.y, drawingContext];
+}
+
+function moveTo(scene: Scene, x: number, y: number): void {
+  scene.pointer = { x, y };
+  if (scene.held && !scene.cancelled) {
+    scene.tool.onPointerMove(...pointerArgs(scene));
+  }
+}
+
+/**
+ * Moves the pointer by the given distance. Measured in Windows 95 Paint: a
+ * box that is moved with the Shift key held leaves a copy at every pixel of
+ * such a move, so the mouse reports the positions on the way. Here, they are
+ * one pixel apart, diagonally first.
+ */
+function moveBy(scene: Scene, dx: number, dy: number): void {
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  for (let step = 1; step <= steps; step++) {
+    moveTo(
+      scene,
+      scene.pointer.x + (step <= Math.abs(dx) ? Math.sign(dx) : 0),
+      scene.pointer.y + (step <= Math.abs(dy) ? Math.sign(dy) : 0),
+    );
+  }
+}
+
+function press(scene: Scene): void {
+  scene.held = scene.element.isPointerHeld = true;
+  scene.tool.onPointerDown(...pointerArgs(scene));
+}
+
+/**
+ * Releases the left button. After a cancel, the tool does not hear of it.
+ * Otherwise the release is a step if the tool says so or if the picture has
+ * changed.
+ */
+function release(scene: Scene): void {
+  const { drawingContext } = scene;
+  scene.held = scene.element.isPointerHeld = false;
+  if (scene.cancelled) {
+    scene.cancelled = false;
+    return;
+  }
+
+  const hasChanged = scene.tool.onPointerUp(...pointerArgs(scene));
+  if (hasChanged) {
+    drawingContext.history?.commit();
+  } else if (hasChanged !== false) {
+    drawingContext.history?.commitIfChanged();
+  }
+}
+
+/**
+ * Esc: while the button is held, it cancels the drag unless the tool keeps
+ * it; otherwise it lets go of the box.
+ */
+function pressEsc(scene: Scene): void {
+  const { drawingContext, keys, tool } = scene;
+  // The canvas knows the tool by what every tool can do.
+  const canvasTool: Tool = tool;
+  if (scene.held) {
+    const isKept = canvasTool.keepsDragOnEscape?.(keys.has('shift'));
+    if (!scene.cancelled && !isKept) {
+      cancelDrag(tool, drawingContext, 'escape');
+      scene.cancelled = true;
+    }
+  } else if (tool.onFinish(drawingContext)) {
+    drawingContext.history?.commit();
+  }
+}
+
+/**
+ * Carries out a step of a scene, see win95-select-modifiers.txt.
+ */
+function runStep(scene: Scene, step: string): void {
+  const { drawingContext, keys } = scene;
+  const [kind, value = ''] = step.split(':');
+  const [x, y, dx, dy] = value.split(',').map(Number);
+  switch (`${kind}:${value}`) {
+    case 'down:':
+      press(scene);
+      return;
+    case 'up:':
+      release(scene);
+      return;
+    case 'down:right':
+      cancelDrag(scene.tool, drawingContext, 'other-button');
+      scene.cancelled = true;
+      return;
+    case 'up:right':
+      return;
+    case 'key:esc':
+      pressEsc(scene);
+      return;
+    case 'key:delete':
+      new ClearSelectionAction().execute(drawingContext);
+      return;
+    case 'key:ctrl-z':
+      new UndoAction().execute(drawingContext);
+      return;
+    case 'key:kp_add':
+      scaleSelection(drawingContext, 1);
+      return;
+    case 'secondary:red':
+      drawingContext.colors.secondary = palette.r;
+      return;
+    case 'tool:freeform':
+      scene.tool = new FreeFormSelectTool();
+      drawingContext.tool.instance = scene.tool;
+      return;
+    case 'option:transparent':
+      drawingContext.drawOpaque = false;
+      return;
+    case 'fill:blue':
+      // The Fill tool fills the white picture, and its release is a step.
+      scene.picture.fillStyle = palette.b;
+      scene.picture.fillRect(0, 0, scene.picture.width, scene.picture.height);
+      drawingContext.history?.commit();
+      return;
+  }
+
+  switch (kind) {
+    case 'keydown':
+      keys.add(value);
+      break;
+    case 'keyup':
+      keys.delete(value);
+      break;
+    case 'at':
+      moveTo(scene, x, y);
+      break;
+    case 'move':
+      moveBy(scene, x, y);
+      break;
+    case 'drag':
+      moveTo(scene, x, y);
+      press(scene);
+      moveTo(scene, x + dx, y + dy);
+      release(scene);
+      break;
+    case 'diag':
+      drawLine(scene, x, y, dx - 1, dx - 1);
+      break;
+    case 'line':
+      drawLine(scene, x, y, dx, dy);
+      break;
+    case 'jump':
+      moveTo(scene, scene.pointer.x + x, scene.pointer.y + y);
+      break;
+    default:
+      throw new Error(`Unknown step ${step}`);
+  }
+}
+
+/**
+ * Returns the given part of the rows, with "?" wherever the expected rows
+ * have it.
+ */
+function readPart(
+  rows: string[],
+  [left, top, width, height]: number[],
+  expected: string[],
+): string[] {
+  return rows
+    .slice(top, top + height)
+    .map((row, y) =>
+      [...row.slice(left, left + width)]
+        .map((symbol, x) => (expected[y][x] === '?' ? '?' : symbol))
+        .join(''),
+    );
+}
+
+describe('SelectTool in scenes measured in Windows 95 Paint', () => {
+  test.each(
+    readFixture('win95-select-modifiers.txt').map(
+      ([name, part, steps, rows]): [string, string, string, string[]] => [
+        name,
+        part,
+        steps,
+        parseRows(rows),
+      ],
+    ),
+  )('acts like Windows 95: %s', (_name, part, steps, expected) => {
+    const scene = createScene();
+
+    steps.split('|').forEach((step) => runStep(scene, step));
+    // A box that floats shows where it lies.
+    if (scene.drawingContext.selection?.pixels) {
+      stampSelection(scene.drawingContext);
+    }
+
+    const box = part.split(',').map(Number);
+    expect(readPart(scene.picture.rows, box, expected)).toEqual(expected);
+  });
+});
+
+/**
+ * Runs the given steps in a new scene.
+ */
+function runSteps(steps: string[], scene = createScene()): Scene {
+  steps.forEach((step) => runStep(scene, step));
+  return scene;
+}
+
+/**
+ * A box of 31 by 31 pixels at (100, 100) with its diagonal, selected.
+ */
+const BOX = ['diag:100,100,31', 'drag:100,100,30,30'];
+
+describe('SelectTool with a key at the press of a box that floats', () => {
+  // A box moved by 10 first, so that it floats, then held at (125, 115).
+  // Measured in Windows 95 Paint: with the key held from the press on, the
+  // box is drawn into the picture where it lies by the first move. Not
+  // measured: a key released before the first move or pressed after the
+  // press. The press counts for it as well here.
+  const FLOATING = [...BOX, 'drag:115,115,10,0', 'at:125,115'];
+
+  test.each([
+    ['ctrl', true],
+    ['shift', true],
+  ])('counts %s released before the first move', (key, isStamped) => {
+    const scene = runSteps([
+      ...FLOATING,
+      `keydown:${key}`,
+      'down',
+      `keyup:${key}`,
+      'move:6,0',
+      'up',
+    ]);
+
+    // The diagonal where the box floated before the move.
+    expect(scene.picture.rows[100][110] === '#').toBe(isStamped);
+  });
+
+  test.each(['ctrl', 'shift'])(
+    'does not count %s pressed after the press',
+    (key) => {
+      const scene = runSteps([
+        ...FLOATING,
+        'down',
+        `keydown:${key}`,
+        'move:6,0',
+        'up',
+      ]);
+
+      expect(scene.picture.rows[100][110]).toBe('.');
+    },
+  );
+
+  test('leaves the trail with Shift released before the first move', () => {
+    const scene = runSteps([
+      ...FLOATING,
+      'keydown:shift',
+      'down',
+      'keyup:shift',
+      'move:6,0',
+      'up',
+    ]);
+
+    // The first pixel of the diagonal at every position on the way.
+    expect(scene.picture.rows[100].slice(110, 117)).toBe('#######');
+  });
+});
+
+describe('FreeFormSelectTool with the Shift key', () => {
+  // Measured in Windows 95 Paint: Shift counts as it is at the press, as
+  // for the Select tool. With the transparent option, the moved area does
+  // not cover the diagonal where it was.
+  function runTransparent(steps: string[]): Scene {
+    const scene = createScene();
+    scene.drawingContext.drawOpaque = false;
+    return runSteps(steps, scene);
+  }
+
+  const AREA = [
+    'diag:100,100,31',
+    'tool:freeform',
+    'at:90,90',
+    'down',
+    'move:50,0',
+    'move:0,50',
+    'move:-50,0',
+    'up',
+    'at:115,115',
+  ];
+
+  test('leaves no trail with Shift pressed after the press', () => {
+    const scene = runTransparent([
+      ...AREA,
+      'down',
+      'keydown:shift',
+      'move:6,0',
+      'up',
+      'key:esc',
+    ]);
+
+    expect(scene.picture.rows[100].slice(100, 107)).toBe('......#');
+  });
+
+  // Either key held at the press and released before the first move: the
+  // trail of Shift, the copy of Ctrl.
+  test.each([
+    ['shift', '#######'],
+    ['ctrl', '#.....#'],
+  ])('counts %s released before the first move', (key, row) => {
+    const scene = runTransparent([
+      ...AREA,
+      `keydown:${key}`,
+      'down',
+      `keyup:${key}`,
+      'move:6,0',
+      'up',
+      'key:esc',
+    ]);
+
+    expect(scene.picture.rows[100].slice(100, 107)).toBe(row);
+  });
+});
