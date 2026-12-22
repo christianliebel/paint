@@ -7,11 +7,25 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { focusWhenShown } from '../../helpers/dialog-focus';
+import { DialogKeys } from '../../helpers/dialog-key-controller';
 
+/**
+ * The dialog of Help > About Paint.
+ *
+ * Measured in Windows 95 Paint: OK has the focus and the default line as it
+ * opens; Tab and Shift+Tab leave the focus on OK; Enter, Esc, the space bar
+ * (at its release) and the close button close it. The links are the
+ * application's own: Tab goes to them as well, and Enter opens them.
+ */
 @customElement('paint-dialog-about')
 export class About extends LitElement {
   @property({ attribute: false }) totalFreeMemory?: number;
   @property({ attribute: false }) freeMemoryPercentage?: number;
+
+  protected readonly keys = new DialogKeys(this, {
+    cancel: () => this.onOK(),
+  });
 
   static get styles(): CSSResultGroup {
     return css`
@@ -58,6 +72,7 @@ export class About extends LitElement {
 
   async firstUpdated(_changedProperties: PropertyValues): Promise<void> {
     super.firstUpdated(_changedProperties);
+    focusWhenShown(this, 'paint-button');
 
     if ('storage' in navigator) {
       const { usage, quota } = await navigator.storage.estimate();

@@ -22,6 +22,7 @@ function createPart(
   tagName: string,
   input?: Partial<Pick<HTMLInputElement, 'type' | 'checked' | 'disabled'>> & {
     spaceHeld?: boolean;
+    href?: string;
   },
 ) {
   return {
@@ -154,6 +155,20 @@ describe('focusNextStop', () => {
 
     expect(WIDTH.focus).toHaveBeenCalled();
     expect(WIDTH.select).toHaveBeenCalled();
+  });
+
+  test('goes to the links of the About dialog, not to other parts', () => {
+    // The application's own About dialog has links; Tab goes to them.
+    const link = createPart('A', { href: 'https://example.com' });
+    const anchor = createPart('A');
+    const parts = [OK, createPart('DIV'), anchor, link];
+
+    focusNextStop(createRoot(parts, OK), 1);
+    focusNextStop(createRoot(parts, link), 1);
+
+    expect(link.focus).toHaveBeenCalledTimes(1);
+    expect(anchor.focus).not.toHaveBeenCalled();
+    expect(OK.focus).toHaveBeenCalledTimes(1);
   });
 
   test('does nothing without a root', () => {
@@ -394,10 +409,13 @@ describe('handleDialogKey', () => {
     expect(OK.click).toHaveBeenCalledTimes(1);
   });
 
-  test('leaves Enter to a push button that has the focus', () => {
-    const event = createEvent('Enter', CANCEL);
+  test.each([
+    ['a push button', CANCEL],
+    ['a link', createPart('A')],
+  ])('leaves Enter to %s that has the focus', (_case, target) => {
+    const event = createEvent('Enter', target);
 
-    expect(press(event, createRoot(PARTS, CANCEL))).toBe(true);
+    expect(press(event, createRoot(PARTS, target))).toBe(true);
     expect([OK.click, CANCEL.click, cancel].map((f) => f.mock.calls)).toEqual([
       [],
       [],
