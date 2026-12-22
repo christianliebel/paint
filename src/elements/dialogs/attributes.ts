@@ -67,7 +67,8 @@ function showTooLongMessageBox(owner: Node): ReturnType<typeof showMessageBox> {
  * radio button of Units and of Colors, to OK, Cancel and Default, and then to
  * Width again; a field that Tab reaches has its text selected. Alt and the
  * underlined letter go to a field or choose a radio button or press
- * Default. Enter is OK and Esc is Cancel.
+ * Default, and so does the letter alone where no field has the focus.
+ * Enter is OK and Esc is Cancel.
  */
 @customElement('paint-dialog-attributes')
 export class Attributes extends LitElement {
@@ -239,7 +240,7 @@ export class Attributes extends LitElement {
   }
 
   /**
-   * The keys that Alt goes with, and what they do.
+   * The underlined letters, and what they do.
    */
   private readonly mnemonics: Record<string, () => void> = {
     W: () => this.focusField('width'),
@@ -456,16 +457,23 @@ export class Attributes extends LitElement {
   }
 
   /**
-   * Lets the arrow keys choose a unit, and Alt with an underlined letter do
-   * what its mnemonic does.
+   * Lets the arrow keys choose a unit, and an underlined letter do what its
+   * mnemonic does: with Alt, or alone where the focus is not in a field.
+   *
+   * Measured in Windows 95 Paint: with an option button or a push button
+   * focused, every underlined letter works alone (M chose Cm, W went to
+   * Width with its text selected, D pressed Default and the focus stayed, P
+   * chose Pels from Cancel); in a field the letter is typed.
    */
   private onOtherKey(event: KeyboardEvent): void {
     const target = event.composedPath()[0];
     const step = ARROW_KEY_STEPS[event.key];
+    const inField =
+      target instanceof HTMLInputElement && target.type === 'text';
     if (step && target instanceof HTMLInputElement && target.name === 'unit') {
       event.preventDefault();
       this.chooseNextUnit(target.value, step);
-    } else if (event.altKey && !event.ctrlKey && !event.metaKey) {
+    } else if ((event.altKey || !inField) && !event.ctrlKey && !event.metaKey) {
       // The code of the key: Alt with a letter types another character on
       // some keyboards.
       const action = this.mnemonics[event.code.replace(/^Key/, '')];
