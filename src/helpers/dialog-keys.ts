@@ -256,8 +256,17 @@ function swallow(event: KeyboardEvent): void {
  * part to part; the underlined letters and digits do what the dialog says,
  * see isMnemonicPress(). Any other key is left to the dialog.
  *
- * Enter held down presses again at every repeat, see DialogKeys for the
- * repeats that reach a dialog that the key opened.
+ * Enter held down presses again at every repeat.
+ *
+ * Measured in Windows 95 Paint: every key-down of a held Enter acts, its
+ * repeats included, also in a dialog or message box that opened while the
+ * key was down. Help > About Paint chosen with Enter in the menu opened at
+ * the key-down and closed at the first repeat; Image > Attributes, Stretch
+ * and Skew and Flip and Rotate likewise, also Image > Attributes opened by
+ * the mouse with Enter held; the question about black and white was
+ * answered Yes by the first repeat. Where OK brings one message, the
+ * key-downs bring it and close it in turn; where it brings two, the second
+ * key-down closes the first and brings the second.
  *
  * Measured in Windows 95 Paint, with the space bar held on a push button:
  * Tab presses that button, and the focus goes on (Cancel closed View > Zoom
