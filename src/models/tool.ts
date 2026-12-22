@@ -98,9 +98,9 @@ export interface Tool {
    * Called when the plus or the minus key is about to make the selected box
    * larger or smaller while a mouse button is held.
    * Returns whether the keys count then: only for a tool that holds the box
-   * itself.
+   * or a handle of its frame.
    */
-  onScaleWhileHeld?(): boolean;
+  onScaleWhileHeld?(drawingContext: DrawingContext): boolean;
   /**
    * Returns whether the other mouse button, pressed while a button is held,
    * leaves the drag as it is instead of cancelling it.

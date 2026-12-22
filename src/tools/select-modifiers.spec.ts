@@ -453,3 +453,242 @@ describe('SelectTool.keepsDragOnEscape()', () => {
     expect(tool.keepsDragOnEscape(false)).toBe(false);
   });
 });
+
+describe('SelectTool with a key while a handle is held', () => {
+  // Measured in Windows 95 Paint: the box of 31 by 31 pixels at (100, 100),
+  // its right handle held 15 pixels to the right, then the plus key.
+  function holdHandleAndScale(): Scene {
+    const scene = runSteps([...BOX, 'at:131,115', 'down', 'move:15,0']);
+    expect(scene.drawingContext.selection?.outline).toMatchObject({
+      width: 46,
+    });
+    runStep(scene, 'key:kp_add');
+    return scene;
+  }
+
+  test('draws the box scaled at once, without the outline', () => {
+    const { drawingContext, size } = holdHandleAndScale();
+
+    expect(drawingContext.selection).toMatchObject({
+      x: 85,
+      y: 85,
+      width: 62,
+      height: 62,
+      outline: undefined,
+    });
+    // The status bar keeps the size from before the key.
+    expect(size).toBe('46x31');
+  });
+
+  test.each([
+    [1, 47],
+    [10, 56],
+    [30, 76],
+  ])(
+    'shows the outline of the key with the new one, moved on by %i',
+    (distance, width) => {
+      const scene = holdHandleAndScale();
+
+      runStep(scene, `move:${distance},0`);
+
+      // Both are drawn, and where they meet, they take each other away:
+      // what shows is the box from x = 145 to the pointer's column minus 1.
+      expect(scene.drawingContext.selection).toMatchObject({
+        x: 85,
+        width: 62,
+        outline: { x: 100, y: 100, width, height: 31 },
+        lostOutline: { x: 100, y: 100, width: 46, height: 31 },
+      });
+      expect(scene.size).toBe(`${width}x31`);
+    },
+  );
+
+  test('shows nothing of an outline before the pointer moves on', () => {
+    const scene = holdHandleAndScale();
+    const { selection } = scene.drawingContext;
+
+    // A move inside of the pixel of the key is no move.
+    scene.tool.onPointerMove(146, 115, scene.drawingContext, undefined, {
+      x: 146.5,
+      y: 115.5,
+    });
+
+    expect(selection?.outline).toBeUndefined();
+  });
+
+  test('shows the usual outline after a key before the first move', () => {
+    const scene = runSteps([
+      ...BOX,
+      'at:131,115',
+      'down',
+      'key:kp_add',
+      'move:15,0',
+    ]);
+
+    expect(scene.drawingContext.selection).toMatchObject({
+      outline: { x: 100, width: 46 },
+      lostOutline: undefined,
+    });
+  });
+
+  test('stretches the box of the press by the handle at the release', () => {
+    const scene = holdHandleAndScale();
+
+    ['move:1,0', 'up'].forEach((step) => runStep(scene, step));
+
+    expect(scene.drawingContext.selection).toMatchObject({
+      x: 100,
+      y: 100,
+      width: 47,
+      height: 31,
+      outline: undefined,
+      lostOutline: undefined,
+    });
+  });
+
+  test('leaves the scaled box, lifted with its hole, at Esc', () => {
+    const scene = holdHandleAndScale();
+
+    ['key:esc', 'up'].forEach((step) => runStep(scene, step));
+
+    const { selection } = scene.drawingContext;
+    expect(selection).toMatchObject({ x: 85, y: 85, width: 62, height: 62 });
+    expect(selection?.pixels).toBeDefined();
+    expect(selection?.lostOutline).toBeUndefined();
+    expect(scene.picture.rows[100].slice(100, 131)).toBe('.'.repeat(31));
+  });
+
+  test('gives the picture back at the other button, the frame scaled', () => {
+    const scene = holdHandleAndScale();
+
+    ['down:right', 'up:right', 'up'].forEach((step) => runStep(scene, step));
+
+    const { selection } = scene.drawingContext;
+    expect(selection).toMatchObject({ x: 85, y: 85, width: 62, height: 62 });
+    expect(scene.picture.rows[100].slice(99, 102)).toBe('.#.');
+  });
+
+  test('leaves a copy of the picture at the frame after the other button', () => {
+    const scene = holdHandleAndScale();
+
+    ['down:right', 'up:right', 'up'].forEach((step) => runStep(scene, step));
+
+    // The box that floats is the picture where the frame is, not the box
+    // that the key has scaled: its pixel (15, 15) is the first pixel of the
+    // diagonal, and nothing else of it is black in its first row.
+    const pixels = scene.drawingContext.selection?.pixels;
+    expect(pixels).toMatchObject({ width: 62, height: 62 });
+    const black = (x: number, y: number): boolean =>
+      pixels?.data[4 * (y * 62 + x)] === 0;
+    expect([14, 15, 16].map((x) => black(x, 15))).toEqual([false, true, false]);
+  });
+
+  describe('in a second drag of a handle', () => {
+    // A first drag of the right handle with the key, released 47 pixels
+    // wide, with red as the secondary color: the box floats and has left its
+    // hole. Its right handle takes hold from x = 146 to 148.
+    function stretchWithKey(): Scene {
+      return runSteps([
+        'secondary:red',
+        ...BOX,
+        'at:131,115',
+        'down',
+        'move:15,0',
+        'key:kp_add',
+        'move:1,0',
+        'up',
+      ]);
+    }
+
+    test('keeps the hole when the other button cancels it', () => {
+      const scene = stretchWithKey();
+
+      [
+        'at:147,115',
+        'down',
+        'move:10,0',
+        'down:right',
+        'up:right',
+        'up',
+      ].forEach((step) => runStep(scene, step));
+
+      expect(scene.picture.rows[110].slice(100, 131)).toBe('r'.repeat(31));
+      expect(scene.drawingContext.selection).toMatchObject({ width: 47 });
+    });
+
+    test('stretches nothing at a release without a move', () => {
+      const scene = stretchWithKey();
+
+      ['at:148,115', 'down', 'up'].forEach((step) => runStep(scene, step));
+
+      expect(scene.drawingContext.selection).toMatchObject({ width: 47 });
+    });
+
+    test('shows no outline while the pointer stays in its pixel', () => {
+      const { tool, drawingContext } = stretchWithKey();
+
+      tool.onPointerDown(147, 115, drawingContext, undefined, {
+        x: 147.2,
+        y: 115.2,
+      });
+      tool.onPointerMove(147, 115, drawingContext, undefined, {
+        x: 147.8,
+        y: 115.8,
+      });
+
+      expect(drawingContext.selection?.outline).toBeUndefined();
+    });
+  });
+
+  // Not measured: a box that floats already when its handle is pressed. It
+  // keeps its hole and stays as the key has made it here, also when the
+  // other button cancels the drag.
+  test('leaves a box that floated before scaled at the other button', () => {
+    const scene = runSteps([
+      'secondary:red',
+      ...BOX,
+      'drag:115,115,1,0',
+      'at:132,115',
+      'down',
+      'move:15,0',
+      'key:kp_add',
+      'down:right',
+      'up:right',
+      'up',
+    ]);
+
+    expect(scene.drawingContext.selection).toMatchObject({
+      x: 86,
+      y: 85,
+      width: 62,
+      height: 62,
+    });
+    expect(scene.picture.rows[110][100]).toBe('r');
+  });
+
+  // Not measured: a second key while the handle is held. The outline that
+  // was drawn last counts here.
+  test('counts the outline of a second key after a move', () => {
+    const scene = holdHandleAndScale();
+
+    ['move:5,0', 'key:kp_add', 'move:1,0'].forEach((step) =>
+      runStep(scene, step),
+    );
+
+    expect(scene.drawingContext.selection).toMatchObject({
+      outline: { x: 100, width: 52 },
+      lostOutline: { x: 100, width: 51 },
+    });
+  });
+
+  test('counts the outline before two keys without a move', () => {
+    const scene = holdHandleAndScale();
+
+    ['key:kp_add', 'move:1,0'].forEach((step) => runStep(scene, step));
+
+    expect(scene.drawingContext.selection).toMatchObject({
+      outline: { x: 100, width: 47 },
+      lostOutline: { x: 100, width: 46 },
+    });
+  });
+});
