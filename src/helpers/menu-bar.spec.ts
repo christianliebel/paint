@@ -317,20 +317,34 @@ describe('the keys', () => {
     expect(shape(keys(active(item), ...names).state)).toEqual(shape(expected));
   });
 
-  // Seen once: Ctrl+T did nothing while the bar was still active.
   // Measured: Ctrl+Z in the open Edit menu did nothing.
-  test.each<[MenuBarState, string]>([
-    [active(VIEW), 't'],
-    [open(EDIT, 0), 'z'],
-  ])('a shortcut does nothing %#', (start, letter) => {
+  test('a shortcut does nothing in an open menu', () => {
+    const start = open(EDIT, 0);
     const step = getMenuBarKeyStep(
       start,
       MENUS,
-      keyOf(letter, false, true),
+      keyOf('z', false, true),
       'down',
       isEnabled,
     );
     expect(step).toEqual({ state: start });
+  });
+
+  // Measured, with the bar active and no menu open: after Alt, Ctrl+Z did
+  // not undo and Ctrl+V opened no View; after F10, Ctrl+T ended it as well.
+  // Ctrl alone, pressed and released, kept the bar active.
+  test.each<[string, number, string, MenuBarState]>([
+    ['Ctrl+Z ends it', FILE, 'z', MENU_BAR_OFF],
+    ['Ctrl+V ends it, V being a mnemonic', FILE, 'v', MENU_BAR_OFF],
+    ['Ctrl+T ends it', FILE, 't', MENU_BAR_OFF],
+    ['Ctrl alone keeps it', FILE, 'Control', active(FILE)],
+  ])('%s', (_, item, name, expected) => {
+    const start = active(item);
+    const press = keyOf(name, false, true);
+    const step = getMenuBarKeyStep(start, MENUS, press, 'down', isEnabled);
+    expect(step).toEqual({ state: expected });
+    const release = getMenuBarKeyStep(start, MENUS, press, 'up', isEnabled);
+    expect(release.state).toEqual(start);
   });
 
   // Measured, in an open menu (View, Edit).
@@ -522,18 +536,25 @@ describe('not measured', () => {
     ).state;
 
   // Ctrl+Alt is AltGr on many keyboards; the Command key belongs to the
-  // browser.
+  // browser, and stands in for Ctrl in the shortcuts.
   test.each([[{ ctrlKey: true }], [{ metaKey: true }]])(
     'Alt+E with %j opens nothing',
     (more) => {
       expect(step(MENU_BAR_OFF, 'e', { altKey: true, ...more })).toEqual(
         MENU_BAR_OFF,
       );
-      expect(step(active(FILE), 'e', { altKey: false, ...more })).toEqual(
+      expect(step(active(FILE), 'e', { altKey: true, ...more })).toEqual(
         active(FILE),
+      );
+      expect(step(active(FILE), 'e', { altKey: false, ...more })).toEqual(
+        MENU_BAR_OFF,
       );
     },
   );
+
+  test('Ctrl with a key that is no character keeps the bar', () => {
+    expect(step(active(FILE), 'F1', { ctrlKey: true })).toEqual(active(FILE));
+  });
 
   test('a held Alt or F10 is one press', () => {
     const held = keys(open(VIEW, 0), 'Alt').state;

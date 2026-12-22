@@ -452,14 +452,30 @@ const nextItem = (menus: MenuEntry[], item: number, step: 1 | -1): number =>
   (item + step + menus.length) % menus.length;
 
 /**
+ * Returns whether a key is one of the menus' shortcuts: Ctrl (or the
+ * Command key) with a character, without Alt, which makes it AltGr on many
+ * keyboards.
+ */
+const isShortcutKey = ({ key, altKey, ctrlKey, metaKey }: MenuBarKey) =>
+  (ctrlKey || metaKey) && !altKey && key.length === 1;
+
+/**
  * Returns what a key does while the bar is active and no menu is open.
  *
  * Measured in Windows 95 Paint: Right and Left move the mark; Down, Up and
  * Enter open the marked item's menu with its first entry highlighted; the
  * mnemonic of an item opens its menu the same way, and a letter that is no
  * mnemonic ends the active bar; Esc ends it, and so does Alt, at its press.
- * The shortcuts of the menus do nothing (Ctrl+T, seen once). Not measured:
- * F10, which ends it here like Alt.
+ * A shortcut of the menus ends it as a letter that is no mnemonic does, and
+ * is not carried out, whether or not its letter is a mnemonic: after Alt,
+ * Ctrl+Z left a dot that it would have undone, Ctrl+V opened no View and
+ * pasted nothing; after F10, Ctrl+T ended the bar and left the tool box
+ * showing. Ctrl alone, pressed and released, kept the bar active. Only Ctrl
+ * with a letter was read. Not measured: F10, which ends it here like Alt;
+ * Ctrl with a digit, Ctrl+Shift with a letter and Ctrl with a punctuation
+ * mark, which end it here as Ctrl with a letter does; Ctrl with a key that
+ * is no character, which does nothing here; the Command key, which acts as
+ * Ctrl here, as it stands in for Ctrl in the shortcuts.
  *
  * The application's own rule: Left from File and Right from Help go on at
  * the other end of the bar. In Windows 95, the icon of Paint's own window
@@ -485,6 +501,9 @@ function getActiveKeyStep(
     case 'Alt':
     case 'F10':
       return MENU_BAR_OFF;
+  }
+  if (isShortcutKey(key)) {
+    return MENU_BAR_OFF;
   }
   if (key.ctrlKey || key.metaKey || (!key.altKey && key.key.length !== 1)) {
     return state;
