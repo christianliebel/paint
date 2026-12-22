@@ -15,6 +15,7 @@ import { DIALOG_HELP_PARTS } from '../../helpers/dialog-help-parts';
 import { findPassedThrough, PASSED_THROUGH } from '../../helpers/dialog-focus';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
+import { getOwnApp } from '../../helpers/own-app';
 import type { MenuEntry } from '../../models/menu';
 import type { Point } from '../../models/point';
 import type { Box } from '../../models/selection';
@@ -482,12 +483,17 @@ const front = (): WindowHelp | undefined => {
 };
 
 /**
- * Gives a window with a question-mark button its help, see WindowHelp.
+ * Gives a window with a question-mark button its help, see WindowHelp. The
+ * help goes into the window's application; a window outside of every
+ * application on the page gets none.
  */
 export function attachHelp(window: Window): void {
+  const app = getOwnApp(window)?.shadowRoot;
+  if (!app) {
+    return;
+  }
   const layer = document.createElement('paint-window-help') as WindowHelp;
   layer.window = window;
-  const app = document.querySelector('paint-app')?.shadowRoot ?? document.body;
   app.appendChild(layer);
   layers.push(layer);
 }

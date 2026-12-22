@@ -2,6 +2,7 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
+import { getOwnApp } from '../../helpers/own-app';
 import {
   getKeyMenuPlace,
   getMoveCursor,
@@ -398,23 +399,44 @@ export function setDialogWindowShown(window: Window, shown: boolean): void {
   }
 }
 
+/**
+ * The layers of the menus of the title bars, one in each application.
+ */
+const layers = new WeakMap<ParentNode, WindowTitleMenu>();
+
+/**
+ * The layer that was asked for last, which hears the keys and the mouse.
+ */
 let layer: WindowTitleMenu | undefined;
 
 /**
- * Returns the layer of the menus of the title bars, which it puts into the
- * application the first time. It goes first among the application's
- * children, so that the dialogs that are added later lie after it.
+ * Returns the layer of the menus of the title bars of the given window's
+ * application, which it puts into the application the first time. It goes
+ * first among the application's children, so that the dialogs that are
+ * added later lie after it. A window outside of every application on the
+ * page has none.
  */
-export function getTitleMenu(): WindowTitleMenu {
-  if (!layer?.isConnected) {
-    layer = document.createElement(
-      'paint-window-title-menu',
-    ) as WindowTitleMenu;
-    const app =
-      document.querySelector('paint-app')?.shadowRoot ?? document.body;
-    app.prepend(layer);
+export function getTitleMenu(window: Window): WindowTitleMenu | undefined {
+  const app = getOwnApp(window)?.shadowRoot;
+  if (!app) {
+    return undefined;
   }
-  return layer;
+  let next = layers.get(app);
+  if (!next?.isConnected) {
+    next = document.createElement('paint-window-title-menu') as WindowTitleMenu;
+    app.prepend(next);
+    layers.set(app, next);
+  }
+  layer = next;
+  return next;
+}
+
+/**
+ * Returns the layer that was asked for last, unless its application was
+ * taken off the page since.
+ */
+function getLiveLayer(): WindowTitleMenu | undefined {
+  return layer?.isConnected ? layer : undefined;
 }
 
 /**
@@ -444,10 +466,10 @@ export function setHelpBusyCheck(check: (window: Window) => boolean): void {
 addEventListener(
   'keydown',
   (event) => {
-    let handled = layer?.handleKey(event) ?? false;
+    let handled = getLiveLayer()?.handleKey(event) ?? false;
     const front = dialogWindows[dialogWindows.length - 1];
     if (!handled && isTitleMenuKey(event) && front && !isHelpBusy?.(front)) {
-      getTitleMenu().openByKey(front);
+      getTitleMenu(front)?.openByKey(front);
       handled = true;
     }
     if (handled) {
@@ -458,11 +480,11 @@ addEventListener(
   true,
 );
 
-addEventListener('pointerdown', () => layer?.endWaiting(), true);
+addEventListener('pointerdown', () => getLiveLayer()?.endWaiting(), true);
 // A release of the right button that no title heard of.
 addEventListener('pointerup', (event) => {
   if (event.button === 2) {
-    layer?.forgetPress();
+    getLiveLayer()?.forgetPress();
   }
 });
 
@@ -472,5 +494,6 @@ addEventListener('pointerup', (event) => {
  * thumbnail's and the Fonts window's titles stay navy while it is open.
  */
 export function isTitleMenuOpenFor(window: Window | undefined): boolean {
-  return !!window && !!layer?.isOpenFor(window);
+  const app = getOwnApp(window ?? null)?.shadowRoot;
+  return !!window && !!app && !!layers.get(app)?.isOpenFor(window);
 }
