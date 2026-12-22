@@ -76,8 +76,9 @@ function isSamePixel(first: Point | undefined, second: Point): boolean {
  * it is drawing, like Save. Everything that was done with the box since it
  * was selected is one step for Undo. Undo while the box still floats, and
  * the other mouse button or Esc while it is dragged, take all of it back
- * and leave nothing selected. Undo with a box that has not been moved lets
- * go of it and takes back the last step as well.
+ * and leave nothing selected; Esc does not while the Shift key is held, see
+ * keepsDragOnEscape(). Undo with a box that has not been moved lets go of
+ * it and takes back the last step as well.
  *
  * The right button opens the menu of a selection, see requestMenu().
  * Measured in Windows 95 Paint: outside of the box it selects like the left
@@ -333,6 +334,27 @@ export class SelectTool implements Tool {
     dispatchAreaEndEvent(element);
     updateContext(element);
     return true;
+  }
+
+  /**
+   * Returns whether the Esc key leaves the drag as it is.
+   *
+   * Measured in Windows 95 Paint with the Select tool: with the Shift key
+   * held, Esc does nothing, whatever the left button is doing. A box that is
+   * moved goes on with the pointer, the trail stays, and the release leaves
+   * the box selected where it is; that holds also with Shift pressed only
+   * for the Esc, and for a box that is held and not moved yet. A handle goes
+   * on being dragged, and the release stretches the box. A new box goes on
+   * being dragged out, and the release selects it. With Shift released
+   * first, Esc takes back everything, a trail as well.
+   *
+   * Measured in Windows 95 Paint with the Free-Form Select tool: the same
+   * for an area that is moved. Not measured with that tool: a handle, and a
+   * new area that is being drawn; they are kept here as with the Select
+   * tool. Not measured with either tool: a drag of the right button.
+   */
+  keepsDragOnEscape(shiftKey: boolean): boolean {
+    return shiftKey;
   }
 
   /**
