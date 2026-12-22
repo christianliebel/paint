@@ -37,9 +37,12 @@ function openBox(hasSelection: boolean): {
     keepsShortcuts: jest.fn(() => false),
     takeKeysToFontsWindow: jest.fn(),
   };
-  setTextEditing(editing);
+  // The canvas of an application of its own: the box belongs to it.
+  const element = { localName: 'paint-app', isConnected: true } as HTMLElement;
+  setTextEditing(element, editing);
   const history = { undo: jest.fn(), redo: jest.fn() };
   const drawingContext = {
+    element,
     text: { active: true },
     tool: {},
     history: { ...history, canUndo: () => true, canRedo: () => true },
@@ -56,8 +59,6 @@ jest.mock('../../helpers/dialog', () => ({
   ...jest.requireActual('../../helpers/dialog'),
   showDialog: jest.fn(async () => undefined),
 }));
-
-afterEach(() => setTextEditing(undefined));
 
 describe('the Edit menu with a box for a text open', () => {
   // Measured in Windows 95 Paint: they act on the

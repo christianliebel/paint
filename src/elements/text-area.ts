@@ -258,7 +258,7 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     const textarea = this.textarea;
-    setTextEditing(this);
+    setTextEditing(this, this);
     // The caret follows every move of the focus, also to nothing. The Fonts
     // window tells when it takes the keys, see takeKeysToFontsWindow(). The
     // element is made once with the canvas, so its listeners are not

@@ -20,6 +20,7 @@ function createContext(tool: ToolDefinition): {
     text: { active: true, showToolbar: true },
     view: { textToolbar: true },
     element: {
+      getRootNode: () => ({}),
       dispatchEvent: () => {
         calls.push('update');
         return true;
