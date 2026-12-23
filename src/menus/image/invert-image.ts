@@ -15,6 +15,9 @@ export class InvertColorsAction implements MenuAction {
     if (selection?.pixels) {
       // A box that has been moved carries its pixels along. They are not
       // part of the picture, so there is no step to record yet.
+      // Measured in Windows 95 Paint: a box whose pixels are hidden shows
+      // them inverted, see SelectTool.onDragCancel().
+      selection.hidden = undefined;
       const { data } = selection.pixels;
       for (let index = 0; index < data.length; index++) {
         // Every fourth value is how opaque the pixel is.

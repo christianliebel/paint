@@ -178,7 +178,8 @@ export class StretchSkewAction implements MenuAction {
    * takes back the step before; Repeat gives back that step, then nothing
    * that shows, then the stretched box. A skewed box and a stretched or
    * skewed area of the Free-Form Select tool leave one step, see
-   * changeSelection().
+   * changeSelection(). The box that the other button has left hidden shows,
+   * skewed or stretched, see SelectTool.onDragCancel().
    */
   private static lift(
     drawingContext: DrawingContext,
@@ -188,6 +189,9 @@ export class StretchSkewAction implements MenuAction {
       drawingContext.history?.commit();
     }
     liftSelection(drawingContext, false);
+    if (drawingContext.selection) {
+      drawingContext.selection.hidden = undefined;
+    }
   }
 
   /**

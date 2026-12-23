@@ -58,6 +58,21 @@ export interface Selection extends Box {
   leftOutWhite?: { secondary: string; drawOpaque: boolean };
 
   /**
+   * Whether the pixels of the floating box do not show: the picture shows
+   * through, and only the frame tells where the box lies. They are still
+   * there: letting go of the box draws them, and a move, a click on a
+   * handle, a stretch and the commands of the Image menu show them again,
+   * see SelectTool.onDragCancel().
+   */
+  hidden?: boolean;
+
+  /**
+   * Whether the box was pasted and floats since: it is not a step yet, and
+   * Del drops it without one, see ClearSelectionAction.
+   */
+  pasted?: boolean;
+
+  /**
    * Whether the box is being dragged. It shows without its frame then.
    */
   moving?: boolean;
@@ -67,12 +82,6 @@ export interface Selection extends Box {
    * button is released. Its outline shows meanwhile.
    */
   outline?: Box;
-
-  /**
-   * Whether the box was pasted and floats since: it is not a step yet, and
-   * Del drops it without one, see ClearSelectionAction.
-   */
-  pasted?: boolean;
 
   /**
    * While a handle of the frame is dragged, after the plus or the minus key

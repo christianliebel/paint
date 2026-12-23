@@ -76,6 +76,21 @@ describe('ClearSelectionAction', () => {
     expect(drawingContext.history?.commit).not.toHaveBeenCalled();
   });
 
+  // Measured in Windows 95 Paint: the box that the other button has left
+  // hidden goes as a step, which changes nothing that shows.
+  test('records a step for a box whose pixels are hidden', () => {
+    const { picture, drawingContext } = createContext();
+    const selection = drawingContext.selection as Selection;
+    selection.pixels = picture.getImageData(1, 0, 2, 2) as ImageData;
+    selection.hidden = true;
+
+    action.execute(drawingContext);
+
+    expect(picture.rows).toEqual(['rrrr', 'rrrr', 'rrrr']);
+    expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
+    expect(drawingContext.history?.commitIfChanged).not.toHaveBeenCalled();
+  });
+
   test('does nothing without a selection', () => {
     const { picture, drawingContext } = createContext();
     drawingContext.selection = null;

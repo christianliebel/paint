@@ -395,22 +395,45 @@ export class SelectTool implements Tool {
    * scaled the box while the handle was held, see onScaleWhileHeld(), Esc
    * leaves the scaled box, lifted off the picture with its hole. The other
    * button gives the picture back as it was before the key, with the frame
-   * where the key has put it, and Del then clears nothing either. A box
-   * that floated already,
-   * moved before the handle was pressed, gets its move taken back as well:
-   * the picture is as it was before the box was first lifted, without the
-   * hole, and the frame stays empty where the key has put it. A pasted box,
-   * moved after the paste or not, gets the whole paste taken back: the
-   * picture is as it was before the paste, the frame stays empty where the
-   * key has put it after the release, and Del then removes the frame and
-   * clears nothing. Not measured: a box that floats for another reason,
-   * flipped, scaled by a key or stretched before; it goes back to the last
-   * step here as the moved box does. Esc with a box that floated already:
-   * it stays as the key has made it here, with its hole. Letting go of the
-   * box after the other button: Windows 95 Paint puts down the box as the
-   * key has scaled it, the doubled pixels, though the frame showed empty
-   * before (measured for a box that did not float before the press); here
-   * the box holds what its frame showed, and that is put down.
+   * where the key has put it, but the box keeps the scaled pixels: they
+   * float like a copy that does not show, see Selection.hidden. Letting go
+   * of the box puts them down, by a press outside of it, Esc, another tool
+   * or Paste; Copy copies them; a move shows them at once, drawn over the
+   * picture, which keeps what lies beneath; a drag of a handle stretches
+   * them when it is released. Del removes the frame and clears nothing.
+   * Undo removes the frame and changes nothing that shows, and so does the
+   * second Undo: the box stands for two steps, as a box let go of does, see
+   * lift(), and Repeat gives them back, the second with the scaled box put
+   * down. The same holds for the minus key. A box that floated before the
+   * press, moved, pasted, scaled by a key or stretched by Image >
+   * Stretch/Skew, goes back on the screen to the picture before that: the
+   * last step, see lift(); the hole of a move does not come back, and the
+   * box that is put down is the scaled one. A box flipped either way or
+   * turned by 180 degrees by Image > Flip/Rotate keeps that, which changed
+   * the picture as a step of its own: the first Undo after the box is let go
+   * of gives it back.
+   *
+   * Measured in Windows 95 Paint as well, for the hidden box: Flip
+   * horizontal, Rotate by 90 degrees, Invert Colors, a skew and a stretch
+   * by Image > Stretch/Skew show it, changed, and so do a click on a handle
+   * and the plus key, which makes it four times as large. Let go of
+   * afterwards, the first Undo gives back the picture before the press, the
+   * second changes nothing that shows. Ctrl at the press of a move draws
+   * the shown box into the picture where it lies, as a step, see
+   * beginMove(). With the transparent option, its pixels of the
+   * secondary color are left out once it shows, and the picture beneath
+   * keeps what it had. The status bar shows no position and no size while
+   * the box is hidden, also with the pointer placed inside of its frame,
+   * the position while it is moved, and neither after the release, as for
+   * any box, see hidesPosition(). With the Free-Form Select tool, the
+   * picture shows as it was, with the frame of the scaled box, and a move
+   * shows the scaled area, with a row of the secondary color along its top
+   * where the scaled path reaches pixels of the box that were not
+   * selected, see stretchSelection(); Undo after it is let go of gives back
+   * the picture before the press. Not measured: the Free-Form Select tool
+   * with Del and the commands, which do the same here; whether Shift
+   * leaves copies between the positions the mouse reports; the status bar
+   * with the pointer moved inside of the frame.
    *
    * Measured in Windows 95 Paint, with the Select tool and with the
    * Free-Form Select tool alike: Esc after such a key leaves the outline
@@ -449,10 +472,10 @@ export class SelectTool implements Tool {
       this.lift(drawingContext, false);
     } else if (this.scaledWhileHandleHeld) {
       // The last step holds the picture before the box was lifted: the
-      // step of the lift, by the key or before it.
+      // step of the lift, by the key or before it. The box keeps what the
+      // key has made of it.
       drawingContext.history?.revert();
-      selection.pixels = undefined;
-      liftSelection(drawingContext, true);
+      selection.hidden = true;
     } else {
       this.lift(drawingContext, true);
     }
@@ -656,16 +679,7 @@ export class SelectTool implements Tool {
     }
 
     if (!selection.moving) {
-      // The first move of this drag.
-      selection.moving = true;
-      const leavesCopy = this.leavesCopy();
-      if (!selection.pixels) {
-        // Without a document, there is nothing to keep.
-        this.dirtyBeforeMove = drawingContext.document?.dirty;
-        this.lift(drawingContext, leavesCopy);
-      } else if (leavesCopy) {
-        stampSelection(drawingContext);
-      }
+      this.beginMove(drawingContext, selection);
       // The frame goes, and there is something for Undo to take back.
       updateContext(element);
     }
@@ -680,6 +694,47 @@ export class SelectTool implements Tool {
     element?.dispatchEvent(
       new CustomEvent('selection-move', { bubbles: true, composed: true }),
     );
+  }
+
+  /**
+   * The first move of a drag of the box. A box whose pixels did not show
+   * shows them from now on.
+   *
+   * Measured in Windows 95 Paint with the Select tool, for the box that the
+   * other button has left hidden: Ctrl at the press puts the box down where
+   * it lies, as a step: the first Undo after the copy is let go of leaves it
+   * there, the second gives back the picture before. Shift at the press
+   * leaves a copy at every position the mouse reports from the first one
+   * on, see leavesTrail(), but none at the place of the press, and the first
+   * Undo after the box is let go of and the second both give back the
+   * picture before. In four of 23 readings the box was put down at the
+   * press as well, as a step of its own; what decides that was not found
+   * (the timing of the key, the button and the first move, its size, a
+   * report of no move, the place in the box did not), and it is not built
+   * here. Not measured: the Undo steps of that Shift drag beyond the second;
+   * a box that floats for another reason, a moved one, which is drawn into
+   * the picture by Ctrl or Shift here without a step.
+   */
+  private beginMove(
+    drawingContext: DrawingContext,
+    selection: Selection,
+  ): void {
+    const wasHidden = selection.hidden;
+    selection.moving = true;
+    selection.hidden = undefined;
+    if (selection.pixels) {
+      if (this.ctrlAtPress || (this.shiftAtPress && !wasHidden)) {
+        stampSelection(drawingContext);
+        if (wasHidden) {
+          drawingContext.history?.commit();
+        }
+      }
+      return;
+    }
+
+    // Without a document, there is nothing to keep.
+    this.dirtyBeforeMove = drawingContext.document?.dirty;
+    this.lift(drawingContext, this.leavesCopy());
   }
 
   /**
@@ -750,10 +805,12 @@ export class SelectTool implements Tool {
    * the press, it leaves none. The copies are drawn as the box is when it is
    * let go: with the opaque option, each covers the ones before where they
    * overlap. A box that floats already leaves its copies from where it lies
-   * on. Here a position counts when the canvas handles its pointer move:
-   * moves that follow each other faster than the canvas takes them are
-   * left out. Not measured: a box that floats already, with Shift released
-   * before the first move or pressed after the press.
+   * on. The box that the other button has left hidden, with Shift pressed
+   * after the press, moves as without a key. Here a position counts when
+   * the canvas handles its pointer move: moves that follow each other
+   * faster than the canvas takes them are left out. Not measured: a box
+   * that floats after a move or a paste, with Shift released before the
+   * first move or pressed after the press.
    */
   private leavesTrail(): boolean {
     return this.shiftAtPress;
@@ -965,6 +1022,9 @@ export class SelectTool implements Tool {
     // Free-Form Select tool, Undo after such a click keeps the last step
     // as well; Del and a move were not read with it.
     this.lift(drawingContext, false);
+    // Measured in Windows 95 Paint: a click on a handle of the box that the
+    // other button has left hidden shows it, see onDragCancel().
+    selection.hidden = undefined;
     if (hasMoved && !isSameBox) {
       stretchSelection(drawingContext, box);
     }
