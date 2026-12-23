@@ -264,12 +264,10 @@ export class TextArea extends LitElement implements TextEditing {
     setTextEditing(this, this);
     // The caret follows every move of the focus, also to nothing. The Fonts
     // window tells when it takes the keys, see takeKeysToFontsWindow(). The
-    // element is made once with the canvas, so its listeners are not
-    // removed.
-    document.addEventListener('focusin', () => this.updateCaret());
-    document.addEventListener('focusout', () =>
-      requestAnimationFrame(() => this.updateCaret()),
-    );
+    // element is made once with the canvas, so the listeners of the field
+    // are not removed; those of the document go with the element, see
+    // togglePageListeners().
+    this.togglePageListeners(true);
     // The box has an Undo of its own, see undo().
     textarea.addEventListener('beforeinput', (event) => {
       if (event.inputType === 'historyUndo') {
@@ -398,8 +396,29 @@ export class TextArea extends LitElement implements TextEditing {
   }
 
   private stopFollowingActivity?: () => void;
+  private readonly focusInListener = (): void => this.updateCaret();
+  private readonly focusOutListener = (): void => {
+    requestAnimationFrame(() => this.updateCaret());
+  };
+
+  /**
+   * Adds the listeners on the document, or removes them: once the element
+   * is drawn for the first time, and each time it is put back on the page
+   * after that.
+   */
+  private togglePageListeners(on: boolean): void {
+    const toggle = on
+      ? document.addEventListener.bind(document)
+      : document.removeEventListener.bind(document);
+    toggle('focusin', this.focusInListener);
+    toggle('focusout', this.focusOutListener);
+  }
+
   connectedCallback(): void {
     super.connectedCallback();
+    if (this.hasUpdated) {
+      this.togglePageListeners(true);
+    }
     // An element of its own application that has the focus keeps it, see
     // takeKeysBack().
     this.stopFollowingActivity = onActiveAppChange(() => {
@@ -414,6 +433,7 @@ export class TextArea extends LitElement implements TextEditing {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.togglePageListeners(false);
     this.stopFollowingActivity?.();
   }
 
