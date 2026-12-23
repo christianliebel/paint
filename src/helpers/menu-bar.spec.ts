@@ -169,15 +169,14 @@ describe('the mouse on the menu bar', () => {
     );
   });
 
-  // Measured: two clicks on View whose presses came up to about 0.46 s
-  // apart kept the menu open, nothing highlighted; from about 0.49 s apart
-  // the second click closed it, each plus the time the commands took.
-  // Windows' default of 500 ms fits; the limit itself was not read.
+  // Measured, timed from press to press: two clicks on View up to 495 ms
+  // apart kept the menu open, nothing highlighted; from 515 ms apart the
+  // second click closed it (500 to 510 ms: either).
   test.each([
-    [310, true],
-    [460, true],
-    [520, false],
-    [960, false],
+    [400, true],
+    [495, true],
+    [515, false],
+    [560, false],
   ])('a second press %i ms after the first: open %s', (pause, stays) => {
     const opened = pressMenuBarItem(MENU_BAR_OFF, MENUS, VIEW, 1000);
     const second = pressMenuBarItem(
@@ -185,6 +184,51 @@ describe('the mouse on the menu bar', () => {
       MENUS,
       VIEW,
       1000 + pause,
+    );
+    expect(shape(releaseMenuBarItem(second))).toEqual(
+      shape(stays ? open(VIEW) : MENU_BAR_OFF),
+    );
+  });
+
+  // Measured: the pointer moved between two quick presses on View; the
+  // menu stayed open from 2 to the left or above to 1 to the right or
+  // below. Not measured: moves in both directions at once (the corners).
+  test.each([
+    [-2, 0, true],
+    [-1, 0, true],
+    [0, 0, true],
+    [1, 0, true],
+    [-3, 0, false],
+    [2, 0, false],
+    [3, 0, false],
+    [6, 0, false],
+    [12, 0, false],
+    [0, -2, true],
+    [0, -1, true],
+    [0, 1, true],
+    [0, -3, false],
+    [0, 2, false],
+    [0, 3, false],
+    [-2, -2, true],
+    [1, 1, true],
+    [-3, 1, false],
+  ])('a second press moved by (%i, %i): open %s', (dx, dy, stays) => {
+    const first = { x: 79, y: 31 };
+    const opened = pressMenuBarItem(
+      MENU_BAR_OFF,
+      MENUS,
+      VIEW,
+      1000,
+      'mouse',
+      first,
+    );
+    const second = pressMenuBarItem(
+      releaseMenuBarItem(opened),
+      MENUS,
+      VIEW,
+      1300,
+      'pen',
+      { x: first.x + dx, y: first.y + dy },
     );
     expect(shape(releaseMenuBarItem(second))).toEqual(
       shape(stays ? open(VIEW) : MENU_BAR_OFF),
