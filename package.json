@@ -38,7 +38,7 @@
     "@types/jest": "^30.0.0",
     "@types/wicg-file-system-access": "^2023.10.7",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
-    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "cypress": "^16.5.1",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.9",
