@@ -429,15 +429,21 @@ describe('the keys', () => {
   });
 
   // Measured, with the bar active and no menu open: after Alt, Ctrl+Z did
-  // not undo and Ctrl+V opened no View; after F10, Ctrl+T ended it as well.
-  // Ctrl alone, pressed and released, kept the bar active.
-  test.each<[string, number, string, MenuBarState]>([
-    ['Ctrl+Z ends it', FILE, 'z', MENU_BAR_OFF],
-    ['Ctrl+V ends it, V being a mnemonic', FILE, 'v', MENU_BAR_OFF],
-    ['Ctrl+T ends it', FILE, 't', MENU_BAR_OFF],
-    ['Ctrl alone keeps it', FILE, 'Control', active(FILE)],
-  ])('%s', (_, item, name, expected) => {
-    const start = active(item);
+  // not undo and Ctrl+V opened no View; after F10, Ctrl+T ended it as well;
+  // after Alt and after F10, Ctrl+Shift+Z ended it and did nothing else.
+  // Ctrl+1, Ctrl+comma and Ctrl+PgDn did nothing and kept it active. Ctrl
+  // alone, pressed and released, kept the bar active.
+  test.each<[string, string, MenuBarState]>([
+    ['Ctrl+Z ends it', 'z', MENU_BAR_OFF],
+    ['Ctrl+V ends it, V being a mnemonic', 'v', MENU_BAR_OFF],
+    ['Ctrl+T ends it', 't', MENU_BAR_OFF],
+    ['Ctrl+Shift+Z ends it', 'Z', MENU_BAR_OFF],
+    ['Ctrl+1 keeps it', '1', active(FILE)],
+    ['Ctrl+comma keeps it', ',', active(FILE)],
+    ['Ctrl+PgDn keeps it', 'PageDown', active(FILE)],
+    ['Ctrl alone keeps it', 'Control', active(FILE)],
+  ])('%s', (_, name, expected) => {
+    const start = active(FILE);
     const press = keyOf(name, false, true);
     const step = getMenuBarKeyStep(start, MENUS, press, 'down', isEnabled);
     expect(step).toEqual({ state: expected });
