@@ -1,5 +1,5 @@
 import { createElement } from '../testing/app';
-import { getOwnApp } from './own-app';
+import { getOwnApp, hasFocusInApp, isFocusOutsideOwnApp } from './own-app';
 
 describe('getOwnApp', () => {
   test('finds the application of an element of its shadow root', () => {
@@ -51,5 +51,78 @@ describe('getOwnApp', () => {
     const app = createElement('paint-app');
     app.host.isConnected = false;
     expect(getOwnApp(app.inside('paint-canvas'))).toBeNull();
+  });
+});
+
+describe('isFocusOutsideOwnApp', () => {
+  test('is false for an element of the same application', () => {
+    const app = createElement('paint-app');
+    const field = app.inside('input') as Element;
+    expect(isFocusOutsideOwnApp(app.inside('paint-menu'), field)).toBe(false);
+  });
+
+  test('is true for an element of the page', () => {
+    const app = createElement('paint-app');
+    const outer = createElement('host-element');
+    const field = outer.inside('input') as Element;
+    expect(isFocusOutsideOwnApp(app.inside('paint-menu'), field)).toBe(true);
+  });
+
+  test('is true for an element of another application', () => {
+    const page = {};
+    const first = createElement('paint-app', page);
+    const second = createElement('paint-app', page);
+    const field = second.inside('input') as Element;
+    expect(isFocusOutsideOwnApp(first.inside('paint-menu'), field)).toBe(true);
+  });
+
+  // The document names only the host of the closed shadow root around it.
+  test('is false while the application has the focus in a closed root', () => {
+    const outer = createElement('host-element');
+    const app = createElement('paint-app', outer.inside('x').getRootNode());
+    (
+      app.host.shadowRoot as unknown as { activeElement: unknown }
+    ).activeElement = app.inside('input');
+    expect(
+      isFocusOutsideOwnApp(
+        app.inside('paint-menu'),
+        outer.host as unknown as Element,
+      ),
+    ).toBe(false);
+  });
+
+  // The focus falls back to the body when nothing else has it.
+  test('is false for the body, the root element and nothing', () => {
+    const app = createElement('paint-app');
+    const node = app.inside('paint-menu');
+    const page = (localName: string) =>
+      ({ localName, getRootNode: () => ({}) }) as unknown as Element;
+    expect(isFocusOutsideOwnApp(node, page('body'))).toBe(false);
+    expect(isFocusOutsideOwnApp(node, page('html'))).toBe(false);
+    expect(isFocusOutsideOwnApp(node, null)).toBe(false);
+  });
+});
+
+describe('hasFocusInApp', () => {
+  test('is true while an element of its own has the focus', () => {
+    const app = createElement('paint-app');
+    (
+      app.host.shadowRoot as unknown as { activeElement: unknown }
+    ).activeElement = app.inside('input');
+    expect(hasFocusInApp(app.host as unknown as Element)).toBe(true);
+  });
+
+  // A page can make the application focusable; the root it lies in, the
+  // page or a shadow root, names it then.
+  test('is true while it has the focus itself', () => {
+    const root = { activeElement: null as unknown };
+    const app = createElement('paint-app', root);
+    root.activeElement = app.host;
+    expect(hasFocusInApp(app.host as unknown as Element)).toBe(true);
+  });
+
+  test('is false while the focus is elsewhere', () => {
+    const app = createElement('paint-app', { activeElement: null });
+    expect(hasFocusInApp(app.host as unknown as Element)).toBe(false);
   });
 });

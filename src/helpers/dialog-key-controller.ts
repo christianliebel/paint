@@ -1,4 +1,5 @@
 import type { LitElement, ReactiveController } from 'lit';
+import { isActiveApp, onActiveAppChange } from './active-app';
 import {
   getAltTapKeyDownStep,
   getAltTapKeyUpState,
@@ -50,7 +51,8 @@ export interface DialogTitleMenu {
  * Alt pressed and released alone puts a dialog into, see
  * getAltTapKeyDownStep(). The dialog takes the keys wherever the focus is,
  * also on its title bar, before the application sees them: Esc must not
- * let go of a selected box behind it.
+ * let go of a selected box behind it. While its application is not the
+ * active one of the page, see Activity, it leaves the keys to the page.
  *
  * The application's own: F10 is taken in a dialog, so that the browser
  * does not act on it.
@@ -91,6 +93,13 @@ export class DialogKeys implements ReactiveController {
    * getAltTapKeyDownStep().
    */
   private altTap: AltTapState = 'off';
+
+  /**
+   * The dialog no longer waits after Alt once its application stops being
+   * active other than by a press, see Activity: a press outside of the
+   * dialog keeps the mode, see pointerListener.
+   */
+  private stopFollowingActivity?: () => void;
 
   /**
    * Where the focus leaves a push button for something outside the dialog
@@ -168,6 +177,11 @@ export class DialogKeys implements ReactiveController {
     }
     this.host.renderRoot.addEventListener('focusin', this.focusListener);
     this.host.renderRoot.addEventListener('focusout', this.blurListener);
+    this.stopFollowingActivity = onActiveAppChange((kind) => {
+      if (kind !== 'press' && !isActiveApp(this.host)) {
+        this.altTap = 'off';
+      }
+    });
     // A dialog that is put back into the page has lost the focus meanwhile.
     this.showDefaultButton();
   }
@@ -185,6 +199,7 @@ export class DialogKeys implements ReactiveController {
     );
     this.host.renderRoot.removeEventListener('focusin', this.focusListener);
     this.host.renderRoot.removeEventListener('focusout', this.blurListener);
+    this.stopFollowingActivity?.();
   }
 
   hostUpdated(): void {
@@ -231,7 +246,11 @@ export class DialogKeys implements ReactiveController {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
-    if (this.showsMessage || this.takesAltTapKey(event)) {
+    if (
+      !isActiveApp(this.host) ||
+      this.showsMessage ||
+      this.takesAltTapKey(event)
+    ) {
       return;
     }
     if (!handleDialogKey(event, this.host.shadowRoot, this.actions)) {

@@ -1,5 +1,13 @@
 import type { LitElement } from 'lit';
+import { isActiveApp, onActiveAppChange } from './active-app';
 import { DialogKeys, type DialogKeyOptions } from './dialog-key-controller';
+
+// The dialogs lie in the active application of the page, unless a test says
+// otherwise.
+jest.mock('./active-app', () => ({
+  isActiveApp: jest.fn(() => true),
+  onActiveAppChange: jest.fn(() => () => undefined),
+}));
 
 /**
  * Returns a push button that records which attributes it was given.
@@ -186,6 +194,22 @@ describe('DialogKeys', () => {
     sendKey('keydown', 'Escape');
 
     expect(cancel).toHaveBeenCalledTimes(2);
+  });
+
+  // Another application of the page, or the page itself, was used last.
+  test('leaves the keys alone while its application is not active', () => {
+    const { cancel, keys, host } = createDialog();
+    jest
+      .mocked(isActiveApp)
+      .mockImplementation((node) => node !== (host as unknown as Node));
+
+    keys.hostConnected();
+    const event = sendKey('keydown', 'Escape');
+    keys.hostDisconnected();
+    jest.mocked(isActiveApp).mockImplementation(() => true);
+
+    expect(cancel).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
   });
 
   test('takes no keys and shows no line until all its messages are closed', async () => {
@@ -403,6 +427,50 @@ describe('DialogKeys', () => {
 
       expect([atFirst, first.defaultPrevented]).toEqual([0, true]);
       expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * Returns how often one Esc cancels the dialog after Alt, once the
+     * activity of the page changed by the given kind: with its own
+     * application no longer active, or another one.
+     */
+    function cancelsAfterChange(
+      kind: 'press' | 'focus',
+      ownStopped: boolean,
+    ): number {
+      const { cancel, keys } = tapAlt();
+      const [listener] = jest.mocked(onActiveAppChange).mock.lastCall ?? [];
+
+      jest.mocked(isActiveApp).mockImplementation(() => !ownStopped);
+      listener?.(kind);
+      jest.mocked(isActiveApp).mockImplementation(() => true);
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+      return cancel.mock.calls.length;
+    }
+
+    // A script of the page gave one of its elements the focus, say.
+    test('ends the mode once its application stops being active', () => {
+      expect(cancelsAfterChange('focus', true)).toBe(1);
+    });
+
+    // A press outside of the dialog keeps the mode, as it always did.
+    test('keeps the mode when its application stops being active by a press', () => {
+      expect(cancelsAfterChange('press', true)).toBe(0);
+    });
+
+    test('keeps the mode when another application stops being active', () => {
+      expect(cancelsAfterChange('focus', false)).toBe(0);
+    });
+
+    test('no longer follows the application once the dialog is gone', () => {
+      const stop = jest.fn();
+      jest.mocked(onActiveAppChange).mockReturnValueOnce(stop);
+      const { keys } = tapAlt();
+
+      keys.hostDisconnected();
+
+      expect(stop).toHaveBeenCalledTimes(1);
     });
 
     test('ends the mode at a press of the mouse in the dialog', () => {

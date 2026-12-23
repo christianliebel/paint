@@ -14,9 +14,14 @@ import {
 } from '../../helpers/dialog-help';
 import { DIALOG_HELP_PARTS } from '../../helpers/dialog-help-parts';
 import { findPassedThrough, PASSED_THROUGH } from '../../helpers/dialog-focus';
+import {
+  getActiveApp,
+  isActiveApp,
+  onActiveAppChange,
+} from '../../helpers/active-app';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
-import { getOwnApp } from '../../helpers/own-app';
+import { getOwnApp, isFocusOutsideOwnApp } from '../../helpers/own-app';
 import type { MenuEntry } from '../../models/menu';
 import type { Point } from '../../models/point';
 import type { Box } from '../../models/selection';
@@ -79,6 +84,7 @@ export class WindowHelp extends LitElement {
    * What had the focus before the menu "What's This?" took it.
    */
   private focusBeforeMenu: Element | null = null;
+  private stopFollowingActivity?: () => void;
 
   private readonly menuEntries: MenuEntry[] = [
     {
@@ -132,6 +138,27 @@ export class WindowHelp extends LitElement {
     // Measured in Windows 95 Paint: the status bar keeps its text while the
     // entry of the menu "What's This?" is highlighted.
     this.addEventListener('set-help-text', (event) => event.stopPropagation());
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // The question mark ends and a help window goes away, as with Esc, once
+    // the application stops being active other than by a press, see
+    // Activity; a press does so anyway.
+    this.stopFollowingActivity = onActiveAppChange((kind) => {
+      if (
+        kind !== 'press' &&
+        !isActiveApp(this) &&
+        (this.helpState === 'question' || this.helpState === 'shown')
+      ) {
+        this.handle({ type: 'key', key: 'Escape', shiftKey: false });
+      }
+    });
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.stopFollowingActivity?.();
   }
 
   render(): TemplateResult {
@@ -332,7 +359,12 @@ export class WindowHelp extends LitElement {
     if (step.menu && point) {
       this.menuPart = this.getPartOf(this.getHit(point));
       this.menuPosition = this.menuPart ? { ...point } : undefined;
-      this.focusBeforeMenu = getFocusedElement();
+      // Looked for from the root the application lies in, which the
+      // document does not see into when it is a closed one.
+      this.focusBeforeMenu = getFocusedElement(
+        (getOwnApp(this)?.getRootNode() as DocumentOrShadowRoot | undefined) ??
+          document,
+      );
     }
     this.setHelpState(helpState, point);
     return step;
@@ -455,7 +487,11 @@ export class WindowHelp extends LitElement {
     this.setHelpState(this.shown ? 'shown' : 'idle');
     const previous = this.focusBeforeMenu;
     this.focusBeforeMenu = null;
-    if (previous instanceof HTMLElement && previous.isConnected) {
+    if (
+      previous instanceof HTMLElement &&
+      previous.isConnected &&
+      !isFocusOutsideOwnApp(this, getFocusedElement())
+    ) {
       previous.focus({ preventScroll: true });
     }
   }
@@ -475,12 +511,45 @@ const buttonOf = ({ button }: MouseEvent): 'left' | 'right' | undefined =>
 const layers: WindowHelp[] = [];
 
 /**
- * Returns the help layer that hears the mouse and the keys: that of the
- * last window shown, if nothing lies in front of its dialog.
+ * Returns the help layer that hears the mouse and the keys in the given
+ * application: that of its last window shown, if nothing lies in front of
+ * its dialog. Each application of the page has help of its own; without
+ * one given, the active application's counts, see Activity.
  */
-const front = (): WindowHelp | undefined => {
-  const layer = layers[layers.length - 1];
+const front = (
+  app: HTMLElement | undefined = getActiveApp(),
+): WindowHelp | undefined => {
+  const layer = [...layers]
+    .reverse()
+    .find((candidate) => !!app && getOwnApp(candidate) === app);
   return layer?.isInFront() ? layer : undefined;
+};
+
+/**
+ * Returns the help layer that hears a press or a release: that of the
+ * application it happens in, or else that of the active one.
+ */
+const frontFor = (event: Event): WindowHelp | undefined =>
+  front(
+    event
+      .composedPath()
+      .find(
+        (target): target is HTMLElement =>
+          (target as Element).localName === 'paint-app',
+      ) ?? getActiveApp(),
+  );
+
+/**
+ * Returns the help layers that hear a press or a release: that of the
+ * application it happens in, and that of the active one, which hears every
+ * press of the page as it would with no other application there (a press
+ * anywhere takes a help window away), whether or not the page can tell
+ * where in another application it happened. The active application is the
+ * one of before the press, see Activity.
+ */
+const layersFor = (event: Event): WindowHelp[] => {
+  const layers = new Set([frontFor(event), front()]);
+  return [...layers].filter((layer): layer is WindowHelp => !!layer);
 };
 
 /**
@@ -531,6 +600,7 @@ export function detachHelp(window: Window): void {
 addEventListener(
   'keydown',
   (event) => {
+    // Only the active application of the page takes them, see Activity.
     const layer = front();
     // The keys of a message in front of the dialog are its own.
     if (
@@ -556,9 +626,18 @@ addEventListener(
  * mark, which catches the mouse itself.
  */
 const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
-  const layer = front();
+  for (const layer of layersFor(event)) {
+    onLayerButton(layer, event, type);
+  }
+};
+
+const onLayerButton = (
+  layer: WindowHelp,
+  event: PointerEvent,
+  type: 'press' | 'release',
+): void => {
   const button = buttonOf(event);
-  if (!layer || !button || layer.state === 'question') {
+  if (!button || layer.state === 'question') {
     return;
   }
 
@@ -588,7 +667,7 @@ addEventListener(
   (event) => {
     // The browser's own menu stays away from a part whose menu "What's
     // This?" opens.
-    const layer = front();
+    const layer = frontFor(event);
     if (
       layer?.state !== 'question' &&
       layer?.getTarget(pointOf(event)) === 'part'

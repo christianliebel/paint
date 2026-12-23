@@ -2,6 +2,11 @@ import hotkeys from 'hotkeys-js';
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { createDrawingContext } from '../data/drawing-context';
+import {
+  connectApp,
+  disconnectApp,
+  isActiveApp,
+} from '../helpers/active-app';
 import { getShownBarOffset, pressDockedBar } from '../helpers/bar-drag';
 import {
   changeToolSize,
@@ -281,10 +286,11 @@ export class App extends LitElement {
 
         if ('shortcut' in entry && typeof entry.shortcut === 'string') {
           hotkeys(normalizeHotkey(entry.shortcut), () => {
-            // An application that was taken off the page neither acts nor
-            // takes the key from the page: its shortcuts stay registered
-            // for when it is put back.
-            if (!this.isConnected) {
+            // Only the active application acts on the key and takes it
+            // from the page, see Activity; one that was taken off the page
+            // is never active. The shortcuts stay registered for when it is
+            // put back.
+            if (!isActiveApp(this)) {
               return true;
             }
             // Measured in Windows 95 Paint: the shortcuts of the menus do
@@ -471,7 +477,9 @@ export class App extends LitElement {
   onKeyDown(event: KeyboardEvent): void {
     // A dialog takes the keys: with a link or a button of it in focus, they
     // would make the box behind it larger or change the size of a tool.
-    if (isDialogOpen(this)) {
+    // The keys of an application that is not active are the page's, see
+    // Activity.
+    if (!isActiveApp(this) || isDialogOpen(this)) {
       return;
     }
 
@@ -503,6 +511,7 @@ export class App extends LitElement {
     window.addEventListener('beforeunload', this.beforeUnloadListener);
     window.addEventListener('keydown', this.keyDownListener);
     window.addEventListener('resize', this.resizeListener);
+    connectApp(this);
   }
 
   disconnectedCallback(): void {
@@ -511,5 +520,6 @@ export class App extends LitElement {
     window.removeEventListener('beforeunload', this.beforeUnloadListener);
     window.removeEventListener('keydown', this.keyDownListener);
     window.removeEventListener('resize', this.resizeListener);
+    disconnectApp(this);
   }
 }

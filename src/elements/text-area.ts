@@ -17,7 +17,10 @@ import {
 import { setSolidFillStyle } from '../helpers/pattern-fill';
 import { TEXT_BOX_MENU_ENTRIES } from '../menus/text-box';
 import { clearContext } from '../helpers/clear-context';
+import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
 import { isDialogOpen } from '../helpers/dialog';
+import { getFocusedElement } from '../helpers/get-focused-element';
+import { getOwnApp } from '../helpers/own-app';
 import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
@@ -375,10 +378,43 @@ export class TextArea extends LitElement implements TextEditing {
    * takes none does not give them back.
    */
   private keepKeys({ relatedTarget }: FocusEvent): void {
-    const isFree = !relatedTarget && !isDialogOpen(this) && !this.keys.isLost;
+    if (!relatedTarget) {
+      this.takeKeysBack();
+    }
+  }
+
+  /**
+   * Gives the field the focus again if the box is open, the keys are its own
+   * and its application is the active one, see Activity. A press in another
+   * application of the page takes the keys from the box; a press back in
+   * its own gives them back, as when another window was active in between.
+   */
+  private takeKeysBack(): void {
+    const isFree =
+      isActiveApp(this) && !isDialogOpen(this) && !this.keys.isLost;
     if (this.drawingContext.text.active && isFree) {
       this.textarea?.focus({ preventScroll: true });
     }
+  }
+
+  private stopFollowingActivity?: () => void;
+  connectedCallback(): void {
+    super.connectedCallback();
+    // An element of its own application that has the focus keeps it, see
+    // takeKeysBack().
+    this.stopFollowingActivity = onActiveAppChange(() => {
+      if (
+        isActiveApp(this) &&
+        getOwnApp(getFocusedElement()) !== getOwnApp(this)
+      ) {
+        this.takeKeysBack();
+      }
+    });
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.stopFollowingActivity?.();
   }
 
   /**

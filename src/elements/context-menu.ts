@@ -2,6 +2,7 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
 import { getFocusedElement } from '../helpers/get-focused-element';
 import { inlineStyle } from '../helpers/inline-style';
 import { keepMenuOnScreen } from '../helpers/selection-menu';
@@ -75,6 +76,7 @@ export class ContextMenu extends LitElement {
   private readonly pointerDownListener = (event: PointerEvent): void =>
     this.onPointerDown(event);
   private readonly resizeListener = (): void => this.close();
+  private stopFollowingActivity?: () => void;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -102,6 +104,12 @@ export class ContextMenu extends LitElement {
     // closes then, as the menus of the system do. Not measured: the screen
     // of Windows 95 keeps its size.
     window.addEventListener('resize', this.resizeListener);
+    // A press outside of the menu closes it anyway.
+    this.stopFollowingActivity = onActiveAppChange((kind) => {
+      if (kind !== 'press' && !isActiveApp(this)) {
+        this.close();
+      }
+    });
   }
 
   disconnectedCallback(): void {
@@ -110,6 +118,7 @@ export class ContextMenu extends LitElement {
     window.removeEventListener('keydown', this.keyDownListener, true);
     window.removeEventListener('pointerdown', this.pointerDownListener, true);
     window.removeEventListener('resize', this.resizeListener);
+    this.stopFollowingActivity?.();
   }
 
   willUpdate(changedProperties: Map<string, unknown>): void {
@@ -216,7 +225,9 @@ export class ContextMenu extends LitElement {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
-    if (!this.position || !this.menu) {
+    // The keys of an application that is not active are the page's, see
+    // Activity.
+    if (!this.position || !this.menu || !isActiveApp(this)) {
       return;
     }
 
