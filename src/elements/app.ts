@@ -294,7 +294,7 @@ export class App extends LitElement {
             // An open box for a text can keep them back as well, see
             // TextBoxKeys.
             if (
-              !isDialogOpen() &&
+              !isDialogOpen(this) &&
               !isPointerHeld(this.drawingContext) &&
               !getTextEditing(this.drawingContext)?.keepsShortcuts() &&
               this.canActionExecute(entry, this.drawingContext)
@@ -471,7 +471,7 @@ export class App extends LitElement {
   onKeyDown(event: KeyboardEvent): void {
     // A dialog takes the keys: with a link or a button of it in focus, they
     // would make the box behind it larger or change the size of a tool.
-    if (isDialogOpen()) {
+    if (isDialogOpen(this)) {
       return;
     }
 
