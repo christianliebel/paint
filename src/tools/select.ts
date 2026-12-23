@@ -361,12 +361,19 @@ export class SelectTool implements Tool {
    * back the step before: two steps, as for a box let go of. Repeat after
    * the first Undo of a box that floats brings the move back as pixels of
    * the picture, the hole included, with nothing selected: a second Repeat
-   * changes nothing, and Del afterwards removes nothing. Not measured: the
-   * Free-Form Select tool, which does the same here; and a box that floats
-   * without having been moved (pasted, scaled by a key, flipped or
-   * stretched by a dialog), beyond its second Undo: letting go of it is a
-   * step here as well, so one earlier step fewer can be taken back after
-   * it.
+   * changes nothing, and Del afterwards removes nothing.
+   *
+   * Measured in Windows 95 Paint with the Select tool, for a box that floats
+   * without a move: a pasted box and one scaled by the plus key are one
+   * step, the first Undo takes them back and the second the step before,
+   * and Repeat gives the box back as a picture after the steps before it.
+   * A box stretched by Image > Stretch/Skew is two steps, as a moved one,
+   * and a skewed box one, see StretchSkewAction; a flip by Image >
+   * Flip/Rotate changes the picture as a step of its own, see
+   * FlipRotateAction. Measured with the Free-Form Select tool: an area
+   * stretched or skewed by Image > Stretch/Skew is one step; an area scaled
+   * by the plus key is none, which is not built, see scaleSelection(). Not
+   * measured: a pasted or flipped area, which does the same here as a box.
    */
   onUndo(drawingContext: DrawingContext): boolean {
     if (!drawingContext.selection?.pixels) {
@@ -494,11 +501,16 @@ export class SelectTool implements Tool {
    * Esc or by the other button while the box is held leaves one step that
    * Undo takes back without a change that shows; the second Undo takes back
    * the step before, and Repeat gives them back in turn. Begun on a picture
-   * that had not changed, File > New afterwards asks nothing. Not measured:
-   * what that step holds (no case shows it); the Free-Form Select tool,
-   * which does the same here; a move with Ctrl or Shift held at the press;
-   * a box that floated already, whose move is taken back here and which
-   * leaves the picture changed.
+   * that had not changed, File > New afterwards asks nothing. The step holds
+   * the picture as it was: with the box let go of and a dot of the Pencil
+   * after it, the first Undo takes the dot back, the second changes nothing
+   * that shows, the third takes back the step before; Repeat gives that
+   * back, then nothing that shows, then the dot. So the step is pushed
+   * along like any other. Nothing is selected afterwards, and Del then does
+   * nothing and is no step. Not measured: the Free-Form Select tool, which
+   * does the same here; a move with Ctrl or Shift held at the press; a box
+   * that floated already, whose move is taken back here and which leaves
+   * the picture changed.
    */
   private restoreDirty({ document }: DrawingContext): void {
     if (this.dirtyBeforeMove !== undefined) {
