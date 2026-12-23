@@ -1,8 +1,14 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
+import {
+  bringsToolTips,
+  getToolTipPlace,
+  ToolTipTimer,
+} from '../helpers/tool-tip';
 import { updateContext } from '../helpers/update-context';
+import type { Point } from '../models/point';
 import type { ToolDefinition } from '../models/tool-definition';
 import {
   AIRBRUSH,
@@ -22,11 +28,28 @@ import {
   TEXT,
   tools,
 } from '../tools/all';
+import { Tool } from './tool';
 
 @customElement('paint-tool-box')
 export class ToolBox extends LitElement {
   @property() drawingContext = DRAWING_CONTEXT;
   @property({ attribute: false }) tool?: ToolDefinition;
+  @state() private toolTip?: { text: string; hotSpot: Point };
+
+  private readonly toolTips = new ToolTipTimer<ToolDefinition>({
+    show: (tool, hotSpot) => (this.toolTip = { text: tool.tooltip, hotSpot }),
+    hide: () => (this.toolTip = undefined),
+    hearPage: (hear) => this.hearPage(hear),
+  });
+
+  constructor() {
+    super();
+    this.addEventListener('pointermove', (event) => this.onPointerMove(event));
+    this.addEventListener('pointerleave', () => this.toolTips.reset());
+    this.addEventListener('pointerdown', () => this.toolTips.press(), {
+      capture: true,
+    });
+  }
 
   static get styles(): CSSResultGroup {
     return css`
@@ -52,6 +75,33 @@ export class ToolBox extends LitElement {
         filter: saturate(0%) opacity(50%);
         pointer-events: none;
       }
+
+      /*
+       * Measured in Windows 95 Paint: the tool tip has a black frame of one
+       * pixel and the background ffffe1, the text is black in the dialogs'
+       * font, and there is no shadow. With that font, the tip is 17 pixels
+       * high, the text's ink begins 5 pixels right of the frame's left
+       * column and 4 rows below its top row, and 4 pixels lie between the
+       * last ink column and the right frame column. The space around the
+       * text gives that with the main page's font, whose line is 12 pixels
+       * high; another font makes the tip as large as its text needs (the
+       * application's own). The text keeps its own line height, direction,
+       * writing mode and wrapping whatever the page sets.
+       */
+      .tool-tip {
+        position: fixed;
+        z-index: calc(var(--z-index-dialog) + 1);
+        padding: 2px 2px 1px 4px;
+        border: 1px solid black;
+        background-color: rgb(255 255 225);
+        color: black;
+        line-height: normal;
+        white-space: nowrap;
+        direction: ltr;
+        writing-mode: horizontal-tb;
+        text-align: left;
+        pointer-events: none;
+      }
     `;
   }
 
@@ -61,7 +111,8 @@ export class ToolBox extends LitElement {
         (tool) =>
           html` <paint-tool
             .tool=${tool}
-            title="${tool.tooltip}"
+            role="button"
+            aria-label="${tool.tooltip}"
             class="${this.drawingContext?.tool === tool
               ? 'active'
               : ''} ${tool.instance ? '' : 'unavailable'}"
@@ -71,7 +122,174 @@ export class ToolBox extends LitElement {
       <paint-inset-container corners="none">
         ${this.getToolHtml(this.drawingContext.tool)}
       </paint-inset-container>
+      <div class="tool-tip" aria-hidden="true" ?hidden="${!this.toolTip}">
+        ${this.toolTip?.text}
+      </div>
     `;
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.toolTips.reset();
+  }
+
+  protected updated(): void {
+    const tip = this.renderRoot.querySelector<HTMLElement>('.tool-tip');
+    if (tip && this.toolTip) {
+      this.placeToolTip(tip, this.toolTip.hotSpot);
+    }
+  }
+
+  /**
+   * Puts the tool tip at its place in the page's pixels, see
+   * getToolTipPlace(). A moved, scaled or zoomed parent moves where a fixed
+   * element begins and scales its offsets, so the tip is measured at two
+   * offsets first and the place is reached through what they show. A
+   * rotated or skewed parent is not followed.
+   */
+  private placeToolTip(tip: HTMLElement, hotSpot: Point): void {
+    const probe = 100;
+    const moveTo = (left: number, top: number): void => {
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    };
+    moveTo(0, 0);
+    const origin = tip.getBoundingClientRect();
+    moveTo(probe, probe);
+    const moved = tip.getBoundingClientRect();
+    const scaleX = (moved.left - origin.left) / probe || 1;
+    const scaleY = (moved.top - origin.top) / probe || 1;
+    const place = getToolTipPlace(hotSpot, origin, this.getToolTipBounds());
+    moveTo((place.x - origin.left) / scaleX, (place.y - origin.top) / scaleY);
+  }
+
+  /**
+   * The pointer moved: over a tool button or off the buttons. A finger
+   * brings no tool tip, see bringsToolTips(). Not measured: a move while a
+   * button of the pointer is held brings no tip.
+   */
+  private onPointerMove(event: PointerEvent): void {
+    if (!bringsToolTips(event.pointerType) || event.buttons !== 0) {
+      return;
+    }
+
+    const button = event
+      .composedPath()
+      .find((target): target is Tool => target instanceof Tool);
+    this.toolTips.move(button?.tool, {
+      x: Math.floor(event.clientX),
+      y: Math.floor(event.clientY),
+    });
+  }
+
+  private readonly onKeyDown = (): void => this.toolTips.press();
+  private readonly onResize = (): void => this.toolTips.reset();
+  private readonly onScroll = (event: Event): void => {
+    if (this.isMovedBy(event.target)) {
+      this.toolTips.reset();
+    }
+  };
+  private scrollTargets: EventTarget[] = [];
+
+  /**
+   * Returns whether a scroll of the given target moves the tool box: the
+   * page itself, or an element that holds the tool box, in its own tree or
+   * in a tree around it. Other scrolls, such as one of the picture or of a
+   * part of the page beside the component, leave the buttons in place.
+   * Known gaps: a page scroll counts although the component is fixed or
+   * sticky and stays in place, and a scrolling element of a foreign shadow
+   * tree that holds the component only through a slot is not heard, so the
+   * tip stays until the pointer moves.
+   */
+  private isMovedBy(target: EventTarget | null): boolean {
+    if (target instanceof Document) {
+      return true;
+    }
+    const held = [this, ...this.getShadowRoots().map((root) => root.host)];
+    return (
+      target instanceof Element && held.some((node) => target.contains(node))
+    );
+  }
+
+  /**
+   * Hears the keys, the scrolls and the resizing of the page while a tool
+   * tip waits to show or shows, see ToolTipTimer. A scroll is not composed,
+   * so the shadow roots around the tool box are heard as well as the page;
+   * only a scroll that moves the tool box counts, see isMovedBy(). Not
+   * measured: a resize, which may move the buttons, counts like such a
+   * scroll.
+   */
+  private hearPage(hear: boolean): void {
+    const page = this.ownerDocument.defaultView;
+    const listening = this.scrollTargets.length > 0;
+    if (!page || hear === listening) {
+      return;
+    }
+
+    const options = { capture: true };
+    if (hear) {
+      this.scrollTargets = [page, ...this.getShadowRoots()];
+    }
+    const listen = hear ? 'addEventListener' : 'removeEventListener';
+    page[listen]('keydown', this.onKeyDown, options);
+    page[listen]('resize', this.onResize, options);
+    for (const target of this.scrollTargets) {
+      target[listen]('scroll', this.onScroll, options);
+    }
+    if (!hear) {
+      this.scrollTargets = [];
+    }
+  }
+
+  /**
+   * Returns the part of the page in which a tool tip lies: the application's
+   * box, as far as it is seen.
+   */
+  private getToolTipBounds(): {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  } {
+    const page = this.ownerDocument.documentElement;
+    const bounds = {
+      left: 0,
+      top: 0,
+      right: page.clientWidth,
+      bottom: page.clientHeight,
+    };
+    const app = this.getApp();
+    if (app) {
+      const box = app.getBoundingClientRect();
+      bounds.left = Math.max(bounds.left, box.left);
+      bounds.top = Math.max(bounds.top, box.top);
+      bounds.right = Math.min(bounds.right, box.right);
+      bounds.bottom = Math.min(bounds.bottom, box.bottom);
+    }
+    return bounds;
+  }
+
+  /**
+   * Returns the application this tool box belongs to: the nearest paint-app
+   * around it, through the shadow roots of the windows.
+   */
+  private getApp(): Element | undefined {
+    return this.getShadowRoots().find(
+      (root) => root.host.localName === 'paint-app',
+    )?.host;
+  }
+
+  /**
+   * Returns the shadow roots around the tool box, the nearest first.
+   */
+  private getShadowRoots(): ShadowRoot[] {
+    const roots: ShadowRoot[] = [];
+    let root = this.getRootNode();
+    while (root instanceof ShadowRoot) {
+      roots.push(root);
+      root = root.host.getRootNode();
+    }
+    return roots;
   }
 
   selectTool(tool: ToolDefinition): void {
