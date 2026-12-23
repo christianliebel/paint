@@ -133,6 +133,11 @@ export class SelectTool implements Tool {
   private handleBox?: Box;
   private scaledWhileHandleHeld = false;
   /**
+   * Whether the picture counted as changed before the move of this drag
+   * lifted the box, see restoreDirty().
+   */
+  private dirtyBeforeMove?: boolean;
+  /**
    * Where on the screen the button was pressed.
    */
   private pressPosition?: Point;
@@ -162,6 +167,7 @@ export class SelectTool implements Tool {
     this.grip = undefined;
     this.handle = undefined;
     this.scaledWhileHandleHeld = false;
+    this.dirtyBeforeMove = undefined;
     this.opensMenu = color?.stroke.key === 'secondary';
     this.ignoresDrag = false;
 
@@ -344,12 +350,16 @@ export class SelectTool implements Tool {
    * that shows, the third takes back the last mark, and the fourth changes
    * nothing: the same steps as when the box is let go of first. A click on
    * a handle of a box that floats, then Undo, takes back the whole move as
-   * well. Not measured: the Undos after that one; Repeat after such an Undo,
-   * which puts the box down where it was here; the Free-Form Select tool,
-   * which does the same here; and a box that floats without having been
-   * moved (pasted, scaled by a key, flipped or stretched by a dialog),
-   * beyond its second Undo: letting go of it is a step here as well, so
-   * one earlier step fewer can be taken back after it.
+   * well, and the second Undo changes nothing that shows, the third takes
+   * back the step before: two steps, as for a box let go of. Repeat after
+   * the first Undo of a box that floats brings the move back as pixels of
+   * the picture, the hole included, with nothing selected: a second Repeat
+   * changes nothing, and Del afterwards removes nothing. Not measured: the
+   * Free-Form Select tool, which does the same here; and a box that floats
+   * without having been moved (pasted, scaled by a key, flipped or
+   * stretched by a dialog), beyond its second Undo: letting go of it is a
+   * step here as well, so one earlier step fewer can be taken back after
+   * it.
    */
   onUndo(drawingContext: DrawingContext): boolean {
     if (!drawingContext.selection?.pixels) {
@@ -378,8 +388,8 @@ export class SelectTool implements Tool {
    * scaled the box while the handle was held, see onScaleWhileHeld(), Esc
    * leaves the scaled box, lifted off the picture with its hole. The other
    * button gives the picture back as it was before the key, with the frame
-   * where the key has put it, and Del then clears nothing either: the box
-   * is a copy of the picture where its frame is. A box that floated already,
+   * where the key has put it, and Del then clears nothing either. A box
+   * that floated already,
    * moved before the handle was pressed, gets its move taken back as well:
    * the picture is as it was before the box was first lifted, without the
    * hole, and the frame stays empty where the key has put it. Not measured:
@@ -414,6 +424,7 @@ export class SelectTool implements Tool {
     }
 
     if (!this.handle || !selection) {
+      this.restoreDirty(drawingContext);
       return false;
     }
 
@@ -424,7 +435,7 @@ export class SelectTool implements Tool {
       this.lift(drawingContext, false);
     } else if (this.scaledWhileHandleHeld) {
       // The last step holds the picture before the box was lifted: the
-      // step of the lift if the box floated already, else the last drawing.
+      // step of the lift, by the key or before it.
       drawingContext.history?.revert();
       selection.pixels = undefined;
       liftSelection(drawingContext, true);
@@ -435,6 +446,28 @@ export class SelectTool implements Tool {
     dispatchAreaEndEvent(element);
     updateContext(element);
     return true;
+  }
+
+  /**
+   * Leaves the picture as changed or not as it was before the move of this
+   * drag lifted the box. The canvas takes back the rest, and the step of
+   * the lift stays.
+   *
+   * Measured in Windows 95 Paint with the Select tool: a move cancelled by
+   * Esc or by the other button while the box is held leaves one step that
+   * Undo takes back without a change that shows; the second Undo takes back
+   * the step before, and Repeat gives them back in turn. Begun on a picture
+   * that had not changed, File > New afterwards asks nothing. Not measured:
+   * what that step holds (no case shows it); the Free-Form Select tool,
+   * which does the same here; a move with Ctrl or Shift held at the press;
+   * a box that floated already, whose move is taken back here and which
+   * leaves the picture changed.
+   */
+  private restoreDirty({ document }: DrawingContext): void {
+    if (this.dirtyBeforeMove !== undefined) {
+      document.dirty = this.dirtyBeforeMove;
+      this.dirtyBeforeMove = undefined;
+    }
   }
 
   /**
@@ -613,6 +646,8 @@ export class SelectTool implements Tool {
       selection.moving = true;
       const leavesCopy = this.leavesCopy();
       if (!selection.pixels) {
+        // Without a document, there is nothing to keep.
+        this.dirtyBeforeMove = drawingContext.document?.dirty;
         this.lift(drawingContext, leavesCopy);
       } else if (leavesCopy) {
         stampSelection(drawingContext);
@@ -652,13 +687,15 @@ export class SelectTool implements Tool {
    * their own, see scaleSelection(): plus, minus, minus and Esc are one
    * step for Undo.
    *
-   * Not measured: the Free-Form Select tool, which does the same here; a
-   * box stretched by a handle and let go, which leaves two steps here as a
-   * moved box does, the second Undo changing nothing that shows (one Undo
-   * after it was read, and it takes back the stretch); a move that the
-   * other button or Esc has taken back, which leaves the step of the lift
-   * here, so the first Undo afterwards changes nothing that shows and the
-   * picture counts as changed.
+   * Measured in Windows 95 Paint with the Select tool as well: a box
+   * stretched by a handle leaves two steps, let go of or still selected:
+   * the first Undo gives back the picture before the stretch, with nothing
+   * selected, the second changes nothing that shows, the third takes back
+   * the step before; Repeat gives back that step, then nothing that shows,
+   * then the stretched box. A move that the other button or Esc has taken
+   * back leaves the step of the lift alone, see restoreDirty().
+   *
+   * Not measured: the Free-Form Select tool, which does the same here.
    */
   private lift(drawingContext: DrawingContext, keepsPixels: boolean): void {
     if (!drawingContext.selection?.pixels) {
@@ -781,15 +818,21 @@ export class SelectTool implements Tool {
    * second key, without a move the one of the first. Not measured: the
    * other button or Esc after a second key. They act here as after one key,
    * with the box and the outline as the second key has left them.
+   *
+   * Measured in Windows 95 Paint with the Select tool: the key lifts the
+   * box as a step of its own, see lift(). After the key and the release,
+   * after the key and Esc, and after the key and the other button, the box
+   * let go of leaves two steps: the first Undo gives back the picture as it
+   * was before the press, the second changes nothing that shows, the third
+   * takes back the step before. After Esc or the other button, File > New
+   * asks whether to save the picture. Not measured: the Free-Form Select
+   * tool, which does the same here.
    */
   onScaleWhileHeld(drawingContext: DrawingContext): boolean {
     const { selection } = drawingContext;
     if (this.handle && selection) {
-      // Not measured: Undo after the key. The key lifts the box without a
-      // step of its own here, so letting go of it later is one step, after
-      // the release, Esc or the other button alike, and Esc or the other
-      // button leave the picture as not changed.
-      liftSelection(drawingContext, false);
+      // The key lifts the box as a step of its own, see lift().
+      this.lift(drawingContext, false);
       // The outline that was drawn last, also when a key before has taken
       // it away and the pointer has not moved since.
       selection.lostOutline = selection.outline ?? selection.lostOutline;
