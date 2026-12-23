@@ -279,12 +279,22 @@ export class WindowTitleMenu extends LitElement {
 
   /**
    * Ends the waiting of a menu, see leavesMenuWaiting(), at the press of a
-   * mouse button. Measured in Windows 95 Paint: a left click on the
-   * dialog's face ended it and did nothing else. Not measured: a press on a
-   * control or of another button, which ends it here as well.
+   * mouse button other than the right one; the press does its work as
+   * usual.
+   *
+   * Measured in Windows 95 Paint, in Image > Attributes: a left click on
+   * the dialog's face ended it and did nothing else; a left click on an
+   * option button chose it and ended the waiting (the next Esc closed the
+   * dialog); a left press on OK pushed it and its release carried OK out.
+   * A right click on the dialog's face showed nothing and did NOT end the
+   * waiting: the next Esc left the dialog open, the one after closed it.
+   * Not measured: the right button on a control, which leaves it waiting
+   * here as well, and the middle button, which ends it here.
    */
-  endWaiting(): void {
-    this.waiting = undefined;
+  endWaiting(button: number): void {
+    if (button !== 2) {
+      this.waiting = undefined;
+    }
   }
 
   /**
@@ -483,7 +493,11 @@ addEventListener(
   true,
 );
 
-addEventListener('pointerdown', () => getLiveLayer()?.endWaiting(), true);
+addEventListener(
+  'pointerdown',
+  (event) => getLiveLayer()?.endWaiting(event.button),
+  true,
+);
 // A release of the right button that no title heard of.
 addEventListener('pointerup', (event) => {
   if (event.button === 2) {
