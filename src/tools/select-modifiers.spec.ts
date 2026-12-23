@@ -1297,12 +1297,49 @@ describe('SelectTool with Undo and Repeat after the box is let go', () => {
   // What shows after each Undo: the diagonal ("d") and the line ("l").
   const KEY_UNDOS = ['dl', 'dl', 'd', 'd'];
   const MOVE_UNDOS = ['dl', 'd', '', ''];
+  const ONE_STEP_UNDOS = ['dl', 'd', '', ''];
+  // Undo keeps three steps: the diagonal stays.
+  const TWO_STEP_UNDOS = ['dl', 'dl', 'd', 'd'];
   test.each([
     ['the key and the release', [...KEY, 'up'], KEY_UNDOS],
     ['the key and Esc', [...KEY, 'key:esc', 'up'], KEY_UNDOS],
     ['the key and the other button', [...KEY, ...OTHER], KEY_UNDOS],
     ['a move and Esc', [...MOVE, 'key:esc', 'up'], MOVE_UNDOS],
     ['a move and the other button', [...MOVE, ...OTHER], MOVE_UNDOS],
+    // Measured in Windows 95 Paint: a Ctrl drag of a box only selected is
+    // one step, the first Undo takes back the copy, the second the line. A
+    // move without a key is two, the second Undo shows nothing new.
+    [
+      'a Ctrl drag',
+      ['keydown:ctrl', ...MOVE, 'up', 'keyup:ctrl'],
+      ONE_STEP_UNDOS,
+    ],
+    ['a move', [...MOVE, 'up'], TWO_STEP_UNDOS],
+    // Measured in Windows 95 Paint: a Shift drag of a box only selected is
+    // one step as well.
+    [
+      'a Shift drag',
+      ['keydown:shift', ...MOVE, 'up', 'keyup:shift'],
+      ONE_STEP_UNDOS,
+    ],
+    // Measured in Windows 95 Paint: Ctrl at the press of a box that floats
+    // after a move puts it down, as a step: the first Undo gives back the
+    // moved box over its hole, the second the picture before the move, the
+    // third changes nothing that shows.
+    [
+      'a move and a Ctrl drag',
+      [
+        ...MOVE,
+        'up',
+        'keydown:ctrl',
+        'at:135,115',
+        'down',
+        'move:20,0',
+        'up',
+        'keyup:ctrl',
+      ],
+      ['l', 'dl', 'dl', 'dl'],
+    ],
   ])('keeps the steps of %s', (_name, steps, expected) => {
     const scene = runSteps([
       'diag:100,100,31',
