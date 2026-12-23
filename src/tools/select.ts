@@ -333,6 +333,35 @@ export class SelectTool implements Tool {
   }
 
   /**
+   * Undo with a box that floats lets go of it first, as a step, and then
+   * takes back that step: the picture is as it was before the box was
+   * lifted, and the step is one of the three that Undo keeps. A box that
+   * does not float is let go of, and Undo takes back the last step.
+   *
+   * Measured in Windows 95 Paint with the Select tool: three marks drawn,
+   * the first one selected and moved and not let go of; the first Undo puts
+   * it back at its place and the frame goes, the second changes nothing
+   * that shows, the third takes back the last mark, and the fourth changes
+   * nothing: the same steps as when the box is let go of first. A click on
+   * a handle of a box that floats, then Undo, takes back the whole move as
+   * well. Not measured: the Undos after that one; Repeat after such an Undo,
+   * which puts the box down where it was here; the Free-Form Select tool,
+   * which does the same here; and a box that floats without having been
+   * moved (pasted, scaled by a key, flipped or stretched by a dialog),
+   * beyond its second Undo: letting go of it is a step here as well, so
+   * one earlier step fewer can be taken back after it.
+   */
+  onUndo(drawingContext: DrawingContext): boolean {
+    if (!drawingContext.selection?.pixels) {
+      return this.onCancel(drawingContext);
+    }
+
+    this.onFinish(drawingContext);
+    drawingContext.history?.commit();
+    return false;
+  }
+
+  /**
    * Takes back the drag of a handle. Measured in Windows 95 Paint: the box
    * stays selected as it was before that drag, moved or stretched or not.
    * Every other drag is left to the canvas, which takes back everything
@@ -394,7 +423,8 @@ export class SelectTool implements Tool {
       selection.leftOutline = selection.lostOutline;
       this.lift(drawingContext, false);
     } else if (this.scaledWhileHandleHeld) {
-      // The step of the lift holds the picture before the box was lifted.
+      // The last step holds the picture before the box was lifted: the
+      // step of the lift if the box floated already, else the last drawing.
       drawingContext.history?.revert();
       selection.pixels = undefined;
       liftSelection(drawingContext, true);

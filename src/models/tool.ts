@@ -84,6 +84,12 @@ export interface Tool {
    */
   onCancel?(drawingContext: DrawingContext): boolean;
   /**
+   * What Undo does first, in place of {@see onCancel}, for a tool that ends
+   * what it is still drawing in its own way there. Returns true if that is
+   * all Undo has to do; if it returns false, Undo takes back the last step.
+   */
+  onUndo?(drawingContext: DrawingContext): boolean;
+  /**
    * Called when the other mouse button or the Esc key cancels a drag; the
    * second argument says which of the two it is.
    * Returns true if the tool has taken the drag back itself and the picture

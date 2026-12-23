@@ -960,6 +960,72 @@ describe('SelectTool with Undo and Repeat after the box is let go', () => {
   });
 });
 
+describe('SelectTool with Undo while the box floats', () => {
+  // Measured in Windows 95 Paint: File > New, three marks A, B and C, then
+  // the box around A selected and moved, not let go of, then Undo four
+  // times. The move is shorter here, for the smaller picture.
+  function floating(): Scene {
+    const scene = createScene();
+    // The step of File > New.
+    scene.drawingContext.history?.commit();
+    return runSteps(
+      [
+        'line:20,10,0,20',
+        'line:50,10,0,20',
+        'line:80,10,0,20',
+        'drag:10,5,20,30',
+        'drag:15,15,150,150',
+      ],
+      scene,
+    );
+  }
+
+  /**
+   * Returns the marks A, B and C, the moved copy of A, whether a box is
+   * selected and whether Undo can be chosen, after each Undo.
+   */
+  function undoFourTimes(scene: Scene): string[] {
+    const { drawingContext, picture } = scene;
+    return ['', '', '', ''].map(() => {
+      runStep(scene, 'key:ctrl-z');
+      const row = picture.rows[20];
+      return [
+        row[20] + row[50] + row[80] + row[170],
+        drawingContext.selection ? 'selected' : 'none',
+        new UndoAction().canExecute(drawingContext) ? 'undo' : 'no undo',
+      ].join(' ');
+    });
+  }
+
+  test('lets go of the box as a step and takes it back', () => {
+    const scene = floating();
+
+    expect(scene.picture.rows[20][20]).toBe('.');
+    expect(scene.drawingContext.selection?.pixels).toBeDefined();
+    expect(undoFourTimes(scene)).toEqual([
+      '###. none undo',
+      '###. none undo',
+      '##.. none no undo',
+      '##.. none no undo',
+    ]);
+  });
+
+  test('takes back the whole move after a click on a handle', () => {
+    // Measured in Windows 95 Paint: the first Undo. Not measured: the ones
+    // after it, which go as without the click here.
+    const scene = floating();
+    runSteps(['at:181,170', 'down', 'up'], scene);
+    expect(scene.drawingContext.selection?.pixels).toBeDefined();
+
+    expect(undoFourTimes(scene)).toEqual([
+      '###. none undo',
+      '###. none undo',
+      '##.. none no undo',
+      '##.. none no undo',
+    ]);
+  });
+});
+
 describe('SelectTool and a picture that has changed', () => {
   // Measured in Windows 95 Paint: on a picture that has not changed, File >
   // New asks whether to save it after a click on a handle and after a drag
