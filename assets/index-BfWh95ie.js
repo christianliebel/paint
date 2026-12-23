@@ -3034,17 +3034,35 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
       :host([disabled]) {
         background-color: var(--highlight-text);
       }
-    `}render(){return h``}};Jm=P([v(`paint-handle`)],Jm);var Ym=class extends _{static get styles(){return o`
+    `}render(){return h``}};Jm=P([v(`paint-handle`)],Jm);var Ym=class extends _{constructor(...e){super(...e),this.corners=`none`}static get styles(){return o`
       :host {
+        --paint-inset-dark-length: calc(100% - 1px);
+        --paint-inset-light-length: calc(100% - 1px);
+
         box-sizing: border-box;
-        border: 1px solid var(--button-dark);
-        border-bottom-color: var(--button-light);
-        border-right-color: var(--button-light);
+        border: 1px solid transparent;
+        background:
+          linear-gradient(var(--button-dark), var(--button-dark)) left top /
+            var(--paint-inset-dark-length) 1px no-repeat border-box,
+          linear-gradient(var(--button-dark), var(--button-dark)) left top / 1px
+            var(--paint-inset-dark-length) no-repeat border-box,
+          linear-gradient(var(--button-light), var(--button-light)) right
+            bottom / var(--paint-inset-light-length) 1px no-repeat border-box,
+          linear-gradient(var(--button-light), var(--button-light)) right
+            bottom / 1px var(--paint-inset-light-length) no-repeat border-box;
 
         display: flex;
         align-items: flex-end;
       }
-    `}render(){return h`<slot></slot>`}};Ym=P([v(`paint-inset-container`)],Ym);function Xm({instance:e,entries:t},n){return!!(t||e&&(!e.canExecute||e.canExecute(n)))}function Zm(e,t,{key:n,ctrlKey:r,metaKey:i},a){switch(n){case`ArrowDown`:return Qm(e,t,1);case`ArrowUp`:return Qm(e,t,-1);case`Enter`:return $m(e[t],t,a);case`Escape`:case`Alt`:case`F10`:return{type:`close`}}if(n.length!==1||r||i)return{type:`none`};let o=e.some(e=>!(`separator`in e)&&e.mnemonic),s=o?({mnemonic:e})=>e??``:({caption:e})=>e.charAt(0),c=e.flatMap((e,t)=>!(`separator`in e)&&s(e).toLowerCase()===n.toLowerCase()?[t]:[]);return!o&&c.length>1?{type:`close`}:c.length===0?{type:`none`}:$m(e[c[0]],c[0],a)}function Qm(e,t,n){let r=e.length,i=t<0&&n<0?r:t;for(let t=0;t<r;t++)if(i=(i+n+r)%r,!(`separator`in e[i]))return{type:`highlight`,index:i};return{type:`none`}}function $m(e,t,n){return e&&!(`separator`in e)&&n(e)?{type:`choose`,index:t}:{type:`close`}}var eh,X=eh=class extends _{static get styles(){return o`
+
+      :host([corners='light']) {
+        --paint-inset-light-length: 100%;
+      }
+
+      :host([corners='dark']) {
+        --paint-inset-dark-length: 100%;
+      }
+    `}render(){return h`<slot></slot>`}};P([y({reflect:!0})],Ym.prototype,`corners`,void 0),Ym=P([v(`paint-inset-container`)],Ym);function Xm({instance:e,entries:t},n){return!!(t||e&&(!e.canExecute||e.canExecute(n)))}function Zm(e,t,{key:n,ctrlKey:r,metaKey:i},a){switch(n){case`ArrowDown`:return Qm(e,t,1);case`ArrowUp`:return Qm(e,t,-1);case`Enter`:return $m(e[t],t,a);case`Escape`:case`Alt`:case`F10`:return{type:`close`}}if(n.length!==1||r||i)return{type:`none`};let o=e.some(e=>!(`separator`in e)&&e.mnemonic),s=o?({mnemonic:e})=>e??``:({caption:e})=>e.charAt(0),c=e.flatMap((e,t)=>!(`separator`in e)&&s(e).toLowerCase()===n.toLowerCase()?[t]:[]);return!o&&c.length>1?{type:`close`}:c.length===0?{type:`none`}:$m(e[c[0]],c[0],a)}function Qm(e,t,n){let r=e.length,i=t<0&&n<0?r:t;for(let t=0;t<r;t++)if(i=(i+n+r)%r,!(`separator`in e[i]))return{type:`highlight`,index:i};return{type:`none`}}function $m(e,t,n){return e&&!(`separator`in e)&&n(e)?{type:`choose`,index:t}:{type:`close`}}var eh,X=eh=class extends _{static get styles(){return o`
       /*
        * Measured in Windows 95 Paint at True Color: the frame's outer line is
        * the light edge colour above and left and black below and right.
@@ -3483,15 +3501,17 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
         }
       }
     `}render(){return h`
-      <paint-inset-container>${this.helpText}</paint-inset-container>
-      <paint-inset-container class="tool">
+      <paint-inset-container corners="light"
+        >${this.helpText}</paint-inset-container
+      >
+      <paint-inset-container class="tool" corners="dark">
         <img
           src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAAPCAYAAAA71pVKAAAAOklEQVQokWPAAv5jE8QGmIhVSHXNFIP/SJiBAZX+z4BdnIGUsCEaEGsiVnV0iapB5uchbjN+moHhPwBmmBjumUjVpgAAAABJRU5ErkJggg=="
           alt=""
         />
         ${this.coordinateText}
       </paint-inset-container>
-      <paint-inset-container class="tool">
+      <paint-inset-container class="tool" corners="dark">
         <img
           src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAAPAQMAAAABGAcJAAAABlBMVEUAAAAAAAClZ7nPAAAAAXRSTlMAQObYZgAAAChJREFUCB1jYBJiYOJiYPoHJoUYgODXKhCpxMSgACZXMDAUgdm/VgEAbW0GLYF8fC8AAAAASUVORK5CYII="
           alt=""
@@ -3723,7 +3743,7 @@ Do you want to continue?`,icon:`warning`,title:`Paint`,layout:`yes-no`,closeDisa
             class="${this.drawingContext?.tool===e?`active`:``} ${e.instance?``:`unavailable`}"
             @click="${()=>this.selectTool(e)}"
           ></paint-tool>`)}
-      <paint-inset-container>
+      <paint-inset-container corners="none">
         ${this.getToolHtml(this.drawingContext.tool)}
       </paint-inset-container>
     `}selectTool(e){(e!==Js||this.drawingContext.magnifierSize===1)&&(this.drawingContext.text.active=!1,Ko(this.drawingContext),nc(this.drawingContext.tool)&&(this.drawingContext.previousEditingTool=this.drawingContext.tool),this.drawingContext.tool===e&&[Us,Ws].includes(e)?this.drawingContext.tool=this.drawingContext.previousEditingTool:this.drawingContext.tool=e,E(this))}getToolHtml(e){return Us===e?h` <paint-tool-color-preview
