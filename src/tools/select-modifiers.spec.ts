@@ -382,6 +382,21 @@ function runKey(scene: Scene, step: string): boolean {
     case 'key:ctrl-c':
       copy(scene);
       return true;
+    case 'key:ctrl-pgdn':
+    case 'key:ctrl-pgup': {
+      // View > Large Size and Normal Size: the canvas lets go of the box as
+      // when another tool is chosen.
+      const { tool } = scene;
+      if (drawingContext.selection && tool.onFinish(drawingContext)) {
+        drawingContext.history?.commit();
+      }
+      return true;
+    }
+    case 'key:ctrl-x':
+      // Cut: Copy, then Del.
+      copy(scene);
+      new ClearSelectionAction().execute(drawingContext);
+      return true;
     case 'key:kp_add':
     case 'keydown:kp_add':
       scaleSelection(drawingContext, 1);
