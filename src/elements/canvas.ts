@@ -1076,6 +1076,43 @@ export class Canvas extends LitElement {
     }
   }
 
+  /**
+   * The listeners on the document, which a canvas on the page has and one
+   * taken off it has not, see togglePageListeners().
+   */
+  private readonly pointerMoveListener = (event: PointerEvent): void =>
+    this.throttledPointerMove(event);
+  private readonly pointerUpListener = (event: PointerEvent): void =>
+    this.onPointerUp(event);
+  private readonly pointerCancelListener = (event: PointerEvent): void =>
+    this.onTextBoxPointerCancel(event);
+
+  /**
+   * Adds the listeners on the document, or removes them. They are added
+   * once the canvas is drawn for the first time, and each time it is put
+   * back on the page after that.
+   */
+  private togglePageListeners(on: boolean): void {
+    const toggle = on
+      ? document.addEventListener.bind(document)
+      : document.removeEventListener.bind(document);
+    toggle('pointermove', this.pointerMoveListener);
+    toggle('pointerup', this.pointerUpListener);
+    toggle('pointercancel', this.pointerCancelListener);
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this.togglePageListeners(true);
+    }
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.togglePageListeners(false);
+  }
+
   firstUpdated(): void {
     if (!this.shadowRoot) {
       throw new Error('Shadow root not present.');
@@ -1152,14 +1189,7 @@ export class Canvas extends LitElement {
     clearCanvas(this.drawingContext);
     this.drawingContext.document.dirty = false;
     updateContext(this);
-    document.addEventListener('pointermove', (event) =>
-      this.throttledPointerMove(event),
-    );
-
-    document.addEventListener('pointerup', (event) => this.onPointerUp(event));
-    document.addEventListener('pointercancel', (event) =>
-      this.onTextBoxPointerCancel(event),
-    );
+    this.togglePageListeners(true);
 
     // Not hotkeys('esc'): that would not fire while Shift is held to keep a
     // line straight, or with any other modifier key.
