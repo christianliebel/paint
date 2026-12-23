@@ -19,8 +19,12 @@ function createDocument(): FakeDialog[] {
         const dialog = {
           parentNode: undefined as
             { host: { isConnected: boolean } } | undefined,
+          localName: 'paint-dialog',
           get isConnected(): boolean {
             return !!this.parentNode?.host.isConnected;
+          },
+          getRootNode(): object {
+            return this.parentNode ?? {};
           },
           close: ((): void => undefined) as FakeDialog['close'],
           remove(): void {
@@ -65,6 +69,18 @@ describe('isDialogOpen', () => {
     dialogs[0].close('closed');
     expect(isDialogOpen()).toBe(false);
     await expect(result).resolves.toBe('closed');
+  });
+
+  // Each application of a page is a window of its own.
+  test('tells of the dialogs of the application of a given node', () => {
+    createDocument();
+    const first = createElement('paint-app');
+    const second = createElement('paint-app');
+    void showDialog(first.inside('paint-canvas'), 'paint-dialog-about');
+
+    expect(isDialogOpen(first.inside('paint-menu-bar'))).toBe(true);
+    expect(isDialogOpen(second.inside('paint-menu-bar'))).toBe(false);
+    expect(isDialogOpen()).toBe(true);
   });
 
   // A dialog can show a message box in front of itself.

@@ -25,13 +25,20 @@ import { getOwnApp } from './own-app';
 const openDialogs = new Set<HTMLElement>();
 
 /**
- * Returns whether a dialog is shown. It lies in front of the application
- * then, and what is done in it must not change the picture behind it. The
- * dialog of an application that was taken off the page is shown nowhere and
- * keeps nothing from the others.
+ * Returns whether a dialog is shown in the application of the given node,
+ * or, without a node, in any application. It lies in front of its
+ * application then, and what is done in it must not change the picture
+ * behind it. A dialog keeps nothing from the other applications of the
+ * page, as each is a window of its own. The dialog of an application that
+ * was taken off the page is shown nowhere and keeps nothing from the
+ * others.
  */
-export function isDialogOpen(): boolean {
-  return [...openDialogs].some((dialog) => dialog.isConnected);
+export function isDialogOpen(owner?: Node | null): boolean {
+  const app = owner === undefined ? undefined : getOwnApp(owner);
+  return [...openDialogs].some(
+    (dialog) =>
+      dialog.isConnected && (owner === undefined || getOwnApp(dialog) === app),
+  );
 }
 
 /**

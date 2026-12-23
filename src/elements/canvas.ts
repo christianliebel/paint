@@ -1654,7 +1654,7 @@ export class Canvas extends LitElement {
     // button is released. A key that is held down reports itself again and
     // again: it must not go on to let go of the box whose handle it has
     // just set free.
-    if (!isInDialog && !isDialogOpen() && !this.cancelled) {
+    if (!isInDialog && !isDialogOpen(this) && !this.cancelled) {
       // Measured in Windows 95 Paint: some drags go on, see
       // Tool.keepsDragOnEscape().
       if (this.pointerDown && this.tool?.keepsDragOnEscape?.(event.shiftKey)) {

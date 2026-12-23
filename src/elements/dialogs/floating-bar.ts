@@ -188,7 +188,7 @@ export class FloatingBarDialog extends LitElement {
         bar
         close
         ?inactive="${!isPaintActive(
-          isDialogOpen() ? 1 : 0,
+          isDialogOpen(this) ? 1 : 0,
           getActiveToolWindow(),
         )}"
         .mover="${this.mover}"

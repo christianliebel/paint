@@ -351,7 +351,7 @@ export class TextToolbarDialog extends LitElement {
     if (!this.drawingContext.text.active) {
       return true;
     }
-    if (isDialogOpen()) {
+    if (isDialogOpen(this)) {
       return false;
     }
 

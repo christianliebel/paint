@@ -363,7 +363,7 @@ export class TextArea extends LitElement implements TextEditing {
   private mayDiscardOnEscape(): boolean {
     const { element } = this.drawingContext;
     const isHeld = isPointerHeld(this.drawingContext);
-    return !isDialogOpen() && (!isHeld || !!element?.endedTextBoxDrag);
+    return !isDialogOpen(this) && (!isHeld || !!element?.endedTextBoxDrag);
   }
 
   /**
@@ -375,7 +375,7 @@ export class TextArea extends LitElement implements TextEditing {
    * takes none does not give them back.
    */
   private keepKeys({ relatedTarget }: FocusEvent): void {
-    const isFree = !relatedTarget && !isDialogOpen() && !this.keys.isLost;
+    const isFree = !relatedTarget && !isDialogOpen(this) && !this.keys.isLost;
     if (this.drawingContext.text.active && isFree) {
       this.textarea?.focus({ preventScroll: true });
     }
@@ -415,7 +415,7 @@ export class TextArea extends LitElement implements TextEditing {
     // begins while the frame is held and ends after the release is taken,
     // and the box grows as usual; after Esc took the drag back, the button
     // still held, Enter makes a new line and letters are typed.
-    if (isDialogOpen() || this.drawingContext.element?.holdsTextBox) {
+    if (isDialogOpen(this) || this.drawingContext.element?.holdsTextBox) {
       event.preventDefault();
       return;
     }
@@ -570,7 +570,7 @@ export class TextArea extends LitElement implements TextEditing {
     // A change that a dialog in front of the box, or the frame of the box
     // that is held, could not keep away beforehand is taken back as well: a
     // composed character, for example.
-    const isKeptAway = isDialogOpen() || !!element?.holdsTextBox;
+    const isKeptAway = isDialogOpen(this) || !!element?.holdsTextBox;
     const height = isKeptAway
       ? undefined
       : this.getGrownHeight(before.lines, this.countLines());
@@ -987,7 +987,7 @@ export class TextArea extends LitElement implements TextEditing {
    */
   private onKeyDown(event: KeyboardEvent): void {
     const command =
-      isDialogOpen() || event.isComposing
+      isDialogOpen(this) || event.isComposing
         ? undefined
         : getTextKeyCommand(event);
     if (!command) {
@@ -1096,7 +1096,7 @@ export class TextArea extends LitElement implements TextEditing {
   ): boolean {
     const { textarea } = this;
     const before = this.getTextNow();
-    if (!textarea || !before || isDialogOpen()) {
+    if (!textarea || !before || isDialogOpen(this)) {
       return false;
     }
 
@@ -1453,7 +1453,7 @@ export class TextArea extends LitElement implements TextEditing {
    */
   private onPointerDown(event: PointerEvent): void {
     const { textarea } = this;
-    if (!textarea || isDialogOpen()) {
+    if (!textarea || isDialogOpen(this)) {
       return;
     }
 
@@ -1477,7 +1477,7 @@ export class TextArea extends LitElement implements TextEditing {
   private onMouseDown(event: MouseEvent): void {
     const { textarea } = this;
     event.preventDefault();
-    if (!textarea || isDialogOpen() || event.button !== 0) {
+    if (!textarea || isDialogOpen(this) || event.button !== 0) {
       return;
     }
 

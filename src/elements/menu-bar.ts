@@ -358,7 +358,7 @@ export class MenuBar extends LitElement {
   }
 
   private onItemPointerDown(event: PointerEvent, item: number): void {
-    if (!this.isOnItem(event) || isDialogOpen()) {
+    if (!this.isOnItem(event) || isDialogOpen(this)) {
       return;
     }
     // A finger or a pen would keep the pointer to the item it touched.
@@ -531,7 +531,7 @@ export class MenuBar extends LitElement {
    */
   private mayTakeKey(event: KeyboardEvent): boolean {
     if (
-      isDialogOpen() ||
+      isDialogOpen(this) ||
       isContextMenuOpen() ||
       isPointerHeld(this.drawingContext) ||
       event.isComposing
