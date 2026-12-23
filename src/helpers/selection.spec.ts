@@ -206,6 +206,18 @@ describe('showSelection', () => {
     },
   );
 
+  // Measured in Windows 95 Paint: after the plus key while a handle is
+  // held and the other mouse button, the box floats but does not show.
+  test('shows nothing of a box whose pixels are hidden', () => {
+    const { preview, drawingContext } = createFloatingStage(2, 1);
+    showSelection(drawingContext);
+    Object.assign(drawingContext.selection ?? {}, { hidden: true });
+
+    showSelection(drawingContext);
+
+    expect(preview.rows).toEqual(['      ', '      ', '      ', '      ']);
+  });
+
   // It happens with every move of the pointer.
   test('does not read back what the preview shows', () => {
     const { preview, drawingContext } = createFloatingStage(2, 1, false);
@@ -247,6 +259,17 @@ describe('letGoOfSelection', () => {
     expect(picture.rows).toEqual(['......', '.bbb..', '.bbrgb', '...bgr']);
     expect(preview.rows).toEqual(['      ', '      ', '      ', '      ']);
     expect(drawingContext.selection).toBeNull();
+  });
+
+  // Measured in Windows 95 Paint: a box whose pixels are hidden is put down
+  // as well.
+  test('makes a box whose pixels are hidden part of the picture', () => {
+    const { picture, drawingContext } = createFloatingStage(2, 1);
+    Object.assign(drawingContext.selection ?? {}, { hidden: true });
+
+    expect(letGoOfSelection(drawingContext)).toBe(true);
+
+    expect(picture.rows).toEqual(['......', '.bbb..', '.bbrgb', '...bgr']);
   });
 
   test('leaves the picture as it is if the box does not float', () => {

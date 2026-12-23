@@ -103,6 +103,20 @@ describe('ViewBitmapAction', () => {
       expect(drawingContext.selection?.pixels).toBeTruthy();
     });
 
+    // Not measured: a box whose pixels are hidden. The view shows the
+    // picture as the screen does, without them.
+    test('shows the picture itself with a box whose pixels are hidden', async () => {
+      const { calls, drawingContext } = createFloatingStage();
+      const requestFullscreen = jest.fn();
+      Object.assign(drawingContext.canvas ?? {}, { requestFullscreen });
+      Object.assign(drawingContext.selection ?? {}, { hidden: true });
+
+      await sut.execute(drawingContext);
+
+      expect(requestFullscreen).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual([]);
+    });
+
     test('removes the copy when the view is closed', async () => {
       const { calls, listeners, page, view, drawingContext } =
         createFloatingStage();

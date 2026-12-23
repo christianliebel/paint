@@ -97,7 +97,8 @@ export function stretchSelection(
       selection.leftOutWhite = { secondary: colors.secondary, drawOpaque };
     }
     selection.pixels = stretchPixels(context, selection.pixels, width, height);
-    Object.assign(selection, { x, y, width, height });
+    // A box whose pixels did not show shows them stretched.
+    Object.assign(selection, { x, y, width, height, hidden: undefined });
   }
 }
 
@@ -128,7 +129,7 @@ export function stampSelection(drawingContext: DrawingContext): void {
 
 /**
  * Shows the floating box above the picture, in place of what was shown
- * there before.
+ * there before. A box whose pixels are hidden shows nothing.
  */
 export function showSelection(drawingContext: DrawingContext): void {
   const { colors, drawOpaque, previewContext, selection } = drawingContext;
@@ -138,6 +139,10 @@ export function showSelection(drawingContext: DrawingContext): void {
 
   clearContext(previewContext);
   const { x, y, pixels, mask } = selection;
+  if (selection.hidden) {
+    return;
+  }
+
   if (drawOpaque && !mask) {
     previewContext.putImageData(pixels, x, y);
     return;

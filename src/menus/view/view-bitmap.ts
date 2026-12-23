@@ -25,7 +25,9 @@ export class ViewBitmapAction implements MenuAction {
     // the keys again only when it is clicked.
     getTextEditing(drawingContext)?.blockKeys();
 
-    if (!selection?.pixels) {
+    // Not measured: a box whose pixels do not show, see Selection.hidden;
+    // the view shows the picture without it, as the screen does.
+    if (!selection?.pixels || selection.hidden) {
       await canvas.requestFullscreen();
       return;
     }

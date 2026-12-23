@@ -9,6 +9,7 @@ export const palette: Record<string, string> = {
   r: '#ff0000',
   g: '#00ff00',
   b: '#0000ff',
+  y: '#ffff00',
   s: '#c0c0c0',
 };
 

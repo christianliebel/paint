@@ -1,7 +1,14 @@
 import { cancelDrag } from '../helpers/cancel-drag';
+import { showDialog } from '../helpers/dialog';
+import { getImagePixels } from '../helpers/get-image-pixels';
 import { History } from '../helpers/history';
+import { pasteImage } from '../helpers/paste-image';
 import { scaleSelection } from '../helpers/scale-selection';
-import { stampSelection } from '../helpers/selection';
+import {
+  chooseSecondaryColor,
+  getSelectionPixels,
+  stampSelection,
+} from '../helpers/selection';
 import {
   forgetLeftOutline,
   getOutlineStrokes,
@@ -10,6 +17,9 @@ import {
 import { ClearSelectionAction } from '../menus/edit/clear-selection';
 import { RedoAction } from '../menus/edit/redo';
 import { UndoAction } from '../menus/edit/undo';
+import { FlipRotateAction } from '../menus/image/flip-rotate';
+import { InvertColorsAction } from '../menus/image/invert-image';
+import { StretchSkewAction } from '../menus/image/stretch-skew';
 import type { MenuAction } from '../models/menu-action';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -18,7 +28,25 @@ import type { Tool } from '../models/tool';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
 import { FreeFormSelectTool } from './free-form-select';
+import { PencilTool } from './pencil';
 import { SelectTool } from './select';
+
+jest.mock('../helpers/dialog', () => ({ showDialog: jest.fn() }));
+jest.mock('../helpers/get-image-pixels', () => ({ getImagePixels: jest.fn() }));
+const showDialogMock = jest.mocked(showDialog);
+const getImagePixelsMock = jest.mocked(getImagePixels);
+
+/**
+ * The symbols of the colors that the steps of a scene choose.
+ */
+const COLORS: Record<string, string> = {
+  black: '#',
+  white: '.',
+  red: 'r',
+  green: 'g',
+  blue: 'b',
+  yellow: 'y',
+};
 
 /**
  * A Select tool, or a Free-Form Select tool, on a white picture, with the
@@ -42,6 +70,10 @@ interface Scene {
    * The size of the box that the status bar shows, if any.
    */
   size?: string;
+  /**
+   * The pixels that Copy has put on the clipboard.
+   */
+  clipboard?: ImageData;
 }
 
 function createScene(): Scene {
@@ -72,7 +104,10 @@ function createScene(): Scene {
     document: { dirty: false },
     drawOpaque: true,
     magnifierSize: 1,
+    pencilSize: 1,
     selection: null,
+    text: {},
+    view: {},
     ctrlKey: false,
     shiftKey: false,
     tool: { instance: tool },
@@ -94,9 +129,9 @@ function createScene(): Scene {
 }
 
 /**
- * Draws black pixels from the first point by the given distance and records
- * the step, as a release of the Line tool does. Only straight and diagonal
- * lines are needed.
+ * Draws pixels of the primary color from the first point by the given
+ * distance and records the step, as a release of the Line tool does. Only
+ * straight and diagonal lines are needed.
  */
 function drawLine(
   { drawingContext, picture }: Scene,
@@ -105,7 +140,7 @@ function drawLine(
   dx: number,
   dy: number,
 ): void {
-  picture.fillStyle = palette['#'];
+  picture.fillStyle = drawingContext.colors.primary;
   for (let index = 0; index <= Math.max(Math.abs(dx), Math.abs(dy)); index++) {
     picture.fillRect(
       x + index * Math.sign(dx),
@@ -115,6 +150,110 @@ function drawLine(
     );
   }
   drawingContext.history?.commit();
+}
+
+/**
+ * A click of the Pencil where the pointer is, which the canvas records as a
+ * step.
+ */
+function drawDot({ drawingContext, pointer }: Scene): void {
+  const { primary, secondary } = drawingContext.colors;
+  new PencilTool().onPointerDown(pointer.x, pointer.y, drawingContext, {
+    stroke: { key: 'primary', value: primary },
+    fill: { key: 'secondary', value: secondary },
+  });
+  drawingContext.history?.commitIfChanged();
+}
+
+/**
+ * Copies the selected box, as Copy does: the pixels that the box floats
+ * with, or those of the picture in it.
+ */
+function copy(scene: Scene): void {
+  const pixels = getSelectionPixels(scene.drawingContext);
+  scene.clipboard = pixels && {
+    ...pixels,
+    data: new Uint8ClampedArray(pixels.data),
+  };
+}
+
+/**
+ * Pastes what Copy has put on the clipboard, with Paste itself. Its image
+ * would be read by drawing it on a canvas, which the tests do not have: the
+ * pixels of the clipboard stand for it. The picture is not scrolled, so the
+ * pasted box lies at the first pixel of the picture. Paste chooses the
+ * Select tool that the app shares; the scenes paste with a Select tool of
+ * their own chosen already, which they keep.
+ */
+async function paste({ clipboard, drawingContext }: Scene): Promise<void> {
+  if (!clipboard) {
+    return;
+  }
+
+  const { tool } = drawingContext;
+  getImagePixelsMock.mockReturnValue({
+    ...clipboard,
+    data: new Uint8ClampedArray(clipboard.data),
+  });
+  await pasteImage(clipboard as unknown as ImageBitmap, drawingContext);
+  drawingContext.tool = tool;
+}
+
+/**
+ * Carries out the steps of a scene that are commands that take a while, see
+ * win95-select-modifiers.txt: Paste, and the commands with a dialog, as if
+ * the dialog was answered with OK. Returns whether the step was one of
+ * them.
+ */
+async function runCommand(scene: Scene, step: string): Promise<boolean> {
+  const { drawingContext } = scene;
+  const [kind, value = ''] = step.split(':');
+  if (step === 'key:ctrl-v') {
+    await paste(scene);
+    return true;
+  }
+  if (kind === 'flip') {
+    showDialogMock.mockResolvedValue({ action: 'flip', param: value } as never);
+    await new FlipRotateAction().execute(drawingContext);
+    return true;
+  }
+  if (kind === 'rotate') {
+    showDialogMock.mockResolvedValue({
+      action: 'rotate',
+      param: Number(value),
+    } as never);
+    await new FlipRotateAction().execute(drawingContext);
+    return true;
+  }
+  if (kind === 'stretch' || kind === 'skew') {
+    const [first, second] = value.split(',').map(Number);
+    // A skew of the given degrees horizontally, or a stretch.
+    const skew = { stretchHorizontal: true, percent: 100, degrees: first };
+    const stretch = {
+      stretchHorizontal: first !== 100,
+      percent: first !== 100 ? first : second,
+      degrees: 0,
+    };
+    showDialogMock.mockResolvedValue({
+      ...(kind === 'skew' ? skew : stretch),
+      skewHorizontal: true,
+    } as never);
+    await new StretchSkewAction().execute(drawingContext);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Carries out all steps of a scene, see win95-select-modifiers.txt.
+ */
+function runAll(scene: Scene, steps: string[]): Promise<void> {
+  return steps.reduce(async (before, step) => {
+    await before;
+    if (!(await runCommand(scene, step))) {
+      runStep(scene, step);
+    }
+  }, Promise.resolve());
 }
 
 /**
@@ -240,6 +379,9 @@ function runKey(scene: Scene, step: string): boolean {
     case 'key:f4':
       choose(new RedoAction(), drawingContext);
       return true;
+    case 'key:ctrl-c':
+      copy(scene);
+      return true;
     case 'key:kp_add':
     case 'keydown:kp_add':
       scaleSelection(drawingContext, 1);
@@ -276,6 +418,10 @@ function runStep(scene: Scene, step: string): void {
       release(scene);
       return;
     case 'click:':
+      if (!drawingContext.tool.instance) {
+        drawDot(scene);
+        return;
+      }
       press(scene);
       release(scene);
       return;
@@ -297,14 +443,27 @@ function runStep(scene: Scene, step: string): void {
       chooseTool(scene, new SelectTool());
       return;
     case 'secondary:red':
-      drawingContext.colors.secondary = palette.r;
+    case 'secondary:yellow':
+    case 'secondary:white':
+      chooseSecondaryColor(drawingContext, palette[COLORS[value]]);
+      return;
+    case 'primary:black':
+    case 'primary:red':
+    case 'primary:green':
+    case 'primary:blue':
+      drawingContext.colors.primary = palette[COLORS[value]];
+      return;
+    case 'key:ctrl-i':
+      new InvertColorsAction().execute(drawingContext);
       return;
     case 'tool:freeform':
       scene.tool = new FreeFormSelectTool();
       drawingContext.tool.instance = scene.tool;
       return;
     case 'option:transparent':
-      drawingContext.drawOpaque = false;
+    case 'option:opaque':
+      // As a click on the options box does.
+      drawingContext.drawOpaque = value === 'opaque';
       return;
     case 'fill:blue':
       // The Fill tool fills the white picture, and its release is a step.
@@ -406,18 +565,43 @@ describe('SelectTool in scenes measured in Windows 95 Paint', () => {
         parseRows(rows),
       ],
     ),
-  )('acts like Windows 95: %s', (_name, part, steps, expected) => {
+  )('acts like Windows 95: %s', async (_name, part, steps, expected) => {
     const scene = createScene();
 
-    steps.split('|').forEach((step) => runStep(scene, step));
-    // A box that floats shows where it lies.
-    if (scene.drawingContext.selection?.pixels) {
+    await runAll(scene, steps.split('|'));
+    // A box that floats shows where it lies, unless its pixels are hidden.
+    const { selection } = scene.drawingContext;
+    if (selection?.pixels && !selection.hidden) {
       stampSelection(scene.drawingContext);
     }
 
     const box = part.split(',').map(Number);
     expect(readPart(showOutlines(scene), box, expected)).toEqual(expected);
   });
+});
+
+describe('SelectTool and the Edit menu in scenes measured in Windows 95 Paint', () => {
+  test.each(readFixture('win95-select-edit-menu.txt'))(
+    'offers Undo and Repeat like Windows 95: %s',
+    async (_name, steps, states) => {
+      const scene = createScene();
+      const { drawingContext } = scene;
+      const shown: string[] = [];
+
+      await steps.split('|').reduce(async (before, step) => {
+        await before;
+        await runAll(scene, [step]);
+        if (step === 'menu') {
+          shown.push(
+            (new UndoAction().canExecute(drawingContext) ? 'U' : '-') +
+              (new RedoAction().canExecute(drawingContext) ? 'R' : '-'),
+          );
+        }
+      }, Promise.resolve());
+
+      expect(shown.join('/')).toBe(states);
+    },
+  );
 });
 
 /**
@@ -697,19 +881,105 @@ describe('SelectTool with a key while a handle is held', () => {
     expect(scene.picture.rows[100].slice(99, 102)).toBe('.#.');
   });
 
-  test('leaves a copy of the picture at the frame after the other button', () => {
+  test('keeps the scaled box, hidden, after the other button', () => {
     const scene = holdHandleAndScale();
 
     ['down:right', 'up:right', 'up'].forEach((step) => runStep(scene, step));
 
-    // The box that floats is the picture where the frame is, not the box
-    // that the key has scaled: its pixel (15, 15) is the first pixel of the
-    // diagonal, and nothing else of it is black in its first row.
-    const pixels = scene.drawingContext.selection?.pixels;
+    // The box that floats is the box that the key has scaled: its diagonal
+    // is two pixels wide, so its row 15 is black in the columns 14 and 15.
+    // It does not show, and nothing under it has been cleared.
+    const { selection } = scene.drawingContext;
+    expect(selection?.hidden).toBe(true);
+    const pixels = selection?.pixels;
     expect(pixels).toMatchObject({ width: 62, height: 62 });
     const black = (x: number, y: number): boolean =>
       pixels?.data[4 * (y * 62 + x)] === 0;
-    expect([14, 15, 16].map((x) => black(x, 15))).toEqual([false, true, false]);
+    expect([13, 14, 15, 16].map((x) => black(x, 15))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  // Measured in Windows 95 Paint: the status bar shows no position while the
+  // box is hidden, also with the pointer placed inside of its frame, the
+  // position while the box is moved, and none after the release.
+  test('hides the position around the hidden box as around any box', () => {
+    const scene = holdHandleAndScale();
+    ['down:right', 'up:right', 'up', 'at:115,115'].forEach((step) =>
+      runStep(scene, step),
+    );
+    const { drawingContext, tool } = scene;
+    const hidesPosition = (): boolean =>
+      tool.hidesPosition(scene.pointer.x, scene.pointer.y, drawingContext);
+    expect(hidesPosition()).toBe(true);
+
+    runStep(scene, 'down');
+    runStep(scene, 'move:20,0');
+    expect(hidesPosition()).toBe(false);
+
+    runStep(scene, 'up');
+    expect(hidesPosition()).toBe(true);
+  });
+
+  // Measured in Windows 95 Paint: with the pointer moved inside of the
+  // frame of the hidden box and no button held, the status bar shows no
+  // position, as for a box only selected; the box of 62 by 62 pixels at
+  // (85, 85) hides it from x 82 to 149, and it shows at 81 and 150, and at
+  // y 150.
+  test.each([
+    [115, 115, true],
+    [120, 115, true],
+    [130, 122, true],
+    [149, 115, true],
+    [82, 115, true],
+    [150, 115, false],
+    [81, 115, false],
+    [115, 150, false],
+    [230, 222, false],
+    [200, 300, false],
+  ])(
+    'hides the position at (%i, %i) around the hidden box: %s',
+    (x, y, hides) => {
+      const scene = holdHandleAndScale();
+      ['down:right', 'up:right', 'up'].forEach((step) => runStep(scene, step));
+      const { drawingContext, tool } = scene;
+      expect(drawingContext.selection?.hidden).toBe(true);
+
+      expect(tool.hidesPosition(x, y, drawingContext)).toBe(hides);
+    },
+  );
+
+  // Measured in Windows 95 Paint: while the box is hidden, a drag inside of
+  // its frame shows the scaled box from the first move on.
+  test('shows the hidden box from the first move of a drag', () => {
+    const scene = holdHandleAndScale();
+    ['down:right', 'up:right', 'up', 'at:115,115', 'down'].forEach((step) =>
+      runStep(scene, step),
+    );
+    const { drawingContext } = scene;
+    expect(drawingContext.selection?.hidden).toBe(true);
+
+    runStep(scene, 'move:1,0');
+
+    expect(drawingContext.selection?.hidden).toBeUndefined();
+  });
+
+  // Measured in Windows 95 Paint: a click on a handle of the hidden box and
+  // the plus key show it, the plus key at four times the size.
+  test.each([
+    ['a click on a handle', ['at:147,115', 'click']],
+    ['the plus key', ['key:kp_add']],
+  ])('shows the hidden box after %s', (_name, steps) => {
+    const scene = holdHandleAndScale();
+
+    ['down:right', 'up:right', 'up', ...steps].forEach((step) =>
+      runStep(scene, step),
+    );
+
+    expect(scene.drawingContext.selection?.hidden).toBeUndefined();
   });
 
   describe('in a second drag of a handle', () => {
@@ -820,9 +1090,9 @@ describe('SelectTool with a key while a handle is held', () => {
     );
     runSteps(['key:kp_add', 'down:right', 'up:right', 'up'], scene);
 
-    // Only the diagonal that was copied, and an empty frame at the place
-    // the key has given the box: the box shows where it lies.
-    stampSelection(drawingContext);
+    // Only the diagonal that was copied, and the frame at the place the
+    // key has given the box, whose pixels do not show.
+    expect(drawingContext.selection?.hidden).toBe(true);
     expect(blacks()).toBe(31);
     expect(drawingContext.selection).toMatchObject({
       x: place,
@@ -833,6 +1103,40 @@ describe('SelectTool with a key while a handle is held', () => {
     runStep(scene, 'key:delete');
     expect(drawingContext.selection).toBeNull();
     expect(blacks()).toBe(31);
+  });
+
+  // Not measured: the Free-Form Select tool, which shares the rule: its
+  // area floats scaled and hidden, and letting go of it draws it.
+  test('hides the scaled area of the Free-Form Select tool as well', () => {
+    const scene = runSteps([
+      'secondary:red',
+      'diag:100,100,31',
+      'tool:freeform',
+      'at:90,90',
+      'down',
+      'move:50,0',
+      'move:0,50',
+      'move:-50,0',
+      'up',
+      'at:142,115',
+      'down',
+      'move:15,0',
+      'key:kp_add',
+      'down:right',
+      'up:right',
+      'up',
+    ]);
+    const { drawingContext, picture } = scene;
+
+    expect(drawingContext.selection?.hidden).toBe(true);
+    expect(drawingContext.selection?.mask).toBeDefined();
+    // The diagonal where it was, and no hole.
+    expect(picture.rows[110].slice(108, 113)).toBe('..#..');
+
+    runSteps(['at:299,239', 'click'], scene);
+
+    // The area put down doubled: its diagonal two pixels wide.
+    expect(picture.rows[110].slice(108, 113)).toBe('.##..');
   });
 
   // Measured in Windows 95 Paint: a second key while the handle is held
@@ -1112,6 +1416,11 @@ describe('SelectTool and a picture that has changed', () => {
     [
       'a move cancelled by the other button',
       [...MOVE_HELD, 'down:right', 'up:right', 'up', ...OUTSIDE],
+      false,
+    ],
+    [
+      'a move cancelled by Esc, then Del, which is no step',
+      [...MOVE_HELD, 'key:esc', 'up', 'key:delete'],
       false,
     ],
     ['a box only selected', [], false],
