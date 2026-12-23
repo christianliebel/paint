@@ -75,11 +75,23 @@ export class StretchSkewAction implements MenuAction {
    * changes by, rounded towards 0. The box is lifted off the picture, which
    * shows the secondary color where it was, and it floats like a box that
    * has been moved: Undo takes back everything that was done with it.
+   * Measured in Windows 95 Paint with a stretch by 150 %: as for a move,
+   * that is two steps, see lift(). A skew by 20 degrees is one step: the
+   * first Undo takes it back, the second the step before.
    *
    * Measured in Windows 95 Paint: an area of the Free-Form Select tool is
    * stretched as its handles stretch it, see stretchSelection(). Skewed, the
    * pixels of its box are skewed, but the area is drawn where it was, see
-   * skewMask().
+   * skewMask(). Stretched by 150 % or skewed by 20 degrees, the area is
+   * lifted off the picture, which shows the secondary color where the area
+   * was, and both are one step, as the skew of a box.
+   *
+   * Measured in Windows 95 Paint, not built: after the skew of a box and
+   * after the stretch or the skew of an area (10, 20 and 35 degrees, 150 and
+   * 200 %), the box let go of and undone, Repeat gives back the picture with
+   * the secondary color where the box or the area was, without the changed
+   * pixels: the step holds the picture with the box lifted. Here Repeat
+   * gives back the changed box as part of the picture.
    *
    * A box that would get larger than a picture can be stays as it is, with
    * the message that a picture of that size brings up: a browser cannot
@@ -104,6 +116,7 @@ export class StretchSkewAction implements MenuAction {
       if (!(await StretchSkewAction.fits(drawingContext, width, height))) {
         return;
       }
+      StretchSkewAction.lift(drawingContext, !selection.mask);
       stretchSelection(drawingContext, { ...selection, width, height });
     }
 
@@ -123,7 +136,7 @@ export class StretchSkewAction implements MenuAction {
       return;
     }
 
-    liftSelection(drawingContext, false);
+    StretchSkewAction.lift(drawingContext, false);
     if (!selection.pixels) {
       return;
     }
@@ -151,6 +164,30 @@ export class StretchSkewAction implements MenuAction {
     // its white pixels again once it is skewed.
     selection.leftOutWhite = undefined;
     Object.assign(selection, box);
+  }
+
+  /**
+   * Lifts the selected box off the picture, unless it floats already. If
+   * the lift records a step, the picture as it was before is recorded as a
+   * step of its own first, so that letting go of the box later is a second
+   * one.
+   *
+   * Measured in Windows 95 Paint: a box that lay in the picture, stretched
+   * and let go of, leaves two steps: the first Undo gives back the picture
+   * before the stretch, the second changes nothing that shows, the third
+   * takes back the step before; Repeat gives back that step, then nothing
+   * that shows, then the stretched box. A skewed box and a stretched or
+   * skewed area of the Free-Form Select tool leave one step, see
+   * changeSelection().
+   */
+  private static lift(
+    drawingContext: DrawingContext,
+    recordsStep: boolean,
+  ): void {
+    if (recordsStep && !drawingContext.selection?.pixels) {
+      drawingContext.history?.commit();
+    }
+    liftSelection(drawingContext, false);
   }
 
   /**

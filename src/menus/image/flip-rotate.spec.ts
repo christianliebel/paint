@@ -188,8 +188,8 @@ describe('FlipRotateAction', () => {
   });
 
   describe('with a selected box', () => {
-    // Measured in Windows 95 Paint: only the box changes, it stays selected
-    // where it was and floats.
+    // Measured in Windows 95 Paint: only the box changes, and it stays
+    // selected where it was. The flip changes the picture as a step.
     test('flips the box where it lies', async () => {
       const { drawingContext, picture, commit } = createContext();
 
@@ -201,7 +201,8 @@ describe('FlipRotateAction', () => {
         width: 60,
         height: 20,
       });
-      expect(commit).not.toHaveBeenCalled();
+      expect(drawingContext.selection?.pixels).toBeUndefined();
+      expect(commit).toHaveBeenCalledTimes(1);
       letGoOfSelection(drawingContext);
       expect(picture.rows[100].slice(98, 162)).toBe(`..b${'.'.repeat(58)}#..`);
       expect(picture.rows[101].slice(100, 160)).toBe(`b${'r'.repeat(59)}`);
@@ -326,23 +327,39 @@ describe('FlipRotateAction', () => {
 
     // Measured in Windows 95 Paint: Undo takes back everything that was
     // done with the box. A rotated box uses two steps for it, the second of
-    // which changes nothing to be seen, a flipped one one step.
-    test.each<[string, FlipRotateResult, number]>([
-      ['flipped', FLIP_HORIZONTAL, 0],
-      ['rotated', rotate(90), 1],
-      ['turned by 180 degrees', rotate(180), 0],
+    // which changes nothing to be seen.
+    test('records a step that changes nothing for a box rotated in the picture', async () => {
+      const { drawingContext, picture, commit, revert } = createContext();
+      const before = picture.rows;
+      commit.mockImplementation(() => expect(picture.rows).toEqual(before));
+
+      await run(drawingContext, rotate(90));
+
+      expect(commit).toHaveBeenCalledTimes(1);
+      expect(discardSelection(drawingContext)).toBe(true);
+      expect(revert).toHaveBeenCalled();
+    });
+
+    // Measured in Windows 95 Paint: a flipped box uses one step, which holds
+    // the flipped picture. Not measured: 180 degrees, which does the same
+    // here.
+    test.each<[string, FlipRotateResult]>([
+      ['flipped', FLIP_HORIZONTAL],
+      ['turned by 180 degrees', rotate(180)],
     ])(
-      'records a step that changes nothing for a box %s in the picture',
-      async (_name, result, steps) => {
+      'records the changed picture as the step of a box %s in the picture',
+      async (_name, result) => {
         const { drawingContext, picture, commit, revert } = createContext();
         const before = picture.rows;
-        commit.mockImplementation(() => expect(picture.rows).toEqual(before));
+        commit.mockImplementation(() =>
+          expect(picture.rows).not.toEqual(before),
+        );
 
         await run(drawingContext, result);
 
-        expect(commit).toHaveBeenCalledTimes(steps);
-        expect(discardSelection(drawingContext)).toBe(true);
-        expect(revert).toHaveBeenCalled();
+        expect(commit).toHaveBeenCalledTimes(1);
+        expect(discardSelection(drawingContext)).toBe(false);
+        expect(revert).not.toHaveBeenCalled();
       },
     );
 

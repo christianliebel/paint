@@ -15,7 +15,7 @@ describe('ClearSelectionAction', () => {
       context: picture,
       colors: { primary: '#000000', secondary: '#0000ff' },
       selection: { x: 1, y: 0, width: 2, height: 2 },
-      history: { commit: jest.fn() },
+      history: { commit: jest.fn(), commitIfChanged: jest.fn() },
     } as unknown as DrawingContext;
     return { picture, drawingContext };
   }
@@ -59,6 +59,21 @@ describe('ClearSelectionAction', () => {
     expect(picture.rows).toEqual(['rrrr', 'rrrr', 'rrrr']);
     expect(drawingContext.selection).toBeNull();
     expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
+  });
+
+  // Measured in Windows 95 Paint: a pasted box is no step yet, and Del drops
+  // it without one if the picture has not changed since the last step.
+  test('records a step for a pasted box only if the picture has changed', () => {
+    const { picture, drawingContext } = createContext();
+    const selection = drawingContext.selection as Selection;
+    selection.pixels = picture.getImageData(1, 0, 2, 2) as ImageData;
+    selection.pasted = true;
+
+    action.execute(drawingContext);
+
+    expect(drawingContext.selection).toBeNull();
+    expect(drawingContext.history?.commitIfChanged).toHaveBeenCalledTimes(1);
+    expect(drawingContext.history?.commit).not.toHaveBeenCalled();
   });
 
   test('does nothing without a selection', () => {

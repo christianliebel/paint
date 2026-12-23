@@ -69,6 +69,12 @@ export interface Selection extends Box {
   outline?: Box;
 
   /**
+   * Whether the box was pasted and floats since: it is not a step yet, and
+   * Del drops it without one, see ClearSelectionAction.
+   */
+  pasted?: boolean;
+
+  /**
    * While a handle of the frame is dragged, after the plus or the minus key
    * has scaled the box: the outline that showed when the key was pressed.
    * The key has taken it away, but it is drawn together with the outline,
