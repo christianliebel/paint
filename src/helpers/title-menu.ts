@@ -126,7 +126,7 @@ export function leavesMenuWaiting(
  * The keys that open the waiting menu again, and those that leave it
  * waiting, see getWaitingKeyStep().
  */
-const REOPENING_KEYS = new Set(['Enter', 'ArrowDown']);
+const REOPENING_KEYS = new Set(['Enter', 'ArrowDown', 'ArrowUp']);
 const WAITING_KEYS = new Set(['Shift', 'Control']);
 
 /**
@@ -134,15 +134,16 @@ const WAITING_KEYS = new Set(['Shift', 'Control']);
  * again, with Move highlighted, it ends the waiting, or it leaves the menu
  * waiting. Either way the key does nothing else.
  *
- * Measured in Windows 95 Paint, in Image > Attributes: Enter and Down
+ * Measured in Windows 95 Paint, in Image > Attributes: Enter, Down and Up
  * opened the menu again with Move highlighted; Esc ended the waiting
  * without closing the dialog; Tab moved no focus, and the next Esc closed
  * the dialog. Shift or Ctrl pressed and released alone left the menu
  * waiting: the next Esc did not close the dialog, the one after did.
- * Shift+Tab ended it and moved no focus, as Tab does. A left click on the
- * dialog's face ended it and did nothing else. Not measured: every other
- * key, which ends the waiting like Tab here, and a press on a control or
- * of another button, which ends it here and does what it does anyway.
+ * Shift+Tab ended it and moved no focus, as Tab does. The letter M (the
+ * mnemonic of Move in the menu, and of an option button in the dialog)
+ * ended it and did nothing else: no menu, no Move, the option button not
+ * chosen. Not measured: every other key, which ends the waiting like Tab
+ * here. The mouse, see WindowTitleMenu.endWaiting().
  */
 export function getWaitingKeyStep(key: string): 'reopen' | 'end' | 'wait' {
   if (REOPENING_KEYS.has(key)) {
