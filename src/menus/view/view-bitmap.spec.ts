@@ -1,6 +1,9 @@
+import { adoptIntoApp } from '../../helpers/active-app';
 import type { DrawingContext } from '../../models/drawing-context';
 import { palette, Picture } from '../../testing/picture';
 import { ViewBitmapAction } from './view-bitmap';
+
+jest.mock('../../helpers/active-app', () => ({ adoptIntoApp: jest.fn() }));
 
 /**
  * A picture of four by two pixels and a red box of two by one pixels that
@@ -91,6 +94,11 @@ describe('ViewBitmapAction', () => {
 
       expect(copy.rows).toEqual(['..rr', '....']);
       expect(calls).toEqual(['append', 'fullscreen']);
+      // A press on the copy, which closes it, is one in the application.
+      expect(adoptIntoApp).toHaveBeenCalledWith(
+        expect.anything(),
+        drawingContext.canvas,
+      );
       // The box goes on floating.
       expect(drawingContext.selection?.pixels).toBeTruthy();
     });

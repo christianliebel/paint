@@ -14,6 +14,7 @@ import { cancelDrag } from '../helpers/cancel-drag';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
 import { clearContext } from '../helpers/clear-context';
+import { isActiveApp } from '../helpers/active-app';
 import { isDialogOpen } from '../helpers/dialog';
 import {
   dispatchAreaEndEvent,
@@ -1162,8 +1163,9 @@ export class Canvas extends LitElement {
 
     // Not hotkeys('esc'): that would not fire while Shift is held to keep a
     // line straight, or with any other modifier key.
+    // Only the active application acts on it, see Activity.
     hotkeys('*', (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && isActiveApp(this)) {
         this.onEscape(event);
       }
     });

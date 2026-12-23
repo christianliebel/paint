@@ -1,5 +1,10 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
+import {
+  getActiveApp,
+  isActiveApp,
+  onActiveAppChange,
+} from '../../helpers/active-app';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
 import { getOwnApp } from '../../helpers/own-app';
@@ -120,11 +125,43 @@ export class WindowTitleMenu extends LitElement {
     `;
   }
 
+  /**
+   * Leaves the menu and its modes when the application stops being active
+   * other than by a press, which the layer follows anyway, see Activity.
+   */
+  private stopFollowingActivity?: () => void;
+
   constructor() {
     super();
     // Measured in Windows 95 Paint: the status bar keeps its text while the
     // menu is open and its entries are highlighted.
     this.addEventListener('set-help-text', (event) => event.stopPropagation());
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    this.stopFollowingActivity = onActiveAppChange((kind) => {
+      if (kind !== 'press' && !isActiveApp(this)) {
+        this.leave();
+      }
+    });
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.stopFollowingActivity?.();
+  }
+
+  /**
+   * Takes a move or a change of size by the keys back, closes the menu and
+   * ends its waiting, as Esc would.
+   */
+  private leave(): void {
+    if (this.moving || this.sizing) {
+      this.follow({ type: 'key', key: 'Escape' });
+    }
+    this.onMenuClosed();
+    this.waiting = undefined;
   }
 
   render(): TemplateResult {
@@ -453,6 +490,16 @@ function getLiveLayer(): WindowTitleMenu | undefined {
 }
 
 /**
+ * Returns the layer of the active application, see Activity, if it has
+ * one.
+ */
+function getActiveLayer(): WindowTitleMenu | undefined {
+  const app = getActiveApp()?.shadowRoot;
+  const active = app ? layers.get(app) : undefined;
+  return active?.isConnected ? active : undefined;
+}
+
+/**
  * Whether a key is kept from the dialog and its help: the help of the
  * dialog in front takes Alt+Space while its question mark or a help window
  * shows, see isHelpBusy().
@@ -475,12 +522,15 @@ export function setHelpBusyCheck(check: (window: Window) => boolean): void {
  * the Tools window's title, Alt+Space opened Paint's own menu, which is the
  * browser's window here). With the question mark of the help, Alt+Space did
  * nothing.
+ *
+ * Only the active application of the page takes them, see Activity: its
+ * layer, and the dialog in front of it.
  */
 addEventListener(
   'keydown',
   (event) => {
-    let handled = getLiveLayer()?.handleKey(event) ?? false;
-    const front = dialogWindows[dialogWindows.length - 1];
+    let handled = getActiveLayer()?.handleKey(event) ?? false;
+    const front = [...dialogWindows].reverse().find(isActiveApp);
     if (!handled && isTitleMenuKey(event) && front && !isHelpBusy?.(front)) {
       getTitleMenu(front)?.openByKey(front);
       handled = true;

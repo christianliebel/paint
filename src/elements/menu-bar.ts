@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
 import { isDialogOpen } from '../helpers/dialog';
 import { getFocusedElement } from '../helpers/get-focused-element';
 import { isPointerHeld } from '../helpers/is-pointer-held';
@@ -37,12 +38,6 @@ import { isContextMenuOpen } from './context-menu';
 import type { Menu, MenuPointerDetail } from './menu';
 
 /**
- * The application that was pressed last, which takes the keys
- * of the bare page when a page holds more than one application.
- */
-let lastPressed: Element | undefined;
-
-/**
  * Returns whether a key's target is a field that takes typed text.
  */
 const isTextField = (target: EventTarget | undefined): boolean =>
@@ -59,10 +54,11 @@ const isTextField = (target: EventTarget | undefined): boolean =>
  * The keys are heard on the whole page, before anything else of the
  * application: while the bar is active they all belong to it, the
  * shortcuts of the menus included. While it is not active, only Alt, F10
- * and Alt with a letter are taken, and only when nothing of the page
- * outside of the application has the focus, no dialog shows, no other menu
- * is open and no mouse button is held in the picture. A press anywhere on
- * the page outside of the bar closes it.
+ * and Alt with a letter are taken, and only when the application is the
+ * active one of the page (see Activity), nothing of the page outside of
+ * the application has the focus, no dialog shows, no other menu is open
+ * and no mouse button is held in the picture. A press anywhere on the page
+ * outside of the bar closes it.
  *
  * The application's own rules, where a browser has no Windows 95 to follow:
  * a touch screen works the bar like the mouse, a finger that slides from
@@ -123,6 +119,11 @@ export class MenuBar extends LitElement {
     this.onPageContextMenu(event);
   private readonly resizeListener = (): void => this.close();
   private readonly blurListener = (): void => this.onWindowBlur();
+  /**
+   * The bar closes when its application stops being active other than by
+   * a press, which closes it anyway, see Activity.
+   */
+  private stopFollowingActivity?: () => void;
   private readonly visibilityListener = (): void => {
     if (document.hidden) {
       this.onWindowBlur();
@@ -184,6 +185,11 @@ export class MenuBar extends LitElement {
     window.addEventListener('resize', this.resizeListener);
     window.addEventListener('blur', this.blurListener);
     document.addEventListener('visibilitychange', this.visibilityListener);
+    this.stopFollowingActivity = onActiveAppChange((kind) => {
+      if (kind !== 'press' && !isActiveApp(this)) {
+        this.close();
+      }
+    });
   }
 
   disconnectedCallback(): void {
@@ -201,9 +207,7 @@ export class MenuBar extends LitElement {
     window.removeEventListener('resize', this.resizeListener);
     window.removeEventListener('blur', this.blurListener);
     document.removeEventListener('visibilitychange', this.visibilityListener);
-    if (lastPressed === this.getApp()) {
-      lastPressed = undefined;
-    }
+    this.stopFollowingActivity?.();
     clearTimeout(this.subMenuTimer);
   }
 
@@ -475,10 +479,6 @@ export class MenuBar extends LitElement {
   }
 
   private onPagePointerDown(event: PointerEvent): void {
-    const app = this.getApp();
-    if (event.composedPath().includes(app)) {
-      lastPressed = app;
-    }
     if (this.isOnBar(event)) {
       this.heldFromBar = event.button === 0;
       return;
@@ -531,6 +531,7 @@ export class MenuBar extends LitElement {
    */
   private mayTakeKey(event: KeyboardEvent): boolean {
     if (
+      !isActiveApp(this) ||
       isDialogOpen(this) ||
       isContextMenuOpen() ||
       isPointerHeld(this.drawingContext) ||
@@ -546,12 +547,8 @@ export class MenuBar extends LitElement {
       target === document ||
       target === document.body ||
       target === document.documentElement;
-    // A key of the bare page belongs to the application that was pressed
-    // last, if the page holds more than one.
-    if (
-      !isOwn &&
-      !(isPage && (!lastPressed || lastPressed === this.getApp()))
-    ) {
+    // A key of the bare page belongs to the active application.
+    if (!isOwn && !isPage) {
       return false;
     }
     // The application's own: Alt with a key that types a character into a

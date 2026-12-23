@@ -1,3 +1,4 @@
+import { adoptIntoApp } from '../../helpers/active-app';
 import { stampSelection } from '../../helpers/selection';
 import { getTextEditing } from '../../helpers/text-editing';
 import type { DrawingContext } from '../../models/drawing-context';
@@ -92,6 +93,9 @@ export class ViewBitmapAction implements MenuAction {
         exit();
       }
     });
+    // A press on it, which closes it, is a press in the application, see
+    // Activity.
+    adoptIntoApp(view, canvas);
     ownerDocument.body.append(view);
     return { view, discard };
   }
