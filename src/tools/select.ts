@@ -744,9 +744,13 @@ export class SelectTool implements Tool {
    * scaled at once and the release stretches the area of the press in the
    * same way.
    *
-   * Not measured: the outline after the key for the other handles, for a
-   * move up or down or to the left, after a second key, and with the
-   * Free-Form Select tool. It follows the same rule here.
+   * Measured in Windows 95 Paint: the same rule holds for every handle and
+   * every direction, and for the outline of an area of the Free-Form Select
+   * tool, the rectangle of its frame's box. A second key counts the outline
+   * that was drawn last: after a move between the keys the one of the
+   * second key, without a move the one of the first. Not measured: the
+   * other button or Esc after a second key. They act here as after one key,
+   * with the box and the outline as the second key has left them.
    */
   onScaleWhileHeld(drawingContext: DrawingContext): boolean {
     const { selection } = drawingContext;

@@ -795,8 +795,8 @@ describe('SelectTool with a key while a handle is held', () => {
     expect(scene.picture.rows[110].slice(100, 112)).toBe('..........#.');
   });
 
-  // Not measured: a second key while the handle is held. The outline that
-  // was drawn last counts here.
+  // Measured in Windows 95 Paint: a second key while the handle is held
+  // counts the outline that was drawn last.
   test('counts the outline of a second key after a move', () => {
     const scene = holdHandleAndScale();
 
@@ -819,6 +819,54 @@ describe('SelectTool with a key while a handle is held', () => {
       outline: { x: 100, width: 47 },
       lostOutline: { x: 100, width: 46 },
     });
+  });
+
+  // Not measured: the other button or Esc after a second key. They act as
+  // after one key here.
+  function scaleTwice(): Scene {
+    const scene = runSteps([
+      'secondary:red',
+      ...BOX,
+      'at:131,115',
+      'down',
+      'move:15,0',
+      'key:kp_add',
+      'move:1,0',
+      'key:kp_add',
+    ]);
+    expect(scene.drawingContext.selection).toMatchObject({
+      x: 54,
+      y: 54,
+      width: 124,
+    });
+    return scene;
+  }
+
+  test('gives the picture back at the other button after a second key', () => {
+    const scene = scaleTwice();
+
+    ['down:right', 'up:right', 'up', 'key:delete'].forEach((step) =>
+      runStep(scene, step),
+    );
+
+    // The diagonal, no hole, and Del has cleared nothing.
+    expect(scene.picture.rows[110].slice(100, 112)).toBe('..........#.');
+  });
+
+  test('leaves the box of the second key and its outline at Esc', () => {
+    const scene = scaleTwice();
+
+    ['key:esc', 'up'].forEach((step) => runStep(scene, step));
+
+    const { selection } = scene.drawingContext;
+    expect(selection).toMatchObject({ x: 54, y: 54, width: 124 });
+    expect(selection?.leftOutline).toEqual({
+      x: 100,
+      y: 100,
+      width: 47,
+      height: 31,
+    });
+    expect(scene.picture.rows[110][100]).toBe('r');
   });
 });
 
