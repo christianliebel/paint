@@ -795,6 +795,46 @@ describe('SelectTool with a key while a handle is held', () => {
     expect(scene.picture.rows[110].slice(100, 112)).toBe('..........#.');
   });
 
+  // Measured in Windows 95 Paint: the box with its diagonal copied and
+  // pasted at (0, 0), moved to (200, 200) or not, its right handle held 15
+  // to the right, the plus key, the other button, the release, then Del.
+  test.each([
+    ['not moved', [], -15],
+    ['moved', ['drag:15,15,200,200'], 185],
+  ])('takes back the whole paste of a box %s', (_name, steps, place) => {
+    const scene = runSteps(BOX.slice(0, 1));
+    const { drawingContext, picture } = scene;
+    // Pasted as the paste does it: a box that floats, and no step.
+    drawingContext.selection = {
+      x: 0,
+      y: 0,
+      width: 31,
+      height: 31,
+      pixels: picture.getImageData(100, 100, 31, 31) as unknown as ImageData,
+    };
+    const right = place < 0 ? 31 : 231;
+    const blacks = () => picture.rows.join('').split('#').length - 1;
+    runSteps(
+      [...steps, `at:${right},${right - 16}`, 'down', 'move:15,0'],
+      scene,
+    );
+    runSteps(['key:kp_add', 'down:right', 'up:right', 'up'], scene);
+
+    // Only the diagonal that was copied, and an empty frame at the place
+    // the key has given the box: the box shows where it lies.
+    stampSelection(drawingContext);
+    expect(blacks()).toBe(31);
+    expect(drawingContext.selection).toMatchObject({
+      x: place,
+      y: place,
+      width: 62,
+      height: 62,
+    });
+    runStep(scene, 'key:delete');
+    expect(drawingContext.selection).toBeNull();
+    expect(blacks()).toBe(31);
+  });
+
   // Measured in Windows 95 Paint: a second key while the handle is held
   // counts the outline that was drawn last.
   test('counts the outline of a second key after a move', () => {

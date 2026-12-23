@@ -392,11 +392,18 @@ export class SelectTool implements Tool {
    * that floated already,
    * moved before the handle was pressed, gets its move taken back as well:
    * the picture is as it was before the box was first lifted, without the
-   * hole, and the frame stays empty where the key has put it. Not measured:
-   * a box that floats for another reason, pasted, flipped, scaled by a key
-   * or stretched before; it goes back to the last step here as the moved
-   * box does. Esc with a box that floated already: it stays as the key has
-   * made it here, with its hole.
+   * hole, and the frame stays empty where the key has put it. A pasted box,
+   * moved after the paste or not, gets the whole paste taken back: the
+   * picture is as it was before the paste, the frame stays empty where the
+   * key has put it after the release, and Del then removes the frame and
+   * clears nothing. Not measured: a box that floats for another reason,
+   * flipped, scaled by a key or stretched before; it goes back to the last
+   * step here as the moved box does. Esc with a box that floated already:
+   * it stays as the key has made it here, with its hole. Letting go of the
+   * box after the other button: Windows 95 Paint puts down the box as the
+   * key has scaled it, the doubled pixels, though the frame showed empty
+   * before (measured for a box that did not float before the press); here
+   * the box holds what its frame showed, and that is put down.
    *
    * Measured in Windows 95 Paint, with the Select tool and with the
    * Free-Form Select tool alike: Esc after such a key leaves the outline
