@@ -925,25 +925,46 @@ describe('SelectTool with Undo and Repeat after the box is let go', () => {
     ]);
   });
 
-  test('records no step for the key while a handle is held', () => {
-    // Not measured: Undo after the key. Letting go is the only step here,
-    // so the second Undo takes back the diagonal, and there is none left.
+  // Measured in Windows 95 Paint: a keypad plus while a handle is held,
+  // then the release, Esc or the other button, and the box let go of: the
+  // first Undo gives back the picture as it was before the press, the second
+  // changes nothing that shows, the third takes back the line; Repeat gives
+  // the line back, then nothing that shows, then the box as it was let go.
+  // A move cancelled by Esc or the other button leaves one step that shows
+  // nothing: the second Undo takes back the line, the third the diagonal.
+  const KEY = ['at:131,115', 'down', 'move:15,0', 'key:kp_add'];
+  const MOVE = ['at:115,115', 'down', 'move:20,0'];
+  const OTHER = ['down:right', 'up:right', 'up'];
+  // What shows after each Undo: the diagonal ("d") and the line ("l").
+  const KEY_UNDOS = ['dl', 'dl', 'd', 'd'];
+  const MOVE_UNDOS = ['dl', 'd', '', ''];
+  test.each([
+    ['the key and the release', [...KEY, 'up'], KEY_UNDOS],
+    ['the key and Esc', [...KEY, 'key:esc', 'up'], KEY_UNDOS],
+    ['the key and the other button', [...KEY, ...OTHER], KEY_UNDOS],
+    ['a move and Esc', [...MOVE, 'key:esc', 'up'], MOVE_UNDOS],
+    ['a move and the other button', [...MOVE, ...OTHER], MOVE_UNDOS],
+  ])('keeps the steps of %s', (_name, steps, expected) => {
     const scene = runSteps([
-      ...BOX,
-      'at:131,115',
-      'down',
-      'move:15,0',
-      'key:kp_add',
-      'key:esc',
-      'up',
+      'diag:100,100,31',
+      'line:100,140,30,0',
+      'drag:100,100,30,30',
+      ...steps,
       'at:300,300',
       'click',
-      'key:ctrl-z',
-      'key:ctrl-z',
     ]);
+    const { drawingContext, picture } = scene;
+    const after = FOUR_UNDOS.map((step) => {
+      runStep(scene, step);
+      const { rows } = picture;
+      return (
+        (rows[110][110] === '#' ? 'd' : '') +
+        (rows[140][110] === '#' ? 'l' : '')
+      );
+    });
 
-    expect(scene.picture.rows[110][110]).toBe('.');
-    expect(new UndoAction().canExecute(scene.drawingContext)).toBe(false);
+    expect(after).toEqual(expected);
+    expect(new UndoAction().canExecute(drawingContext)).toBe(false);
   });
 
   test.each([
@@ -1028,10 +1049,31 @@ describe('SelectTool with Undo while the box floats', () => {
 
 describe('SelectTool and a picture that has changed', () => {
   // Measured in Windows 95 Paint: on a picture that has not changed, File >
-  // New asks whether to save it after a click on a handle and after a drag
-  // of a handle that the other button or Esc takes back, but not with a box
-  // that is only selected.
+  // New asks whether to save it after a click on a handle, after a drag of
+  // a handle that the other button or Esc takes back, and after a keypad
+  // plus while a handle is held, then Esc or the other button, each let go
+  // of by a click outside; it asks nothing with a box that is only selected
+  // and after a move that Esc or the other button takes back.
+  const KEY_HELD = ['at:131,115', 'down', 'move:15,0', 'key:kp_add'];
+  const MOVE_HELD = ['at:115,115', 'down', 'move:20,0'];
+  const OUTSIDE = ['at:300,300', 'click'];
   test.each([
+    ['the key, then Esc', [...KEY_HELD, 'key:esc', 'up', ...OUTSIDE], true],
+    [
+      'the key, then the other button',
+      [...KEY_HELD, 'down:right', 'up:right', 'up', ...OUTSIDE],
+      true,
+    ],
+    [
+      'a move cancelled by Esc',
+      [...MOVE_HELD, 'key:esc', 'up', ...OUTSIDE],
+      false,
+    ],
+    [
+      'a move cancelled by the other button',
+      [...MOVE_HELD, 'down:right', 'up:right', 'up', ...OUTSIDE],
+      false,
+    ],
     ['a box only selected', [], false],
     ['a click on a handle', ['at:131,115', 'down', 'up'], true],
     [
@@ -1051,6 +1093,37 @@ describe('SelectTool and a picture that has changed', () => {
     runSteps(['drag:100,100,30,30', ...steps], scene);
 
     expect(scene.drawingContext.document.dirty).toBe(isChanged);
+  });
+
+  // A cancelled move gives back what the picture was before it: a picture
+  // that had changed already stays changed.
+  test.each([
+    ['Esc', [...MOVE_HELD, 'key:esc', 'up', ...OUTSIDE]],
+    ['the other button', [...MOVE_HELD, 'down:right', 'up:right', 'up']],
+  ])(
+    'keeps a changed picture changed after a move cancelled by %s',
+    (_name, steps) => {
+      const scene = createScene();
+      scene.drawingContext.document.dirty = true;
+
+      runSteps(['drag:100,100,30,30', ...steps], scene);
+
+      expect(scene.drawingContext.document.dirty).toBe(true);
+    },
+  );
+
+  // The state before a move belongs to its press: after a move that was
+  // let go of, a press on the box that Esc cancels without a move leaves
+  // the picture changed.
+  test('forgets the state before an earlier move at the next press', () => {
+    const scene = createScene();
+    scene.drawingContext.document.dirty = false;
+    runSteps(['drag:100,100,30,30', ...MOVE_HELD, 'up'], scene);
+    expect(scene.drawingContext.document.dirty).toBe(true);
+
+    runSteps(['at:135,115', 'down', 'key:esc', 'up'], scene);
+
+    expect(scene.drawingContext.document.dirty).toBe(true);
   });
 });
 
