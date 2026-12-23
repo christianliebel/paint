@@ -4,7 +4,8 @@ import { customElement } from 'lit/decorators.js';
 @customElement('paint-inset-container')
 export class InsetContainer extends LitElement {
   // TODO: InsetContainer should not define align-items, maybe not even display: flex.
-  // TODO: button-face pixels bottom left, top right via before/after
+  // TODO: The pixels in the corners bottom left and top right belong to the
+  // light lines (measured in Windows 95 Paint, in the status bar).
   static get styles(): CSSResultGroup {
     return css`
       :host {
