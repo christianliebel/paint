@@ -712,20 +712,32 @@ export class SelectTool implements Tool {
    * The first move of a drag of the box. A box whose pixels did not show
    * shows them from now on.
    *
+   * Measured in Windows 95 Paint with the Select tool: Ctrl or Shift at the
+   * press of a box that was only selected leaves the box where it was, and
+   * the copy or the trail let go of is one step: the first Undo takes it
+   * back, the second the step before. A move without a key is two steps,
+   * see lift(). Ctrl or Shift at the press of a box that floats after a
+   * move puts the box down where it floats, as a step of its own: let go of,
+   * the first Undo gives back the moved box over its hole, without the
+   * frame, the second the picture before the move, the third changes
+   * nothing that shows, three steps in all. Shift leaves its trail from the
+   * place of the press on. A second move without a key adds no step. Not
+   * measured: Ctrl with Shift, which does what Ctrl does here; a Ctrl or
+   * Shift drag of such a box cancelled by Esc or the other button; a pasted
+   * box or a floating area of the Free-Form Select tool dragged with a key,
+   * which do what a moved box does here.
+   *
    * Measured in Windows 95 Paint with the Select tool, for the box that the
    * other button has left hidden: Ctrl at the press puts the box down where
-   * it lies, as a step: the first Undo after the copy is let go of leaves it
-   * there, the second gives back the picture before. Shift at the press
-   * leaves a copy at every position the mouse reports from the first one
-   * on, see leavesTrail(), but none at the place of the press, and the first
-   * Undo after the box is let go of and the second both give back the
-   * picture before. In four of 23 readings the box was put down at the
-   * press as well, as a step of its own; what decides that was not found
-   * (the timing of the key, the button and the first move, its size, a
-   * report of no move, the place in the box did not), and it is not built
-   * here. Not measured: the Undo steps of that Shift drag beyond the second;
-   * a box that floats for another reason, a moved one, which is drawn into
-   * the picture by Ctrl or Shift here without a step.
+   * it lies, as for a moved box. Shift at the press leaves a copy at every
+   * position the mouse reports from the first one on, see leavesTrail(), but
+   * none at the place of the press, and the first Undo after the box is let
+   * go of and the second both give back the picture before. In four of 23
+   * readings the box was put down at the press as well, as a step of its
+   * own, as for a moved box; what decides that was not found (the timing of
+   * the key, the button and the first move, its size, a report of no move,
+   * the place in the box did not), and it is not built here. Not measured:
+   * the Undo steps of that Shift drag beyond the second.
    */
   private beginMove(
     drawingContext: DrawingContext,
@@ -737,16 +749,18 @@ export class SelectTool implements Tool {
     if (selection.pixels) {
       if (this.ctrlAtPress || (this.shiftAtPress && !wasHidden)) {
         stampSelection(drawingContext);
-        if (wasHidden) {
-          drawingContext.history?.commit();
-        }
+        drawingContext.history?.commit();
       }
       return;
     }
 
     // Without a document, there is nothing to keep.
     this.dirtyBeforeMove = drawingContext.document?.dirty;
-    this.lift(drawingContext, this.leavesCopy());
+    if (this.leavesCopy()) {
+      liftSelection(drawingContext, true);
+    } else {
+      this.lift(drawingContext, false);
+    }
   }
 
   /**
