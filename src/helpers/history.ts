@@ -13,7 +13,6 @@ function toPixels({ data }: ImageData): Uint32Array {
   return new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
 }
 
-// TODO: Support all actions (skew, selection moves, …)
 export class History {
   private readonly stack: CanvasHistoryEntry[] = [];
   private stackPointer = -1;

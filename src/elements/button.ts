@@ -3,8 +3,6 @@ import { customElement } from 'lit/decorators.js';
 import { isAltKey, isPressRefused } from '../helpers/dialog-keys';
 
 // TODO: Disabled State
-// TODO: Check padding inside focus box
-// TODO: Add attribute to autofocus button
 
 @customElement('paint-button')
 export class Button extends LitElement {
