@@ -1,4 +1,5 @@
 import type { MenuEntry, MenuSeparator } from '../models/menu';
+import type { Point } from '../models/point';
 import { getKeyLetter } from './key-letter';
 import { getMenuKeyResult } from './menu-keys';
 
@@ -53,6 +54,11 @@ export interface MenuBarState {
    */
   openedAt?: number;
   /**
+   * Where the press of the left button that opened the menu came, in the
+   * page's pixels, see DOUBLE_CLICK_BOX.
+   */
+  openedFrom?: Point;
+  /**
    * The item whose menu a finger opened by entering it, before the finger's
    * press on it, see pressMenuBarItem(). Only a finger sets it, see
    * enterMenuBarItem(), and it does not outlive that finger's touch, see
@@ -91,21 +97,49 @@ export const SUB_MENU_DELAY = 400;
  * How long after the press that opened a menu a press on its item counts as
  * the second one of a double click, in milliseconds: the menu stays open.
  *
- * Measured in Windows 95 Paint: two clicks on View, the second press coming
- * a set pause after the first release; each click was a press, 0.08 s, a
- * release and 0.08 s, so the presses were about 0.16 s further apart than
- * the pause, plus the time the commands took. With pauses of 150 to 300 ms (ten runs)
- * the menu stayed open after the second click, nothing highlighted, the
- * same pixels as after one click; with 315 ms it closed once and stayed
- * open once; with 330 to 800 ms it closed, the bar not active. So it stays
- * open up to about 0.46 s from press to press, and closes from about
- * 0.49 s, each plus the commands' time. Not read directly: the limit itself, timed from press to press,
- * and the double-click time set in that Windows. The readings fit 500 ms,
- * the double-click time Windows has by default, which is taken here. Not
- * measured either: how far the pointer may move between the two clicks
- * (the readings clicked on one point), which does not count here.
+ * Measured in Windows 95 Paint, two presses on View timed from press to
+ * press (five to ten tries per time): up to 495 ms the menu stayed open
+ * after the second click every time, nothing highlighted, the same pixels
+ * as after one click; at 500 ms open 7 times of 10, at 505 ms once of 5,
+ * at 510 ms once of 10, from 515 ms closed every time, the bar not active.
+ * The spread around 500 ms is the time a press takes to arrive. That
+ * Windows had no double-click time of its own set, so this is its default.
+ * Not measured: whether other places (the picture, the title bar) use the
+ * same time.
  */
 export const DOUBLE_CLICK_TIME = 500;
+
+/**
+ * How far the second press of a double click on an item of the bar may lie
+ * from the first, in pixels, from the first press's place: a box of 4 x 4
+ * pixels from 2 to the left and above to 1 to the right and below. A
+ * second press outside of it closes the menu, though it lies on the item.
+ *
+ * Measured in Windows 95 Paint: with the pointer moved between two quick
+ * presses on View, by -2, -1, 0 and +1 columns the menu stayed open, by -3,
+ * +2, +3, +6 and +12 it closed (three tries each); by -2, -1 and +1 rows it
+ * stayed open, by -3, +2 and +3 it closed. Not measured: moves in both
+ * directions at once; taken here as the box that the two ranges span. The
+ * readings are in pixels of the screen at its own size; here they are the
+ * page's pixels, whatever the zoom of the page. The box lies around the
+ * first press, also when the pointer moved before its release, which was
+ * not read.
+ */
+export const DOUBLE_CLICK_BOX = { left: 2, top: 2, right: 1, bottom: 1 };
+
+/**
+ * Returns whether a second press lies within DOUBLE_CLICK_BOX around the
+ * first. Without the places, it counts as one at the same place.
+ */
+function isNearFirstPress(first?: Point, second?: Point): boolean {
+  if (!first || !second) {
+    return true;
+  }
+  const dx = second.x - first.x;
+  const dy = second.y - first.y;
+  const { left, top, right, bottom } = DOUBLE_CLICK_BOX;
+  return dx >= -left && dx <= right && dy >= -top && dy <= bottom;
+}
 
 /**
  * What follows from an input: the new state, and the entry that is chosen,
@@ -183,9 +217,10 @@ export function getMenuBarItem(
  * release changes nothing. Pressed again on the item of the open menu, the
  * menu stays open while the button is held and closes at the release, see
  * releaseMenuBarItem(), unless the press is the second one of a double
- * click, see DOUBLE_CLICK_TIME: then the menu stays open after the release
- * as well. The time is that of the press's event; without one, no press
- * counts as the second one of a double click.
+ * click, see DOUBLE_CLICK_TIME and DOUBLE_CLICK_BOX: then the menu stays
+ * open after the release as well. The time is that of the press's event;
+ * without one, no press counts as the second one of a double click. The
+ * place is the press's place on the page.
  *
  * The application's own: only the presses of a mouse and a pen make a
  * double click. A second tap of a finger on the open item closes the menu,
@@ -197,6 +232,7 @@ export function pressMenuBarItem(
   item: number,
   time = Number.NaN,
   pointerType = 'mouse',
+  place?: Point,
 ): MenuBarState {
   // A time that is no number makes no double click.
   const clickTime = pointerType === 'touch' ? Number.NaN : time;
@@ -207,16 +243,22 @@ export function pressMenuBarItem(
     // and does not close it again at the release.
     const opensIt = state.touchOpened === item;
     const isDoubleClick =
-      clickTime - (state.openedAt ?? Number.NaN) < DOUBLE_CLICK_TIME;
+      clickTime - (state.openedAt ?? Number.NaN) < DOUBLE_CLICK_TIME &&
+      isNearFirstPress(state.openedFrom, place);
     return {
       ...state,
       closeAtRelease: !opensIt && !isDoubleClick,
       openedAt: undefined,
+      openedFrom: undefined,
       touchOpened: undefined,
       armed: undefined,
     };
   }
-  return { ...openMenu(menus, item, false), openedAt: clickTime };
+  return {
+    ...openMenu(menus, item, false),
+    openedAt: clickTime,
+    openedFrom: place,
+  };
 }
 
 /**

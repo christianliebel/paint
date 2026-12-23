@@ -376,6 +376,7 @@ export class MenuBar extends LitElement {
           item,
           event.timeStamp,
           event.pointerType,
+          { x: event.clientX, y: event.clientY },
         ),
       );
     }
