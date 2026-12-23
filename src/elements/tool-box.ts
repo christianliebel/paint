@@ -68,7 +68,7 @@ export class ToolBox extends LitElement {
             @click="${() => this.selectTool(tool)}"
           ></paint-tool>`,
       )}
-      <paint-inset-container>
+      <paint-inset-container corners="none">
         ${this.getToolHtml(this.drawingContext.tool)}
       </paint-inset-container>
     `;

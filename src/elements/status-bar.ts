@@ -46,15 +46,17 @@ export class StatusBar extends LitElement {
 
   render(): TemplateResult {
     return html`
-      <paint-inset-container>${this.helpText}</paint-inset-container>
-      <paint-inset-container class="tool">
+      <paint-inset-container corners="light"
+        >${this.helpText}</paint-inset-container
+      >
+      <paint-inset-container class="tool" corners="dark">
         <img
           src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAAPCAYAAAA71pVKAAAAOklEQVQokWPAAv5jE8QGmIhVSHXNFIP/SJiBAZX+z4BdnIGUsCEaEGsiVnV0iapB5uchbjN+moHhPwBmmBjumUjVpgAAAABJRU5ErkJggg=="
           alt=""
         />
         ${this.coordinateText}
       </paint-inset-container>
-      <paint-inset-container class="tool">
+      <paint-inset-container class="tool" corners="dark">
         <img
           src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAAPAQMAAAABGAcJAAAABlBMVEUAAAAAAAClZ7nPAAAAAXRSTlMAQObYZgAAAChJREFUCB1jYBJiYOJiYPoHJoUYgODXKhCpxMSgACZXMDAUgdm/VgEAbW0GLYF8fC8AAAAASUVORK5CYII="
           alt=""
