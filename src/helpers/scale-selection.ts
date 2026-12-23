@@ -75,6 +75,19 @@ export function getScaledBox(box: Box, step: number): Box {
  * frame is held, the box is shown scaled, but the release stretches the box
  * as it was before, see SelectTool.onScaleWhileHeld(). While a new box is
  * dragged out, they change nothing.
+ *
+ * Measured in Windows 95 Paint, not built: the plus key on an area of the
+ * Free-Form Select tool that lay in the picture makes it a copy that is on
+ * no list of steps, unlike a box of the Select tool. Undo right afterwards
+ * takes back the scaled area and the step before it together, and Repeat
+ * gives that step back without the area. Esc puts the area down without a
+ * step, so Undo afterwards does the same. A press outside of it drops the
+ * area: the picture shows as it was, and nothing is recorded. Del removes
+ * the area and clears nothing, and that is one step that shows nothing. A
+ * move afterwards makes the area, let go of, one step that holds it. Here
+ * the area is a step as the box is: Undo after the key, with or without
+ * Esc, takes back only the area, and a press outside of it puts it down;
+ * Del and a move count as in Windows 95 Paint.
  */
 export function scaleSelection(
   drawingContext: DrawingContext,

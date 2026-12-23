@@ -54,26 +54,58 @@ export class FlipRotateAction implements MenuAction {
 
   /**
    * Measured in Windows 95 Paint: only the box is flipped or rotated, by the
-   * rules for the picture, see flipRotatePixels(), and it stays selected and
-   * floats until it is let go, see getFlipRotatedBox() for where it lies.
-   * The box is lifted off the picture, so the part of its old place that the
-   * new box does not cover shows the secondary color; a box that floats
-   * already leaves nothing more there. With the transparent option, the
-   * pixels of the secondary color are left out, as for any floating box.
-   * Several commands on the same box add up.
+   * rules for the picture, see flipRotatePixels(), and it stays selected,
+   * see getFlipRotatedBox() for where it lies. Flip horizontal, Flip
+   * vertical and a rotation by 180 degrees of a box that does not float
+   * change the picture within the box at once, see changeAreaPicture():
+   * nothing is lifted, and the box acts as one that was only selected. A
+   * rotation by 90 or 270 degrees lifts the box off the picture, so the
+   * part of its old place that the new box does not cover shows the
+   * secondary color, and the box floats until it is let go; a box that
+   * floats already leaves nothing more there. With the transparent option,
+   * the pixels of the secondary color of a floating box are left out, as
+   * for any floating box. Several commands on the same box add up.
    *
-   * Measured in Windows 95 Paint: Undo takes back everything that was done
-   * with the box. A box that was rotated by 90 or 270 degrees where it lay
-   * uses two steps for that, the second of which changes nothing to be
-   * seen, and a flipped one uses one. A box that was moved uses two steps in
-   * Windows 95 Paint, but one in the app, also when it is rotated after the
-   * move: the second Undo then takes back the step before.
+   * Measured in Windows 95 Paint: a flip or a rotation by 180 degrees of a
+   * box that does not float is one step, and two commands are two. Undo
+   * right after it gives back the picture before it and ends the selection;
+   * Esc ends the selection and changes nothing. Del afterwards is one more
+   * step, a move two more, the lift and the box let go of, as for any box,
+   * see SelectTool. Undo takes back everything that was done with a box
+   * that floats: rotated by 90 or 270 degrees where it lay, it uses two
+   * steps, the second of which changes nothing to be seen, as does a box
+   * that was moved; Del right after the rotation leaves the secondary color
+   * in the whole old place, and that is two steps as well. A flip of a box
+   * that floats already, moved or pasted, adds no step. A flip or a
+   * rotation by 180 degrees that the box had before the plus key while a
+   * handle of it was held and the other button stays on the screen, and the
+   * first Undo after the box is let go of gives it back.
+   *
+   * Measured in Windows 95 Paint, not built: the box keeps its own copy of
+   * the pixels it held when it was selected, and a flip in place does not
+   * change that copy. Choosing the transparent option afterwards, with any
+   * secondary color, draws the box again from the copy: the pixels before
+   * the flip show, also after opaque is chosen again, and they are what is
+   * let go of or moved. Ctrl at the press of a move after the flip leaves
+   * the flipped pixels and takes a flipped copy along, but records the
+   * picture with the box's own copy in place as the state before it: the
+   * first Undo after the copy is let go of gives back the picture before
+   * the flip, the second changes nothing that shows, the third takes back
+   * the step before. After two Undos, the first Repeat changes nothing that
+   * shows, the second gives back the copy let go of. The number of steps is
+   * the same: the flip one, the Ctrl drag one. Here the box is the flipped
+   * picture: the transparent option shows the flipped pixels, and the first
+   * Undo after the Ctrl drag gives back the flipped picture.
    *
    * An area of the Free-Form Select tool follows other rules, see
    * changeAreaPicture() and turnArea().
    *
-   * Not measured: a flip with the transparent option of a box that has not
-   * been moved.
+   * Measured in Windows 95 Paint: a rotation by 90 or 270 degrees of a box
+   * that floats after a move turns it where it floats and adds no step:
+   * the hole stays, Del afterwards leaves it, and Undo then gives back the
+   * picture before the move, the second changes nothing that shows, the
+   * third takes back the step before. Not measured: a turned floating box
+   * moved again, or let go of by Esc.
    */
   private static changeSelection(
     drawingContext: DrawingContext,
@@ -85,7 +117,7 @@ export class FlipRotateAction implements MenuAction {
     }
 
     const turns = turnsByQuarter(result);
-    if (selection.mask && !selection.pixels && !turns) {
+    if (!selection.pixels && !turns) {
       FlipRotateAction.changeAreaPicture(drawingContext, result);
       return;
     }
@@ -124,15 +156,17 @@ export class FlipRotateAction implements MenuAction {
   }
 
   /**
-   * Flips an area of the Free-Form Select tool that lies in the picture, or
-   * turns it by 180 degrees, and records that as a step.
+   * Flips a box or an area of the Free-Form Select tool that lies in the
+   * picture, or turns it by 180 degrees, and records that as a step.
    *
    * Measured in Windows 95 Paint: the picture changes within the whole box
    * of the area, also outside of its path, and no secondary color shows.
    * The area stays selected as it was, with its path neither mirrored nor
    * turned, and still lies in the picture: a move afterwards lifts the
    * pixels of the changed picture within the path, and leaves the secondary
-   * color exactly where the path is. Undo takes back the command as a step
+   * color exactly where the path is; Del clears exactly that as well, as a
+   * step of its own. A box that does not float acts the same, see
+   * changeSelection(). Undo takes back the command as a step
    * of its own; right after it, Undo also ends the selection. A box that
    * reaches beyond the picture's edge, read at all four edges, is cut
    * there: only the part inside of the picture is mirrored or turned.
@@ -146,8 +180,8 @@ export class FlipRotateAction implements MenuAction {
       return;
     }
 
-    // The path of an area begins inside of the picture, so the box always
-    // has a part there.
+    // A box that does not float and the path of an area begin inside of
+    // the picture, so the box has a part there.
     const { x, y, width, height } = getCutArea(selection, canvas);
     const pixels = context.getImageData(x, y, width, height);
     context.putImageData(flipRotatePixels(context, pixels, result), x, y);

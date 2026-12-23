@@ -116,6 +116,7 @@ describe('pasteImage', () => {
       width: 60,
       height: 40,
       pixels,
+      pasted: true,
     });
     // The picture itself stays as it is until the box is let go.
     expect(context.drawImage).not.toHaveBeenCalled();

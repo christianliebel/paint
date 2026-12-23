@@ -360,15 +360,18 @@ describe('StretchSkewAction', () => {
     }
 
     // Measured in Windows 95 Paint: the box keeps its upper left corner and
-    // is lifted, so the secondary color shows where it was.
+    // is lifted, so the secondary color shows where it was. The picture as
+    // it was is a step, as for a move.
     test('stretches the box where it lies and lifts it', async () => {
       const { drawingContext, picture, commit } = createSelection();
       showDialogMock.mockResolvedValue({ ...RESULT, percent: 50 });
+      const before = picture.rows;
+      commit.mockImplementation(() => expect(picture.rows).toEqual(before));
 
       await action.execute(drawingContext);
 
       expect(finishDrawingMock).not.toHaveBeenCalled();
-      expect(commit).not.toHaveBeenCalled();
+      expect(commit).toHaveBeenCalledTimes(1);
       // The size of the next new picture stays as it was.
       expect(storeCanvasSizeMock).not.toHaveBeenCalled();
       const { selection } = drawingContext;
@@ -380,6 +383,30 @@ describe('StretchSkewAction', () => {
         '.rrrr...',
         '........',
       ]);
+    });
+
+    // A box that floats already has its step, see SelectTool.lift().
+    test('records no step for a box that floats already', async () => {
+      const { drawingContext, commit } = createSelection();
+      liftSelection(drawingContext, false);
+      showDialogMock.mockResolvedValue({ ...RESULT, percent: 50 });
+
+      await action.execute(drawingContext);
+
+      expect(commit).not.toHaveBeenCalled();
+      expect(drawingContext.selection).toMatchObject({ width: 2 });
+    });
+
+    // Measured in Windows 95 Paint: a skew of a box that lies in the picture
+    // is one step, recorded when the box is let go of.
+    test('records no step for a skew', async () => {
+      const { drawingContext, commit } = createSelection();
+      showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
+
+      await action.execute(drawingContext);
+
+      expect(commit).not.toHaveBeenCalled();
+      expect(drawingContext.selection?.pixels).toBeDefined();
     });
 
     // Measured in Windows 95 Paint: the skewed box keeps its middle.
@@ -517,6 +544,24 @@ describe('StretchSkewAction', () => {
         showSelection(drawingContext);
       }
     }
+
+    // Measured in Windows 95 Paint: stretched by 150 % or skewed by 20
+    // degrees, the area is lifted, with the secondary color where it was,
+    // and that is one step, recorded when the area is let go of.
+    test.each([
+      ['stretched', { ...RESULT, percent: 150 }],
+      ['skewed', { ...RESULT, degrees: 20 }],
+    ])('records no step for an area %s', async (_name, result) => {
+      const { drawingContext, picture, commit } = createArea();
+      showDialogMock.mockResolvedValue(result);
+
+      await action.execute(drawingContext);
+
+      expect(commit).not.toHaveBeenCalled();
+      expect(drawingContext.selection?.pixels).toBeDefined();
+      // The diagonal has gone from the place of the area.
+      expect(picture.rows[101][101]).not.toBe('#');
+    });
 
     test.each(readFixture('win95-stretch-skew-free-form.txt'))(
       'changes it like Windows 95: %s',

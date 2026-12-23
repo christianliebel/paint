@@ -121,6 +121,7 @@ export async function pasteImage(
     width: image.width,
     height: image.height,
     pixels,
+    pasted: true,
   };
   updateContext(current.element);
 }
