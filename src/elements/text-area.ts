@@ -189,7 +189,14 @@ export class TextArea extends LitElement implements TextEditing {
 
   static get styles(): CSSResultGroup {
     return css`
-      /* The box is placed from the upper left corner of the picture. */
+      /*
+       * The box is placed from the upper left corner of the picture, so it
+       * moves with the picture when that is scrolled. Measured in Windows
+       * 95 Paint once, not built: a box made by a drag across a scroll and
+       * left open stayed where it was on the screen while the picture was
+       * scrolled, and the text then landed in the picture where the box
+       * stood.
+       */
       :host {
         position: relative;
         place-self: start;

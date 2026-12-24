@@ -855,6 +855,28 @@ describe('SelectTool with a box that is moved while the picture is enlarged', ()
   });
 });
 
+/**
+ * The stage with its box selected, at 400 %, not scrolled yet.
+ */
+function createZoomedStage(): MoveStage & {
+  element: { scrollOffset: Point };
+} {
+  const stage = createSelectedStage();
+  stage.drawingContext.magnifierSize = 4;
+  const element = stage.drawingContext.element as unknown as {
+    scrollOffset: Point;
+  };
+  element.scrollOffset = { x: 0, y: 0 };
+  return { ...stage, element };
+}
+
+/**
+ * Returns the pixel of the picture at a place on the screen at 400 %.
+ */
+function atPixel({ x, y }: Point): [number, number] {
+  return [Math.floor(x / 4), Math.floor(y / 4)];
+}
+
 describe('SelectTool with a handle of the frame', () => {
   test.each(readStretches())(
     'stretches the box like Windows 95: %s (%s)',
@@ -937,6 +959,225 @@ describe('SelectTool with a handle of the frame', () => {
     const { x, y, width, height } = stage.drawingContext.selection ?? {};
     expect([x, y, width, height]).toEqual(box);
   });
+
+  // The box whose handle is held moves in the picture with the pointer
+  // while the picture is scrolled, see getHeldBox(): a scroll by (2, 3)
+  // moves the pointer, which stays where it is on the screen, by as much in
+  // the picture, and the box with it. Windows 95 does this for a scroll
+  // down; the numbers here are a model of that rule.
+  test.each<[string, Point, [number, number][], number[]]>([
+    [
+      'without a scroll',
+      { x: 1, y: 1 },
+      [
+        [5, 4],
+        [6, 5],
+        [7, 6],
+      ],
+      [1, 1, 6, 5],
+    ],
+    [
+      'with a scroll on the way',
+      { x: 3, y: 4 },
+      [
+        [5, 4],
+        [6, 5],
+        [9, 9],
+      ],
+      [3, 4, 6, 5],
+    ],
+  ])(
+    'keeps the box on the screen while the picture is scrolled: %s',
+    (_name, scrolled, steps, box) => {
+      const stage = createSelectedStage();
+      const element = stage.drawingContext.element as unknown as {
+        scrollPosition: Point;
+      };
+      element.scrollPosition = { x: 1, y: 1 };
+      const [press, move, end] = steps;
+      const { tool, drawingContext } = stage;
+
+      tool.onPointerDown(...press, drawingContext);
+      tool.onPointerMove(...move, drawingContext);
+      element.scrollPosition = scrolled;
+      tool.onPointerMove(...end, drawingContext);
+      const outline = drawingContext.selection?.outline;
+      tool.onPointerUp(...end, drawingContext);
+
+      const { x, y, width, height } = drawingContext.selection ?? {};
+      expect([x, y, width, height]).toEqual(box);
+      expect(outline).toEqual({
+        x: box[0],
+        y: box[1],
+        width: box[2],
+        height: box[3],
+      });
+    },
+  );
+
+  // At 400 %, a scroll by parts of a pixel of the picture moves the box by
+  // the scrolled distance rounded to whole pixels of the picture: (37, 53)
+  // pixels of the screen are 9.25 by 13.25 pixels of the picture, so the box
+  // moves by (9, 13). The box of the stage lies from (1, 1) to (3, 2); its
+  // upper left handle takes hold at (3, 3) on the screen, its lower right
+  // one at (17, 13). Here the upper left handle makes the box one column
+  // narrower than without the scroll, which Windows 95 cannot show: it
+  // scrolls by whole pixels of the picture.
+  test.each<[string, Point, Point, Point, number[]]>([
+    [
+      'the upper left handle',
+      { x: 0, y: 0 },
+      { x: 3, y: 3 },
+      { x: -9, y: -7 },
+      [-3, -2, 7, 5],
+    ],
+    [
+      'the upper left handle',
+      { x: 37, y: 53 },
+      { x: 3, y: 3 },
+      { x: -9, y: -7 },
+      [7, 11, 6, 5],
+    ],
+    [
+      'the lower right handle',
+      { x: 0, y: 0 },
+      { x: 17, y: 13 },
+      { x: 30, y: 25 },
+      [1, 1, 6, 5],
+    ],
+    [
+      'the lower right handle',
+      { x: 37, y: 53 },
+      { x: 17, y: 13 },
+      { x: 30, y: 25 },
+      [10, 14, 6, 5],
+    ],
+  ])(
+    'moves the box at 400 %% by a scroll rounded to whole pixels: %s, scrolled by %o',
+    (_handle, scrolled, press, end, box) => {
+      const { tool, drawingContext, element } = createZoomedStage();
+
+      tool.onPointerDown(...atPixel(press), drawingContext, undefined, press);
+      // The pointer stays where it is on the screen while the picture is
+      // scrolled, so it lies further in the picture by the scroll.
+      element.scrollOffset = scrolled;
+      const screen = { x: end.x + scrolled.x, y: end.y + scrolled.y };
+      tool.onPointerMove(...atPixel(screen), drawingContext, undefined, screen);
+      tool.onPointerUp(...atPixel(screen), drawingContext, undefined, screen);
+
+      const { x, y, width, height } = drawingContext.selection ?? {};
+      expect([x, y, width, height]).toEqual(box);
+    },
+  );
+
+  // After a scroll by half a pixel of the picture at 400 %, the side of the
+  // box that the handle does not move stays where it is while the pointer
+  // moves on, one pixel of the screen at a time. Half a pixel rounds up: a
+  // scroll by 2 pixels of the screen forwards moves the box by a pixel, one
+  // by 2 pixels back does not move it. The stage's box lies from (1, 1) to
+  // (3, 2); the handles in the middle of its sides take hold at (3, 8),
+  // (17, 8), (10, 3) and (10, 13) on the screen.
+  test.each<
+    [
+      string,
+      Point,
+      Point,
+      Point,
+      'x' | 'y' | 'right' | 'bottom',
+      number,
+      number[],
+    ]
+  >([
+    [
+      'right',
+      { x: 17, y: 8 },
+      { x: 2, y: 0 },
+      { x: 1, y: 0 },
+      'x',
+      2,
+      [2, 1, 4, 2],
+    ],
+    [
+      'left',
+      { x: 3, y: 8 },
+      { x: 2, y: 0 },
+      { x: -1, y: 0 },
+      'right',
+      5,
+      [-1, 1, 6, 2],
+    ],
+    [
+      'bottom',
+      { x: 10, y: 13 },
+      { x: 0, y: 2 },
+      { x: 0, y: 1 },
+      'y',
+      2,
+      [1, 2, 3, 3],
+    ],
+    [
+      'top',
+      { x: 10, y: 3 },
+      { x: 0, y: 2 },
+      { x: 0, y: -1 },
+      'bottom',
+      4,
+      [1, -1, 3, 5],
+    ],
+    [
+      'right, scrolled back',
+      { x: 17, y: 8 },
+      { x: -2, y: 0 },
+      { x: 1, y: 0 },
+      'x',
+      1,
+      [1, 1, 4, 2],
+    ],
+    [
+      'bottom, scrolled back',
+      { x: 10, y: 13 },
+      { x: 0, y: -2 },
+      { x: 0, y: 1 },
+      'y',
+      1,
+      [1, 1, 3, 3],
+    ],
+  ])(
+    'keeps the other side of the box while the %s handle is held after a scroll by half a pixel',
+    (_handle, press, scroll, direction, side, place, box) => {
+      const { tool, drawingContext, element } = createZoomedStage();
+      element.scrollOffset = { x: 10, y: 10 };
+
+      tool.onPointerDown(...atPixel(press), drawingContext, undefined, press);
+      element.scrollOffset = { x: 10 + scroll.x, y: 10 + scroll.y };
+      const sides: number[] = [];
+      let screen = press;
+      for (let step = 1; step <= 8; step++) {
+        screen = {
+          x: press.x + scroll.x + direction.x * step,
+          y: press.y + scroll.y + direction.y * step,
+        };
+        tool.onPointerMove(
+          ...atPixel(screen),
+          drawingContext,
+          undefined,
+          screen,
+        );
+        const {
+          x = NaN,
+          y = NaN,
+          width = NaN,
+          height = NaN,
+        } = drawingContext.selection?.outline ?? {};
+        sides.push({ x, y, right: x + width, bottom: y + height }[side]);
+      }
+      tool.onPointerUp(...atPixel(screen), drawingContext, undefined, screen);
+
+      expect(sides).toEqual(Array(8).fill(place));
+      const { x, y, width, height } = drawingContext.selection ?? {};
+      expect([x, y, width, height]).toEqual(box);
+    },
+  );
 
   test('stretches a box that floats already as it is', () => {
     const stage = createSelectedStage();
