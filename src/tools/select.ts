@@ -809,47 +809,65 @@ export class SelectTool implements Tool {
    * the plus key, stretched or skewed by Image > Stretch/Skew, or turned by
    * Image > Flip/Rotate: the first Undo after it is let go of gives back the
    * changed box in its place, the second the picture before the command.
-   * After a horizontal skew, which lifted the box without a step, the third
-   * Undo changes nothing that shows either: the press records one more step
-   * before it puts the box down, see Selection.liftedWithoutStep. A pasted
-   * box is not put down: the place of the paste keeps the picture
-   * as it was before, the trail begins at the first position the mouse
-   * reports, and the whole drag is one step whose picture before is the one
-   * without the paste; Del afterwards is one more, see ClearSelectionAction.
-   * Not measured: a pasted box that was moved first or put down by a press
-   * with Ctrl, which is still not put down by Shift here; an area of the
-   * Free-Form Select tool stretched horizontally or skewed, which gets the
-   * step more as the skewed box here.
+   * After a skew or a stretch, the third Undo changes nothing that shows
+   * either. That put-down was read in one session, once for each of six
+   * commands. For a horizontal skew, which lifted the box without a step,
+   * the press records one more step before it puts the box down, see
+   * Selection.liftedWithoutStep; that rests on one reading. In another
+   * session, with the same steps, Windows 95 put nothing down at that
+   * press, five times of five, after horizontal and vertical skews and
+   * stretches: the first Undo then gives back the picture with the box
+   * lifted, the second the picture before the command, the third takes back
+   * the step before. What decides that was not found; it seemed to hold for
+   * a whole session. Here the box is always put down, as in the first
+   * session. With Ctrl, the step more is not recorded: in both readings of
+   * a horizontal skew and a drag with Ctrl, Windows 95 did not put the box
+   * down and the third Undo took back the step before the skew, as here.
+   * The box is put down at that press here all the same, see below, so the
+   * first Undo after it differs.
+   *
+   * A pasted box is not put down by Shift: the place of the paste keeps the
+   * picture as it was before, the trail begins at the first position the
+   * mouse reports, and the whole drag is one step whose picture before is
+   * the one without the paste; Del afterwards is one more, see
+   * ClearSelectionAction. Measured in Windows 95 Paint, three times of
+   * three each, that is the same for a pasted box moved before without a
+   * key and for one dragged before with Ctrl, also where the press with
+   * Ctrl put the paste down. Not measured: an area of the Free-Form Select
+   * tool skewed horizontally, which gets the step more as the skewed box
+   * here.
    *
    * Ctrl at the press puts down every box that floats here. Measured in
    * Windows 95 Paint, that is sure for a box moved before (four readings of
-   * four), for the hidden box below (five of five) and for a floating area
-   * of the Free-Form Select tool (two of two). It was seen in some runs
-   * only: for a pasted box in five of eight, scaled by the plus key in one
-   * of two, turned by 90 degrees in one of two; and not after Image >
-   * Stretch/Skew, in none of two stretched and of one skewed. Without it,
-   * the box moves as without a key and leaves no copy. What decides that
-   * was not found. A box flipped in the picture, which does not float, left
-   * its copy in the one reading, as a box only selected does. Del while the
-   * button is held does nothing, with or without a key, as every shortcut of
-   * the menus. Not measured: Ctrl with Shift, which does what Ctrl does here;
-   * a pasted box changed by the plus key or a command and dragged with
-   * Shift, which is not put down here; the step more after a horizontal
-   * skew with Ctrl, which is recorded here as with Shift.
+   * four), for the hidden box below (five of five) and for a floating area of
+   * the Free-Form Select tool (two of two). A pasted box was put down in some
+   * runs and not in others of the same session, with the same steps: in five
+   * runs of eight in one session, in 96 of 97 in another. A box scaled by the
+   * plus key was put down in two readings of three, one turned by 90 degrees in
+   * two of three. A box stretched (none of two) or skewed horizontally (none of
+   * two) by Image > Stretch/Skew was never put down by Ctrl; with Shift, see
+   * above, one outcome was seen in each session. Without a put-down, the box
+   * moves as without a key and leaves no copy. What decides that was not found:
+   * the timing of the key and the button, the place of the press, the way of
+   * the pointer, the menu and the steps before did not. A box flipped in the
+   * picture, which does not float, left its copy in the one reading, as a box
+   * only selected does. Del while the button is held does nothing, with or
+   * without a key, as every shortcut of the menus. Not measured: Ctrl with
+   * Shift, which does what Ctrl does here; a pasted box changed by the plus key
+   * or a command and dragged with Shift, which is not put down here.
    *
    * Measured in Windows 95 Paint with the Select tool, for the box that the
-   * other button has left hidden: Ctrl at the press puts the box down where
-   * it lies, as for a moved box, with every timing that was tried; Ctrl
-   * pressed after the button gives a move without a key. Shift at the press
-   * leaves a copy at every position the mouse reports from the first one
-   * on, see leavesTrail(), but
-   * none at the place of the press, and the first Undo after the box is let
-   * go of and the second both give back the picture before. In four of 23
-   * readings the box was put down at the press as well, as a step of its
-   * own, as for a moved box; what decides that was not found (the timing of
-   * the key, the button and the first move, its size, a report of no move,
-   * the place in the box did not), and it is not built here. Not measured:
-   * the Undo steps of that Shift drag beyond the second.
+   * other button has left hidden: Ctrl at the press puts the box down where it
+   * lies, as for a moved box, with every timing that was tried; Ctrl pressed
+   * after the button gives a move without a key. Shift at the press leaves a
+   * copy at every position the mouse reports from the first one on, see
+   * leavesTrail(), but none at the place of the press, and the first Undo after
+   * the box is let go of and the second both give back the picture before. In
+   * four of 23 readings the box was put down at the press as well, as a step of
+   * its own, as for a moved box; what decides that was not found (the timing of
+   * the key, the button and the first move, its size, a report of no move, the
+   * place in the box did not), and it is not built here. Not measured: the Undo
+   * steps of that Shift drag beyond the second.
    */
   private beginMove(
     drawingContext: DrawingContext,
