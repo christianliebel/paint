@@ -88,6 +88,11 @@ export class MenuBar extends LitElement {
    */
   private heldFromBar = false;
   /**
+   * Whether the menu that shows was opened by the pointer, see
+   * Menu.byPointer.
+   */
+  private openedByPointer = false;
+  /**
    * Whether the press of the right button that the bar kept from the rest
    * of the application is still to be kept from the browser's own menu.
    */
@@ -241,6 +246,7 @@ export class MenuBar extends LitElement {
                   ? html`<paint-menu
                       controlled
                       fitsPage
+                      ?byPointer="${this.openedByPointer}"
                       .label="${entry.caption}"
                       .entries="${entry.entries ?? []}"
                       .drawingContext="${this.drawingContext}"
@@ -302,7 +308,10 @@ export class MenuBar extends LitElement {
   private readonly isEnabled = (entry: MenuEntry): boolean =>
     isMenuEntryEnabled(entry, this.drawingContext);
 
-  private setState(state: MenuBarState): void {
+  private setState(state: MenuBarState, byPointer = false): void {
+    if (state.open && (!this.state.open || state.item !== this.state.item)) {
+      this.openedByPointer = byPointer;
+    }
     if (!isMenuBarActive(state) || !state.open) {
       clearTimeout(this.subMenuTimer);
     }
@@ -310,6 +319,16 @@ export class MenuBar extends LitElement {
       this.restoreFocus();
     }
     this.state = state;
+  }
+
+  /**
+   * Shows the state that the pointer brings on the bar's titles: a menu it
+   * opens counts as opened by the pointer, see Menu.byPointer, also one that
+   * it opens by entering a title while a menu opened by keys shows (not
+   * measured).
+   */
+  private setStateByPointer(state: MenuBarState): void {
+    this.setState(state, true);
   }
 
   /**
@@ -374,7 +393,7 @@ export class MenuBar extends LitElement {
     this.resting = undefined;
     if (event.button === 0) {
       this.heldFromBar = true;
-      this.setState(
+      this.setStateByPointer(
         pressMenuBarItem(
           this.state,
           this.entries,
@@ -394,7 +413,7 @@ export class MenuBar extends LitElement {
   }
 
   private onItemEnter(event: PointerEvent, item: number): void {
-    this.setState(
+    this.setStateByPointer(
       enterMenuBarItem(this.state, this.entries, item, event.pointerType),
     );
   }

@@ -67,6 +67,11 @@ export class Menu extends LitElement {
    */
   @property({ type: Boolean }) fitsPage = false;
   /**
+   * Whether a menu of the menu bar was opened by the pointer, not by keys,
+   * see getMenuBesideTitleLeft().
+   */
+  @property({ type: Boolean }) byPointer = false;
+  /**
    * The entry whose sub menu shows, or -1.
    */
   @property({ type: Number }) openSubmenu = -1;
@@ -228,40 +233,61 @@ export class Menu extends LitElement {
   }
 
   /**
-   * Moves a menu that would reach past the page's right edge to the left,
-   * see getMenuBarMenuLeft(), and opens a sub menu that would to the left of
-   * its menu, see getSubMenuLeft(). The page's edge is the edge of the
-   * browser's view, where the page is cut: a menu may leave the box of the
-   * application, as a menu of Windows 95 leaves Paint's window. A menu at
-   * the page's lower edge is left where it opens.
+   * Keeps a menu of the menu bar and its sub menu on the page: moves a menu
+   * that would reach past the page's right edge to the left, see
+   * getMenuBarMenuLeft(), opens it above its title or pushes it up where it
+   * would reach past the lower edge, see getMenuBarMenuTop() and
+   * getMenuBesideTitleLeft(), and opens a sub menu to the left of its menu
+   * or flipped up, see getSubMenuLeft() and getSubMenuTop(). The page's
+   * edges are the edges of the browser's view, where the page is cut: a
+   * menu may leave the box of the application, as a menu of Windows 95
+   * leaves Paint's window.
    *
-   * Where a transform turns the application, the menu would move the other
-   * way: it is then left where it opens, as it was before.
+   * Where a transform turns the application, a menu would move the other
+   * way: it is then left where it opens on that side, as it was before.
    *
    * Not measured: which arrow key opens a sub menu that lies at the left:
-   * Right opens it and Left closes it on either side.
+   * Right opens it and Left closes it on either side; and a title that lies
+   * above the page's first row, as where a page that embeds the application
+   * was scrolled: its menu opens below it, also where that is above the
+   * page in part.
    */
   private keepOnPage(): void {
     this.style.marginLeft = '';
-    const { left, width } = this.getBoundingClientRect();
+    this.style.marginTop = '';
+    const { left, top, width, height } = this.getBoundingClientRect();
     const ownWidth = Number.parseFloat(getComputedStyle(this).width);
+    // The title of a menu of the menu bar holds it; the entry of a sub
+    // menu holds the sub menu.
+    const holder = this.parentElement?.getBoundingClientRect();
     const owner =
       this.level === 1 ? (this.getRootNode() as ShadowRoot).host : undefined;
+    const view = document.documentElement;
     const margin = getMenuMargin({
       left,
+      top,
       width,
-      menuLeft: owner?.getBoundingClientRect().left,
-      pageWidth: document.documentElement.clientWidth,
+      height,
+      ...(owner
+        ? { menuLeft: owner.getBoundingClientRect().left, entry: holder }
+        : { title: holder, byPointer: this.byPointer }),
+      pageWidth: view.clientWidth,
+      pageHeight: view.clientHeight,
       // A page may shrink or enlarge the application with a transform.
       scale: getScale(width, ownWidth),
     });
-    if (margin === 0) {
-      return;
+    if (margin.x !== 0) {
+      this.style.marginLeft = `${margin.x}px`;
     }
-    this.style.marginLeft = `${margin}px`;
-    const moved = this.getBoundingClientRect().left;
-    if (Math.sign(moved - left) !== Math.sign(margin)) {
+    if (margin.y !== 0) {
+      this.style.marginTop = `${margin.y}px`;
+    }
+    const moved = this.getBoundingClientRect();
+    if (Math.sign(moved.left - left) !== Math.sign(margin.x)) {
       this.style.marginLeft = '';
+    }
+    if (Math.sign(moved.top - top) !== Math.sign(margin.y)) {
+      this.style.marginTop = '';
     }
   }
 
