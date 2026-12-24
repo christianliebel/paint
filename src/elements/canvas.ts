@@ -36,7 +36,9 @@ import { resizePicture } from '../helpers/resize-picture';
 import {
   getScrollMetrics,
   getVisibleBars,
+  getWheelDistance,
   ScrollMetrics,
+  settleWheel,
   VisibleBars,
 } from '../helpers/scroll-bar';
 import { showSelection } from '../helpers/selection';
@@ -181,6 +183,11 @@ export class Canvas extends LitElement {
     size?: Size;
   };
   private magnifierSize?: number;
+  /**
+   * What the wheel over a scroll bar has not scrolled yet: parts of a pixel
+   * of the screen, see onScrollBarWheel().
+   */
+  private wheelRemainder: Point = { x: 0, y: 0 };
   /**
    * Where the picture is to be scrolled once it shows in its new size, in
    * pixels of the picture.
@@ -725,6 +732,7 @@ export class Canvas extends LitElement {
             aria-label="Scroll the picture horizontally"
             aria-controls="picture-area"
             @scroll-position="${this.onHorizontalScrollPosition}"
+            @wheel="${this.onScrollBarWheel}"
           ></paint-scroll-bar>`
         : ''}
       ${vertical
@@ -734,6 +742,7 @@ export class Canvas extends LitElement {
             aria-label="Scroll the picture vertically"
             aria-controls="picture-area"
             @scroll-position="${this.onVerticalScrollPosition}"
+            @wheel="${this.onScrollBarWheel}"
           ></paint-scroll-bar>`
         : ''}
       ${horizontal && vertical
@@ -757,6 +766,63 @@ export class Canvas extends LitElement {
         event.detail * this.drawingContext.magnifierSize;
     }
     this.syncScrollBars();
+  }
+
+  /**
+   * Scrolls the picture with the wheel over a scroll bar, as the browser
+   * does by itself over the picture, where it also leaves the wheel to the
+   * page around the application once the picture can scroll no further that
+   * way, and zooms the page with the Ctrl key held. Parts of a pixel add up
+   * there, and here as well, see settleWheel(): whether the page gets the
+   * wheel follows from whether the picture moved, also where the screen's
+   * pixels are not as large as those of the page.
+   *
+   * Windows 95 Paint reads no wheel. Seen with a program that turns the
+   * wheel into the messages of the scroll bars' arrows: the wheel scrolls
+   * the picture over either bar, also up and down over the horizontal one.
+   * Not seen: a tilt of the wheel over a bar, which scrolls sideways here as
+   * it does over the picture, the wheel over a bar while a button is held,
+   * which scrolls here as well, and the wheel over the corner between the
+   * bars, which is left to the page here.
+   */
+  private onScrollBarWheel(event: WheelEvent): void {
+    const container = this.scrollContainer;
+    if (!container || event.ctrlKey) {
+      return;
+    }
+
+    const { deltaX, deltaY, deltaMode } = event;
+    const { clientHeight, clientWidth, scrollHeight, scrollWidth } = container;
+    const before = { x: container.scrollLeft, y: container.scrollTop };
+    const delta = {
+      x: getWheelDistance(deltaX, deltaMode, clientWidth),
+      y: getWheelDistance(deltaY, deltaMode, clientHeight),
+    };
+    const asked = {
+      x: this.wheelRemainder.x + delta.x,
+      y: this.wheelRemainder.y + delta.y,
+    };
+    container.scrollBy({ left: asked.x, top: asked.y });
+    const { prevents, remainder } = settleWheel(
+      {
+        asked: asked.x,
+        delta: delta.x,
+        moved: container.scrollLeft - before.x,
+        position: before.x,
+        maxPosition: scrollWidth - clientWidth,
+      },
+      {
+        asked: asked.y,
+        delta: delta.y,
+        moved: container.scrollTop - before.y,
+        position: before.y,
+        maxPosition: scrollHeight - clientHeight,
+      },
+    );
+    this.wheelRemainder = remainder;
+    if (prevents) {
+      event.preventDefault();
+    }
   }
 
   /**
