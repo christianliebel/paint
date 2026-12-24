@@ -44,6 +44,12 @@ import type { MenuBar } from './menu-bar';
 
 const defaultHelpText = 'For Help, click Help Topics on the Help Menu.';
 
+/**
+ * The application. It is at least as large as Paint's smallest window is
+ * without its frame and title bar, 267 by 374 pixels (see its styles): a
+ * page that gives it less room, or a box of a page that is smaller, is
+ * overflowed by it, and the page decides whether it scrolls or cuts it off.
+ */
 @customElement('paint-app')
 export class App extends LitElement {
   @state() areaText = '';
@@ -114,6 +120,15 @@ export class App extends LitElement {
 
         display: inline-flex;
         flex-direction: column;
+        /*
+         * Measured in Windows 95 Paint: the window can be made no smaller
+         * than 275 by 400 pixels, with its frame of 4 pixels on each side
+         * and its title bar in the 18 rows above the menu bar. What lies
+         * inside, 267 by 374 pixels, holds every tool, the options, all
+         * colours and the menu bar's titles; the bars are never cut.
+         */
+        min-width: 267px;
+        min-height: 374px;
         background-color: var(--canvas);
         color: var(--button-text);
         isolation: isolate;
