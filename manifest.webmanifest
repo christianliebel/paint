@@ -18,5 +18,44 @@
             "src": "favicon.ico",
             "sizes": "16x16 32x32"
         }]
-    }]
+    }],
+    "share_target": {
+        "action": "/share-target",
+        "method": "POST",
+        "enctype": "multipart/form-data",
+        "params": {
+            "files": [{
+                "name": "image",
+                "accept": [
+                    "image/png",
+                    "image/x-png",
+                    "image/apng",
+                    "image/jpeg",
+                    "image/jpg",
+                    "image/pjpeg",
+                    "image/bmp",
+                    "image/x-bmp",
+                    "image/x-ms-bmp",
+                    "image/gif",
+                    "image/webp",
+                    "image/avif",
+                    "image/x-icon",
+                    "image/vnd.microsoft.icon",
+                    "image/ico",
+                    "image/icon",
+                    ".png",
+                    ".apng",
+                    ".jpg",
+                    ".jpeg",
+                    ".jfif",
+                    ".bmp",
+                    ".dib",
+                    ".gif",
+                    ".webp",
+                    ".avif",
+                    ".ico"
+                ]
+            }]
+        }
+    }
 }
