@@ -77,9 +77,13 @@ function isSamePixel(first: Point | undefined, second: Point): boolean {
  * where it lies. So does choosing another tool, showing the picture in
  * another size, the Esc key and every command that makes a tool finish what
  * it is drawing, like Save. Lifting the box and letting go of it are a step
- * for Undo each, see lift(). Undo while the box still floats, and
- * the other mouse button or Esc while it is dragged, take all of it back
- * and leave nothing selected; Esc does not while the Shift key is held, see
+ * for Undo each, see lift(). Undo while the box still floats takes all of it
+ * back and leaves nothing selected. The other mouse button or Esc while the
+ * box is dragged leaves nothing selected either: a drag without a key takes
+ * back all that was done with the box; a drag with Shift takes back its
+ * trail, and a box that floated is put down where the press found it, see
+ * beginMove(); a drag with Ctrl takes back the last step before it as well,
+ * see cancelCopy(). Esc does nothing while the Shift key is held, see
  * keepsDragOnEscape(). Undo with a box that has not been moved lets go of
  * it and takes back the last step as well.
  *
@@ -388,8 +392,10 @@ export class SelectTool implements Tool {
   /**
    * Takes back the drag of a handle. Measured in Windows 95 Paint: the box
    * stays selected as it was before that drag, moved or stretched or not.
-   * Every other drag is left to the canvas, which takes back everything
-   * that was done with the box.
+   * A drag of the box that began with Ctrl is taken back by cancelCopy().
+   * Every other drag is left to the canvas, which goes back to the last
+   * step: that takes back everything that was done with the box, and a
+   * trail of Shift.
    *
    * Measured in Windows 95 Paint, with the Select tool and with the
    * Free-Form Select tool alike: the other mouse button leaves a box that
@@ -468,6 +474,10 @@ export class SelectTool implements Tool {
     }
 
     if (!this.handle || !selection) {
+      if (this.grip && this.ctrlAtPress && selection?.moving) {
+        this.cancelCopy(drawingContext);
+        return true;
+      }
       this.restoreDirty(drawingContext);
       return false;
     }
@@ -510,16 +520,59 @@ export class SelectTool implements Tool {
    * that shows, the third takes back the step before; Repeat gives that
    * back, then nothing that shows, then the dot. So the step is pushed
    * along like any other. Nothing is selected afterwards, and Del then does
-   * nothing and is no step. Not measured: the Free-Form Select tool, which
-   * does the same here; a move with Ctrl or Shift held at the press; a box
-   * that floated already, whose move is taken back here and which leaves
-   * the picture changed.
+   * nothing and is no step.
+   *
+   * Measured in Windows 95 Paint with the Select tool, with Shift held at
+   * the press, cancelled by Esc after Shift was released and by the other
+   * button: a box that was only selected stays as it was, its trail goes,
+   * and no step is recorded. A box that floated after a move is put down
+   * where it floated, over its hole, as the press put it down, see
+   * beginMove(): the first Undo gives back the picture before the move, the
+   * second changes nothing that shows, the third takes back the step
+   * before, and the third Repeat gives back the moved box. A drag with Ctrl
+   * is taken back by cancelCopy(). Not measured: the Free-Form Select tool,
+   * which does the same here; a pasted box dragged with Shift and cancelled,
+   * which goes back to the picture before the paste here.
    */
   private restoreDirty({ document }: DrawingContext): void {
     if (this.dirtyBeforeMove !== undefined) {
       document.dirty = this.dirtyBeforeMove;
       this.dirtyBeforeMove = undefined;
     }
+  }
+
+  /**
+   * Takes back a drag of the box that began with the Ctrl key held, once
+   * the box has moved: nothing is selected afterwards, and the picture goes
+   * back to the step before the last one, which takes the place of the last
+   * step, see History.dropLast().
+   *
+   * Measured in Windows 95 Paint with the Select tool, cancelled by Esc
+   * after Ctrl was released and by the other button: a box that floated
+   * after a move, which the press has put down, see beginMove(), goes back
+   * to where it was before that move, without its hole. The first and the
+   * second Undo change nothing that shows, the third takes back the step
+   * before the move, and Repeat never brings the move back. Esc with Ctrl
+   * still held, which opens the Start menu of Windows, leaves the same. A
+   * box that was only selected loses the last step before the drag:
+   * Windows 95 does this. With a line drawn last, the line is gone at the
+   * cancel, the first Undo changes nothing that shows, the second takes back
+   * the step before the line, and Repeat never gives the line back. Not
+   * measured: Esc with Ctrl still held for a box that was only selected; a
+   * cancel before the first move, which takes back nothing here; the
+   * Free-Form Select tool, which does the same here; a pasted box, the box
+   * that the other button has left hidden and a box changed by the plus key
+   * or a command of the Image menu, which go back to the step before their
+   * put-down here as the moved box does.
+   */
+  private cancelCopy(drawingContext: DrawingContext): void {
+    const { element, history, previewContext } = drawingContext;
+    this.grip = undefined;
+    this.dirtyBeforeMove = undefined;
+    clearContext(previewContext);
+    drawingContext.selection = null;
+    history?.dropLast();
+    updateContext(element);
   }
 
   /**
