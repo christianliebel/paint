@@ -17,12 +17,15 @@ import {
 } from '../../helpers/selection-frame';
 import { setThumbnailShown } from '../../helpers/show-thumbnail';
 import {
+  fitThumbnailWindow,
+  getOwnThumbnailPlace,
   getThumbnailPart,
   getThumbnailViewSize,
   getThumbnailWindow,
   hitThumbnailFrame,
   resizeThumbnailWindow,
   THUMBNAIL_FIRST_SIZE,
+  type ThumbnailPlaces,
 } from '../../helpers/thumbnail';
 import { showsPreviewInThumbnail } from '../../helpers/thumbnail-preview';
 import { updateContext } from '../../helpers/update-context';
@@ -71,6 +74,26 @@ export class ThumbnailDialog extends LitElement {
   @query('.edge') private readonly edge?: HTMLElement;
 
   private resize?: { handle: FrameHandle; start: Point; box: Box };
+  /**
+   * Where the window was put and where it shows instead on a page that is
+   * too small for that place, see fitThumbnailWindow().
+   */
+  private places?: ThumbnailPlaces;
+  /**
+   * Keeps the window where it can be reached when the page changes its
+   * size, see fitThumbnailWindow(): from the place it was put at, so that it
+   * goes back there when the page grows again.
+   */
+  private readonly fitToPage = (): void => {
+    const { window } = this;
+    if (!window) {
+      return;
+    }
+    const own = getOwnThumbnailPlace(window.position, this.places);
+    const { x, y } = fitThumbnailWindow({ ...own, ...this.size }, getPage());
+    this.places = { own, shown: { x, y } };
+    this.place({ x, y, ...this.size });
+  };
   private frame = 0;
   /**
    * The colour of the view where the picture does not reach: silver, the
@@ -164,6 +187,7 @@ export class ThumbnailDialog extends LitElement {
     });
     this.readFace();
     this.colorScheme?.addEventListener('change', this.readFace);
+    globalThis.addEventListener('resize', this.fitToPage);
     this.frame = requestAnimationFrame(() => this.draw());
   }
 
@@ -173,6 +197,7 @@ export class ThumbnailDialog extends LitElement {
       capture: true,
     });
     this.colorScheme?.removeEventListener('change', this.readFace);
+    globalThis.removeEventListener('resize', this.fitToPage);
     cancelAnimationFrame(this.frame);
     this.keepPlace();
     setToolWindowActive('thumbnail', false);
@@ -187,13 +212,12 @@ export class ThumbnailDialog extends LitElement {
 
   protected firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
-    this.place(
-      getThumbnailWindow(
-        this.drawingContext.view.thumbnailWindow,
-        this.getPicturePlace(),
-        { width: globalThis.innerWidth, height: globalThis.innerHeight },
-      ),
-    );
+    const kept = this.drawingContext.view.thumbnailWindow;
+    const box = getThumbnailWindow(kept, this.getPicturePlace(), getPage());
+    this.places = kept
+      ? { own: { x: kept.x, y: kept.y }, shown: { x: box.x, y: box.y } }
+      : undefined;
+    this.place(box);
   }
 
   /**
@@ -223,13 +247,16 @@ export class ThumbnailDialog extends LitElement {
   }
 
   /**
-   * Remembers where the window lies and how large it is, for the next time
-   * it shows. Its title moves it by itself.
+   * Remembers where the window was put and how large it is, for the next
+   * time it shows, see getOwnThumbnailPlace(). Its title moves it by itself.
    */
   private keepPlace(): void {
     const position = this.window?.position;
     if (position && this.size.width > 0) {
-      this.drawingContext.view.thumbnailWindow = { ...position, ...this.size };
+      this.drawingContext.view.thumbnailWindow = {
+        ...getOwnThumbnailPlace(position, this.places),
+        ...this.size,
+      };
     }
   }
 
@@ -421,4 +448,11 @@ export class ThumbnailDialog extends LitElement {
       ></paint-context-menu>
     `;
   }
+}
+
+/**
+ * Returns the size of the page, where the window has to be reachable.
+ */
+function getPage(): { width: number; height: number } {
+  return { width: globalThis.innerWidth, height: globalThis.innerHeight };
 }
