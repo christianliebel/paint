@@ -2,6 +2,8 @@ import type { Box } from '../models/selection';
 import {
   getThumbnailPart,
   getThumbnailViewSize,
+  fitThumbnailWindow,
+  getOwnThumbnailPlace,
   getThumbnailWindow,
   hitThumbnailFrame,
   resizeThumbnailWindow,
@@ -122,17 +124,66 @@ describe('getThumbnailWindow', () => {
     expect(shown).not.toBe(kept);
   });
 
-  // Not measured: the page has nothing around it.
+  // Not measured, the application's own rule: a window off the page is
+  // moved by the least amount so that its title bar and close button can be
+  // reached, as the floating bars are.
   test.each([
-    [-120, 56],
-    [75, -120],
-    [800, 56],
-    [75, 600],
-  ])('shows near the picture if it was off the page at (%i, %i)', (x, y) => {
+    [-120, 56, -93, 56],
+    [75, -120, 75, -4],
+    [800, 56, 686, 56],
+    [75, 600, 75, 581],
+    [870, 642, 686, 581],
+    [-93, -4, -93, -4],
+    [686, 581, 686, 581],
+  ])('shown again after (%i, %i) lies at (%i, %i)', (x, y, shownX, shownY) => {
     const kept = toBox([x, y, 120, 120]);
     expect(getThumbnailWindow(kept, PICTURE, PAGE)).toEqual(
-      toBox([75, 56, 120, 120]),
+      toBox([shownX, shownY, 120, 120]),
     );
+  });
+});
+
+describe('fitThumbnailWindow', () => {
+  // Not measured, the application's own rule: the page shrank from 1024 by
+  // 768 to 480 by 360 pixels under a window of 220 by 180 at (700, 500).
+  test('keeps the title bar and the close button on a smaller page', () => {
+    expect(
+      fitThumbnailWindow(toBox([700, 500, 220, 180]), {
+        width: 480,
+        height: 360,
+      }),
+    ).toEqual(toBox([266, 341, 220, 180]));
+  });
+
+  test('leaves a window that can be reached where it is', () => {
+    const box = toBox([5, 8, 357, 233]);
+    expect(fitThumbnailWindow(box, PAGE)).toEqual(box);
+  });
+});
+
+describe('getOwnThumbnailPlace', () => {
+  const places = { own: { x: 700, y: 500 }, shown: { x: 266, y: 341 } };
+
+  // Not measured, the application's own rule.
+  test('is where the window lies if it was never moved for the page', () => {
+    expect(getOwnThumbnailPlace({ x: 10, y: 20 }, undefined)).toEqual({
+      x: 10,
+      y: 20,
+    });
+  });
+
+  test('is the place it was put at while it lies where the page moved it', () => {
+    expect(getOwnThumbnailPlace({ x: 266, y: 341 }, places)).toEqual({
+      x: 700,
+      y: 500,
+    });
+  });
+
+  test.each([
+    [266, 300],
+    [200, 341],
+  ])('is where it was moved to since, (%i, %i)', (x, y) => {
+    expect(getOwnThumbnailPlace({ x, y }, places)).toEqual({ x, y });
   });
 });
 

@@ -1,6 +1,7 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
+import { fitFloatingWindow } from './floating-bars';
 import type { FrameHandle } from './selection-frame';
 import { PICTURE_MARGIN } from './visible-picture';
 
@@ -150,17 +151,16 @@ function getFirstShown(
  * back at its place in its size (220 by 180 pixels at (75, 56)). The first
  * time, it shows at the screen's (75, 56), 120 by 120 pixels.
  *
- * Not measured, for the page only: Windows 95 has the whole screen around
- * Paint, the page has nothing around it. A window that lies completely off
- * the page shows where it shows first, so that it can be reached again.
+ * Where it was is kept where it can be reached on the page, see
+ * fitThumbnailWindow().
  */
 export function getThumbnailWindow(
   kept: Box | undefined,
   picture: Point,
   page: Size,
 ): Box {
-  if (kept && !isOffPage(kept, page)) {
-    return { ...kept };
+  if (kept) {
+    return fitThumbnailWindow(kept, page);
   }
 
   return {
@@ -170,10 +170,50 @@ export function getThumbnailWindow(
   };
 }
 
-function isOffPage({ x, y, width, height }: Box, page: Size): boolean {
-  return (
-    x + width <= 0 || y + height <= 0 || x >= page.width || y >= page.height
-  );
+/**
+ * Returns where the thumbnail window shows on a page of the given size: at
+ * the given place, or moved by the least amount so that its title bar and
+ * its close button can be reached, as the floating tool box and colour box
+ * are, see fitFloatingWindow(). Its title bar and close button lie where
+ * theirs do.
+ *
+ * Measured in Windows 95 Paint: the window keeps its place on the screen
+ * when Paint's window moves. The application's own rule, not measured: the
+ * screen of Windows 95 does not shrink, while the page can become smaller
+ * than the place of the window, which could then not be reached.
+ */
+export function fitThumbnailWindow(box: Box, page: Size): Box {
+  return fitFloatingWindow(box, page);
+}
+
+/**
+ * Where the thumbnail window was put, and where it shows instead on a page
+ * too small for that place, see fitThumbnailWindow().
+ */
+export interface ThumbnailPlaces {
+  own: Point;
+  shown: Point;
+}
+
+/**
+ * Returns the place the thumbnail window was put at, for a window that now
+ * lies at the given place: its own place while it still lies where it was
+ * moved to on a small page, so that it goes back there when the page grows
+ * again and is shown there the next time, or else the place it was moved
+ * to since.
+ *
+ * The application's own rule, not measured: the floating tool box and
+ * colour box do the same.
+ */
+export function getOwnThumbnailPlace(
+  position: Point,
+  places: ThumbnailPlaces | undefined,
+): Point {
+  return places &&
+    places.shown.x === position.x &&
+    places.shown.y === position.y
+    ? { ...places.own }
+    : { ...position };
 }
 
 /**
