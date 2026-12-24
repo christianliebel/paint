@@ -76,22 +76,29 @@ export class StretchSkewAction implements MenuAction {
    * shows the secondary color where it was, and it floats like a box that
    * has been moved: Undo takes back everything that was done with it.
    * Measured in Windows 95 Paint with a stretch by 150 %: as for a move,
-   * that is two steps, see lift(). A skew by 20 degrees is one step: the
-   * first Undo takes it back, the second the step before.
+   * that is two steps, see lift(). A horizontal skew by 20 degrees is one
+   * step: the first Undo takes it back, the second the step before. A
+   * vertical skew (10 and 35 degrees) is two steps, as a stretch: the first
+   * Undo gives back the picture before it, the second changes nothing that
+   * shows, and the third Repeat gives back the skewed box as part of the
+   * picture.
    *
    * Measured in Windows 95 Paint: an area of the Free-Form Select tool is
    * stretched as its handles stretch it, see stretchSelection(). Skewed, the
    * pixels of its box are skewed, but the area is drawn where it was, see
-   * skewMask(). Stretched by 150 % or skewed by 20 degrees, the area is
-   * lifted off the picture, which shows the secondary color where the area
-   * was, and both are one step, as the skew of a box.
+   * skewMask(). Stretched by 150 % or skewed horizontally by 20 degrees, the
+   * area is lifted off the picture, which shows the secondary color where
+   * the area was, and both are one step, as the horizontal skew of a box.
+   * Skewed vertically by 20 degrees, it is two steps, as a box.
    *
-   * Measured in Windows 95 Paint, not built: after the skew of a box and
-   * after the stretch or the skew of an area (10, 20 and 35 degrees, 150 and
-   * 200 %), the box let go of and undone, Repeat gives back the picture with
-   * the secondary color where the box or the area was, without the changed
-   * pixels: the step holds the picture with the box lifted. Here Repeat
-   * gives back the changed box as part of the picture.
+   * Measured in Windows 95 Paint, not built: after a horizontal skew of a
+   * box and after the stretch or a horizontal skew of an area (10, 20 and 35
+   * degrees, 150 and 200 %), let go of and undone, Repeat gives back the
+   * picture with the secondary color where the box or the area was, without
+   * the changed pixels: the step holds the picture with the box lifted. Here
+   * Repeat gives back the changed box as part of the picture. Not measured:
+   * why the two directions of a skew differ; vertical stretches, which are
+   * done as the horizontal ones here.
    *
    * A box that would get larger than a picture can be stays as it is, with
    * the message that a picture of that size brings up: a browser cannot
@@ -136,7 +143,7 @@ export class StretchSkewAction implements MenuAction {
       return;
     }
 
-    StretchSkewAction.lift(drawingContext, false);
+    StretchSkewAction.lift(drawingContext, !skewHorizontal);
     if (!selection.pixels) {
       return;
     }
@@ -176,9 +183,9 @@ export class StretchSkewAction implements MenuAction {
    * and let go of, leaves two steps: the first Undo gives back the picture
    * before the stretch, the second changes nothing that shows, the third
    * takes back the step before; Repeat gives back that step, then nothing
-   * that shows, then the stretched box. A skewed box and a stretched or
-   * skewed area of the Free-Form Select tool leave one step, see
-   * changeSelection(). The box that the other button has left hidden shows,
+   * that shows, then the stretched box. A vertical skew does the same. A
+   * box skewed horizontally and a stretched or horizontally skewed area of
+   * the Free-Form Select tool leave one step, see changeSelection(). The box that the other button has left hidden shows,
    * skewed or stretched, see SelectTool.onDragCancel().
    */
   private static lift(
