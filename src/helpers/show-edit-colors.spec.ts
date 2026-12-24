@@ -35,7 +35,7 @@ describe('showEditColors', () => {
     expect(showDialogMock).toHaveBeenCalledWith(
       given.element,
       'paint-dialog-edit-colors',
-      { color: '#FF0000' },
+      expect.objectContaining({ color: '#FF0000' }),
     );
   });
 
@@ -67,7 +67,9 @@ describe('showEditColors', () => {
 
       await showEditColors(given, way, 5);
 
-      expect(showDialogMock.mock.calls[0][2]).toEqual({ color: '#C89664' });
+      expect(showDialogMock.mock.calls[0][2]).toMatchObject({
+        color: '#C89664',
+      });
       expect(current.palette[5]).toBe('#3C5A78');
       expect(current.colors[slot]).toBe('#3C5A78');
     },
@@ -87,5 +89,32 @@ describe('showEditColors', () => {
       secondary: '#FFFFFF',
     });
     expect(given.element?.dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  // Measured in Windows 95 Paint: the custom colors survived OK and Esc.
+  test('keeps the custom colors of now, however the dialog closes', async () => {
+    const { given, current } = createContexts();
+    current.customColors = [...current.customColors];
+    current.customColors[3] = '#C89664';
+    showDialogMock.mockImplementation(
+      (_owner, _selector, { customColors, onCustomColorsChange }) => {
+        const colors = [...customColors];
+        colors[0] = '#0AC81E';
+        onCustomColorsChange(colors);
+        return Promise.resolve(undefined);
+      },
+    );
+
+    await showEditColors(given, 'menu');
+
+    expect(showDialogMock.mock.calls[0][2].customColors[3]).toBe('#C89664');
+    expect(current.customColors.slice(0, 4)).toEqual([
+      '#0AC81E',
+      '#FFFFFF',
+      '#FFFFFF',
+      '#C89664',
+    ]);
+    expect(current.palette).toEqual(given.palette);
+    expect(given.element?.dispatchEvent).toHaveBeenCalledTimes(1);
   });
 });

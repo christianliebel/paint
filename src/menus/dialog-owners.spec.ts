@@ -36,6 +36,7 @@ function createContext(element: object): DrawingContext {
     context: {},
     colors: { primary: '#000000', secondary: '#FFFFFF' },
     palette: ['#000000'],
+    customColors: [],
     selectedPaletteIndex: 0,
   } as unknown as DrawingContext;
 }

@@ -70,6 +70,16 @@ export interface DrawingContext {
   palette: string[];
 
   /**
+   * The 16 custom colors of Options > Edit Colors, row by row.
+   *
+   * Measured in Windows 95 Paint: they are white at first, survive OK,
+   * Cancel and File > New, and are white again after a restart of Paint;
+   * Save Colors does not write them. Not measured: whether Paint keeps
+   * them anywhere else; here they last as long as the page.
+   */
+  customColors: string[];
+
+  /**
    * Contains the index of the last clicked color in the palette.
    */
   selectedPaletteIndex: number;

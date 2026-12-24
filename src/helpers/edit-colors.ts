@@ -237,3 +237,18 @@ export function rgbToHex({ r, g, b }: Rgb): string {
     .join('')
     .toUpperCase()}`;
 }
+
+/**
+ * Returns the custom cell that Add to Custom Colors fills after the given
+ * one: column by column, the upper cell first, and after the last one the
+ * first again.
+ *
+ * Measured in Windows 95 Paint: 17 colors added in one opening went into
+ * the cells 0, 8, 1, 9, 2, 10, ..., 7, 15 and 0 again; after a click on
+ * cell 5 the next went into 5 and the one after into 13.
+ */
+export function getNextCustomCell(index: number): number {
+  return index < CELL_COLUMNS
+    ? index + CELL_COLUMNS
+    : (index + 1) % CELL_COLUMNS;
+}

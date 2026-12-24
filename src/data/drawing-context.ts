@@ -2,7 +2,11 @@ import { getStoredThumbnailShown } from '../helpers/show-thumbnail';
 import { getStoredBars } from '../helpers/stored-bars';
 import type { DrawingContext } from '../models/drawing-context';
 import { PENCIL } from '../tools/all';
-import { DEFAULT_COLORS, DEFAULT_PALETTE } from './colors';
+import {
+  DEFAULT_COLORS,
+  DEFAULT_CUSTOM_COLORS,
+  DEFAULT_PALETTE,
+} from './colors';
 import { DEFAULT_MAGNIFIER_SIZE } from './magnifier-sizes';
 import { UNTITLED } from './untitled';
 
@@ -18,6 +22,7 @@ export function createDrawingContext(): DrawingContext {
     colors: { ...DEFAULT_COLORS },
     blackAndWhite: false,
     palette: [...DEFAULT_PALETTE],
+    customColors: [...DEFAULT_CUSTOM_COLORS],
     selectedPaletteIndex: 0,
     previewColor: null,
     drawOpaque: true,

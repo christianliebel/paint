@@ -151,6 +151,16 @@ describe('NewAction', () => {
     expect(drawingContext.selectedPaletteIndex).toBe(0);
   });
 
+  // Measured in Windows 95 Paint: the custom colors of Options > Edit Colors
+  // survived File > New.
+  test('keeps the custom colors', async () => {
+    drawingContext.customColors = ['#0AC81E', ...Array(15).fill('#FFFFFF')];
+
+    await new NewAction().execute(drawingContext);
+
+    expect(drawingContext.customColors[0]).toBe('#0AC81E');
+  });
+
   // Measured in Windows 95 Paint: after File > New, the picture shows at its
   // normal size, and the frame of the Magnifier has the size of 400 % again.
   test('shows the new picture at its normal size', async () => {

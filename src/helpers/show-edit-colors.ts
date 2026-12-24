@@ -15,7 +15,8 @@ import { updateContext } from './update-context';
  * click.
  *
  * Measured in Windows 95 Paint: Cancel, Esc and the close button change no
- * well and no color.
+ * well and no color. The custom colors that Add to Custom Colors fills
+ * stay, however the dialog closes.
  */
 export async function showEditColors(
   drawingContext: DrawingContext,
@@ -30,7 +31,15 @@ export async function showEditColors(
   const result = await showDialog(
     drawingContext.element,
     'paint-dialog-edit-colors',
-    { color: request.color },
+    {
+      color: request.color,
+      customColors: [...getCurrentContext(drawingContext).customColors],
+      onCustomColorsChange: (colors) => {
+        const current = getCurrentContext(drawingContext);
+        current.customColors = colors;
+        updateContext(current.element);
+      },
+    },
   );
   if (result) {
     // The dialog may have been open for a while: the color goes into the
