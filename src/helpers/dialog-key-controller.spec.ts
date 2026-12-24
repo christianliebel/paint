@@ -19,6 +19,7 @@ function createButton() {
     attributes,
     click: jest.fn(),
     forgetSpace: jest.fn(),
+    hasAttribute: (name: string) => attributes.has(name),
     toggleAttribute: (name: string, force: boolean) => {
       if (force) {
         attributes.add(name);
