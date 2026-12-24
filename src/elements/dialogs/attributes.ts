@@ -23,6 +23,11 @@ import {
   type Side,
 } from '../../helpers/attributes-units';
 import { keepFocus } from '../../helpers/dialog-focus';
+import {
+  FIRST_DIALOG_PLACE,
+  placeOnApp,
+  placeWhenShown,
+} from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
 import { showMessageBox } from '../../helpers/message-box';
@@ -52,12 +57,16 @@ export interface AttributesResult {
  * Shows the message about a text of more than five characters and returns
  * when it was closed.
  */
-function showTooLongMessageBox(owner: Node): ReturnType<typeof showMessageBox> {
+function showTooLongMessageBox(
+  owner: HTMLElement,
+): ReturnType<typeof showMessageBox> {
   return showMessageBox(
     owner,
     'Please enter no more than 5 characters.',
     'warning',
     'Paint',
+    'ok',
+    owner.shadowRoot?.querySelector('paint-window') ?? undefined,
   );
 }
 
@@ -262,7 +271,12 @@ export class Attributes extends LitElement {
     super.firstUpdated(changedProperties);
     // The window shows its content once it has rendered itself, which can
     // take the focus only then.
-    requestAnimationFrame(() => this.focusField('width'));
+    placeWhenShown(this, (window) =>
+      placeOnApp(this, window, FIRST_DIALOG_PLACE, 'centred'),
+    );
+    void this.updateComplete.then(() =>
+      requestAnimationFrame(() => this.focusField('width')),
+    );
   }
 
   render(): TemplateResult {

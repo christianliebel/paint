@@ -73,6 +73,12 @@ export class Window extends LitElement {
         background-color: var(--button-face);
         display: flex;
         position: absolute;
+        /*
+         * The position moves the window from the cover's left edge, also on
+         * a page written from right to left, where it would lie at the right
+         * edge and move with its width.
+         */
+        left: 0;
         z-index: var(--z-index-dialog);
         box-sizing: border-box;
       }
@@ -350,18 +356,6 @@ export class Window extends LitElement {
 
   onPointerUp(): void {
     this.mousePosition = null;
-  }
-
-  center(): void {
-    const { width, height } = this.getBoundingClientRect();
-    // On whole pixels, so that the frame's lines stay sharp. Measured in
-    // Windows 95 Paint: the question about black and white, 497 pixels
-    // wide on a screen of 800, lay at 152, rounded up from 151.5.
-    this.position = {
-      x: Math.round((innerWidth - width) / 2),
-      y: Math.round((innerHeight - height) / 2),
-    };
-    this.moveWindow();
   }
 
   moveWindow(): void {

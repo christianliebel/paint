@@ -28,7 +28,10 @@ import { colorToRgb, type Rgb } from '../../helpers/color-to-rgb';
 import { keepFocus } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
-import { placeBelowMenuBar } from '../../helpers/dialog-place';
+import {
+  placeBelowMenuBar,
+  updateDialogScroll,
+} from '../../helpers/dialog-place';
 import {
   CELL_ROWS,
   findStartCells,
@@ -75,12 +78,17 @@ export interface EditColorsResult {
  * Measured in Windows 95 Paint: at (7, 42) of the screen with Paint
  * maximized, on the first row below the menu bar, 24 pixels left of and 78
  * pixels above where Stretch and Skew opens; the same with the color box
- * docked, floating, floating over that place and hidden. Measured, not
- * built: with Paint's window not maximized the dialog opens at (7, 42) from
- * the window's corner and is kept on the screen as if it were 453 pixels
- * wide; here it is not kept anywhere, as the other dialogs are not.
+ * docked, floating, floating over that place and hidden. With Paint's
+ * window not maximized the dialog opens at (7, 42) from the window's corner
+ * and is kept on the screen as if it were as wide as expanded, see
+ * EXPANDED_WIDTH; expanded, it keeps its left edge.
  */
 const PLACE = { x: 3, y: 0 };
+
+/**
+ * Measured in Windows 95 Paint: expanded, the dialog is 453 pixels wide.
+ */
+const EXPANDED_WIDTH = 453;
 
 /**
  * A field of the expanded dialog: its caption with the underlined letter,
@@ -546,10 +554,12 @@ export class EditColors extends LitElement {
 
   protected firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
-    placeBelowMenuBar(this, this.window, PLACE);
-    // The window shows its content once it has rendered itself, which can
-    // take the focus only then.
-    requestAnimationFrame(() => this.getGroup('basic')?.focus());
+    // The window shows its content once it has rendered itself, which gives
+    // it its size and can take the focus only then.
+    requestAnimationFrame(() => {
+      placeBelowMenuBar(this, this.window, PLACE, EXPANDED_WIDTH);
+      this.getGroup('basic')?.focus();
+    });
   }
 
   protected willUpdate(changedProperties: PropertyValues): void {
@@ -886,6 +896,7 @@ export class EditColors extends LitElement {
     }
     this.expanded = true;
     await this.updateComplete;
+    updateDialogScroll(this, this.window);
     this.focusField('h');
   }
 
