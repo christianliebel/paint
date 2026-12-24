@@ -4,6 +4,7 @@ import {
   html,
   LitElement,
   nothing,
+  PropertyValues,
   TemplateResult,
 } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
@@ -13,6 +14,7 @@ import {
   isMenuEntryEnabled,
   MenuKey,
 } from '../helpers/menu-keys';
+import { getMenuMargin, getScale } from '../helpers/menu-on-page';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
 
@@ -58,6 +60,12 @@ export class Menu extends LitElement {
    * 0 for a menu of the menu bar, 1 for its sub menu.
    */
   @property({ type: Number }) level = 0;
+  /**
+   * Whether the menu keeps off the page's right edge by itself, see
+   * keepOnPage(): the menus of the menu bar and their sub menus. The other
+   * menus are placed by those who show them.
+   */
+  @property({ type: Boolean }) fitsPage = false;
   /**
    * The entry whose sub menu shows, or -1.
    */
@@ -212,6 +220,51 @@ export class Menu extends LitElement {
     this.addEventListener('action-executed', () => (this.highlighted = -1));
   }
 
+  protected updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    if (this.fitsPage) {
+      this.keepOnPage();
+    }
+  }
+
+  /**
+   * Moves a menu that would reach past the page's right edge to the left,
+   * see getMenuBarMenuLeft(), and opens a sub menu that would to the left of
+   * its menu, see getSubMenuLeft(). The page's edge is the edge of the
+   * browser's view, where the page is cut: a menu may leave the box of the
+   * application, as a menu of Windows 95 leaves Paint's window. A menu at
+   * the page's lower edge is left where it opens.
+   *
+   * Where a transform turns the application, the menu would move the other
+   * way: it is then left where it opens, as it was before.
+   *
+   * Not measured: which arrow key opens a sub menu that lies at the left:
+   * Right opens it and Left closes it on either side.
+   */
+  private keepOnPage(): void {
+    this.style.marginLeft = '';
+    const { left, width } = this.getBoundingClientRect();
+    const ownWidth = Number.parseFloat(getComputedStyle(this).width);
+    const owner =
+      this.level === 1 ? (this.getRootNode() as ShadowRoot).host : undefined;
+    const margin = getMenuMargin({
+      left,
+      width,
+      menuLeft: owner?.getBoundingClientRect().left,
+      pageWidth: document.documentElement.clientWidth,
+      // A page may shrink or enlarge the application with a transform.
+      scale: getScale(width, ownWidth),
+    });
+    if (margin === 0) {
+      return;
+    }
+    this.style.marginLeft = `${margin}px`;
+    const moved = this.getBoundingClientRect().left;
+    if (Math.sign(moved - left) !== Math.sign(margin)) {
+      this.style.marginLeft = '';
+    }
+  }
+
   render(): TemplateResult {
     // A screen reader is told that this is a menu, which entries it has and
     // which of them is highlighted while the menu has the focus.
@@ -296,6 +349,7 @@ export class Menu extends LitElement {
       ? html`<paint-menu
           class="submenu"
           ?controlled="${this.controlled}"
+          ?fitsPage="${this.fitsPage}"
           level="1"
           .highlighted="${this.subHighlighted}"
           .label="${entry.caption}"
