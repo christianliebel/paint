@@ -10,9 +10,12 @@ import {
   getThumb,
   getTrackDirection,
   getVisibleBars,
+  getWheelDistance,
   MIN_THUMB_LENGTH,
   ScrollMetrics,
   SCROLL_BAR_SIZE,
+  settleWheel,
+  WheelAxis,
 } from './scroll-bar';
 
 /**
@@ -224,6 +227,204 @@ describe('scroll bar', () => {
 
       expect(getArrowStep(metrics)).toBe(1);
       expect(getPageStep(metrics)).toBe(4);
+    });
+  });
+
+  describe('settleWheel', () => {
+    // One direction of the picture; the other is asked nothing.
+    const still = {
+      asked: 0,
+      delta: 0,
+      moved: 0,
+      position: 0,
+      maxPosition: 1000,
+    };
+    const settle = (axis: Partial<WheelAxis>) =>
+      settleWheel(still, { ...still, ...axis });
+
+    test.each<[string, Partial<WheelAxis>, boolean, number]>([
+      [
+        'leaves a notch to the page at an end that lies at a part of a pixel',
+        { asked: 100, delta: 100, position: 1616.667, maxPosition: 1617 },
+        false,
+        0,
+      ],
+      [
+        'keeps a part of a pixel in the middle for the next event',
+        { asked: 0.4, delta: 0.4, position: 300, maxPosition: 1617 },
+        true,
+        0.4,
+      ],
+      [
+        'keeps what is left over from a move',
+        { asked: 100.4, delta: 100, moved: 100, position: 300 },
+        true,
+        0.4,
+      ],
+      [
+        'keeps nothing when the end was reached on the way',
+        { asked: 100, delta: 100, moved: 50, position: 950 },
+        true,
+        0,
+      ],
+      [
+        'leaves the wheel to the page where the picture cannot scroll',
+        { asked: 0.4, delta: 0.4, position: 0, maxPosition: 0 },
+        false,
+        0,
+      ],
+      [
+        'leaves a part of a pixel back to the page at a start that lies at a part of a pixel',
+        { asked: -0.4, delta: -0.4, position: 0.333 },
+        false,
+        0,
+      ],
+      [
+        'keeps a notch back from a start that lies at a part of a pixel',
+        { asked: -100, delta: -100, moved: -0.333, position: 0.333 },
+        true,
+        0,
+      ],
+      [
+        'keeps an event whose part of a pixel the one before has used up',
+        { asked: 0, delta: 0.4, position: 300 },
+        true,
+        0,
+      ],
+      [
+        'leaves a part of a pixel to the page at an end that lies at a part of a pixel',
+        { asked: 0.4, delta: 0.4, position: 1616.667, maxPosition: 1617 },
+        false,
+        0,
+      ],
+      [
+        'leaves an event that asks nothing to the page',
+        { asked: 0, delta: 0, position: 300 },
+        false,
+        0,
+      ],
+      [
+        'keeps nothing of a pixel or more that was not scrolled',
+        { asked: 100, delta: 100, moved: 99, position: 300 },
+        true,
+        0,
+      ],
+      [
+        'leaves a pixel or more that did not move the picture to the page',
+        { asked: 1.5, delta: 1.5, position: 300 },
+        false,
+        0,
+      ],
+      [
+        'goes by what is asked, not by the event alone',
+        { asked: -0.2, delta: 0.4, position: 0.333 },
+        false,
+        0,
+      ],
+      [
+        'leaves a part of a pixel to the page less than half a pixel before the end',
+        { asked: 0.4, delta: 0.4, position: 1616.4, maxPosition: 1617 },
+        false,
+        0,
+      ],
+      [
+        'leaves a part of a pixel back to the page more than half a pixel after the start',
+        { asked: -0.4, delta: -0.4, position: 0.6 },
+        false,
+        0,
+      ],
+      [
+        'keeps more than half a pixel that is left over from a move',
+        { asked: 100.6, delta: 100, moved: 100, position: 300 },
+        true,
+        0.6,
+      ],
+      [
+        'leaves a whole pixel that did not move the picture to the page',
+        { asked: 1, delta: 1, position: 300 },
+        false,
+        0,
+      ],
+      [
+        'leaves a pixel or more back that did not move the picture to the page',
+        { asked: -1.5, delta: -1.5, position: 300 },
+        false,
+        0,
+      ],
+    ])('%s', (_case, axis, prevents, remainder) => {
+      const outcome = settle(axis);
+
+      expect(outcome.prevents).toBe(prevents);
+      expect(outcome.remainder.x).toBe(0);
+      expect(outcome.remainder.y).toBeCloseTo(remainder, 9);
+    });
+
+    test('counts a move to the side', () => {
+      const side = { ...still, asked: 60, delta: 60, moved: 60 };
+
+      expect(settleWheel(side, still)).toEqual({
+        prevents: true,
+        remainder: { x: 0, y: 0 },
+      });
+    });
+
+    test('keeps a part of a pixel to the side for the next event', () => {
+      const part = { ...still, asked: 0.4, delta: 0.4, position: 300 };
+
+      expect(settleWheel(part, still)).toEqual({
+        prevents: true,
+        remainder: { x: 0.4, y: 0 },
+      });
+    });
+
+    test('leaves the wheel to the page if any direction asks a pixel or more that did not move', () => {
+      const atEnd = { ...still, asked: 100, delta: 100, position: 1000 };
+      const part = { ...still, asked: 0.4, delta: 0.4, position: 300 };
+
+      expect(settleWheel(atEnd, part).prevents).toBe(false);
+    });
+
+    // The browser scrolls by whole pixels here: five events of 0.4 pixels
+    // down and five up bring the picture back to where it was.
+    test('comes back after parts of a pixel down and up', () => {
+      let position = 300;
+      let remainder = 0;
+      const positions: number[] = [];
+      for (const delta of [
+        0.4, 0.4, 0.4, 0.4, 0.4, -0.4, -0.4, -0.4, -0.4, -0.4,
+      ]) {
+        const asked = remainder + delta;
+        const moved = Math.round(position + asked) - position;
+        position += moved;
+        const outcome = settle({
+          asked,
+          delta,
+          moved,
+          position: position - moved,
+          maxPosition: 1617,
+        });
+        expect(outcome.prevents).toBe(true);
+        remainder = outcome.remainder.y;
+        positions.push(position);
+      }
+
+      expect(positions).toEqual([
+        300, 301, 301, 302, 302, 302, 301, 301, 300, 300,
+      ]);
+    });
+  });
+
+  describe('getWheelDistance', () => {
+    test('takes a distance in pixels as it is', () => {
+      expect(getWheelDistance(-100, 0, 400)).toBe(-100);
+    });
+
+    test.each([
+      ['lines', 1, 3, 400, 48],
+      ['pages', 2, -1, 400, -384],
+      ['pages of a small view', 2, 2, 10, 32],
+    ])('counts %s in pixels', (_unit, mode, delta, visible, pixels) => {
+      expect(getWheelDistance(delta, mode, visible)).toBe(pixels);
     });
   });
 

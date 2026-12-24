@@ -1,3 +1,5 @@
+import type { Point } from '../models/point';
+
 /**
  * The width of a vertical scroll bar and the height of a horizontal one, and
  * the length of its arrow buttons, in pixels of the screen. Measured in
@@ -203,6 +205,112 @@ export function getArrowStep({ visible }: ScrollMetrics): number {
  */
 export function getPageStep(metrics: ScrollMetrics): number {
   return ARROW_STEPS_PER_PAGE * getArrowStep(metrics);
+}
+
+/**
+ * The units a wheel event counts its distance in, see WheelEvent.deltaMode.
+ */
+const WHEEL_LINES = 1;
+const WHEEL_PAGES = 2;
+
+/**
+ * How far a wheel that counts in lines scrolls per line, in pixels of the
+ * screen. A choice, not a reading: about what a browser scrolls by itself
+ * for a line, so that the wheel scrolls the picture as far over a bar as
+ * over the picture.
+ */
+export const WHEEL_LINE_HEIGHT = 16;
+
+/**
+ * Returns how far the wheel scrolls the picture, in pixels of the screen,
+ * from the distance of a wheel event in its unit and the length of the part
+ * of the picture that shows, in pixels of the screen. A line is
+ * {@see WHEEL_LINE_HEIGHT} long, a page as long as what shows less one line,
+ * about as a browser counts them by itself.
+ */
+export function getWheelDistance(
+  delta: number,
+  deltaMode: number,
+  visible: number,
+): number {
+  if (deltaMode === WHEEL_LINES) {
+    return delta * WHEEL_LINE_HEIGHT;
+  }
+
+  if (deltaMode === WHEEL_PAGES) {
+    return delta * Math.max(WHEEL_LINE_HEIGHT, visible - WHEEL_LINE_HEIGHT);
+  }
+
+  return delta;
+}
+
+/**
+ * What a wheel event over a scroll bar asked of one direction of the
+ * picture and what it got: the distance asked for, the part of a pixel left
+ * over from the events before included; the distance of the event alone;
+ * how far the picture moved; where it was before, and how far it can be
+ * scrolled at most. All in pixels of the screen.
+ */
+export interface WheelAxis {
+  asked: number;
+  delta: number;
+  moved: number;
+  position: number;
+  maxPosition: number;
+}
+
+/**
+ * What follows from a wheel event over a scroll bar: whether it is kept
+ * from the page around the application, and what is left over for the next
+ * event in each direction.
+ */
+export interface WheelOutcome {
+  prevents: boolean;
+  remainder: Point;
+}
+
+/**
+ * Returns whether the picture can still be scrolled in the given direction,
+ * with some tolerance for an end that lies at a part of a pixel, as it does
+ * when the screen's pixels are not as large as those of the page.
+ */
+function canStillScroll(
+  direction: number,
+  { position, maxPosition }: WheelAxis,
+): boolean {
+  if (direction > 0) {
+    return Math.ceil(position) < maxPosition;
+  }
+
+  return direction < 0 && Math.floor(position) > 0;
+}
+
+/**
+ * Returns what follows from a wheel event over a scroll bar once the
+ * picture was asked to scroll, judged by what happened, so that the bar
+ * behaves like the picture, where the browser scrolls by itself.
+ *
+ * If the picture moved, the event is kept from the page, and in each
+ * direction what was asked and did not happen is left over for the next
+ * event, unless that is a pixel or more: then the end was reached. If the
+ * picture did not move, a distance of less than a pixel that the picture
+ * still has room for is kept for the next event as well; anything else is
+ * left to the page, which may scroll then, and nothing is left over.
+ */
+export function settleWheel(x: WheelAxis, y: WheelAxis): WheelOutcome {
+  const axes = [x, y];
+  if (axes.some(({ moved }) => moved !== 0)) {
+    const left = ({ asked, moved }: WheelAxis): number =>
+      Math.abs(asked - moved) < 1 ? asked - moved : 0;
+    return { prevents: true, remainder: { x: left(x), y: left(y) } };
+  }
+
+  const keeps =
+    axes.every(({ asked }) => Math.abs(asked) < 1) &&
+    axes.some((axis) => canStillScroll(axis.asked || axis.delta, axis));
+  return keeps
+    ? { prevents: true, remainder: { x: x.asked, y: y.asked } }
+    : { prevents: false, remainder: { x: 0, y: 0 } };
 }
 
 /**
