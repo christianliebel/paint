@@ -212,10 +212,11 @@ export interface DrawingContext {
    * changes and there's no direct reference to another element
    * {@see updateContext}. It is the canvas, which also tells whether a mouse
    * button is held in the picture {@see isPointerHeld} and how far the
-   * picture is scrolled {@see getScrollPosition} and how large the area is
-   * that shows it (viewSize, in pixels of the screen), which ends a text that
-   * is being typed, which tells whether the frame of its box is held, lets
-   * go of it and tells whether Enter has done so (holdsTextBox,
+   * picture is scrolled, in pixels of the picture and of the screen
+   * {@see getScrollPosition} {@see getScrollOffset}, and how large the area
+   * is that shows it (viewSize, in pixels of the screen), which ends a text
+   * that is being typed, which tells whether the frame of its box is held,
+   * lets go of it and tells whether Enter has done so (holdsTextBox,
    * releaseTextBox, endedTextBoxDrag), and which forgets the tool that was
    * chosen when a command chooses another one {@see chooseSelectTool}.
    */
@@ -224,6 +225,7 @@ export interface DrawingContext {
         drawingContext: DrawingContext;
         isPointerHeld?: boolean;
         scrollPosition?: Point;
+        scrollOffset?: Point;
         viewSize?: Size;
         endText?: () => void;
         holdsTextBox?: boolean;

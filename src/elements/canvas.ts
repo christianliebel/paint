@@ -119,6 +119,14 @@ export class Canvas extends LitElement {
   }
 
   /**
+   * How far the picture is scrolled, in pixels of the screen.
+   */
+  get scrollOffset(): Point {
+    const view = this.shadowRoot?.querySelector('.scroll-container');
+    return { x: view?.scrollLeft ?? 0, y: view?.scrollTop ?? 0 };
+  }
+
+  /**
    * The size of the area that shows the picture, in pixels of the screen:
    * without the scroll bars, with the strip around the picture.
    */

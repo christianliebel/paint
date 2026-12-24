@@ -21,6 +21,7 @@ import {
 } from '../helpers/selection-frame';
 import type { SelectionMenuRequest } from '../helpers/selection-menu';
 import { forgetLeftOutline } from '../helpers/selection-outline';
+import { getScrollOffset } from '../helpers/get-scroll-position';
 import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -133,6 +134,11 @@ export class SelectTool implements Tool {
   private handleBox?: Box;
   private scaledWhileHandleHeld = false;
   /**
+   * While a handle of the frame is dragged: how far the picture was
+   * scrolled at the press, in pixels of the screen, see getHeldBox().
+   */
+  private handleScroll?: Point;
+  /**
    * Whether the picture counted as changed before the move of this drag
    * lifted the box, see restoreDirty().
    */
@@ -194,6 +200,7 @@ export class SelectTool implements Tool {
         this.handle = hit;
         const { x: left, y: top, width, height } = selection;
         this.handleBox = { x: left, y: top, width, height };
+        this.handleScroll = getScrollOffset(drawingContext);
       }
       return;
     }
@@ -893,7 +900,7 @@ export class SelectTool implements Tool {
     }
 
     const box = this.getStretchedBox(
-      this.handleBox ?? selection,
+      this.getHeldBox(selection, drawingContext),
       this.handle,
       x,
       y,
@@ -936,7 +943,12 @@ export class SelectTool implements Tool {
     // and two in turns, row by row. Pressed, scaled by the key and released
     // without a move, it is 31 by 31 pixels again, from the scaled pixels as
     // well.
-    const box = this.getStretchedBox(this.handleBox ?? selection, handle, x, y);
+    const box = this.getStretchedBox(
+      this.getHeldBox(selection, drawingContext),
+      handle,
+      x,
+      y,
+    );
     const isSameBox =
       box.x === selection.x &&
       box.y === selection.y &&
@@ -958,6 +970,42 @@ export class SelectTool implements Tool {
     }
     dispatchAreaEndEvent(element);
     updateContext(element);
+  }
+
+  /**
+   * Returns the box whose handle is held, as the handle stretches it.
+   *
+   * The picture may be scrolled while a handle is held, with the mouse wheel
+   * for example. The box then moves in the picture by the scrolled
+   * distance, so that it keeps its place on the screen and the handle gives
+   * it the size it gives without the scroll. Measured in Windows 95 Paint
+   * for the result: a box stretched by its lower right handle at 100 %, with
+   * a scroll of 324 pixels down on the way, gets the size it gets without
+   * the scroll, 206 by 106 pixels, and lies 324 pixels lower in the picture.
+   * While the handle is held, Windows 95 draws the outline partly at the old
+   * and partly at the new place; here it shows at the new place alone. Not
+   * measured: the other handles, a scroll up or to the side, other zoom
+   * factors, a box of the Free-Form Select tool, a box that floats or was
+   * pasted, and the Ctrl or the Shift key held, which do the same here.
+   *
+   * Windows 95 scrolls by whole pixels of the picture. Here an enlarged
+   * picture may be scrolled by parts of one; the box then moves by the
+   * scrolled distance rounded to whole pixels of the picture, the same for
+   * every place of the pointer, and may end one pixel larger or smaller than
+   * without the scroll. Halves round upward: at 400 %, a scroll by 2 pixels
+   * of the screen forwards moves the box by a pixel, one by 2 pixels back
+   * does not move it.
+   */
+  private getHeldBox(selection: Box, drawingContext: DrawingContext): Box {
+    const box = this.handleBox ?? selection;
+    const pressed = this.handleScroll ?? { x: 0, y: 0 };
+    const scrolled = getScrollOffset(drawingContext);
+    const { magnifierSize } = drawingContext;
+    return {
+      ...box,
+      x: box.x + Math.round((scrolled.x - pressed.x) / magnifierSize),
+      y: box.y + Math.round((scrolled.y - pressed.y) / magnifierSize),
+    };
   }
 
   /**
