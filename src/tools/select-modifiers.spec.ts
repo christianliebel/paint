@@ -687,6 +687,33 @@ describe('SelectTool with a key at the press of a box that floats', () => {
   });
 });
 
+describe('SelectTool with a drag with Ctrl that is cancelled', () => {
+  // Not measured: a cancel before the first move. Nothing has been done with
+  // the box then, and the cancel takes back nothing here: the line is still
+  // the last step.
+  test.each(['key:esc', 'down:right'])(
+    'takes back nothing before the first move, by %s',
+    (cancel) => {
+      const scene = runSteps([
+        ...BOX,
+        'line:100,140,30,0',
+        'at:115,115',
+        'keydown:ctrl',
+        'down',
+        cancel,
+        'up',
+        'keyup:ctrl',
+      ]);
+      expect(scene.picture.rows[140][110]).toBe('#');
+
+      runStep(scene, 'key:ctrl-z');
+
+      expect(scene.picture.rows[140][110]).toBe('.');
+      expect(scene.picture.rows[110][110]).toBe('#');
+    },
+  );
+});
+
 describe('FreeFormSelectTool with the Shift key', () => {
   // Measured in Windows 95 Paint: Shift counts as it is at the press, as
   // for the Select tool. With the transparent option, the moved area does
