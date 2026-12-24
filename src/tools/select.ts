@@ -483,6 +483,9 @@ export class SelectTool implements Tool {
       // key has made of it.
       drawingContext.history?.revert();
       selection.hidden = true;
+      // A pasted box goes back to the picture before the paste: what is
+      // hidden now is no paste any more, see ClearSelectionAction.
+      selection.pasted = undefined;
     } else {
       this.lift(drawingContext, true);
     }
@@ -721,15 +724,39 @@ export class SelectTool implements Tool {
    * the first Undo gives back the moved box over its hole, without the
    * frame, the second the picture before the move, the third changes
    * nothing that shows, three steps in all. Shift leaves its trail from the
-   * place of the press on. A second move without a key adds no step. Not
-   * measured: Ctrl with Shift, which does what Ctrl does here; a Ctrl or
-   * Shift drag of such a box cancelled by Esc or the other button; a pasted
-   * box or a floating area of the Free-Form Select tool dragged with a key,
-   * which do what a moved box does here.
+   * place of the press on. A second move without a key adds no step, also
+   * after the floating box was turned by Image > Flip/Rotate. A floating
+   * area of the Free-Form Select tool does the same with either key.
+   *
+   * Measured in Windows 95 Paint with the Select tool as well: Shift at the
+   * press puts down every other box that floats where it floats, scaled by
+   * the plus key, stretched or skewed by Image > Stretch/Skew, or turned by
+   * Image > Flip/Rotate: the first Undo after it is let go of gives back the
+   * changed box in its place, the second the picture before the command. A
+   * pasted box is not put down: the place of the paste keeps the picture
+   * as it was before, the trail begins at the first position the mouse
+   * reports, and the whole drag is one step whose picture before is the one
+   * without the paste; Del afterwards is one more, see ClearSelectionAction.
+   *
+   * Ctrl at the press puts down every box that floats here. Measured in
+   * Windows 95 Paint, that is sure for a box moved before (four readings of
+   * four), for the hidden box below (five of five) and for a floating area
+   * of the Free-Form Select tool (two of two). It was seen in some runs
+   * only: for a pasted box in five of eight, scaled by the plus key in one
+   * of two, turned by 90 degrees in one of two; and not after Image >
+   * Stretch/Skew, in none of two stretched and of one skewed. Without it,
+   * the box moves as without a key and leaves no copy. What decides that
+   * was not found. A box flipped in the picture, which does not float, left
+   * its copy in the one reading, as a box only selected does. Del while the button is held does
+   * nothing, with or without a key, as every shortcut of the menus. Not
+   * measured: Ctrl with Shift, which does what Ctrl does here; a pasted box
+   * changed by the plus key or a command and dragged with Shift, which is
+   * not put down here.
    *
    * Measured in Windows 95 Paint with the Select tool, for the box that the
    * other button has left hidden: Ctrl at the press puts the box down where
-   * it lies, as for a moved box. Shift at the press leaves a copy at every
+   * it lies, as for a moved box, with every timing that was tried; Ctrl
+   * pressed after the button gives a move without a key. Shift at the press leaves a copy at every
    * position the mouse reports from the first one on, see leavesTrail(), but
    * none at the place of the press, and the first Undo after the box is let
    * go of and the second both give back the picture before. In four of 23
@@ -747,7 +774,8 @@ export class SelectTool implements Tool {
     selection.moving = true;
     selection.hidden = undefined;
     if (selection.pixels) {
-      if (this.ctrlAtPress || (this.shiftAtPress && !wasHidden)) {
+      const putsDown = this.shiftAtPress && !wasHidden && !selection.pasted;
+      if (this.ctrlAtPress || putsDown) {
         stampSelection(drawingContext);
         drawingContext.history?.commit();
       }

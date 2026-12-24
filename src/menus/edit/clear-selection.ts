@@ -20,24 +20,31 @@ export class ClearSelectionAction implements MenuAction {
     if (selection && drawingContext.context) {
       // Measured in Windows 95 Paint: a box that has been moved just goes,
       // and what it left behind in the picture stays.
-      const isPasted = !!selection.pasted && !selection.hidden;
+      const isPasted = !!selection.pasted;
       clearSelection(drawingContext);
       // A step of its own: Undo takes it back, and a drag that is cancelled
       // afterwards does not bring the cleared pixels back. Measured in
       // Windows 95 Paint: a pasted box, moved or flipped or not, also after
       // Cut or Paste From, is not yet a step while it floats: Del drops it
-      // without a trace, the picture is as before the paste, Repeat is
-      // grey, and Undo takes back the steps before it, the oldest one
-      // included. A moved box leaves its hole as a step, and so does the box
-      // that the other button has left hidden, see SelectTool.onDragCancel().
-      // Here a pasted box is a step if the picture has changed since the
-      // last one. Not measured: a box scaled by the plus or the minus key,
-      // which floats above the picture as it was as well, and is a step
-      // here.
-      if (isPasted) {
-        history?.commitIfChanged();
-      } else {
+      // without a trace, the picture is as before the paste, and the list of
+      // Undo is as it was before it, the oldest step included: Repeat stays
+      // as it was, enabled after an Undo before the paste, and gives back
+      // the step that was undone. So does Cut of a pasted box that was not
+      // moved. A pasted box that the press of a drag with Ctrl has put down
+      // is a step already, and Del drops the copy that floats without
+      // another. A drag with Shift leaves a trail in the picture: that is
+      // one step, and Del one more, which changes nothing that shows. A
+      // moved box leaves its hole as a step, and so does the box that the
+      // other button has left hidden, see SelectTool.onDragCancel(); with a
+      // pasted box, that button takes the whole paste back. Not measured: a
+      // box scaled by the plus or the minus key, which floats above the
+      // picture as it was as well, and is a step here; Del of a pasted box
+      // that the other button has left hidden, which is a step here as for
+      // any hidden box.
+      if (!isPasted) {
         history?.commit();
+      } else if (history?.commitIfChanged()) {
+        history.commit();
       }
     }
   }

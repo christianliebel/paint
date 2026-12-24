@@ -39,14 +39,17 @@ export class History {
    * step. That is for a release that may have left the picture as it was:
    * of a tool that does not draw, such as the Select tool, or of the click
    * that ended a text that has been recorded already. Undo would do nothing
-   * then, and it would use up one of the few steps that are kept.
+   * then, and it would use up one of the few steps that are kept. Returns
+   * whether a step was recorded.
    */
-  commitIfChanged(): void {
+  commitIfChanged(): boolean {
     const entry = this.readEntry();
-    if (!entry || !this.isCurrentEntry(entry)) {
+    const hasChanged = !entry || !this.isCurrentEntry(entry);
+    if (hasChanged) {
       this.push(entry);
     }
     this.updateElement();
+    return hasChanged;
   }
 
   undo(): void {

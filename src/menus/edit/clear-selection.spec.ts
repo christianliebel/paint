@@ -76,6 +76,22 @@ describe('ClearSelectionAction', () => {
     expect(drawingContext.history?.commit).not.toHaveBeenCalled();
   });
 
+  // Measured in Windows 95 Paint: a drag of a pasted box with Shift leaves
+  // a trail in the picture, which is a step, and Del is one more.
+  test('records the trail of a pasted box and then a step of its own', () => {
+    const { picture, drawingContext } = createContext();
+    const selection = drawingContext.selection as Selection;
+    selection.pixels = picture.getImageData(1, 0, 2, 2) as ImageData;
+    selection.pasted = true;
+    const commitIfChanged = jest.fn(() => true);
+    Object.assign(drawingContext.history as object, { commitIfChanged });
+
+    action.execute(drawingContext);
+
+    expect(commitIfChanged).toHaveBeenCalledTimes(1);
+    expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
+  });
+
   // Measured in Windows 95 Paint: the box that the other button has left
   // hidden goes as a step, which changes nothing that shows.
   test('records a step for a box whose pixels are hidden', () => {
