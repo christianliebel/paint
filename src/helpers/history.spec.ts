@@ -165,6 +165,36 @@ describe('History', () => {
     expect(picture.rows).toEqual(['rr']);
   });
 
+  // Measured in Windows 95 Paint: a drag of a selected box with Ctrl that
+  // is cancelled loses the last step this way, see SelectTool.
+  test('replaces the last step by the one before it', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+    history.commit();
+    paint(picture, '#00ff00');
+    history.commit();
+
+    history.dropLast();
+
+    expect(picture.rows).toEqual(['br']);
+    expect(history.canRedo()).toBe(false);
+    history.undo();
+    expect(picture.rows).toEqual(['br']);
+    history.undo();
+    expect(picture.rows).toEqual(['rr']);
+    expect(history.canUndo()).toBe(false);
+  });
+
+  test('goes back to the last step without a step before it', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+
+    history.dropLast();
+
+    expect(picture.rows).toEqual(['rr']);
+    expect(history.canUndo()).toBe(false);
+  });
+
   test('has nothing to discard before the first step', () => {
     const picture = new Picture(['rr']);
     const history = new History({

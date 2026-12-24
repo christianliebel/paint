@@ -80,6 +80,23 @@ export class History {
     }
   }
 
+  /**
+   * Puts the picture back to the state of the step before the last one and
+   * records that as a step in place of the last one: what the last step
+   * changed is lost, for Undo and for Repeat. Without a step before the
+   * last one, the picture goes back to the last step.
+   */
+  dropLast(): void {
+    if (!this.canUndo()) {
+      this.revert();
+      return;
+    }
+
+    this.stackPointer--;
+    this.restoreEntry();
+    this.commit();
+  }
+
   private readEntry(): CanvasHistoryEntry | undefined {
     const { canvas, context } = this.drawingContext;
     const width = canvas?.width ?? 0;
