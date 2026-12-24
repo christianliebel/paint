@@ -33,6 +33,7 @@ import {
   CELL_ROWS,
   findStartCells,
   getCellOffset,
+  getNextCustomCell,
   isFocusCornerDot,
   moveCellFocus,
   rgbToHex,
@@ -167,6 +168,28 @@ export class EditColors extends LitElement {
    * The color the dialog starts with.
    */
   @property({ type: String, attribute: false }) color = '#000000';
+
+  /**
+   * The custom colors the dialog starts with, see
+   * DrawingContext.customColors.
+   */
+  @property({ attribute: false }) customColors: readonly string[] =
+    DEFAULT_CUSTOM_COLORS;
+
+  /**
+   * Is told the custom colors after Add to Custom Colors.
+   */
+  @property({ attribute: false }) onCustomColorsChange?: (
+    colors: string[],
+  ) => void;
+
+  /**
+   * The custom cell that Add to Custom Colors fills next.
+   *
+   * Measured in Windows 95 Paint: each opening of the dialog starts at
+   * cell 0.
+   */
+  private addTarget = 0;
 
   @state() private fields: ColorFields = getRgbFields({ r: 0, g: 0, b: 0 });
   @state() private expanded = false;
@@ -349,6 +372,16 @@ export class EditColors extends LitElement {
         width: 210px;
       }
 
+      /*
+       * Measured in Windows 95 Paint: Add to Custom Colors from (238, 334)
+       * of the screen, 213 by 23 pixels.
+       */
+      paint-button.add {
+        left: 228px;
+        top: 270px;
+        width: 213px;
+      }
+
       paint-button.ok,
       paint-button.cancel {
         top: 270px;
@@ -527,7 +560,7 @@ export class EditColors extends LitElement {
       const { chosen, focus } = findStartCells(
         this.color,
         BASIC_COLORS,
-        DEFAULT_CUSTOM_COLORS,
+        this.customColors,
       );
       this.fields = getRgbFields(colorToRgb(this.color));
       this.cross = getCrossCenter(this.fields.hls);
@@ -595,7 +628,7 @@ export class EditColors extends LitElement {
         <span class="label custom" id="custom-label"
           >${renderMnemonic('Custom colors:', 'C')}</span
         >
-        ${this.renderCells('custom', DEFAULT_CUSTOM_COLORS)}
+        ${this.renderCells('custom', this.customColors)}
         <paint-button
           class="define"
           tabindex="0"
@@ -733,6 +766,12 @@ export class EditColors extends LitElement {
       </div>
       <span class="label sample-label" aria-hidden="true"
         >Color|S<span class="mnemonic">o</span>lid</span
+      >
+      <paint-button
+        class="add"
+        tabindex="0"
+        @click="${() => this.addCustomColor()}"
+        >${renderMnemonic('Add to Custom Colors', 'A')}</paint-button
       >`;
   }
 
@@ -826,7 +865,12 @@ export class EditColors extends LitElement {
         () => this.focusField(field),
       ]),
     );
-    return { ...groups, ...fields, o: () => undefined };
+    return {
+      ...groups,
+      ...fields,
+      a: () => this.addCustomColor(),
+      o: () => undefined,
+    };
   }
 
   /**
@@ -843,6 +887,24 @@ export class EditColors extends LitElement {
     this.expanded = true;
     await this.updateComplete;
     this.focusField('h');
+  }
+
+  /**
+   * Puts the color of the fields into the next custom cell, see
+   * getNextCustomCell().
+   *
+   * Measured in Windows 95 Paint: a click on Add to Custom Colors and
+   * Alt+A add the color; the black frame stays where it was, and Alt+A
+   * leaves the focus where it is. After a click on a custom cell (or the
+   * space bar on it, Not measured), that cell is filled next. In black and
+   * white the cell takes the color itself.
+   */
+  private addCustomColor(): void {
+    const colors = [...this.customColors];
+    colors[this.addTarget] = rgbToHex(this.fields.rgb);
+    this.addTarget = getNextCustomCell(this.addTarget);
+    this.customColors = colors;
+    this.onCustomColorsChange?.(colors);
   }
 
   private getField(field: Field): HTMLInputElement | null | undefined {
@@ -1016,10 +1078,11 @@ export class EditColors extends LitElement {
    */
   private choose(group: CellGroup, index: number): void {
     this.chosen = { group, index };
+    if (group === 'custom') {
+      this.addTarget = index;
+    }
     const fields = getRgbFields(
-      colorToRgb(
-        (group === 'basic' ? BASIC_COLORS : DEFAULT_CUSTOM_COLORS)[index],
-      ),
+      colorToRgb((group === 'basic' ? BASIC_COLORS : this.customColors)[index]),
     );
     this.moveCross({ type: 'cell' }, fields);
     this.fields = fields;

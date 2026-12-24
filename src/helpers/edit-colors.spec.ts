@@ -12,6 +12,7 @@ import {
   getCellOffset,
   getEditColorsRequest,
   isFocusCornerDot,
+  getNextCustomCell,
   moveCellFocus,
   rgbToHex,
 } from './edit-colors';
@@ -264,5 +265,23 @@ describe('rgbToHex', () => {
     [{ r: 0, g: 0, b: 0 }, '#000000'],
   ])('writes %o as %s', (rgb, hex) => {
     expect(rgbToHex(rgb)).toBe(hex);
+  });
+});
+
+describe('getNextCustomCell', () => {
+  test('fills the custom cells column by column', () => {
+    // Measured in Windows 95 Paint: 17 colors added in one opening.
+    const cells = [0];
+    for (let i = 1; i < 17; i++) {
+      cells.push(getNextCustomCell(cells[i - 1]));
+    }
+    expect(cells).toEqual([
+      0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15, 0,
+    ]);
+  });
+
+  test('goes on below a cell that was clicked', () => {
+    // Measured in Windows 95 Paint: after a click on cell 5, 5 and then 13.
+    expect(getNextCustomCell(5)).toBe(13);
   });
 });
