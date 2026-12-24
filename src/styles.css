@@ -1,11 +1,37 @@
-html,
-body {
+/*
+ * The page scrolls only where it is smaller than the application's least
+ * size (267 by 374 pixels, see paint-app) and the safe areas around it,
+ * over that size: there a focus may scroll it as well. The body cuts off
+ * what lies beyond it, such as a dialog that reaches past the page's edge,
+ * so that from that size up nothing else makes the page scroll, also not
+ * a focus. The windows of the application are placed on the body.
+ */
+html {
   width: 100%;
   height: 100%;
   margin: 0;
   padding: 0;
-  overflow: hidden;
   display: flex;
+  background-color: #808080;
+  overflow: auto;
+}
+
+body {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: calc(
+    267px + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)
+  );
+  min-height: calc(
+    374px + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px)
+  );
+  margin: 0;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+    env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+  display: flex;
+  position: relative;
+  overflow: clip;
   background-color: #808080;
 }
 
@@ -36,8 +62,6 @@ body {
 
 paint-app {
   width: 100%;
-  margin: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
-    env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
   font-family: 'Paint Sans Serif', sans-serif;
   font-size: 11px;
 }
