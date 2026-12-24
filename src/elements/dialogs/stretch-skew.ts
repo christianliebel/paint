@@ -9,6 +9,7 @@ import {
 import { customElement, query, queryAll, state } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
+import { placeBelowMenuBar } from '../../helpers/dialog-place';
 import { showMessageBox } from '../../helpers/message-box';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import {
@@ -296,7 +297,7 @@ export class StretchSkew extends LitElement {
     // The window shows its content once it has rendered itself, which can
     // take the focus only then.
     requestAnimationFrame(() => {
-      this.placeWindow();
+      placeBelowMenuBar(this, this.window, PLACE);
       this.radios?.[0]?.focus();
     });
   }
@@ -434,26 +435,6 @@ export class StretchSkew extends LitElement {
 
   private setValue(name: StretchSkewFieldName, value: string): void {
     this.values = { ...this.values, [name]: value };
-  }
-
-  /**
-   * Places the dialog below the menu bar of the application.
-   */
-  private placeWindow(): void {
-    const menuBar = (this.getRootNode() as ParentNode).querySelector?.(
-      'paint-menu-bar',
-    );
-    if (!this.window || !menuBar) {
-      return;
-    }
-
-    const host = this.getBoundingClientRect();
-    const bar = menuBar.getBoundingClientRect();
-    this.window.position = {
-      x: bar.left - host.left + PLACE.x,
-      y: bar.bottom - host.top + PLACE.y,
-    };
-    this.window.moveWindow();
   }
 
   /**
