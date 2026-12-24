@@ -1,9 +1,11 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
-import { customElement, property, query } from 'lit/decorators.js';
+import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { blockNextContextMenu } from '../helpers/block-context-menu';
 import { inlineStyle } from '../helpers/inline-style';
 import { renderPattern } from '../helpers/pattern-graphic';
 import { chooseSecondaryColor } from '../helpers/selection';
+import { showEditColors } from '../helpers/show-edit-colors';
 import { updateContext } from '../helpers/update-context';
 
 /**
@@ -17,10 +19,8 @@ export class ColorPicker extends LitElement {
   @property() drawingContext = DRAWING_CONTEXT;
   @property({ type: Number }) index = 0;
 
-  @query('input') colorInput!: HTMLInputElement;
-
-  connectedCallback() {
-    super.connectedCallback();
+  constructor() {
+    super();
 
     this.addEventListener('click', () => {
       this.dispatchColorEvent('primary');
@@ -29,31 +29,23 @@ export class ColorPicker extends LitElement {
       this.dispatchColorEvent('secondary');
       event.preventDefault();
     });
+    // Measured in Windows 95 Paint: a double click of the left button and
+    // two clicks of the right button in a row open Options > Edit Colors
+    // for the well; the first click has made it the primary or the
+    // secondary color. The time between the two clicks is the browser's:
+    // the one of the right button was not measured.
     this.addEventListener('dblclick', () => {
-      this.openColorPicker();
+      void showEditColors(this.drawingContext, 'left', this.index);
     });
-
-    this.drawingContext.element?.addEventListener(
-      'edit-color',
-      this.onEditColor,
-    );
+    this.addEventListener('mousedown', (event) => {
+      if (event.button === 2 && event.detail === 2) {
+        // The browser asks for its menu of this press once the dialog lies
+        // under the pointer, with the press or with the release.
+        blockNextContextMenu();
+        void showEditColors(this.drawingContext, 'right', this.index);
+      }
+    });
   }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-
-    this.drawingContext.element?.removeEventListener(
-      'edit-color',
-      this.onEditColor,
-    );
-  }
-
-  private readonly onEditColor = () => {
-    const selectedPaletteIndex = this.drawingContext.selectedPaletteIndex;
-    if (this.index === selectedPaletteIndex) {
-      this.openColorPicker();
-    }
-  };
 
   get color(): string {
     return this.drawingContext.palette[this.index];
@@ -77,40 +69,21 @@ export class ColorPicker extends LitElement {
         position: relative;
         overflow: hidden;
       }
-
-      input {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        pointer-events: none;
-      }
     `;
   }
 
-  openColorPicker(): void {
-    try {
-      this.colorInput.showPicker();
-    } catch {
-      this.colorInput.focus();
-      this.colorInput.click();
-    }
-  }
-
-  onChange(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.drawingContext.palette[this.index] = input.value;
-    this.drawingContext.colors.primary = input.value;
-    updateContext(this);
-  }
-
+  /**
+   * Makes the well's color the primary or the secondary color.
+   *
+   * Measured in Windows 95 Paint: Options > Edit Colors changes the well
+   * that was last clicked with the left button, see getEditColorsRequest();
+   * a click of the right button does not count for that.
+   */
   dispatchColorEvent(type: 'primary' | 'secondary'): void {
-    this.drawingContext.selectedPaletteIndex = this.index;
     if (type === 'secondary') {
       chooseSecondaryColor(this.drawingContext, this.color);
     } else {
+      this.drawingContext.selectedPaletteIndex = this.index;
       this.drawingContext.colors.primary = this.color;
     }
     updateContext(this);
@@ -122,11 +95,10 @@ export class ColorPicker extends LitElement {
       ? renderPattern(this.color, WELL_FRAME, 1)
       : undefined;
     return html`<div
-        class="frame"
-        style="${inlineStyle({ 'background-color': this.color })}"
-      >
-        ${pattern}
-      </div>
-      <input type="color" .value="${this.color}" @change="${this.onChange}" />`;
+      class="frame"
+      style="${inlineStyle({ 'background-color': this.color })}"
+    >
+      ${pattern}
+    </div>`;
   }
 }

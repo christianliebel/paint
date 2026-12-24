@@ -1,6 +1,7 @@
 import './about';
 import './attributes';
 import './custom-zoom';
+import './edit-colors';
 import './flip-and-rotate';
 import './floating-bar';
 import './stretch-skew';

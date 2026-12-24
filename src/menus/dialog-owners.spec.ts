@@ -7,6 +7,7 @@ import type { MenuAction } from '../models/menu-action';
 import { AboutAction } from './help/about';
 import { FlipRotateAction } from './image/flip-rotate';
 import { StretchSkewAction } from './image/stretch-skew';
+import { EditColorsAction } from './options/edit-colors';
 import { GetColorsAction } from './options/get-colors';
 import { CustomAction } from './view/custom';
 
@@ -33,6 +34,9 @@ function createContext(element: object): DrawingContext {
     magnifierSize: 1,
     canvas: { width: 16000, height: 10 },
     context: {},
+    colors: { primary: '#000000', secondary: '#FFFFFF' },
+    palette: ['#000000'],
+    selectedPaletteIndex: 0,
   } as unknown as DrawingContext;
 }
 
@@ -83,6 +87,12 @@ describe('the dialogs of the commands', () => {
         skewHorizontal: true,
         degrees: 0,
       },
+    ],
+    [
+      'Edit Colors',
+      new EditColorsAction(),
+      () => jest.mocked(showDialog),
+      undefined,
     ],
     [
       'Get Colors',
