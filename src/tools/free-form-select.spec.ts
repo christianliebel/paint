@@ -2,6 +2,7 @@ import { cancelDrag } from '../helpers/cancel-drag';
 import { History } from '../helpers/history';
 import { scaleSelection } from '../helpers/scale-selection';
 import { clearSelection, stampSelection } from '../helpers/selection';
+import { POINTERS } from '../helpers/pointers';
 import { getSelectionFrame } from '../helpers/selection-frame';
 import { ClearSelectionAction } from '../menus/edit/clear-selection';
 import { UndoAction } from '../menus/edit/undo';
@@ -201,7 +202,7 @@ type Win95Area = [corners: string, area: string, frame: string];
 describe('FreeFormSelectTool', () => {
   test('is the first tool of the tool box, with the pointer of the Select tool', () => {
     expect(FREE_FORM_SELECT.instance).toBeInstanceOf(FreeFormSelectTool);
-    expect(FREE_FORM_SELECT.cursor).toBe('crosshair');
+    expect(FREE_FORM_SELECT.cursor).toBe(POINTERS.cross);
   });
 
   test.each(readFixture('win95-free-form-areas.txt') as Win95Area[])(

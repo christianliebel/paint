@@ -4,6 +4,7 @@ import type { Selection } from '../models/selection';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
 import { rightButtonColor, ToolStage } from '../testing/win95-shapes';
+import { POINTERS } from '../helpers/pointers';
 import { scaleSelection } from '../helpers/scale-selection';
 import { SelectTool } from './select';
 
@@ -616,12 +617,20 @@ describe('SelectTool with a selected box', () => {
   // The box lies from (1, 1) to (3, 2), the line of its frame two pixels
   // around it.
   test.each<[string, [number, number], string | undefined]>([
-    ['inside of the box', [3, 2], 'move'],
-    ['between the box and its frame', [1, 3], 'move'],
-    ['on the handle in the middle of the right side', [5, 2], 'ew-resize'],
-    ['on the handle in the middle of the top', [3, 0], 'ns-resize'],
-    ['on the handle of the lower right corner', [5, 4], 'nwse-resize'],
-    ['on the handle of the lower left corner', [0, 4], 'nesw-resize'],
+    ['inside of the box', [3, 2], POINTERS.move],
+    ['between the box and its frame', [1, 3], POINTERS.move],
+    [
+      'on the handle in the middle of the right side',
+      [5, 2],
+      POINTERS.leftRight,
+    ],
+    ['on the handle in the middle of the top', [3, 0], POINTERS.upDown],
+    [
+      'on the handle of the lower right corner',
+      [5, 4],
+      POINTERS.fallingDiagonal,
+    ],
+    ['on the handle of the lower left corner', [0, 4], POINTERS.risingDiagonal],
     ['four pixels next to the box', [7, 2], undefined],
   ])('shows the pointer %s', (_place, position, cursor) => {
     const { tool, drawingContext } = createSelectedStage();
@@ -800,7 +809,7 @@ describe('SelectTool with a box that is moved while the picture is enlarged', ()
   // (2, 2) on the screen and at (6, 2) once the box is moved to the right by
   // a pixel, with a handle in its middle at x = 14.
   test.each<[string, [number, number], [number, number], string | undefined]>([
-    ['onto a handle', [8, 2], [13, 3], 'ns-resize'],
+    ['onto a handle', [8, 2], [13, 3], POINTERS.upDown],
     ['out of the frame', [6, 2], [10, 0], undefined],
   ])(
     'shows the pointer of the box while the pointer wanders %s',
@@ -838,7 +847,7 @@ describe('SelectTool with a box that is moved while the picture is enlarged', ()
       );
 
       expect(drawingContext.selection).toMatchObject({ x: 2, y: 1 });
-      expect(whileMoved).toBe('move');
+      expect(whileMoved).toBe(POINTERS.move);
       // After the release, the pointer shows what a press does there again.
       expect(afterwards).toBe(cursorOfPlace);
     },
@@ -1245,7 +1254,7 @@ describe('SelectTool with a handle of the frame', () => {
     tool.onPointerDown(5, 2, drawingContext);
     tool.onPointerMove(7, 4, drawingContext);
 
-    expect(tool.getCursor(7, 4, drawingContext)).toBe('ew-resize');
+    expect(tool.getCursor(7, 4, drawingContext)).toBe(POINTERS.leftRight);
   });
 
   // Without the position on the screen, the pixel of the picture is all
