@@ -122,6 +122,25 @@ export function renderEditControl({
 }
 
 /**
+ * The outer ring of a sunken frame, one pixel, as background layers, the
+ * first on top: white right and below with the corners, dark grey above
+ * and left. The color matrix, the luminosity bar and the sample of Options
+ * > Edit Colors have this ring alone.
+ *
+ * Measured in Windows 95 Paint at True Color.
+ */
+export const sunkenRingLayers = css`
+  linear-gradient(var(--button-light), var(--button-light)) right 0 top 0 /
+    1px 100%,
+  linear-gradient(var(--button-light), var(--button-light)) left 0 bottom 0 /
+    100% 1px,
+  linear-gradient(var(--button-dark), var(--button-dark)) left 0 top 0 / 100%
+    1px,
+  linear-gradient(var(--button-dark), var(--button-dark)) left 0 top 0 / 1px
+    100%
+`;
+
+/**
  * The sunken frame of two rings, one pixel each, as background layers for a
  * box with a transparent border of two pixels, the first layer on top:
  * white right and below, dark grey above and left, the light edge colour
@@ -132,14 +151,7 @@ export function renderEditControl({
  * the face colour for the light edge colour.
  */
 export const sunkenFrameLayers = css`
-  linear-gradient(var(--button-light), var(--button-light)) right 0 top 0 /
-    1px 100%,
-  linear-gradient(var(--button-light), var(--button-light)) left 0 bottom 0 /
-    100% 1px,
-  linear-gradient(var(--button-dark), var(--button-dark)) left 0 top 0 / 100%
-    1px,
-  linear-gradient(var(--button-dark), var(--button-dark)) left 0 top 0 / 1px
-    100%,
+  ${sunkenRingLayers},
   linear-gradient(var(--button-face-light), var(--button-face-light)) right 1px
     top 0 / 1px 100%,
   linear-gradient(var(--button-face-light), var(--button-face-light)) left 0

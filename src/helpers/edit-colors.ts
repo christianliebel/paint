@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import type { Rgb } from './color-to-rgb';
 import type { Point } from '../models/point';
 import { isSameColor } from './black-and-white';
 import { chooseSecondaryColor } from './selection';
@@ -221,4 +222,18 @@ export function applyEditedColor(
   } else {
     chooseSecondaryColor(drawingContext, color);
   }
+}
+
+/**
+ * Returns a color of the dialog as the drawing context writes it,
+ * "#RRGGBB".
+ *
+ * Measured in Windows 95 Paint at True Color: an edited color shows and
+ * draws exactly as typed (10,200,30 as 0AC81E, 200,150,100 as C89664).
+ */
+export function rgbToHex({ r, g, b }: Rgb): string {
+  return `#${[r, g, b]
+    .map((part) => part.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase()}`;
 }

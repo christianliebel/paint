@@ -118,6 +118,11 @@ const OK = createPart('PAINT-BUTTON');
 const CANCEL = createPart('PAINT-BUTTON');
 // A part that is not an input stops Tab whatever its other properties say.
 const GREY_BUTTON = createPart('PAINT-BUTTON', { disabled: true });
+const GREYED_BUTTON = createPart(
+  'PAINT-BUTTON',
+  {},
+  { 'aria-disabled': 'true' },
+);
 const UNCHOSEN_BUTTON = createPart('PAINT-BUTTON', {
   type: 'radio',
   checked: false,
@@ -132,6 +137,7 @@ describe('isTabStop', () => {
     ['a radio button that cannot be chosen', GREY, false],
     ['a button', OK, true],
     ['a part that is not an input but has disabled set', GREY_BUTTON, true],
+    ['a greyed push button', GREYED_BUTTON, false],
     [
       'a part that is not an input but looks like a radio',
       UNCHOSEN_BUTTON,

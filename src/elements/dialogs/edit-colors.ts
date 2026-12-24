@@ -7,8 +7,24 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { BASIC_COLORS, DEFAULT_CUSTOM_COLORS } from '../../data/colors';
-import { colorToRgb } from '../../helpers/color-to-rgb';
+import {
+  getArrowRow,
+  getBarLum,
+  getCrossCenter,
+  getNextCrossPlace,
+  getLumBands,
+  getMatrixBlocks,
+  getMatrixColor,
+  isOnColors,
+  LUM_BAR_SIZE,
+  MATRIX_SIZE,
+  showsCross,
+  type ColorsArea,
+  type CrossEvent,
+} from '../../helpers/color-matrix';
+import { colorToRgb, type Rgb } from '../../helpers/color-to-rgb';
 import { keepFocus } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
@@ -19,14 +35,32 @@ import {
   getCellOffset,
   isFocusCornerDot,
   moveCellFocus,
+  rgbToHex,
   type Cell,
   type CellGroup,
 } from '../../helpers/edit-colors';
+import {
+  getHlsFields,
+  getRefusalSelection,
+  getRgbFields,
+  inputField,
+  leaveField,
+  type ColorFields,
+  type Field,
+  FIELDS,
+} from '../../helpers/edit-colors-fields';
+import { hlsToRgb } from '../../helpers/hls';
 import { inlineStyle } from '../../helpers/inline-style';
+import type { Point } from '../../models/point';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
-import { sunkenFrameLayers } from '../edit-control';
+import {
+  editControlStyles,
+  renderEditControl,
+  sunkenFrameLayers,
+  sunkenRingLayers,
+} from '../edit-control';
 import { Window } from '../window/window';
 
 export interface EditColorsResult {
@@ -48,21 +82,84 @@ export interface EditColorsResult {
 const PLACE = { x: 3, y: 0 };
 
 /**
- * The dialog of Options > Edit Colors, in its small form: the basic and the
- * custom colors, Define Custom Colors, OK and Cancel.
+ * A field of the expanded dialog: its caption with the underlined letter,
+ * and its place, in pixels of the dialog's area below the title bar.
+ *
+ * Measured in Windows 95 Paint: the fields are 27 by 20 pixels, Hue from
+ * (334, 266) of the screen, Sat from (334, 288), Lum from (334, 311), Red,
+ * Green and Blue from x 414 on the same rows; their captions end left of
+ * them, the ink of "Hue:", "Sat:" and "Lum:" at x 329, of "Red:", "Green:"
+ * and "Blue:" at x 409, from y 271, 294 and 316 (H, S, L, R, G and the e of
+ * Hue and the u of Blue underlined).
+ */
+const FIELD_CONTROLS: Record<
+  Field,
+  { caption: string; mnemonic: string; label: string; x: number; y: number }
+> = {
+  h: { caption: 'Hue:', mnemonic: 'e', label: 'Hue', x: 324, y: 202 },
+  s: { caption: 'Sat:', mnemonic: 'S', label: 'Sat', x: 324, y: 224 },
+  l: { caption: 'Lum:', mnemonic: 'L', label: 'Lum', x: 324, y: 247 },
+  r: { caption: 'Red:', mnemonic: 'R', label: 'Red', x: 404, y: 202 },
+  g: { caption: 'Green:', mnemonic: 'G', label: 'Green', x: 404, y: 224 },
+  b: { caption: 'Blue:', mnemonic: 'u', label: 'Blue', x: 404, y: 247 },
+};
+
+/**
+ * The cross of the matrix, 20 by 20 pixels around its point: four arms 3
+ * pixels thick and 5 long around a gap.
+ *
+ * Measured in Windows 95 Paint at True Color: black, the arms from 6 to 10
+ * pixels away from the point above and left, 5 to 9 below and right, 60
+ * pixels, cut off at the matrix's edges.
+ */
+const CROSS_PATH = 'M9,0h3v5H9zM9,15h3v5H9zM0,9h5v3H0zM15,9h5v3H15z';
+
+/**
+ * The arrow beside the luminosity bar, 5 by 9 pixels, its tip in the
+ * middle of its left edge.
+ *
+ * Measured in Windows 95 Paint at True Color: black, pointing left; the
+ * tip's row 5 pixels long, each row further away one pixel shorter on the
+ * tip's side, the right column on all nine rows.
+ */
+const ARROW_PATH = 'M5,0V9H4V8H3V7H2V6H1V5H0V4H1V3H2V2H3V1H4V0z';
+
+/**
+ * Keeps the browser's menu of the canvases away: a press of the right
+ * button on the matrix or the bar does nothing.
+ */
+function preventMenu(event: Event): void {
+  event.preventDefault();
+}
+
+/**
+ * Returns a color as the canvas takes it.
+ */
+function toCanvasColor({ r, g, b }: Rgb): string {
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/**
+ * The dialog of Options > Edit Colors: the basic and the custom colors,
+ * Define Custom Colors, OK and Cancel, and once expanded the color matrix,
+ * the luminosity bar, the sample and the six fields.
  *
  * Measured in Windows 95 Paint: Tab goes from the basic colors to the
  * custom colors, Define Custom Colors, OK and Cancel, and Shift+Tab the
- * other way; each group of cells is one stop. Alt+B and Alt+C give the
- * focus to the basic and the custom colors. Enter is OK with the chosen
- * color, wherever the dotted focus frame is; Esc and the close
- * button are Cancel, see DialogKeys (Alt+F4, also Cancel there, is the
- * browser's). A push button that has the focus is the default one; else
- * OK is. Not measured: the letters without Alt where the cells have the
- * focus, which work as in the other dialogs.
+ * other way; each group of cells is one stop. Expanded, Tab goes from Hue
+ * to Sat, Lum, Red, Green, Blue, the basic and the custom colors, OK and
+ * Cancel; Define Custom Colors is grey and skipped. Alt+B and Alt+C give the
+ * focus to the basic and the custom colors, Alt+D expands the dialog, Alt+E,
+ * Alt+S, Alt+L, Alt+R, Alt+G and Alt+U give the focus to a field with its
+ * text highlighted, Alt+O does nothing to be seen. Enter is OK with the
+ * chosen color, wherever the dotted focus frame is, and in a field OK with
+ * the color of the fields; Esc and the close button are Cancel, see
+ * DialogKeys (Alt+F4, also Cancel there, is the browser's). A push button
+ * that has the focus is the default one; else OK is. Not measured: the
+ * letters without Alt where the cells have the focus, which work as in the
+ * other dialogs.
  *
- * Not built: what Define Custom Colors and Alt+D do, which widen the
- * dialog; the help windows of the parts of the dialog.
+ * Not built: the help windows of the parts of the dialog.
  */
 @customElement('paint-dialog-edit-colors')
 export class EditColors extends LitElement {
@@ -71,7 +168,8 @@ export class EditColors extends LitElement {
    */
   @property({ type: String, attribute: false }) color = '#000000';
 
-  @state() private chosenColor = '#000000';
+  @state() private fields: ColorFields = getRgbFields({ r: 0, g: 0, b: 0 });
+  @state() private expanded = false;
   @state() private chosen: Cell = { group: 'basic', index: 0 };
   @state() private focusCells: Record<CellGroup, number> = {
     basic: 0,
@@ -79,18 +177,37 @@ export class EditColors extends LitElement {
   };
 
   @query('paint-window') private readonly window?: Window;
+  @query('canvas.matrix') private readonly matrix?: HTMLCanvasElement;
+  @query('canvas.bar') private readonly bar?: HTMLCanvasElement;
+
+  /**
+   * The area that the left button was pressed on and is held, if any.
+   */
+  @state() private drag: ColorsArea | undefined;
+
+  /**
+   * The pointer that holds the button on the matrix or the bar, if any.
+   */
+  private dragPointer: number | undefined;
+
+  /**
+   * Where the cross lies, in pixels from the upper left corner of the
+   * matrix's colors, see getNextCrossPlace().
+   */
+  @state() private cross: Point = { x: 0, y: 0 };
 
   protected readonly keys = new DialogKeys(this, {
     cancel: () => this.onCancel(),
     titleMenu: getDialogTitleMenu(this),
-    mnemonic: findMnemonic({
-      b: () => this.focusGroup('basic'),
-      c: () => this.focusGroup('custom'),
-    }),
+    mnemonic: (event) => findMnemonic(this.getMnemonics())(event),
     onOtherKey: (event) => this.onCellKey(event),
   });
 
   static get styles(): CSSResultGroup {
+    return [editControlStyles, this.dialogStyles];
+  }
+
+  private static get dialogStyles(): CSSResultGroup {
     return css`
       /*
        * The dialog covers the whole application, also the parts of it that
@@ -115,6 +232,14 @@ export class EditColors extends LitElement {
         position: relative;
         width: 219px;
         height: 299px;
+      }
+
+      /*
+       * Measured in Windows 95 Paint: expanded, the dialog is 453 pixels
+       * wide; only its right edge moves.
+       */
+      .content.expanded {
+        width: 447px;
       }
 
       .content > * {
@@ -238,8 +363,125 @@ export class EditColors extends LitElement {
         left: 78px;
       }
 
+      /*
+       * Measured in Windows 95 Paint at True Color: expanded, the caption of
+       * Define Custom Colors is grey with a white copy one pixel right and
+       * down.
+       */
+      paint-button.define[aria-disabled] {
+        color: var(--disabled-text);
+        text-shadow: 1px 1px var(--disabled-text-backdrop);
+        pointer-events: none;
+      }
+
       span.mnemonic {
         text-decoration: underline;
+      }
+
+      /*
+       * Measured in Windows 95 Paint at True Color: the matrix, the bar and
+       * the sample have a sunken frame of one pixel, dark grey above and
+       * left, white below and right with the corners; the matrix's from
+       * (238, 71) of the screen, 177 by 189 pixels, the bar's from (430,
+       * 71), 12 by 189, the sample's from (238, 266), 60 by 42.
+       */
+      .sunken {
+        box-sizing: border-box;
+        border: 1px solid transparent;
+        background: ${sunkenRingLayers};
+        background-repeat: no-repeat;
+        background-origin: border-box;
+        background-clip: border-box;
+      }
+
+      .matrix-frame {
+        left: 228px;
+        top: 7px;
+        width: 177px;
+        height: 189px;
+      }
+
+      .bar-frame {
+        left: 420px;
+        top: 7px;
+        width: 12px;
+        height: 189px;
+      }
+
+      /*
+       * The colors keep their colors in the browser's forced colors mode
+       * (the application's own: they would lose what they show). A drag by
+       * touch chooses colors instead of scrolling the page.
+       */
+      .colors {
+        position: relative;
+        overflow: hidden;
+        forced-color-adjust: none;
+        touch-action: none;
+      }
+
+      .colors canvas {
+        display: block;
+        image-rendering: pixelated;
+      }
+
+      .colors svg {
+        position: absolute;
+        width: 20px;
+        height: 20px;
+        fill: black;
+      }
+
+      /*
+       * Measured in Windows 95 Paint at True Color: the arrow's tip lies 2
+       * pixels right of the bar's colors, at x 443 of the screen.
+       */
+      svg.arrow {
+        left: 433px;
+        width: 5px;
+        height: 9px;
+        fill: var(--button-text);
+      }
+
+      /*
+       * Measured in Windows 95 Paint at True Color: both halves of the
+       * sample ("Color" and "Solid") show the same solid color, exactly the
+       * one of the fields, with no line between them.
+       */
+      .sample {
+        left: 228px;
+        top: 202px;
+        width: 60px;
+        height: 42px;
+        forced-color-adjust: none;
+      }
+
+      .sample > div {
+        width: 100%;
+        height: 100%;
+      }
+
+      /*
+       * Measured in Windows 95 Paint: the ink of "Color|Solid" from (245,
+       * 311) of the screen, the o of Solid underlined.
+       */
+      .label.sample-label {
+        left: 235px;
+        top: 246px;
+      }
+
+      .field-label {
+        width: 60px;
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .edit-control.field {
+        width: 27px;
+      }
+
+      .field-place > .edit-control {
+        display: block;
       }
     `;
   }
@@ -287,9 +529,50 @@ export class EditColors extends LitElement {
         BASIC_COLORS,
         DEFAULT_CUSTOM_COLORS,
       );
-      this.chosenColor = this.color;
+      this.fields = getRgbFields(colorToRgb(this.color));
+      this.cross = getCrossCenter(this.fields.hls);
       this.chosen = chosen;
       this.focusCells = focus;
+    }
+  }
+
+  protected updated(changedProperties: PropertyValues): void {
+    super.updated(changedProperties);
+    if (changedProperties.has('expanded')) {
+      this.drawMatrix();
+    }
+    if (changedProperties.has('expanded') || changedProperties.has('fields')) {
+      this.drawBar();
+    }
+  }
+
+  /**
+   * Draws the blocks of the color matrix, see getMatrixBlocks().
+   */
+  private drawMatrix(): void {
+    const context = this.matrix?.getContext('2d');
+    if (!context) {
+      return;
+    }
+    for (const { x, y, width, height, color } of getMatrixBlocks()) {
+      context.fillStyle = toCanvasColor(hlsToRgb(color));
+      context.fillRect(x, y, width, height);
+    }
+  }
+
+  /**
+   * Draws the bands of the luminosity bar in the hue and the saturation of
+   * the fields, see getLumBands().
+   */
+  private drawBar(): void {
+    const context = this.bar?.getContext('2d');
+    if (!context) {
+      return;
+    }
+    const { h, s } = this.fields.hls;
+    for (const { y, height, l } of getLumBands()) {
+      context.fillStyle = toCanvasColor(hlsToRgb({ h, s, l }));
+      context.fillRect(0, y, LUM_BAR_SIZE.width, height);
     }
   }
 
@@ -300,7 +583,11 @@ export class EditColors extends LitElement {
       close
       @mousedown="${keepFocus}"
     >
-      <div class="content">
+      <div
+        class="content ${this.expanded ? 'expanded' : ''}"
+        @focusout="${this.onFocusOut}"
+      >
+        ${this.expanded ? this.renderExpanded() : ''}
         <span class="label basic" id="basic-label"
           >${renderMnemonic('Basic colors:', 'B')}</span
         >
@@ -309,7 +596,11 @@ export class EditColors extends LitElement {
           >${renderMnemonic('Custom colors:', 'C')}</span
         >
         ${this.renderCells('custom', DEFAULT_CUSTOM_COLORS)}
-        <paint-button class="define" tabindex="0"
+        <paint-button
+          class="define"
+          tabindex="0"
+          aria-disabled="${ifDefined(this.expanded ? 'true' : undefined)}"
+          @click="${() => this.expand()}"
           >${renderMnemonic('Define Custom Colors >>', 'D')}</paint-button
         >
         <paint-button
@@ -327,6 +618,122 @@ export class EditColors extends LitElement {
         >
       </div>
     </paint-window>`;
+  }
+
+  /**
+   * Renders the parts of the expanded dialog, the fields first: Tab goes
+   * from them to the cells.
+   */
+  private renderExpanded(): TemplateResult {
+    const { hls, rgb, texts } = this.fields;
+    const { cross } = this;
+    return html`${FIELDS.map(
+        (field) =>
+          html`<div
+            class="field-place"
+            style="${inlineStyle({
+              left: `${FIELD_CONTROLS[field].x}px`,
+              top: `${FIELD_CONTROLS[field].y}px`,
+            })}"
+          >
+            ${renderEditControl({
+              name: field,
+              value: texts[field],
+              className: 'field',
+              label: FIELD_CONTROLS[field].label,
+              height: 20,
+              onInput: (value) => this.onFieldInput(field, value),
+            })}
+          </div>`,
+      )}
+      ${FIELDS.map((field) => {
+        const { caption, mnemonic, x, y } = FIELD_CONTROLS[field];
+        return html`<span
+          class="label field-label"
+          aria-hidden="true"
+          style="${inlineStyle({ left: `${x - 64}px`, top: `${y + 4}px` })}"
+          >${renderMnemonic(caption, mnemonic)}</span
+        >`;
+      })}
+      <div class="matrix-frame sunken">
+        <div
+          class="colors"
+          style="${inlineStyle({
+            width: `${MATRIX_SIZE.width}px`,
+            height: `${MATRIX_SIZE.height}px`,
+          })}"
+          @pointerdown="${(event: PointerEvent) =>
+            this.onColorsPress(event, 'matrix')}"
+          @pointermove="${(event: PointerEvent) =>
+            this.onColorsMove(event, 'matrix')}"
+          @pointerup="${(event: PointerEvent) =>
+            this.onColorsRelease(event, 'matrix')}"
+          @pointercancel="${this.onColorsEnd}"
+          @lostpointercapture="${this.onColorsEnd}"
+          @contextmenu="${preventMenu}"
+        >
+          <canvas
+            class="matrix"
+            width="${MATRIX_SIZE.width}"
+            height="${MATRIX_SIZE.height}"
+          ></canvas>
+          ${
+            showsCross(this.drag)
+              ? html`<svg
+                  class="cross"
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                  style="${inlineStyle({
+                    left: `${cross.x - 10}px`,
+                    top: `${cross.y - 10}px`,
+                  })}"
+                >
+                  <path d="${CROSS_PATH}" />
+                </svg>`
+              : ''
+          }
+        </div>
+      </div>
+      <div class="bar-frame sunken">
+        <div
+          class="colors"
+          style="${inlineStyle({
+            width: `${LUM_BAR_SIZE.width}px`,
+            height: `${LUM_BAR_SIZE.height}px`,
+          })}"
+          @pointerdown="${(event: PointerEvent) =>
+            this.onColorsPress(event, 'bar')}"
+          @pointermove="${(event: PointerEvent) =>
+            this.onColorsMove(event, 'bar')}"
+          @pointerup="${(event: PointerEvent) =>
+            this.onColorsRelease(event, 'bar')}"
+          @pointercancel="${this.onColorsEnd}"
+          @lostpointercapture="${this.onColorsEnd}"
+          @contextmenu="${preventMenu}"
+        >
+          <canvas
+            class="bar"
+            width="${LUM_BAR_SIZE.width}"
+            height="${LUM_BAR_SIZE.height}"
+          ></canvas>
+        </div>
+      </div>
+      <svg
+        class="arrow"
+        viewBox="0 0 5 9"
+        aria-hidden="true"
+        style="${inlineStyle({ top: `${8 + getArrowRow(hls.l) - 4}px` })}"
+      >
+        <path d="${ARROW_PATH}" />
+      </svg>
+      <div class="sample sunken" role="img" aria-label="${this.describe(rgb)}">
+        <div
+          style="${inlineStyle({ 'background-color': rgbToHex(rgb) })}"
+        ></div>
+      </div>
+      <span class="label sample-label" aria-hidden="true"
+        >Color|S<span class="mnemonic">o</span>lid</span
+      >`;
   }
 
   /**
@@ -358,7 +765,7 @@ export class EditColors extends LitElement {
           id="${group}-${index}"
           role="option"
           aria-selected="${chosen}"
-          aria-label="${this.describeColor(color)}"
+          aria-label="${this.describe(colorToRgb(color))}"
           data-index="${index}"
           style="${inlineStyle({
             left: `${x}px`,
@@ -396,10 +803,200 @@ export class EditColors extends LitElement {
     </div>`;
   }
 
-  private describeColor(color: string): string {
-    const { r, g, b } = colorToRgb(color);
+  private describe({ r, g, b }: Rgb): string {
     return `Red ${r}, Green ${g}, Blue ${b}`;
   }
+
+  /**
+   * Returns what the underlined letters do, in the small form and expanded.
+   */
+  private getMnemonics(): Partial<Record<string, () => void>> {
+    const groups = {
+      b: () => this.focusGroup('basic'),
+      c: () => this.focusGroup('custom'),
+    };
+    // Not measured: the letters without Alt while the cells have the
+    // focus; they act as in the other dialogs, see isMnemonicPress().
+    if (!this.expanded) {
+      return { ...groups, d: () => this.expand() };
+    }
+    const fields = Object.fromEntries(
+      FIELDS.map((field) => [
+        FIELD_CONTROLS[field].mnemonic.toLowerCase(),
+        () => this.focusField(field),
+      ]),
+    );
+    return { ...groups, ...fields, o: () => undefined };
+  }
+
+  /**
+   * Expands the dialog and gives Hue the focus with its text highlighted.
+   *
+   * Measured in Windows 95 Paint: Define Custom Colors (by a click or
+   * Alt+D) widens the dialog to 453 pixels and greys itself. Not measured:
+   * Enter and the space bar on it, which press it as on any push button.
+   */
+  private async expand(): Promise<void> {
+    if (this.expanded) {
+      return;
+    }
+    this.expanded = true;
+    await this.updateComplete;
+    this.focusField('h');
+  }
+
+  private getField(field: Field): HTMLInputElement | null | undefined {
+    return this.shadowRoot?.querySelector<HTMLInputElement>(
+      `input[name="${field}"]`,
+    );
+  }
+
+  /**
+   * Gives a field the focus and highlights its text.
+   */
+  private focusField(field: Field): void {
+    const input = this.getField(field);
+    input?.focus();
+    input?.select();
+  }
+
+  /**
+   * Takes what was typed into a field, see inputField(): a refused text
+   * is taken back, with the caret or the highlight of
+   * getRefusalSelection(), and a number above the limit shows as the limit.
+   */
+  private onFieldInput(field: Field, value: string): void {
+    const { fields, refused } = inputField(this.fields, field, value);
+    this.moveCross(
+      { type: 'type', field, text: value, refused: !!refused },
+      fields,
+    );
+    this.fields = fields;
+    const input = this.getField(field);
+    const text = fields.texts[field];
+    if (input && input.value !== text) {
+      input.value = text;
+    }
+    const selection = getRefusalSelection(refused, text.length);
+    if (selection) {
+      input?.setSelectionRange(...selection);
+    }
+  }
+
+  /**
+   * Shows the number again in a field that the focus leaves empty, see
+   * leaveField().
+   */
+  private onFocusOut(event: FocusEvent): void {
+    const name = (event.target as Partial<HTMLInputElement>).name;
+    if (name && (FIELDS as readonly string[]).includes(name)) {
+      this.fields = leaveField(this.fields, name as Field);
+    }
+  }
+
+  /**
+   * Returns the point of a pointer event in pixels from the upper left
+   * corner of the colors that it is on.
+   */
+  private getColorsPoint(event: PointerEvent): { x: number; y: number } {
+    const { left, top } = (
+      event.currentTarget as HTMLElement
+    ).getBoundingClientRect();
+    return {
+      x: Math.floor(event.clientX - left),
+      y: Math.floor(event.clientY - top),
+    };
+  }
+
+  /**
+   * Sets the hue and the saturation, or the luminosity, from a point of the
+   * matrix or the bar, see getMatrixColor() and getBarLum().
+   */
+  private takeColorsPoint(area: ColorsArea, point: Point): void {
+    const { hls } = this.fields;
+    const fields = getHlsFields(
+      area === 'matrix'
+        ? { ...hls, ...getMatrixColor(point) }
+        : { ...hls, l: getBarLum(point.y) },
+    );
+    this.moveCross(
+      area === 'matrix' ? { type: 'press', point } : { type: 'other' },
+      fields,
+    );
+    this.fields = fields;
+  }
+
+  /**
+   * Puts the cross where it lies after what happened, see
+   * getNextCrossPlace(); `fields` are the fields afterwards.
+   */
+  private moveCross(event: CrossEvent, fields: ColorFields): void {
+    this.cross = getNextCrossPlace(
+      this.cross,
+      event,
+      this.fields.hls,
+      fields.hls,
+    );
+  }
+
+  /**
+   * Starts to choose a color on the matrix or the bar with the left button.
+   * The press does not take the focus, see keepFocus().
+   *
+   * Measured in Windows 95 Paint: a press at (300, 100) of the screen set
+   * 84/204/120 and the dotted frame stayed on the basic cell that had it;
+   * the arrows then moved it on without changing the numbers. A press of
+   * the bar the same. The matrix and the bar have no keys of their own.
+   * While the button is held on the matrix, its cross is not drawn, see
+   * showsCross(). Windows 95 Paint also keeps the pointer inside the area
+   * while the button is held, which a page cannot do. Not measured: the
+   * other mouse buttons, which do nothing here (the browser's menu of the
+   * right button included).
+   */
+  private onColorsPress(event: PointerEvent, area: ColorsArea): void {
+    if (event.button !== 0 || this.dragPointer !== undefined) {
+      return;
+    }
+    const point = this.getColorsPoint(event);
+    const size = area === 'matrix' ? MATRIX_SIZE : LUM_BAR_SIZE;
+    if (!isOnColors(point, size)) {
+      return;
+    }
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.drag = area;
+    this.dragPointer = event.pointerId;
+    this.takeColorsPoint(area, point);
+  }
+
+  /**
+   * Follows the pointer while the left button that was pressed on the
+   * matrix or the bar is held, also beside them, see getMatrixColor().
+   *
+   * Measured in Windows 95 Paint: the fields follow the pointer and stay
+   * at the nearest edge beside the area; the release keeps the last color.
+   * Only the pointer that pressed counts (the application's own: a page can
+   * have more than one; a press of another one meanwhile does nothing).
+   */
+  private onColorsMove(event: PointerEvent, area: ColorsArea): void {
+    if (this.drag === area && event.pointerId === this.dragPointer) {
+      this.takeColorsPoint(area, this.getColorsPoint(event));
+    }
+  }
+
+  /**
+   * Ends the hold of the pointer that pressed, at the point of its release.
+   */
+  private onColorsRelease(event: PointerEvent, area: ColorsArea): void {
+    this.onColorsMove(event, area);
+    this.onColorsEnd(event);
+  }
+
+  private readonly onColorsEnd = (event: PointerEvent): void => {
+    if (event.pointerId === this.dragPointer) {
+      this.drag = undefined;
+      this.dragPointer = undefined;
+    }
+  };
 
   private getGroup(group: CellGroup): HTMLElement | null | undefined {
     return this.shadowRoot?.querySelector<HTMLElement>(`.cells.${group}`);
@@ -419,9 +1016,13 @@ export class EditColors extends LitElement {
    */
   private choose(group: CellGroup, index: number): void {
     this.chosen = { group, index };
-    this.chosenColor = (
-      group === 'basic' ? BASIC_COLORS : DEFAULT_CUSTOM_COLORS
-    )[index];
+    const fields = getRgbFields(
+      colorToRgb(
+        (group === 'basic' ? BASIC_COLORS : DEFAULT_CUSTOM_COLORS)[index],
+      ),
+    );
+    this.moveCross({ type: 'cell' }, fields);
+    this.fields = fields;
   }
 
   /**
@@ -468,10 +1069,21 @@ export class EditColors extends LitElement {
     }
   }
 
+  /**
+   * Closes the dialog with the color of the fields. A color that is still
+   * the one the dialog started with is given back as it was written.
+   *
+   * Measured in Windows 95 Paint: OK without a change left the wells as
+   * they were.
+   */
   onOk(): void {
+    const { rgb } = this.fields;
+    const start = colorToRgb(this.color);
+    const unchanged =
+      rgb.r === start.r && rgb.g === start.g && rgb.b === start.b;
     this.dispatchEvent(
       new CustomEvent<EditColorsResult>('close', {
-        detail: { color: this.chosenColor },
+        detail: { color: unchanged ? this.color : rgbToHex(rgb) },
       }),
     );
   }
