@@ -74,6 +74,10 @@ export function liftSelection(
  * color change nothing. Colors that are inverted leave the shape as it is,
  * and the pixels that were white are drawn.
  *
+ * Measured in Windows 95 Paint: an area stretched vertically by Image >
+ * Stretch/Skew draws its white pixels at once; the caller tells by the last
+ * argument that the white pixels are not left out.
+ *
  * Where the area was when it was lifted, the picture keeps the secondary
  * color of that moment: it is not filled again when the area is let go.
  *
@@ -83,6 +87,7 @@ export function liftSelection(
 export function stretchSelection(
   drawingContext: DrawingContext,
   { x, y, width, height }: Box,
+  leavesOutWhite = true,
 ): void {
   const { colors, context, drawOpaque, selection } = drawingContext;
   if (!context || !selection) {
@@ -94,7 +99,9 @@ export function stretchSelection(
     if (selection.path) {
       selection.path = stretchFreeFormPath(selection.path, { width, height });
       selection.mask = getPathMask(selection.path, width, height);
-      selection.leftOutWhite = { secondary: colors.secondary, drawOpaque };
+      selection.leftOutWhite = leavesOutWhite
+        ? { secondary: colors.secondary, drawOpaque }
+        : undefined;
     }
     selection.pixels = stretchPixels(context, selection.pixels, width, height);
     // A box whose pixels did not show shows them stretched.
