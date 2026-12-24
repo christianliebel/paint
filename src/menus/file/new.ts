@@ -1,4 +1,5 @@
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from '../../data/colors';
+import { UNTITLED } from '../../data/untitled';
 import { getCurrentContext } from '../../helpers/current-context';
 import { cancelDrawing, finishDrawing } from '../../helpers/finish-drawing';
 import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
@@ -45,7 +46,7 @@ export class NewAction implements MenuAction {
       new ClearImageAction().execute(current);
       current.colors = { ...DEFAULT_COLORS };
       current.document.dirty = false;
-      updateDocumentContext(undefined, 'untitled', current);
+      updateDocumentContext(undefined, UNTITLED, current);
     } catch {
       // Silently catch any errors
     }

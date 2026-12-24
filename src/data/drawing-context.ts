@@ -4,6 +4,7 @@ import type { DrawingContext } from '../models/drawing-context';
 import { PENCIL } from '../tools/all';
 import { DEFAULT_COLORS, DEFAULT_PALETTE } from './colors';
 import { DEFAULT_MAGNIFIER_SIZE } from './magnifier-sizes';
+import { UNTITLED } from './untitled';
 
 /**
  * Returns the drawing context an application starts with. Every application
@@ -46,7 +47,7 @@ export function createDrawingContext(): DrawingContext {
       ...getStoredBars(),
     },
     document: {
-      title: 'untitled',
+      title: UNTITLED,
       dirty: false,
     },
     text: {
