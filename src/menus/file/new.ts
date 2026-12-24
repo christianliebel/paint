@@ -34,6 +34,9 @@ export class NewAction implements MenuAction {
       const background = current.colors.secondary;
       current.blackAndWhite = false;
       current.palette = [...DEFAULT_PALETTE];
+      // Measured in Windows 95 Paint: Options > Edit Colors changes well 0
+      // after File > New until a well is clicked, see getEditColorsRequest().
+      current.selectedPaletteIndex = 0;
       current.colors = { ...DEFAULT_COLORS, secondary: background };
       resetView(current);
       // Measured in Windows 95 Paint: the new picture gets the size that was

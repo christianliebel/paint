@@ -141,6 +141,16 @@ describe('NewAction', () => {
     expect(drawingContext.document.dirty).toBe(false);
   });
 
+  // Measured in Windows 95 Paint: after File > New with well 16 clicked
+  // before, Options > Edit Colors by the menu changed well 0.
+  test('forgets the well that was clicked last', async () => {
+    drawingContext.selectedPaletteIndex = 16;
+
+    await new NewAction().execute(drawingContext);
+
+    expect(drawingContext.selectedPaletteIndex).toBe(0);
+  });
+
   // Measured in Windows 95 Paint: after File > New, the picture shows at its
   // normal size, and the frame of the Magnifier has the size of 400 % again.
   test('shows the new picture at its normal size', async () => {
