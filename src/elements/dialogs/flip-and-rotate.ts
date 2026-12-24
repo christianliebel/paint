@@ -12,6 +12,11 @@ import {
   focusWhenUpdated,
   keepFocus,
 } from '../../helpers/dialog-focus';
+import {
+  FIRST_DIALOG_PLACE,
+  placeOnApp,
+  placeWhenShown,
+} from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
@@ -227,6 +232,9 @@ export class FlipAndRotate extends LitElement {
     super.firstUpdated(changedProperties);
     // Measured in Windows 95 Paint: Flip horizontal is chosen and has the
     // focus.
+    placeWhenShown(this, (window) =>
+      placeOnApp(this, window, FIRST_DIALOG_PLACE, 'offset'),
+    );
     focusWhenShown(this, 'input');
   }
 

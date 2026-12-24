@@ -8,6 +8,7 @@ import {
 } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
+import { centreOnApp } from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { getHeldButton } from '../../helpers/dialog-keys';
 import { getFocusedElement } from '../../helpers/get-focused-element';
@@ -39,6 +40,16 @@ export class MessageBox extends LitElement {
    * usual, or undefined.
    */
   @property({ type: Number }) width?: number;
+  /**
+   * The window that the message box is centred on, or undefined for its
+   * application, see centreOnApp().
+   *
+   * Measured in Windows 95 Paint: the question to save and the question
+   * about black and white are centred on Paint's window, the message about
+   * more than five characters on the Attributes dialog; each is kept on the
+   * screen.
+   */
+  @property({ attribute: false }) over?: Element;
 
   @query('paint-window') window?: Window;
 
@@ -182,7 +193,7 @@ export class MessageBox extends LitElement {
     // button can take the focus only then. The first button is the one that
     // Enter presses.
     requestAnimationFrame(() => {
-      this.window?.center();
+      centreOnApp(this, this.window, this.over);
       this.shadowRoot?.querySelector<HTMLElement>('paint-button')?.focus();
     });
   }

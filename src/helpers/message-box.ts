@@ -13,11 +13,13 @@ export function showMessageBox(
   icon: MessageBoxIcon = null,
   title = '',
   layout: DialogLayout = 'ok',
+  over?: Element,
 ): Promise<MessageBoxResult | undefined> {
   return showDialog(owner, 'paint-dialog-message-box', {
     prompt,
     icon,
     title,
     layout,
+    ...(over ? { over } : {}),
   });
 }

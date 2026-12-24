@@ -1,10 +1,11 @@
 /*
  * The page scrolls only where it is smaller than the application's least
- * size (267 by 374 pixels, see paint-app) and the safe areas around it,
- * over that size: there a focus may scroll it as well. The body cuts off
- * what lies beyond it, such as a dialog that reaches past the page's edge,
- * so that from that size up nothing else makes the page scroll, also not
- * a focus. The windows of the application are placed on the body.
+ * size (267 by 374 pixels, see paint-app) and the safe areas around it;
+ * there a focus may scroll it as well. The body cuts off what lies beyond
+ * it, so that from that size up nothing else makes the page scroll, also
+ * not a focus. The windows of the application are placed on the body: a
+ * dialog larger than the body scrolls inside it, on a smaller page as well,
+ * where the page scrolls to the rest of the body.
  */
 html {
   width: 100%;
