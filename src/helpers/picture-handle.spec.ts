@@ -1,6 +1,7 @@
 import { isSupportedCanvasSize, MAX_CANVAS_SIDE } from './canvas-size';
 import {
   clampPictureSize,
+  getHeldHandlePosition,
   getMiddleHandleOffset,
   getResizedPictureSize,
   hasLeftPressedPixel,
@@ -71,6 +72,41 @@ describe('getResizedPictureSize like Windows 95 Paint', () => {
         width,
         height,
       });
+    },
+  );
+});
+
+describe('getHeldHandlePosition', () => {
+  // Measured in Windows 95 Paint with a picture of 300 by 800 pixels: a
+  // scroll while the handle is held does not count. The pointer moves by 80
+  // pixels in all, with a scroll between the two halves of the way. The
+  // results fit a press in the middle of the handle, at the second column
+  // (row) after the picture.
+  test.each<[PictureHandle, Point, Point, Size]>([
+    [
+      'bottom',
+      { x: 150, y: 801 },
+      { x: 0, y: -80 },
+      { width: 300, height: 721 },
+    ],
+    ['right', { x: 301, y: 400 }, { x: 80, y: 0 }, { width: 381, height: 800 }],
+    [
+      'corner',
+      { x: 301, y: 801 },
+      { x: 60, y: -80 },
+      { width: 361, height: 721 },
+    ],
+  ])(
+    'counts the way of the pointer on the screen for the %s handle',
+    (handle, pressedInPicture, way, size) => {
+      const press = { x: 216, y: 492 };
+      const pointer = { x: press.x + way.x, y: press.y + way.y };
+
+      const position = getHeldHandlePosition(pressedInPicture, press, pointer);
+
+      expect(
+        getResizedPictureSize(handle, { width: 300, height: 800 }, position, 1),
+      ).toEqual(size);
     },
   );
 });

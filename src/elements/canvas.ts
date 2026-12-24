@@ -25,6 +25,7 @@ import { finishDrawing } from '../helpers/finish-drawing';
 import { inlineStyle } from '../helpers/inline-style';
 import { fillWithPatterns } from '../helpers/pattern-fill';
 import {
+  getHeldHandlePosition,
   getMiddleHandleOffset,
   getResizedPictureSize,
   hasLeftPressedPixel,
@@ -170,16 +171,16 @@ export class Canvas extends LitElement {
   private toolSize = '';
   /**
    * While a handle of the picture is held: the handle, the pointer that
-   * holds it, where it was pressed, and, once the drag has begun, the size
-   * the picture gets when the handle is released. The place of the press is
-   * counted in the window, not from the corner of the picture: the picture
-   * may be scrolled while the handle is held, and that is no move of the
-   * pointer.
+   * holds it, where it was pressed in the window and from the corner of the
+   * picture, and, once the drag has begun, the size the picture gets when
+   * the handle is released. The picture may be scrolled while the handle is
+   * held, and that is no move of the pointer, see getHeldHandlePosition().
    */
   private pictureDrag?: {
     handle: PictureHandle;
     pointerId: number;
     press: Point;
+    pressedInPicture: Point;
     size?: Size;
   };
   private magnifierSize?: number;
@@ -1613,6 +1614,7 @@ export class Canvas extends LitElement {
       handle,
       pointerId: event.pointerId,
       press: { x: event.clientX, y: event.clientY },
+      pressedInPicture: this.getScreenPosition(event),
     };
     this.previewColor = 'primary';
     this.setLastPointerPosition(event);
@@ -1632,7 +1634,9 @@ export class Canvas extends LitElement {
     const drag = this.pictureDrag;
     const pointer = { x: event.clientX, y: event.clientY };
     if (drag && (drag.size || hasLeftPressedPixel(drag.press, pointer))) {
-      this.showPictureSize(this.getScreenPosition(event));
+      this.showPictureSize(
+        getHeldHandlePosition(drag.pressedInPicture, drag.press, pointer),
+      );
     }
   }
 

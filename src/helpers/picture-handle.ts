@@ -61,6 +61,33 @@ export function hasLeftPressedPixel(press: Point, position: Point): boolean {
 }
 
 /**
+ * Returns where a held handle of the picture is, counted in pixels of the
+ * screen from the upper left corner of the picture, from where it was taken
+ * hold of in the picture and how far the pointer has moved on the screen
+ * since then (both given as places on the screen).
+ *
+ * Measured in Windows 95 Paint: a scroll of the picture while a handle is
+ * held does not count, only the pointer's way on the screen. A picture of
+ * 300 by 800 pixels, its bottom handle moved up by 40 pixels, scrolled up by
+ * a notch of the wheel and moved up by 40 more, becomes 300 by 721 pixels,
+ * as without the scroll; its right handle moved right by 40, scrolled down
+ * and moved right by 40 more, 381 by 800; its corner handle moved by (30,
+ * -40) twice with a scroll up between, 361 by 721. While the handle is held
+ * after such a scroll, Windows 95 draws the outline of the new size at the
+ * wrong place or not at all; here it shows where the size is.
+ */
+export function getHeldHandlePosition(
+  pressedInPicture: Point,
+  press: Point,
+  pointer: Point,
+): Point {
+  return {
+    x: pressedInPicture.x + pointer.x - press.x,
+    y: pressedInPicture.y + pointer.y - press.y,
+  };
+}
+
+/**
  * Returns the size the picture gets when the given handle is released at the
  * given position of the screen, counted in pixels of the screen from the
  * upper left corner of the picture.
