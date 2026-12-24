@@ -33,6 +33,7 @@ import {
   PictureHandle,
   toPictureHandle,
 } from '../helpers/picture-handle';
+import { getPicturePointer } from '../helpers/picture-pointer';
 import { resizePicture } from '../helpers/resize-picture';
 import {
   getScrollMetrics,
@@ -77,6 +78,11 @@ import { userTextStyles } from './user-text-styles';
 export class Canvas extends LitElement {
   @property() drawingContext = DRAWING_CONTEXT;
   @property({ attribute: false }) inCanvas = false;
+  /**
+   * Whether the menu bar of the same app is active: an item marked or a menu
+   * open.
+   */
+  @property({ attribute: false }) menuBarActive = false;
   @property({ attribute: false }) tool?: Tool;
 
   // The picture starts with the size the user gave the last one, or as
@@ -1843,7 +1849,7 @@ export class Canvas extends LitElement {
 
   /**
    * Shows the pointer of the tool, or the one the tool asks for at the pixel
-   * the pointer is over. After a drag was cancelled, it is the arrow.
+   * the pointer is over, see getPicturePointer().
    */
   private updateCursor(): void {
     const { canvas, tool } = this.drawingContext;
@@ -1851,16 +1857,16 @@ export class Canvas extends LitElement {
       return;
     }
 
-    let cursor = tool.cursor ?? 'default';
     let toolCursor: string | undefined;
     if (this.pictureDrag) {
       // While a handle of the picture is held, its double arrow shows
       // wherever the pointer is.
       toolCursor = PICTURE_HANDLE_CURSORS[this.pictureDrag.handle];
-      cursor = toolCursor;
-    } else if (this.cancelled) {
-      cursor = 'default';
-    } else if (this.lastPointerPosition && this.tool?.getCursor) {
+    } else if (
+      !this.cancelled &&
+      this.lastPointerPosition &&
+      this.tool?.getCursor
+    ) {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
       const screenPosition = this.getScreenPosition(this.lastPointerPosition);
       toolCursor = this.tool.getCursor(
@@ -1869,9 +1875,14 @@ export class Canvas extends LitElement {
         this.drawingContext,
         screenPosition,
       );
-      cursor = toolCursor ?? cursor;
     }
-    canvas.style.cursor = cursor;
+    canvas.style.cursor = getPicturePointer({
+      heldHandle: this.pictureDrag && toolCursor,
+      cancelled: this.cancelled,
+      menuBarActive: this.menuBarActive,
+      spotPointer: toolCursor,
+      toolPointer: tool.cursor,
+    });
     // While the frame of an open box for a text is held, its pointer shows
     // over the box as well, where the field of the text has its own.
     if (this.textBoxHeld && toolCursor) {

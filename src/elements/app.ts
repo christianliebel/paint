@@ -52,7 +52,7 @@ export class App extends LitElement {
   /**
    * Whether the menu bar is active: an item marked or a menu open.
    */
-  private isMenuBarActive = false;
+  @state() private isMenuBarActive = false;
   @state() drawingContext = createDrawingContext();
   /**
    * Where the menu of a selection is open, in pixels of the window.
@@ -343,7 +343,10 @@ export class App extends LitElement {
       ${this.renderDockedColorBox('top')}
       <div>
         ${this.renderDockedToolBox('left')}
-        <paint-canvas .drawingContext="${this.drawingContext}"></paint-canvas>
+        <paint-canvas
+          .drawingContext="${this.drawingContext}"
+          .menuBarActive="${this.isMenuBarActive}"
+        ></paint-canvas>
         ${this.renderDockedToolBox('right')}
       </div>
       ${this.renderDockedColorBox('bottom')}
