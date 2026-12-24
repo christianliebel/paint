@@ -1,4 +1,5 @@
 import { clearContext } from '../helpers/clear-context';
+import { colorToRgb } from '../helpers/color-to-rgb';
 import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
@@ -214,6 +215,7 @@ export class SelectTool implements Tool {
         this.shiftAtPress = drawingContext.shiftKey && !drawingContext.ctrlKey;
         this.shiftAtBoxPressBefore = drawingContext.boxPress.shift;
         drawingContext.boxPress.shift = this.shiftAtPress;
+        this.hidePaste(drawingContext, selection);
       } else {
         this.handle = hit;
         const { x: left, y: top, width, height } = selection;
@@ -490,10 +492,12 @@ export class SelectTool implements Tool {
 
     if (this.grip) {
       // Measured in Windows 95 Paint: a cancelled press leaves the Shift
-      // before as it was, see beginMove(). Not measured: a Shift press
-      // cancelled by Esc after Shift was released, and whether a Shift
-      // press on a box that is not pasted, cancelled by the other button,
-      // does the same as the one reading of a pasted box; both do so here.
+      // before as it was, see beginMove(): with Ctrl, and with Shift on a
+      // pasted box, on a box only selected and on a stretched or a skewed
+      // box, cancelled by the other button, and on a box only selected,
+      // cancelled by Esc after Shift was released (one reading with the
+      // Shift before set, one with it clear). Not measured: a box that
+      // floats for another reason, which does so here as well.
       drawingContext.boxPress.shift = this.shiftAtBoxPressBefore;
     }
     if (!this.handle || !selection) {
@@ -545,18 +549,18 @@ export class SelectTool implements Tool {
    * along like any other. Nothing is selected afterwards, and Del then does
    * nothing and is no step.
    *
-   * Measured in Windows 95 Paint with the Select tool, with Shift held at
-   * the press, cancelled by Esc after Shift was released and by the other
-   * button: a box that was only selected stays as it was, its trail goes,
-   * and no step is recorded. A box that floated after a move is put down
-   * where it floated, over its hole, as the press put it down, see
+   * Measured in Windows 95 Paint with the Select tool, with Shift held at the
+   * press, cancelled by Esc after Shift was released and by the other button: a
+   * box that was only selected stays as it was, its trail goes, and no step is
+   * recorded, with the Shift before set or not. A box that floated after a move
+   * is put down where it floated, over its hole, as the press put it down, see
    * beginMove(): the first Undo gives back the picture before the move, the
-   * second changes nothing that shows, the third takes back the step
-   * before, and the third Repeat gives back the moved box. A drag with Ctrl
-   * is taken back by cancelCopy(). An area of the Free-Form Select tool
-   * does the same with Shift: only selected, by Esc after Shift was
-   * released; moved before, by Esc and by the other button. Not measured:
-   * the other button with an area only selected.
+   * second changes nothing that shows, the third takes back the step before,
+   * and the third Repeat gives back the moved box. A drag with Ctrl is taken
+   * back by cancelCopy(). An area of the Free-Form Select tool does the same
+   * with Shift: only selected, by Esc after Shift was released; moved before,
+   * by Esc and by the other button. Not measured: the other button with an area
+   * only selected.
    *
    * Measured in Windows 95 Paint with the Select tool, for a box stretched
    * or skewed by Image > Stretch/Skew and dragged with Shift, with the Shift
@@ -1102,8 +1106,58 @@ export class SelectTool implements Tool {
       selection.moving = false;
       // The frame shows again.
       updateContext(element);
+    } else if (this.shiftAtPress && selection.pasted && selection.hidden) {
+      this.emptyPaste(drawingContext, selection);
     }
     this.grip = undefined;
+  }
+
+  /**
+   * Hides the pixels of a pasted box at a press with Shift inside of it.
+   * Measured in Windows 95 Paint: they are gone at once, before any move,
+   * see emptyPaste().
+   */
+  private hidePaste(
+    drawingContext: DrawingContext,
+    selection: Selection,
+  ): void {
+    if (this.shiftAtPress && selection.pasted && selection.pixels) {
+      selection.hidden = true;
+      updateContext(drawingContext.element);
+    }
+  }
+
+  /**
+   * Leaves a pasted box that a press with Shift has taken the pixels of,
+   * see onPointerDown(), and that was released without a move, as a frame
+   * that shows the picture: from now on, its pixels are those of the
+   * picture below it.
+   *
+   * Measured in Windows 95 Paint with the Select tool, a box pasted and
+   * pressed with Shift, released without a move, also after Esc while the
+   * button and Shift were held, with the Shift before set or not: the
+   * pixels of the paste are gone from the press on, and an empty frame
+   * stays where it was pasted. The first Undo changes nothing that shows,
+   * the second and the third take back the steps before the paste. A click
+   * outside of the box puts nothing down, and Undo afterwards changes
+   * nothing that shows either. Moved, the box shows its pixels again and
+   * leaves its trail from the first move on, see beginMove(); the place of
+   * the paste shows the picture before it. Not measured: Del of the empty
+   * frame, which drops it without a step here as for any pasted box, and a
+   * drag of it afterwards, which carries the picture below it here; an
+   * emptied frame partly or wholly outside of the picture, which has the
+   * secondary color there here.
+   */
+  private emptyPaste(
+    drawingContext: DrawingContext,
+    selection: Selection,
+  ): void {
+    const { colors, context, element } = drawingContext;
+    if (context) {
+      selection.pixels = getPictureUnder(context, selection, colors.secondary);
+    }
+    selection.hidden = undefined;
+    updateContext(element);
   }
 
   /**
@@ -1413,4 +1467,36 @@ export class SelectTool implements Tool {
       y: Math.max(0, Math.min(canvas.height - 1, y)),
     };
   }
+}
+
+/**
+ * Returns the pixels of the picture under the given box, with the given
+ * color where the box lies outside of the picture.
+ */
+function getPictureUnder(
+  context: CanvasRenderingContext2D,
+  { x, y, width, height }: Selection,
+  color: string,
+): ImageData {
+  const pixels = context.createImageData(width, height);
+  const { r, g, b } = colorToRgb(color);
+  for (let index = 0; index < width * height; index++) {
+    pixels.data.set([r, g, b, 255], 4 * index);
+  }
+  const { width: pictureWidth, height: pictureHeight } = context.canvas;
+  const left = Math.max(x, 0);
+  const top = Math.max(y, 0);
+  const right = Math.min(x + width, pictureWidth);
+  const bottom = Math.min(y + height, pictureHeight);
+  if (left < right && top < bottom) {
+    const inside = context.getImageData(left, top, right - left, bottom - top);
+    for (let row = 0; row < bottom - top; row++) {
+      const start = 4 * row * (right - left);
+      pixels.data.set(
+        inside.data.subarray(start, start + 4 * (right - left)),
+        4 * ((top - y + row) * width + left - x),
+      );
+    }
+  }
+  return pixels;
 }
