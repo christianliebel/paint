@@ -181,6 +181,7 @@ function createMoveStage(rows: string[], secondary = palette['.']): MoveStage {
     selection: null,
     ctrlKey: false,
     shiftKey: false,
+    boxPress: { shift: false },
     history: {
       commit: () => calls.push('commit'),
       revert: () => calls.push('revert'),

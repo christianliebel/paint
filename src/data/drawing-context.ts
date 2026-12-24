@@ -44,6 +44,7 @@ export function createDrawingContext(): DrawingContext {
     previousEditingTool: PENCIL,
     shiftKey: false,
     ctrlKey: false,
+    boxPress: { shift: false },
     selection: null,
     view: {
       statusBar: true,

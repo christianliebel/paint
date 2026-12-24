@@ -134,6 +134,16 @@ describe('NewAction', () => {
     },
   );
 
+  // Measured in Windows 95 Paint: File > New keeps the Shift of the last
+  // press inside a box, see SelectTool.beginMove().
+  test('keeps the Shift of the last press inside a box', async () => {
+    drawingContext.boxPress = { shift: true };
+
+    await new NewAction().execute(drawingContext);
+
+    expect(drawingContext.boxPress.shift).toBe(true);
+  });
+
   test('starts an untitled document without unsaved changes', async () => {
     await new NewAction().execute(drawingContext);
 

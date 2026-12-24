@@ -206,7 +206,11 @@ export class StretchSkewAction implements MenuAction {
    * vertically is one step and lifted without a step; a box stretched and
    * skewed horizontally is two steps and not lifted without a step; an area
    * stretched vertically and skewed horizontally is two steps and not
-   * lifted without a step.
+   * lifted without a step. Not measured either: a second stretch or skew of
+   * a box that the first one lifted, which keeps what the first one left
+   * here, and a stretch or skew of a box that floats already, after a move
+   * or a paste, which leaves neither here; see SelectTool.beginMove() for
+   * what that changes at a press with Ctrl or Shift.
    */
   private static lift(
     drawingContext: DrawingContext,
@@ -221,6 +225,7 @@ export class StretchSkewAction implements MenuAction {
     if (selection) {
       selection.hidden = undefined;
       selection.liftedWithoutStep ||= liftsNow && !recordsStep;
+      selection.liftedWithStep ||= liftsNow && recordsStep;
     }
   }
 

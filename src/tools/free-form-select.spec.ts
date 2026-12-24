@@ -45,6 +45,7 @@ function createStage(rows: string[], secondary = palette['.']): Stage {
     selection: null,
     ctrlKey: false,
     shiftKey: false,
+    boxPress: { shift: false },
     document: { dirty: false },
     tool: { instance: tool },
     element: {
