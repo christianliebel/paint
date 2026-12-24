@@ -42,6 +42,10 @@ describe('the drawing context at the start', () => {
 // Two applications on one page: what one changes in place, such as its
 // colors or its box for a text, the other must not see.
 describe('createDrawingContext', () => {
+  test('starts with a picture named as a new one', () => {
+    expect(createDrawingContext().document.title).toBe('untitled');
+  });
+
   test('shares no part with another drawing context', () => {
     const first = createDrawingContext();
     const second = createDrawingContext();
