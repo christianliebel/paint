@@ -38,9 +38,10 @@ interface PushButton {
 
 /**
  * The parts of a dialog that Tab can stop at: fields, option buttons and
- * push buttons, and the links that the application's own About dialog has.
+ * push buttons, the groups of cells of Options > Edit Colors (each one
+ * stop), and the links that the application's own About dialog has.
  */
-const STOPS = 'input, paint-button, a[href]';
+const STOPS = 'input, paint-button, a[href], [role="listbox"]';
 
 /**
  * Returns whether Tab stops at a part of a dialog: at a button, at a field
@@ -79,18 +80,24 @@ export function focusNextStop(root: ShadowRoot | null, step: 1 | -1): void {
 /**
  * Returns the default button of a dialog, the one that Enter presses and
  * that shows the black outer line: the push button that has the focus, or
- * else the dialog's first one (OK, or the first button of a message box).
+ * else the one that is the default while no push button has the focus,
+ * `idle`, by default the dialog's first one (OK, or the first button of a
+ * message box).
  *
  * Measured in Windows 95 Paint, in Image > Attributes, Stretch and Skew,
  * Flip and Rotate and View > Zoom > Custom: OK is the default button as the
  * dialog opens and while a field or an option button has the focus; the
- * default line goes to Cancel or Default while it has the focus.
+ * default line goes to Cancel or Default while it has the focus. In
+ * Options > Edit Colors, OK is the default button while the cells have
+ * the focus, though Define Custom Colors comes before it, and the line
+ * goes to Define Custom Colors, OK and Cancel while each has the focus.
  */
 export function getDefaultButton<T>(
   buttons: readonly T[],
   focused: unknown,
+  idle: T | undefined = buttons[0],
 ): T | undefined {
-  return buttons.includes(focused as T) ? (focused as T) : buttons[0];
+  return buttons.includes(focused as T) ? (focused as T) : idle;
 }
 
 function getButtons(
@@ -107,12 +114,20 @@ function getButtons(
  * setDefaultButton() marks, so that the two cannot disagree. `focused` is
  * what has the focus, by default what has it in the dialog; where the
  * focus has gone outside the dialog, no push button of it has the focus.
+ * A push button with the attribute "default-button" is the default while
+ * no push button has the focus (the attribute "default" marks the one
+ * that is the default now); without one, the first one is.
  */
 export function findDefaultButton(
   root: Pick<ShadowRoot, 'activeElement' | 'querySelectorAll'> | null,
   focused: unknown = root?.activeElement,
 ): (PushButton & Element) | undefined {
-  return getDefaultButton(getButtons(root), focused);
+  const buttons = getButtons(root);
+  return getDefaultButton(
+    buttons,
+    focused,
+    buttons.find((button) => button.hasAttribute('default-button')),
+  );
 }
 
 /**

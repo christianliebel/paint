@@ -17,7 +17,7 @@ import {
 /**
  * Returns a part of a dialog that records whether it got the focus, whether
  * its text was selected, whether it was clicked and which attributes it was
- * given.
+ * given. `attributes` are the attributes it has.
  */
 function createPart(
   tagName: string,
@@ -25,10 +25,13 @@ function createPart(
     spaceHeld?: boolean;
     href?: string;
   },
+  attributes: Record<string, string> = {},
 ) {
   return {
     tagName,
     ...input,
+    attributes,
+    hasAttribute: (name: string) => name in attributes,
     focus: jest.fn(),
     select: jest.fn(),
     click: jest.fn(),
@@ -41,19 +44,25 @@ type Part = ReturnType<typeof createPart>;
 
 /**
  * Returns whether a part matches a list of selectors made of tag names,
- * each with or without an attribute that the part must have
- * (`input, a[href]`).
+ * each with or without a property that the part must have, and of
+ * attributes with the value the part must give them
+ * (`input, a[href], [role="listbox"]`).
  */
 function matchesSelector(part: Part, selectors: string): boolean {
   return selectors.split(',').some((selector) => {
-    const match = /^\s*([a-z-]+)(?:\[([a-z]+)\])?\s*$/.exec(selector);
+    const match = /^([a-z-]*)(?:\[([a-z]+)(?:="([a-z]+)")?\])?$/.exec(
+      selector.trim(),
+    );
     if (!match) {
       throw new Error(`Selector not understood: ${selector}`);
     }
-    const [, tagName, attribute = ''] = match;
+    const [, tagName, property = '', value] = match;
+    if (value) {
+      return part.attributes[property] === value;
+    }
     return (
       part.tagName.toLowerCase() === tagName &&
-      (attribute === '' || attribute in part)
+      (property === '' || property in part)
     );
   });
 }
@@ -175,6 +184,36 @@ describe('focusNextStop', () => {
   test('does nothing without a root', () => {
     expect(() => focusNextStop(null, 1)).not.toThrow();
   });
+
+  describe('in Options > Edit Colors', () => {
+    // Measured in Windows 95 Paint: Tab goes from the basic colors to the
+    // custom colors, Define Custom Colors, OK, Cancel and back to the basic
+    // colors; Shift+Tab goes back.
+    const basic = createPart('DIV', {}, { role: 'listbox' });
+    const custom = createPart('DIV', {}, { role: 'listbox' });
+    const define = createPart('PAINT-BUTTON');
+    const label = createPart('SPAN');
+    const parts = [label, basic, custom, define, OK, CANCEL];
+
+    beforeEach(() => jest.clearAllMocks());
+
+    test.each([
+      ['the basic colors', basic, custom],
+      ['the custom colors', custom, define],
+      ['Cancel', CANCEL, basic],
+    ])('goes on from %s', (_case, from, to) => {
+      focusNextStop(createRoot(parts, from), 1);
+
+      expect(to.focus).toHaveBeenCalled();
+    });
+
+    test('goes back from the basic colors to Cancel', () => {
+      focusNextStop(createRoot(parts, basic), -1);
+
+      expect(CANCEL.focus).toHaveBeenCalled();
+      expect(label.focus).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('getDefaultButton', () => {
@@ -196,6 +235,22 @@ describe('getDefaultButton', () => {
   test('gives none without buttons', () => {
     expect(getDefaultButton([], null)).toBeUndefined();
   });
+
+  // Measured in Windows 95 Paint, in Options > Edit Colors: OK is the
+  // default button while the cells have the focus, though Define Custom
+  // Colors comes first; the line goes to each push button with the focus.
+  test.each([
+    ['the cells focused', 'Cells', 'OK'],
+    ['Define Custom Colors focused', 'Define', 'Define'],
+    ['Cancel focused', 'Cancel', 'Cancel'],
+  ])(
+    'takes OK while no push button has the focus, with %s',
+    (_case, focused, expected) => {
+      expect(getDefaultButton(['Define', 'OK', 'Cancel'], focused, 'OK')).toBe(
+        expected,
+      );
+    },
+  );
 });
 
 describe('findDefaultButton', () => {
@@ -216,6 +271,15 @@ describe('findDefaultButton', () => {
 
   test('finds none without a root', () => {
     expect(findDefaultButton(null)).toBeUndefined();
+  });
+
+  test('takes the push button marked as the default while none has the focus', () => {
+    const define = createPart('PAINT-BUTTON');
+    const ok = createPart('PAINT-BUTTON', {}, { 'default-button': '' });
+    const root = createRoot([define, ok, CANCEL], null);
+
+    expect(findDefaultButton(root)).toBe(ok);
+    expect(findDefaultButton(root, define)).toBe(define);
   });
 });
 
