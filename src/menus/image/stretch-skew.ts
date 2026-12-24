@@ -73,11 +73,12 @@ export class StretchSkewAction implements MenuAction {
    * when its handles are dragged; the skewed box keeps its middle, as with
    * the plus and the minus key: each side moves by half of what the size
    * changes by, rounded towards 0. The box is lifted off the picture, which
-   * shows the secondary color where it was, and it floats like a box that
-   * has been moved: Undo takes back everything that was done with it.
-   * Measured in Windows 95 Paint with a stretch by 150 %: as for a move,
-   * that is two steps, see lift(). A horizontal skew by 20 degrees is one
-   * step: the first Undo takes it back, the second the step before. A
+   * shows the secondary color where it was, and it floats like a box that has
+   * been moved: Undo takes back everything that was done with it. Measured in
+   * Windows 95 Paint with a stretch by 150 %, horizontally and vertically, and
+   * vertically by 50 %: as for a move, that is two steps, see lift(), and the
+   * third Repeat gives back the stretched box. A horizontal skew by 20 degrees
+   * is one step: the first Undo takes it back, the second the step before. A
    * vertical skew (10 and 35 degrees) is two steps, as a stretch: the first
    * Undo gives back the picture before it, the second changes nothing that
    * shows, and the third Repeat gives back the skewed box as part of the
@@ -86,19 +87,20 @@ export class StretchSkewAction implements MenuAction {
    * Measured in Windows 95 Paint: an area of the Free-Form Select tool is
    * stretched as its handles stretch it, see stretchSelection(). Skewed, the
    * pixels of its box are skewed, but the area is drawn where it was, see
-   * skewMask(). Stretched by 150 % or skewed horizontally by 20 degrees, the
-   * area is lifted off the picture, which shows the secondary color where
-   * the area was, and both are one step, as the horizontal skew of a box.
-   * Skewed vertically by 20 degrees, it is two steps, as a box.
+   * skewMask(). Stretched horizontally by 150 % or skewed horizontally by 20
+   * degrees, the area is lifted off the picture, which shows the secondary
+   * color where the area was, and both are one step, as the horizontal skew
+   * of a box. Stretched vertically by 150 % or skewed vertically by 20
+   * degrees, it is two steps, as a box, and the stretched area draws its
+   * white pixels, unlike after a horizontal stretch.
    *
-   * Measured in Windows 95 Paint, not built: after a horizontal skew of a
-   * box and after the stretch or a horizontal skew of an area (10, 20 and 35
-   * degrees, 150 and 200 %), let go of and undone, Repeat gives back the
-   * picture with the secondary color where the box or the area was, without
-   * the changed pixels: the step holds the picture with the box lifted. Here
-   * Repeat gives back the changed box as part of the picture. Not measured:
-   * why the two directions of a skew differ; vertical stretches, which are
-   * done as the horizontal ones here.
+   * Measured in Windows 95 Paint, not built: after a horizontal skew of a box
+   * and after a horizontal stretch or a horizontal skew of an area (10, 20 and
+   * 35 degrees, 150 and 200 %), let go of and undone, Repeat gives back the
+   * picture with the secondary color where the box or the area was, without the
+   * changed pixels: the step holds the picture with the box lifted. Here Repeat
+   * gives back the changed box as part of the picture. Not measured: why the
+   * two directions differ.
    *
    * A box that would get larger than a picture can be stays as it is, with
    * the message that a picture of that size brings up: a browser cannot
@@ -123,8 +125,16 @@ export class StretchSkewAction implements MenuAction {
       if (!(await StretchSkewAction.fits(drawingContext, width, height))) {
         return;
       }
-      StretchSkewAction.lift(drawingContext, !selection.mask);
-      stretchSelection(drawingContext, { ...selection, width, height });
+      const { stretchHorizontal } = values;
+      StretchSkewAction.lift(
+        drawingContext,
+        !selection.mask || !stretchHorizontal,
+      );
+      stretchSelection(
+        drawingContext,
+        { ...selection, width, height },
+        stretchHorizontal,
+      );
     }
 
     const { skewHorizontal, degrees } = values;
