@@ -24,7 +24,9 @@ export interface DialogKeyActions {
  * The parts of an element that decide whether Tab stops at it.
  */
 type TabStopCandidate = Pick<HTMLElement, 'tagName'> &
-  Partial<Pick<HTMLInputElement, 'disabled' | 'type' | 'checked'>>;
+  Partial<
+    Pick<HTMLInputElement, 'disabled' | 'type' | 'checked' | 'hasAttribute'>
+  >;
 
 /**
  * A push button of a dialog, as far as the keys need it (`paint-button`).
@@ -44,13 +46,17 @@ interface PushButton {
 const STOPS = 'input, paint-button, a[href], [role="listbox"]';
 
 /**
- * Returns whether Tab stops at a part of a dialog: at a button, at a field
- * that can be changed, and at the chosen radio button of a group, not at
- * the others.
+ * Returns whether Tab stops at a part of a dialog: at a button that is not
+ * greyed (a push button greyed has the attribute "aria-disabled"), at a
+ * field that can be changed, and at the chosen radio button of a group,
+ * not at the others.
+ *
+ * Measured in Windows 95 Paint: Tab skipped Define Custom Colors of Options
+ * > Edit Colors while it was grey.
  */
 export function isTabStop(element: TabStopCandidate): boolean {
   if (element.tagName !== 'INPUT') {
-    return true;
+    return !element.hasAttribute?.('aria-disabled');
   }
   return !element.disabled && (element.type !== 'radio' || !!element.checked);
 }

@@ -13,6 +13,7 @@ import {
   getEditColorsRequest,
   isFocusCornerDot,
   moveCellFocus,
+  rgbToHex,
 } from './edit-colors';
 
 describe('BASIC_COLORS', () => {
@@ -251,5 +252,17 @@ describe('applyEditedColor', () => {
     );
 
     expect(drawingContext.selection?.leftOutWhite).toBeUndefined();
+  });
+});
+
+describe('rgbToHex', () => {
+  // Measured in Windows 95 Paint at True Color: the wells showed 0AC81E and
+  // C89664 after 10,200,30 and 200,150,100.
+  test.each([
+    [{ r: 10, g: 200, b: 30 }, '#0AC81E'],
+    [{ r: 200, g: 150, b: 100 }, '#C89664'],
+    [{ r: 0, g: 0, b: 0 }, '#000000'],
+  ])('writes %o as %s', (rgb, hex) => {
+    expect(rgbToHex(rgb)).toBe(hex);
   });
 });
