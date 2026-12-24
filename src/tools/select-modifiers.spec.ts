@@ -918,6 +918,34 @@ describe('SelectTool with a key while a handle is held', () => {
     ]);
   });
 
+  // Measured in Windows 95 Paint: with a pasted box, the other button takes
+  // the whole paste back, and Del afterwards removes the frame and clears
+  // nothing. Not measured: the steps of that Del, which is a step here as
+  // for any hidden box.
+  test('leaves no paste behind in the hidden box of a paste', async () => {
+    const scene = createScene();
+    await runAll(scene, [
+      ...BOX,
+      'key:ctrl-c',
+      'key:ctrl-v',
+      'at:31,15',
+      'down',
+      'move:15,0',
+      'key:kp_add',
+      'down:right',
+      'up:right',
+      'up',
+    ]);
+    expect(scene.drawingContext.selection).toMatchObject({ hidden: true });
+    expect(scene.drawingContext.selection?.pasted).toBeUndefined();
+
+    await runAll(scene, ['key:delete', 'key:ctrl-z']);
+
+    // The step of Del changes nothing that shows: the diagonal stays.
+    expect(scene.picture.rows[100][100]).toBe('#');
+    expect(scene.picture.rows[130][130]).toBe('#');
+  });
+
   // Measured in Windows 95 Paint: the status bar shows no position while the
   // box is hidden, also with the pointer placed inside of its frame, the
   // position while the box is moved, and none after the release.

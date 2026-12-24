@@ -72,8 +72,8 @@ describe('History', () => {
       paint(picture, '#0000ff');
       history.commit();
 
-      history.commitIfChanged();
-      history.commitIfChanged();
+      expect(history.commitIfChanged()).toBe(false);
+      expect(history.commitIfChanged()).toBe(false);
 
       history.undo();
       expect(picture.rows).toEqual(['rr']);
@@ -84,7 +84,7 @@ describe('History', () => {
       const { picture, history } = createHistory();
       paint(picture, '#0000ff');
 
-      history.commitIfChanged();
+      expect(history.commitIfChanged()).toBe(true);
 
       history.undo();
       expect(picture.rows).toEqual(['rr']);

@@ -68,7 +68,9 @@ export interface Selection extends Box {
 
   /**
    * Whether the box was pasted and floats since: it is not a step yet, and
-   * Del drops it without one, see ClearSelectionAction.
+   * Del drops it without one, see ClearSelectionAction. The press of a drag
+   * with Shift does not put it down, see SelectTool.beginMove(). The other
+   * mouse button takes the paste back, see SelectTool.onDragCancel().
    */
   pasted?: boolean;
 
