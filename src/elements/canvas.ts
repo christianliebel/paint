@@ -540,7 +540,12 @@ export class Canvas extends LitElement {
     this.magnifierSize = magnifierSize;
     if (hasNewMagnifierSize && selection) {
       // Measured in Windows 95 Paint: a selected box is let go when the
-      // picture is shown in another size.
+      // picture is shown in another size, by the View menu, Custom Zoom or
+      // the Magnifier, as by a press outside of it: the box that the other
+      // button has left hidden is put down, as its second step. An area of
+      // the Free-Form Select tool scaled by the plus key is put down as one
+      // step, see scaleSelection(). Choosing the Magnifier lets go of the
+      // box already, as another tool does.
       this.finishTool();
     }
 
