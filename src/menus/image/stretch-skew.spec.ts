@@ -409,6 +409,45 @@ describe('StretchSkewAction', () => {
       expect(drawingContext.selection?.pixels).toBeDefined();
     });
 
+    // A lift without a step marks the box, so that a later press with Shift
+    // records one more step, see SelectTool.beginMove(). A box that floats
+    // already, as after a move, is not marked. Not measured: a stretch and
+    // a skew in the same dialog, whose steps here follow from the two lifts
+    // one after the other.
+    test.each<[string, Partial<StretchSkewResult>, boolean, number, boolean]>([
+      ['skewed horizontally', { degrees: 20 }, false, 0, true],
+      [
+        'skewed vertically',
+        { skewHorizontal: false, degrees: 20 },
+        false,
+        1,
+        false,
+      ],
+      ['stretched', { percent: 150 }, false, 1, false],
+      [
+        'stretched and skewed horizontally',
+        { percent: 150, degrees: 20 },
+        false,
+        1,
+        false,
+      ],
+      ['floating and skewed horizontally', { degrees: 20 }, true, 0, false],
+    ])(
+      'marks a box %s if no step was recorded',
+      async (_name, values, floats, steps, isMarked) => {
+        const { drawingContext, commit } = createSelection();
+        if (floats) {
+          liftSelection(drawingContext, false);
+        }
+        showDialogMock.mockResolvedValue({ ...RESULT, ...values });
+
+        await action.execute(drawingContext);
+
+        expect(commit).toHaveBeenCalledTimes(steps);
+        expect(!!drawingContext.selection?.liftedWithoutStep).toBe(isMarked);
+      },
+    );
+
     // Measured in Windows 95 Paint: the skewed box keeps its middle.
     test('skews the box around its middle', async () => {
       const { drawingContext } = createSelection();
@@ -562,6 +601,45 @@ describe('StretchSkewAction', () => {
       // The diagonal has gone from the place of the area.
       expect(picture.rows[101][101]).not.toBe('#');
     });
+
+    // A lift without a step marks the area, so that a later press with
+    // Shift records one more step, see SelectTool.beginMove(). Not
+    // measured: a stretch and a skew in the same dialog, whose steps here
+    // follow from the two lifts one after the other.
+    test.each<[string, Partial<StretchSkewResult>, number, boolean]>([
+      ['stretched horizontally', { percent: 150 }, 0, true],
+      [
+        'stretched vertically',
+        { stretchHorizontal: false, percent: 150 },
+        1,
+        false,
+      ],
+      ['skewed horizontally', { degrees: 20 }, 0, true],
+      ['skewed vertically', { skewHorizontal: false, degrees: 20 }, 1, false],
+      [
+        'stretched horizontally and skewed vertically',
+        { percent: 150, skewHorizontal: false, degrees: 20 },
+        0,
+        true,
+      ],
+      [
+        'stretched vertically and skewed horizontally',
+        { stretchHorizontal: false, percent: 150, degrees: 20 },
+        1,
+        false,
+      ],
+    ])(
+      'marks an area %s if no step was recorded',
+      async (_name, values, steps, isMarked) => {
+        const { drawingContext, commit } = createArea();
+        showDialogMock.mockResolvedValue({ ...RESULT, ...values });
+
+        await action.execute(drawingContext);
+
+        expect(commit).toHaveBeenCalledTimes(steps);
+        expect(!!drawingContext.selection?.liftedWithoutStep).toBe(isMarked);
+      },
+    );
 
     test.each(readFixture('win95-stretch-skew-free-form.txt'))(
       'changes it like Windows 95: %s',

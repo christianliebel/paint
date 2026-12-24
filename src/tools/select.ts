@@ -785,11 +785,18 @@ export class SelectTool implements Tool {
    * press puts down every other box that floats where it floats, scaled by
    * the plus key, stretched or skewed by Image > Stretch/Skew, or turned by
    * Image > Flip/Rotate: the first Undo after it is let go of gives back the
-   * changed box in its place, the second the picture before the command. A
-   * pasted box is not put down: the place of the paste keeps the picture
+   * changed box in its place, the second the picture before the command.
+   * After a horizontal skew, which lifted the box without a step, the third
+   * Undo changes nothing that shows either: the press records one more step
+   * before it puts the box down, see Selection.liftedWithoutStep. A pasted
+   * box is not put down: the place of the paste keeps the picture
    * as it was before, the trail begins at the first position the mouse
    * reports, and the whole drag is one step whose picture before is the one
    * without the paste; Del afterwards is one more, see ClearSelectionAction.
+   * Not measured: a pasted box that was moved first or put down by a press
+   * with Ctrl, which is still not put down by Shift here; an area of the
+   * Free-Form Select tool stretched horizontally or skewed, which gets the
+   * step more as the skewed box here.
    *
    * Ctrl at the press puts down every box that floats here. Measured in
    * Windows 95 Paint, that is sure for a box moved before (four readings of
@@ -823,12 +830,16 @@ export class SelectTool implements Tool {
     drawingContext: DrawingContext,
     selection: Selection,
   ): void {
-    const wasHidden = selection.hidden;
+    const { hidden: wasHidden, liftedWithoutStep } = selection;
     selection.moving = true;
     selection.hidden = undefined;
+    selection.liftedWithoutStep = undefined;
     if (selection.pixels) {
       const putsDown = this.shiftAtPress && !wasHidden && !selection.pasted;
       if (this.ctrlAtPress || putsDown) {
+        if (liftedWithoutStep && !this.ctrlAtPress) {
+          drawingContext.history?.repeatLast();
+        }
         stampSelection(drawingContext);
         drawingContext.history?.commit();
       }

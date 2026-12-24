@@ -75,6 +75,14 @@ export interface Selection extends Box {
   pasted?: boolean;
 
   /**
+   * Whether Image > Stretch/Skew has lifted the box off the picture without
+   * recording the picture before as a step, as a horizontal skew does. The
+   * press of a drag with a key that puts the box down records one more step
+   * then, see SelectTool.beginMove().
+   */
+  liftedWithoutStep?: boolean;
+
+  /**
    * Whether the box is being dragged. It shows without its frame then.
    */
   moving?: boolean;
