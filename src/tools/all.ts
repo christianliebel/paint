@@ -15,13 +15,14 @@ import { EraserTool } from './eraser';
 import { EllipseTool } from './ellipse';
 import { TextTool } from './text';
 import { MagnifierTool } from './magnifier';
+import { POINTERS } from '../helpers/pointers';
 
 export const FREE_FORM_SELECT: ToolDefinition = {
   tooltip: 'Free-Form Select',
   helpText: 'Selects a free-form part of the picture to move, copy, or edit.',
   imagePosition: '0 0',
   instance: new FreeFormSelectTool(),
-  cursor: 'crosshair',
+  cursor: POINTERS.cross,
 };
 
 export const SELECT: ToolDefinition = {
@@ -29,7 +30,7 @@ export const SELECT: ToolDefinition = {
   helpText: 'Selects a rectangular part of the picture to move, copy, or edit.',
   imagePosition: '-16px 0',
   instance: new SelectTool(),
-  cursor: 'crosshair',
+  cursor: POINTERS.cross,
 };
 
 export const ERASER: ToolDefinition = {
@@ -46,6 +47,7 @@ export const FILL: ToolDefinition = {
   helpText: 'Fills an area with the current drawing color.',
   imagePosition: '-48px 0',
   instance: new FillTool(),
+  cursor: POINTERS.fill,
 };
 
 export const PICK_COLOR: ToolDefinition = {
@@ -53,6 +55,7 @@ export const PICK_COLOR: ToolDefinition = {
   helpText: 'Picks up a color from the picture for drawing.',
   imagePosition: '-64px 0',
   instance: new PickTool(),
+  cursor: POINTERS.pipette,
 };
 
 export const MAGNIFIER: ToolDefinition = {
@@ -60,7 +63,7 @@ export const MAGNIFIER: ToolDefinition = {
   helpText: 'Changes the magnification.',
   imagePosition: '-80px 0',
   instance: new MagnifierTool(),
-  cursor: 'zoom-in',
+  cursor: POINTERS.magnifier,
 };
 
 export const PENCIL: ToolDefinition = {
@@ -68,6 +71,7 @@ export const PENCIL: ToolDefinition = {
   helpText: 'Draws a free-form line one pixel wide.',
   imagePosition: '-96px 0',
   instance: new PencilTool(),
+  cursor: POINTERS.pencil,
   size: 'pencil',
 };
 
@@ -76,6 +80,7 @@ export const BRUSH: ToolDefinition = {
   helpText: 'Draws using a brush with the selected shape and size.',
   imagePosition: '-112px 0',
   instance: new BrushTool(),
+  cursor: POINTERS.dottedCross,
   size: 'brush',
 };
 
@@ -85,6 +90,7 @@ export const AIRBRUSH: ToolDefinition = {
   imagePosition: '-128px 0',
   instance: new Airbrush(),
   size: 'airbrush',
+  cursor: POINTERS.airbrush,
 };
 
 export const TEXT: ToolDefinition = {
@@ -92,7 +98,7 @@ export const TEXT: ToolDefinition = {
   helpText: 'Inserts text into the picture.',
   imagePosition: '-144px 0',
   instance: new TextTool(),
-  cursor: 'crosshair',
+  cursor: POINTERS.cross,
 };
 
 export const LINE: ToolDefinition = {
@@ -100,6 +106,7 @@ export const LINE: ToolDefinition = {
   helpText: 'Draws a straight line with the selected line width.',
   imagePosition: '-160px 0',
   instance: new LineTool(),
+  cursor: POINTERS.cross,
   size: 'line-width',
 };
 
@@ -108,6 +115,7 @@ export const CURVE: ToolDefinition = {
   helpText: 'Draws a curved line with the selected line width.',
   imagePosition: '-176px 0',
   instance: new CurveTool(),
+  cursor: POINTERS.cross,
   size: 'line-width',
 };
 
@@ -116,6 +124,7 @@ export const RECTANGLE: ToolDefinition = {
   helpText: 'Draws a rectangle with the selected fill style.',
   imagePosition: '-192px 0',
   instance: new RectangleTool(),
+  cursor: POINTERS.cross,
   size: 'line-width',
 };
 
@@ -124,6 +133,7 @@ export const POLYGON: ToolDefinition = {
   helpText: 'Draws a polygon with the selected fill style.',
   imagePosition: '-208px 0',
   instance: new PolygonTool(),
+  cursor: POINTERS.cross,
   size: 'line-width',
 };
 
@@ -132,6 +142,7 @@ export const ELLIPSE: ToolDefinition = {
   helpText: 'Draws an ellipse with the selected fill style.',
   imagePosition: '-224px 0',
   instance: new EllipseTool(),
+  cursor: POINTERS.cross,
   size: 'line-width',
 };
 
@@ -140,6 +151,7 @@ export const ROUNDED_RECTANGLE: ToolDefinition = {
   helpText: 'Draws a rounded rectangle with the selected fill style.',
   imagePosition: '-240px 0',
   instance: new RoundedRectangleTool(),
+  cursor: POINTERS.cross,
   size: 'line-width',
 };
 

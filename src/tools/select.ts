@@ -14,12 +14,12 @@ import {
 } from '../helpers/selection';
 import {
   FrameHandle,
-  getHandleCursor,
   getSelectionFrame,
   hitSelectionFrame,
   movesBox,
 } from '../helpers/selection-frame';
 import type { SelectionMenuRequest } from '../helpers/selection-menu';
+import { getSelectionPointer } from '../helpers/pointers';
 import { forgetLeftOutline } from '../helpers/selection-outline';
 import { getScrollOffset } from '../helpers/get-scroll-position';
 import { updateContext } from '../helpers/update-context';
@@ -560,7 +560,7 @@ export class SelectTool implements Tool {
     const held = this.grip ? BOX : this.handle;
     const position = this.onScreen(x, y, drawingContext, screenPosition);
     const hit = held ?? this.hit(drawingContext, position);
-    return hit && getHandleCursor(hit);
+    return hit && getSelectionPointer(hit);
   }
 
   /**

@@ -1,6 +1,7 @@
 import type { Point } from '../models/point';
 import type { Size } from '../models/size';
 import { MAX_CANVAS_PIXELS, MAX_CANVAS_SIDE } from './canvas-size';
+import { POINTERS } from './pointers';
 
 /**
  * The handles next to the picture that can be dragged to give it another
@@ -12,12 +13,13 @@ export type PictureHandle = 'right' | 'bottom' | 'corner';
 
 /**
  * The pointer over a handle of the picture and while it is dragged: a double
- * arrow in the direction the handle changes the size in.
+ * arrow in the direction the handle changes the size in. Measured in Windows
+ * 95 Paint: the same double arrows as on the handles of a selected box.
  */
 export const PICTURE_HANDLE_CURSORS: Record<PictureHandle, string> = {
-  right: 'ew-resize',
-  bottom: 'ns-resize',
-  corner: 'nwse-resize',
+  right: POINTERS.leftRight,
+  bottom: POINTERS.upDown,
+  corner: POINTERS.fallingDiagonal,
 };
 
 /**
