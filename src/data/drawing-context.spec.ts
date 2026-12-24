@@ -28,6 +28,20 @@ function isThumbnailOnAtStart(values: Record<string, string>): boolean {
 }
 
 describe('the drawing context at the start', () => {
+  // Measured in Windows 95 Paint: a start of Paint clears the Shift of the
+  // last press inside a box, see SelectTool.beginMove(). Each application
+  // has a drawing context of its own, so two of them on a page keep their
+  // own.
+  test('has no Shift of a press inside a box, for each application', () => {
+    const first = createDrawingContext();
+    const second = createDrawingContext();
+    expect(first.boxPress.shift).toBe(false);
+
+    first.boxPress.shift = true;
+
+    expect(second.boxPress.shift).toBe(false);
+  });
+
   // Measured in Windows 95 Paint: closed with the thumbnail showing, Paint
   // started with it turned on (it showed with the first Ctrl+PgDn).
   test.each([

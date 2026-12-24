@@ -133,6 +133,17 @@ export interface DrawingContext {
   ctrlKey: boolean;
 
   /**
+   * The last press of the left button that began inside a selected or floating
+   * box: whether the Shift key was held, see SelectTool. It lasts as long as
+   * the application: a change of the tool, Undo, Image > Clear Image and
+   * File > New leave it as it is, and it is clear when the application starts
+   * (one reading). Not measured: File > Open, which leaves it as it is here.
+   * It is an object of its own, so that the press can change it while a copy
+   * of the drawing context is on its way to the application.
+   */
+  boxPress: { shift: boolean };
+
+  /**
    * Contains information about the current selection, if present.
    */
   selection: Selection | null;

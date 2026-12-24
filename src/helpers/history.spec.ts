@@ -185,22 +185,62 @@ describe('History', () => {
     expect(history.canUndo()).toBe(false);
   });
 
-  // Measured in Windows 95 Paint: a box skewed horizontally by Image >
-  // Stretch/Skew and put down by the press of a drag with Shift leaves such
-  // a step, see SelectTool.
-  test('records the last step once more', () => {
+  // Measured in Windows 95 Paint, see SelectTool: a box skewed horizontally
+  // by Image > Stretch/Skew and dragged with a key records the last step
+  // once more; a box stretched or skewed that a press with Shift does not
+  // put down leaves the picture with the box lifted in place of the step
+  // before.
+  test.each([
+    ['the last step once more', 'repeatLast', ['gr', 'br', 'rr']],
+    ['the picture in place of the last step', 'replaceLast', ['gr', 'rr']],
+  ] as const)('records %s', (_case, method, shown) => {
     const { picture, history } = createHistory();
     paint(picture, '#0000ff');
     history.commit();
     paint(picture, '#00ff00');
 
-    history.repeatLast();
+    history[method]();
 
-    expect(picture.rows).toEqual(['gr']);
+    const rows = [picture.rows[0]];
+    while (history.canUndo()) {
+      history.undo();
+      rows.push(picture.rows[0]);
+    }
+    expect(rows).toEqual(shown);
+    expect(history.canRedo()).toBe(true);
+  });
+
+  test('records the picture as the only step in place of the first one', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+
+    history.replaceLast();
+
+    expect(history.canUndo()).toBe(false);
+    paint(picture, '#00ff00');
+    history.commit();
     history.undo();
     expect(picture.rows).toEqual(['br']);
+    expect(history.canUndo()).toBe(false);
+  });
+
+  test('records the picture as the first step without a step', () => {
+    const picture = new Picture(['rr']);
+    const history = new History({
+      canvas: picture,
+      previewCanvas: {},
+      context: picture,
+      document: { dirty: false },
+    } as unknown as DrawingContext);
+    paint(picture, '#0000ff');
+
+    history.replaceLast();
+
+    expect(history.canUndo()).toBe(false);
+    paint(picture, '#00ff00');
+    history.commit();
     history.undo();
-    expect(picture.rows).toEqual(['rr']);
+    expect(picture.rows).toEqual(['br']);
     expect(history.canUndo()).toBe(false);
   });
 

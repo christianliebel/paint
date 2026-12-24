@@ -110,6 +110,7 @@ function createScene(): Scene {
     view: {},
     ctrlKey: false,
     shiftKey: false,
+    boxPress: { shift: false },
     tool: { instance: tool },
     element,
   } as unknown as DrawingContext;
@@ -426,6 +427,9 @@ function runStep(scene: Scene, step: string): void {
   }
 
   switch (`${kind}:${value}`) {
+    case 'flag:shift':
+      drawingContext.boxPress.shift = true;
+      return;
     case 'down:':
       press(scene);
       return;
@@ -617,6 +621,315 @@ describe('SelectTool and the Edit menu in scenes measured in Windows 95 Paint', 
       expect(shown.join('/')).toBe(states);
     },
   );
+});
+
+describe('SelectTool and the Shift of the last press inside a box', () => {
+  const BOX40 = ['diag:100,100,20', 'drag:100,100,39,29'];
+
+  // Measured in Windows 95 Paint, see SelectTool.beginMove(): a press of
+  // the left button inside the box writes it, and a cancel of the drag
+  // takes that back; Esc with Shift held is no cancel. Not measured: the
+  // right button with a box only selected and a Shift press, here as with
+  // a pasted box.
+  test.each<[string, string[], boolean | 'kept']>([
+    [
+      'a Shift trail of a box only selected',
+      ['at:110,105', 'keydown:shift', 'down', 'move:20,0', 'up', 'keyup:shift'],
+      true,
+    ],
+    [
+      'a Shift drag of a pasted box',
+      [
+        'key:ctrl-c',
+        'key:ctrl-v',
+        'at:15,15',
+        'keydown:shift',
+        'down',
+        'move:20,0',
+        'up',
+        'keyup:shift',
+      ],
+      true,
+    ],
+    [
+      'a Ctrl copy of a box only selected',
+      ['at:110,105', 'keydown:ctrl', 'down', 'move:20,0', 'up', 'keyup:ctrl'],
+      false,
+    ],
+    ['a move without a key', ['at:110,105', 'down', 'move:20,0', 'up'], false],
+    ['a click inside the box', ['at:110,105', 'click'], false],
+    ['a drag of a handle', ['at:140,115', 'down', 'move:10,0', 'up'], 'kept'],
+    [
+      'a drag of a handle with Shift',
+      ['at:140,115', 'keydown:shift', 'down', 'move:10,0', 'up', 'keyup:shift'],
+      'kept',
+    ],
+    [
+      'a drag of a handle with Ctrl',
+      ['at:140,115', 'keydown:ctrl', 'down', 'move:10,0', 'up', 'keyup:ctrl'],
+      'kept',
+    ],
+    [
+      'a press with Ctrl and Shift',
+      [
+        'at:110,105',
+        'keydown:ctrl',
+        'keydown:shift',
+        'down',
+        'move:20,0',
+        'up',
+        'keyup:shift',
+        'keyup:ctrl',
+      ],
+      false,
+    ],
+    [
+      'a Shift press and Esc with Shift held',
+      ['at:110,105', 'keydown:shift', 'down', 'key:esc', 'up', 'keyup:shift'],
+      true,
+    ],
+    [
+      'a Shift drag and Esc with Shift held',
+      [
+        'at:110,105',
+        'keydown:shift',
+        'down',
+        'move:20,0',
+        'key:esc',
+        'up',
+        'keyup:shift',
+      ],
+      true,
+    ],
+    [
+      'a Ctrl press cancelled by Esc',
+      ['at:110,105', 'keydown:ctrl', 'down', 'keyup:ctrl', 'key:esc', 'up'],
+      'kept',
+    ],
+    [
+      'a Ctrl drag cancelled by Esc',
+      [
+        'at:110,105',
+        'keydown:ctrl',
+        'down',
+        'move:20,0',
+        'keyup:ctrl',
+        'key:esc',
+        'up',
+      ],
+      'kept',
+    ],
+    [
+      'a Shift drag of a pasted box cancelled by the right button',
+      [
+        'key:ctrl-c',
+        'key:ctrl-v',
+        'at:15,15',
+        'keydown:shift',
+        'down',
+        'move:20,0',
+        'down:right',
+        'up:right',
+        'up',
+        'keyup:shift',
+      ],
+      'kept',
+    ],
+    [
+      'a new box drawn with Shift',
+      [
+        'at:200,200',
+        'keydown:shift',
+        'down',
+        'move:30,20',
+        'up',
+        'keyup:shift',
+      ],
+      'kept',
+    ],
+    [
+      'a new box drawn with Ctrl',
+      ['at:200,200', 'keydown:ctrl', 'down', 'move:30,20', 'up', 'keyup:ctrl'],
+      'kept',
+    ],
+    [
+      'a drag of the Pencil with Ctrl',
+      [
+        'tool:pencil',
+        'at:200,200',
+        'keydown:ctrl',
+        'down',
+        'move:20,0',
+        'up',
+        'keyup:ctrl',
+      ],
+      'kept',
+    ],
+    ['the Shift key alone', ['keydown:shift', 'keyup:shift'], 'kept'],
+    ['a click outside of the box', ['at:300,300', 'click'], 'kept'],
+    ['Undo', ['key:ctrl-z'], 'kept'],
+    [
+      'the right button inside the box',
+      ['at:110,105', 'down:right', 'up:right'],
+      'kept',
+    ],
+    ['a change of the tool', ['tool:pencil', 'tool:select'], 'kept'],
+  ])('sets it after %s: %s', async (_case, steps, expected) => {
+    const read = async (before: boolean): Promise<boolean> => {
+      const scene = runSteps(BOX40);
+      scene.drawingContext.boxPress.shift = before;
+      await runAll(scene, steps);
+      return scene.drawingContext.boxPress.shift;
+    };
+
+    const after = [await read(false), await read(true)];
+
+    expect(after).toEqual(
+      expected === 'kept' ? [false, true] : [expected, expected],
+    );
+  });
+
+  // Measured in Windows 95 Paint: with the Shift of the press before, a
+  // press with Ctrl leaves a pasted box floating and drags it on its own;
+  // without it, the paste is put down at the press.
+  test.each([
+    [false, '#'],
+    [true, '.'],
+  ])(
+    'puts a paste down at a Ctrl press, Shift before: %s',
+    async (before, left) => {
+      const scene = runSteps(BOX40);
+      scene.drawingContext.boxPress.shift = before;
+
+      await runAll(scene, [
+        'key:ctrl-c',
+        'key:ctrl-v',
+        'at:15,15',
+        'keydown:ctrl',
+        'down',
+        'move:30,0',
+        'move:30,0',
+        'up',
+        'keyup:ctrl',
+      ]);
+
+      expect(scene.picture.rows[0][0]).toBe(left);
+    },
+  );
+});
+
+describe('SelectTool and the press with a key in a row measured in Windows 95 Paint', () => {
+  const PICTURE = [
+    'secondary:yellow',
+    'diag:100,100,20',
+    'primary:red',
+    'line:100,103,24,0',
+    'primary:blue',
+    'line:136,100,0,14',
+    'primary:green',
+    'line:120,126,19,0',
+    'primary:black',
+    'line:100,140,30,0',
+  ];
+  const KINDS: Record<string, string[]> = {
+    'shift-drag': [
+      'drag:100,100,39,29',
+      'skew:20',
+      'at:110,105',
+      'keydown:shift',
+      'down',
+      'move:30,0',
+      'move:30,0',
+      'up',
+      'keyup:shift',
+      'at:300,300',
+      'click',
+      'key:ctrl-z',
+    ],
+    'ctrl-drag': [
+      'drag:100,100,39,29',
+      'key:ctrl-c',
+      'key:ctrl-v',
+      'at:15,15',
+      'keydown:ctrl',
+      'down',
+      'move:30,0',
+      'move:30,0',
+      'up',
+      'keyup:ctrl',
+    ],
+  };
+  const movedDrag = (key: string): string[] => [
+    'drag:100,100,39,29',
+    'at:110,105',
+    'down',
+    'move:20,0',
+    'up',
+    'at:130,105',
+    `keydown:${key}`,
+    'down',
+    'move:30,0',
+    'move:30,0',
+    'up',
+    `keyup:${key}`,
+    'at:300,300',
+    'click',
+    'key:ctrl-z',
+  ];
+  KINDS['moved-ctrl-drag'] = movedDrag('ctrl');
+  KINDS['moved-shift-drag'] = movedDrag('shift');
+  const PARTS: Record<string, number[]> = {
+    u1: [100, 100, 40, 30],
+    p0: [0, 0, 40, 30],
+    u: [100, 100, 20, 30],
+  };
+
+  /**
+   * The pixels of the given part of the picture that are not white.
+   */
+  function count({ picture }: Scene, [left, top, width, height]: number[]) {
+    return picture.rows
+      .slice(top, top + height)
+      .map((row) => [...row.slice(left, left + width)])
+      .flat()
+      .filter((symbol) => symbol !== '.').length;
+  }
+
+  // Each line begins where the line before it ended: the Shift of the last
+  // press inside a box carries over a new picture, and only a new start of
+  // the application begins without it.
+  test('puts the box down at the press like Windows 95', async () => {
+    const lines = readFixture('win95-select-put-down.txt');
+    const shown: string[] = [];
+    await lines.reduce(async (before, [name, kind, steps, counts]) => {
+      const shiftAtBoxPress = await before;
+      if (kind === 'restart' || kind === 'run') {
+        shown.push(`${name} ${counts}`);
+        return false;
+      }
+      const scene = createScene();
+      scene.drawingContext.boxPress.shift = shiftAtBoxPress;
+      const given = steps === '-' ? [] : steps.split('|');
+      await runAll(
+        scene,
+        kind === 'steps' ? given : [...PICTURE, ...given, ...KINDS[kind]],
+      );
+      const read =
+        counts === '-'
+          ? '-'
+          : counts
+              .split(',')
+              .map((pair) => pair.split('=')[0])
+              .map((part) => `${part}=${count(scene, PARTS[part])}`)
+              .join(',');
+      shown.push(`${name} ${read}`);
+      return scene.drawingContext.boxPress.shift;
+    }, Promise.resolve(false));
+
+    expect(shown).toEqual(
+      lines.map(([name, , , counts]) => `${name} ${counts}`),
+    );
+  });
 });
 
 /**
@@ -866,15 +1179,22 @@ describe('SelectTool with a key at the press of a skewed box', () => {
     `keyup:${key}`,
   ];
 
-  // Measured in Windows 95 Paint: with Shift, the third Undo changes
-  // nothing that shows, see SelectTool.beginMove(). With Ctrl, the third
-  // Undo takes back the line, in both readings.
+  // Measured in Windows 95 Paint, see SelectTool.beginMove(): put down by
+  // Shift, the third Undo changes nothing that shows; not put down, as
+  // after a press with Shift inside a box, the third Undo takes back the
+  // line, with Ctrl and with Shift. Not measured: put down by Ctrl, which
+  // does here what Shift does.
   test.each([
-    ['Shift', drag('shift'), true],
-    ['Ctrl', drag('ctrl'), false],
-  ])('records the step more only with %s', async (_key, steps, kept) => {
-    expect(await keepsLine(steps)).toBe(kept);
-  });
+    ['Shift', 'clear', drag('shift'), true],
+    ['Shift', 'set', ['flag:shift', ...drag('shift')], false],
+    ['Ctrl', 'set', ['flag:shift', ...drag('ctrl')], false],
+    ['Ctrl', 'clear', drag('ctrl'), true],
+  ])(
+    'records the step more with %s, the Shift before %s',
+    async (_key, _before, steps, kept) => {
+      expect(await keepsLine(steps)).toBe(kept);
+    },
+  );
 
   // A move without a key in between: the box is no longer lifted without a
   // step, and the Shift drag afterwards records no step more.
@@ -892,6 +1212,221 @@ describe('SelectTool with a key at the press of a skewed box', () => {
       ]),
     ).toBe(false);
   });
+});
+
+describe('FreeFormSelectTool with a key at the press of a stretched area', () => {
+  // Measured in Windows 95 Paint, see SelectTool.beginMove(): an area
+  // stretched horizontally and put down by a press with Ctrl or Shift
+  // records one step more; the third Undo after it is let go of changes
+  // nothing that shows, and the line drawn before stays.
+  test.each(['ctrl', 'shift'])('records the step more with %s', async (key) => {
+    const scene = createScene();
+    await runAll(scene, [
+      'secondary:yellow',
+      'line:100,140,30,0',
+      'tool:freeform',
+      'at:98,98',
+      'down',
+      'move:46,0',
+      'move:0,34',
+      'move:-46,0',
+      'move:0,-34',
+      'up',
+      'stretch:200,100',
+      'at:110,105',
+      `keydown:${key}`,
+      'down',
+      'move:30,0',
+      'up',
+      `keyup:${key}`,
+      'at:300,300',
+      'click',
+      'key:ctrl-z',
+      'key:ctrl-z',
+      'key:ctrl-z',
+    ]);
+    expect(scene.picture.rows[140][110]).toBe('#');
+  });
+});
+
+describe('SelectTool and a drag with a key that is cancelled', () => {
+  const PICTURE = [
+    'secondary:yellow',
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'drag:100,100,39,29',
+  ];
+  const CHANGES: Record<string, string[]> = {
+    stretched: ['stretch:200,100'],
+    skewed: ['skew:20'],
+    pasted: ['key:ctrl-c', 'key:ctrl-v'],
+  };
+  const CANCELS: Record<string, string[]> = {
+    'Esc with Shift held': ['key:esc', 'up', 'keyup:shift'],
+    'Esc after Ctrl': ['keyup:ctrl', 'key:esc', 'up'],
+    'the other button': ['down:right', 'up:right', 'up'],
+  };
+
+  /**
+   * Drags the changed box 20 right with the key and cancels; returns what
+   * is selected afterwards, the Shift before afterwards, and for the
+   * release and each of three Undo whether the line drawn last before the
+   * box was changed shows.
+   */
+  async function cancelled(
+    change: string,
+    key: 'shift' | 'ctrl',
+    cancel: string,
+    before: boolean,
+  ): Promise<string> {
+    const scene = createScene();
+    await runAll(scene, [...PICTURE, ...CHANGES[change]]);
+    scene.drawingContext.boxPress.shift = before;
+    const at = change === 'pasted' ? 'at:15,15' : 'at:110,105';
+    await runAll(scene, [at, `keydown:${key}`, 'down', 'move:20,0']);
+    await runAll(scene, [...CANCELS[cancel], `keyup:${key}`]);
+    const { drawingContext } = scene;
+    const shown = [drawingContext.selection ? 'selected' : 'none'];
+    shown.push(drawingContext.boxPress.shift ? 'set' : 'clear');
+    const line = (): string =>
+      scene.picture.rows[140][110] === '#' ? 'L' : '-';
+    shown.push(line());
+    await [1, 2, 3].reduce(async (previous) => {
+      await previous;
+      if (new UndoAction().canExecute(drawingContext)) {
+        await runAll(scene, ['key:ctrl-z']);
+      }
+      shown.push(line());
+    }, Promise.resolve());
+    return shown.join(' ');
+  }
+
+  // Measured in Windows 95 Paint, see SelectTool.onDragCancel() and
+  // cancelCopy(): Esc with Shift held does not cancel; a Ctrl drag
+  // cancelled with the Shift before clear goes back to the picture before
+  // the change, one step more than with it set; a paste goes away and the
+  // line stays; the cancelled press leaves the Shift before as it was.
+  test.each<[string, 'shift' | 'ctrl', string, boolean, string]>([
+    [
+      'stretched',
+      'shift',
+      'Esc with Shift held',
+      false,
+      'selected set L L L L',
+    ],
+    ['skewed', 'shift', 'Esc with Shift held', false, 'selected set L L L L'],
+    ['stretched', 'shift', 'Esc with Shift held', true, 'selected set L L L -'],
+    ['skewed', 'shift', 'Esc with Shift held', true, 'selected set L L L -'],
+    ['stretched', 'shift', 'the other button', true, 'none set L L - -'],
+    ['stretched', 'ctrl', 'Esc after Ctrl', false, 'none clear L L L -'],
+    ['stretched', 'ctrl', 'the other button', false, 'none clear L L L -'],
+    ['skewed', 'ctrl', 'Esc after Ctrl', false, 'none clear L L L -'],
+    ['stretched', 'ctrl', 'Esc after Ctrl', true, 'none set L L - -'],
+    ['skewed', 'ctrl', 'Esc after Ctrl', true, 'none set L L - -'],
+    ['pasted', 'ctrl', 'the other button', false, 'none clear L L - -'],
+    ['pasted', 'ctrl', 'the other button', true, 'none set L - - -'],
+    ['pasted', 'shift', 'the other button', false, 'none clear L - - -'],
+    ['pasted', 'shift', 'the other button', true, 'none set L - - -'],
+  ])(
+    'leaves a %s box dragged with %s, then %s, the Shift before set: %s, as %s',
+    async (change, key, cancel, before, shown) => {
+      expect(await cancelled(change, key, cancel, before)).toBe(shown);
+    },
+  );
+
+  // Measured in Windows 95 Paint, see SelectTool.cancelCopy(): a box only
+  // selected loses the line drawn last at a cancelled Ctrl drag. Not
+  // measured: the same after a cancelled Ctrl drag of a box that the press
+  // did not put down, which this test begins with.
+  test('takes back the last step at the second of two cancelled drags', async () => {
+    expect(await cancelled('stretched', 'ctrl', 'the other button', true)).toBe(
+      'none set L L - -',
+    );
+    const scene = createScene();
+    await runAll(scene, [...PICTURE, ...CHANGES.stretched]);
+    scene.drawingContext.boxPress.shift = true;
+    const drag = ['at:110,105', 'keydown:ctrl', 'down', 'move:20,0'];
+    const cancel = [...CANCELS['the other button'], 'keyup:ctrl'];
+    await runAll(scene, [...drag, ...cancel]);
+    expect(scene.picture.rows[140][110]).toBe('#');
+    await runAll(scene, ['line:100,150,30,0', 'drag:100,100,39,29']);
+    await runAll(scene, [...drag, ...cancel]);
+    expect(scene.drawingContext.selection).toBeNull();
+    expect(scene.picture.rows[150][110]).toBe('.');
+    expect(scene.picture.rows[140][110]).toBe('#');
+  });
+});
+
+describe('SelectTool and a floating box that the press does not put down', () => {
+  const BOX = ['diag:100,100,20', 'line:100,140,30,0', 'drag:100,100,39,29'];
+  const MOVED = ['at:110,105', 'down', 'move:20,0', 'up'];
+
+  /**
+   * Returns which steps the press of a drag records again or in place of
+   * the last one, after the given steps and with the Shift before set.
+   */
+  async function recordedAtPress(
+    steps: string[],
+    key?: 'shift' | 'ctrl',
+  ): Promise<string[]> {
+    const scene = createScene();
+    await runAll(scene, [...BOX, ...steps, 'flag:shift']);
+    const { history } = scene.drawingContext;
+    const recorded: string[] = [];
+    jest
+      .spyOn(history as History, 'repeatLast')
+      .mockImplementation(() => recorded.push('repeatLast'));
+    jest
+      .spyOn(history as History, 'replaceLast')
+      .mockImplementation(() => recorded.push('replaceLast'));
+    const at = steps.includes('move:20,0') ? 'at:135,115' : 'at:115,115';
+    await runAll(
+      scene,
+      key
+        ? [at, `keydown:${key}`, 'down', 'move:10,0', 'up', `keyup:${key}`]
+        : [at, 'down', 'move:10,0', 'up'],
+    );
+    return recorded;
+  }
+
+  // Measured in Windows 95 Paint, see SelectTool.beginMove(): a box
+  // stretched by Image > Stretch/Skew and dragged with Shift that is not
+  // put down; a second move without a key adds no step.
+  test.each<[string, string[], 'shift' | 'ctrl' | undefined, string[]]>([
+    ['stretched, with Shift', ['stretch:100,200'], 'shift', ['replaceLast']],
+    ['stretched, with Ctrl', ['stretch:100,200'], 'ctrl', []],
+    ['skewed, with Ctrl', ['skew:20'], 'ctrl', ['repeatLast']],
+    ['stretched, without a key', ['stretch:100,200'], undefined, []],
+    ['skewed, without a key', ['skew:20'], undefined, []],
+    [
+      'stretched, moved, with Shift',
+      ['stretch:100,200', ...MOVED],
+      'shift',
+      [],
+    ],
+  ])('records after a box %s: %j', async (_case, steps, key, recorded) => {
+    expect(await recordedAtPress(steps, key)).toEqual(recorded);
+  });
+
+  // Not measured, see SelectTool.beginMove() and StretchSkewAction.lift():
+  // this pins what the application does for a box scaled by the plus key or
+  // turned, for a box stretched twice and for one stretched while it
+  // floated after a move.
+  test.each<[string, string[], string[]]>([
+    ['scaled by the plus key', ['key:kp_add'], []],
+    ['turned', ['rotate:90'], []],
+    [
+      'stretched twice',
+      ['stretch:100,200', 'stretch:100,200'],
+      ['replaceLast'],
+    ],
+    ['moved, then stretched', [...MOVED, 'stretch:100,200'], []],
+  ])(
+    'records after a box %s with Shift: %j',
+    async (_case, steps, recorded) => {
+      expect(await recordedAtPress(steps, 'shift')).toEqual(recorded);
+    },
+  );
 });
 
 describe('SelectTool.keepsDragOnEscape()', () => {

@@ -93,6 +93,20 @@ export class History {
   }
 
   /**
+   * Records the picture in place of the last step: Undo afterwards gives
+   * back the step before that one. Without a step before the last one, the
+   * picture is the only step afterwards.
+   */
+  replaceLast(): void {
+    if (this.canUndo()) {
+      this.stackPointer--;
+    } else {
+      this.clear();
+    }
+    this.commit();
+  }
+
+  /**
    * Puts the picture back to the state of the step before the last one and
    * records that as a step in place of the last one: what the last step
    * changed is lost, for Undo and for Repeat. Without a step before the
