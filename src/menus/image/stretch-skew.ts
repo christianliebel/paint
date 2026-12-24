@@ -193,21 +193,34 @@ export class StretchSkewAction implements MenuAction {
    * and let go of, leaves two steps: the first Undo gives back the picture
    * before the stretch, the second changes nothing that shows, the third
    * takes back the step before; Repeat gives back that step, then nothing
-   * that shows, then the stretched box. A vertical skew does the same. A
-   * box skewed horizontally and a stretched or horizontally skewed area of
-   * the Free-Form Select tool leave one step, see changeSelection(). The box that the other button has left hidden shows,
-   * skewed or stretched, see SelectTool.onDragCancel().
+   * that shows, then the stretched box. A vertical stretch and a vertical
+   * skew do the same, also for an area of the Free-Form Select tool. A box
+   * skewed horizontally and an area stretched or skewed horizontally leave
+   * one step, see changeSelection(): they are lifted without a step, see
+   * Selection.liftedWithoutStep. The box that the other button has left
+   * hidden shows, skewed or stretched, see SelectTool.onDragCancel().
+   *
+   * Not measured: a stretch and a skew in the same dialog, of a box or an
+   * area that does not float yet. What comes out here follows from the two
+   * lifts one after the other: an area stretched horizontally and skewed
+   * vertically is one step and lifted without a step; a box stretched and
+   * skewed horizontally is two steps and not lifted without a step; an area
+   * stretched vertically and skewed horizontally is two steps and not
+   * lifted without a step.
    */
   private static lift(
     drawingContext: DrawingContext,
     recordsStep: boolean,
   ): void {
-    if (recordsStep && !drawingContext.selection?.pixels) {
-      drawingContext.history?.commit();
+    const { history, selection } = drawingContext;
+    const liftsNow = !selection?.pixels;
+    if (recordsStep && liftsNow) {
+      history?.commit();
     }
     liftSelection(drawingContext, false);
-    if (drawingContext.selection) {
-      drawingContext.selection.hidden = undefined;
+    if (selection) {
+      selection.hidden = undefined;
+      selection.liftedWithoutStep ||= liftsNow && !recordsStep;
     }
   }
 

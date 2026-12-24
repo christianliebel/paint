@@ -185,6 +185,43 @@ describe('History', () => {
     expect(history.canUndo()).toBe(false);
   });
 
+  // Measured in Windows 95 Paint: a box skewed horizontally by Image >
+  // Stretch/Skew and put down by the press of a drag with Shift leaves such
+  // a step, see SelectTool.
+  test('records the last step once more', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+    history.commit();
+    paint(picture, '#00ff00');
+
+    history.repeatLast();
+
+    expect(picture.rows).toEqual(['gr']);
+    history.undo();
+    expect(picture.rows).toEqual(['br']);
+    history.undo();
+    expect(picture.rows).toEqual(['rr']);
+    expect(history.canUndo()).toBe(false);
+  });
+
+  test('records nothing once more without a step', () => {
+    const picture = new Picture(['rr']);
+    const document = { dirty: false };
+    const history = new History({
+      canvas: picture,
+      previewCanvas: {},
+      context: picture,
+      document,
+    } as unknown as DrawingContext);
+
+    history.repeatLast();
+
+    expect(document.dirty).toBe(false);
+    expect(history.canUndo()).toBe(false);
+    history.commit();
+    expect(history.canUndo()).toBe(false);
+  });
+
   test('goes back to the last step without a step before it', () => {
     const { picture, history } = createHistory();
     paint(picture, '#0000ff');

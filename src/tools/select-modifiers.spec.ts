@@ -742,6 +742,69 @@ describe('FreeFormSelectTool with the Shift key', () => {
   });
 });
 
+describe('SelectTool with a key at the press of a skewed box', () => {
+  const SKEWED = [
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'drag:100,100,39,29',
+    'skew:20',
+  ];
+
+  /**
+   * Drags the skewed box with the given key, lets it go of and undoes three
+   * times; returns whether the line drawn before the skew is still there.
+   */
+  async function keepsLine(steps: string[]): Promise<boolean> {
+    const scene = createScene();
+    await runAll(scene, [
+      ...SKEWED,
+      ...steps,
+      'at:300,300',
+      'click',
+      'key:ctrl-z',
+      'key:ctrl-z',
+      'key:ctrl-z',
+    ]);
+    return scene.picture.rows[140][110] === '#';
+  }
+
+  const drag = (key: string): string[] => [
+    'at:120,115',
+    `keydown:${key}`,
+    'down',
+    'move:20,0',
+    'up',
+    `keyup:${key}`,
+  ];
+
+  // Measured in Windows 95 Paint: with Shift, the third Undo changes
+  // nothing that shows, see SelectTool.beginMove(). With Ctrl, the third
+  // Undo takes back the line, in both readings.
+  test.each([
+    ['Shift', drag('shift'), true],
+    ['Ctrl', drag('ctrl'), false],
+  ])('records the step more only with %s', async (_key, steps, kept) => {
+    expect(await keepsLine(steps)).toBe(kept);
+  });
+
+  // A move without a key in between: the box is no longer lifted without a
+  // step, and the Shift drag afterwards records no step more.
+  test('is no longer lifted without a step after a move without a key', async () => {
+    const scene = createScene();
+    await runAll(scene, [...SKEWED, 'at:120,115', 'down', 'move:5,0']);
+    expect(scene.drawingContext.selection?.liftedWithoutStep).toBeUndefined();
+    expect(
+      await keepsLine([
+        'at:125,115',
+        'down',
+        'move:5,0',
+        'up',
+        ...drag('shift'),
+      ]),
+    ).toBe(false);
+  });
+});
+
 describe('SelectTool.keepsDragOnEscape()', () => {
   // Measured in Windows 95 Paint: with Shift held, Esc does nothing while
   // the box is moved, held, stretched by a handle or dragged out.

@@ -81,6 +81,18 @@ export class History {
   }
 
   /**
+   * Records the step that the history is at once more, whatever the
+   * picture shows: Undo after it changes nothing that shows.
+   */
+  repeatLast(): void {
+    const entry = this.stack[this.stackPointer];
+    if (entry) {
+      this.push({ ...entry });
+    }
+    this.updateElement();
+  }
+
+  /**
    * Puts the picture back to the state of the step before the last one and
    * records that as a step in place of the last one: what the last step
    * changed is lost, for Undo and for Repeat. Without a step before the
