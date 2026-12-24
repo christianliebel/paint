@@ -225,9 +225,9 @@ async function runCommand(scene: Scene, step: string): Promise<boolean> {
     await new FlipRotateAction().execute(drawingContext);
     return true;
   }
-  if (kind === 'stretch' || kind === 'skew') {
+  if (kind === 'stretch' || kind === 'skew' || kind === 'skewv') {
     const [first, second] = value.split(',').map(Number);
-    // A skew of the given degrees horizontally, or a stretch.
+    // A skew of the given degrees, or a stretch.
     const skew = { stretchHorizontal: true, percent: 100, degrees: first };
     const stretch = {
       stretchHorizontal: first !== 100,
@@ -235,8 +235,8 @@ async function runCommand(scene: Scene, step: string): Promise<boolean> {
       degrees: 0,
     };
     showDialogMock.mockResolvedValue({
-      ...(kind === 'skew' ? skew : stretch),
-      skewHorizontal: true,
+      ...(kind === 'stretch' ? stretch : skew),
+      skewHorizontal: kind !== 'skewv',
     } as never);
     await new StretchSkewAction().execute(drawingContext);
     return true;
