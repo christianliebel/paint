@@ -84,7 +84,9 @@ export function getScaledBox(box: Box, step: number): Box {
  * step, so Undo afterwards does the same. A press outside of it drops the
  * area: the picture shows as it was, and nothing is recorded. Del removes
  * the area and clears nothing, and that is one step that shows nothing. A
- * move afterwards makes the area, let go of, one step that holds it. Here
+ * move afterwards makes the area, let go of, one step that holds it, and
+ * so does showing the picture in another size, also choosing the
+ * Magnifier, which puts the area down where it lies, as here. Here
  * the area is a step as the box is: Undo after the key, with or without
  * Esc, takes back only the area, and a press outside of it puts it down;
  * Del and a move count as in Windows 95 Paint.

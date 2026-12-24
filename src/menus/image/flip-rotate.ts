@@ -107,8 +107,10 @@ export class FlipRotateAction implements MenuAction {
    * that floats after a move turns it where it floats and adds no step:
    * the hole stays, Del afterwards leaves it, and Undo then gives back the
    * picture before the move, the second changes nothing that shows, the
-   * third takes back the step before. Not measured: a turned floating box
-   * moved again, or let go of by Esc.
+   * third takes back the step before. Moved again and let go of, by 90 or
+   * by 270 degrees, it adds no step either, and so does Esc, which puts it
+   * down where it floats; the third Repeat gives back the turned box over
+   * the hole.
    */
   private static changeSelection(
     drawingContext: DrawingContext,
