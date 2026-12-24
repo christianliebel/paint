@@ -6,6 +6,10 @@ import type {
   CustomZoom,
   CustomZoomResult,
 } from '../elements/dialogs/custom-zoom';
+import type {
+  EditColors,
+  EditColorsResult,
+} from '../elements/dialogs/edit-colors';
 import type { FlipRotateResult } from '../elements/dialogs/flip-and-rotate';
 import type { StretchSkewResult } from '../elements/dialogs/stretch-skew';
 import type {
@@ -60,6 +64,11 @@ export function showDialog(
   selector: 'paint-dialog-custom-zoom',
   propertyBag: Partial<CustomZoom>,
 ): Promise<CustomZoomResult | undefined>;
+export function showDialog(
+  owner: Node | null,
+  selector: 'paint-dialog-edit-colors',
+  propertyBag: Partial<EditColors>,
+): Promise<EditColorsResult | undefined>;
 export function showDialog(
   owner: Node | null,
   selector: 'paint-dialog-message-box',

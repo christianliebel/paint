@@ -279,7 +279,7 @@ export function getBlackAndWhitePalette(palette: string[]): string[] {
  * Returns whether two texts stand for the same color, whichever way each is
  * written.
  */
-function isSameColor(first: string, second: string): boolean {
+export function isSameColor(first: string, second: string): boolean {
   const a = parseColor(first);
   const b = parseColor(second);
   return !!a && !!b && a.r === b.r && a.g === b.g && a.b === b.b;
