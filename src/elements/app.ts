@@ -173,17 +173,51 @@ export class App extends LitElement {
         }
       }
 
-      div {
+      /*
+       * The bars and the picture's area are laid out in a grid of their
+       * own, whose rows do not depend on the display that a page gives the
+       * application: with a block's display or without a height the area
+       * would otherwise get no height at all. The grid is at least the
+       * application's least size, also where a page lets the application
+       * be smaller, which it then overflows.
+       */
+      div.layout {
+        box-sizing: border-box;
+        height: 100%;
+        min-width: 267px;
+        min-height: 374px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+      }
+
+      div.layout > paint-menu-bar {
+        grid-row: 1;
+      }
+
+      div.layout > paint-tool-bar {
+        grid-row: 2;
+      }
+
+      div.work-area ~ paint-tool-bar {
+        grid-row: 4;
+      }
+
+      div.layout > paint-status-bar {
+        grid-row: 5;
+      }
+
+      div.work-area {
+        grid-row: 3;
         overflow: hidden;
-        flex: 1;
         display: flex;
       }
 
-      div > paint-canvas {
+      div.work-area > paint-canvas {
         flex: 1;
       }
 
-      div > paint-tool-bar {
+      div.work-area > paint-tool-bar {
         width: 57px;
         min-width: 57px;
       }
@@ -351,27 +385,29 @@ export class App extends LitElement {
     this.dispatchTitleChangeEvent();
 
     return html`
-      <paint-menu-bar
-        .entries="${menus}"
-        .drawingContext="${this.drawingContext}"
-      ></paint-menu-bar>
-      ${this.renderDockedColorBox('top')}
-      <div>
-        ${this.renderDockedToolBox('left')}
-        <paint-canvas
+      <div class="layout">
+        <paint-menu-bar
+          .entries="${menus}"
           .drawingContext="${this.drawingContext}"
-          .menuBarActive="${this.isMenuBarActive}"
-        ></paint-canvas>
-        ${this.renderDockedToolBox('right')}
+        ></paint-menu-bar>
+        ${this.renderDockedColorBox('top')}
+        <div class="work-area">
+          ${this.renderDockedToolBox('left')}
+          <paint-canvas
+            .drawingContext="${this.drawingContext}"
+            .menuBarActive="${this.isMenuBarActive}"
+          ></paint-canvas>
+          ${this.renderDockedToolBox('right')}
+        </div>
+        ${this.renderDockedColorBox('bottom')}
+        ${this.drawingContext.view.statusBar
+          ? html` <paint-status-bar
+              helpText="${this.helpText}"
+              coordinateText="${this.coordinateText}"
+              areaText="${this.areaText}"
+            ></paint-status-bar>`
+          : ''}
       </div>
-      ${this.renderDockedColorBox('bottom')}
-      ${this.drawingContext.view.statusBar
-        ? html` <paint-status-bar
-            helpText="${this.helpText}"
-            coordinateText="${this.coordinateText}"
-            areaText="${this.areaText}"
-          ></paint-status-bar>`
-        : ''}
       ${this.drawingContext.view.textToolbar
         ? html` <paint-dialog-text-toolbar
             .drawingContext="${this.drawingContext}"
