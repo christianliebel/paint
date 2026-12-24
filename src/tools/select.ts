@@ -547,30 +547,42 @@ export class SelectTool implements Tool {
 
   /**
    * Takes back a drag of the box that began with the Ctrl key held, once
-   * the box has moved: nothing is selected afterwards, and the picture goes
-   * back to the step before the last one, which takes the place of the last
-   * step, see History.dropLast().
+   * the box has moved: nothing is selected afterwards. With a step that Undo
+   * has taken back, that step comes back, as by Repeat; else the picture
+   * goes back to the step before the last one, which takes the place of the
+   * last step, see History.dropLast().
    *
    * Measured in Windows 95 Paint with the Select tool, cancelled by Esc
    * after Ctrl was released and by the other button: a box that floated
    * after a move, which the press has put down, see beginMove(), goes back
    * to where it was before that move, without its hole. The first and the
    * second Undo change nothing that shows, the third takes back the step
-   * before the move, and Repeat never brings the move back. Esc with Ctrl
-   * still held, which opens the Start menu of Windows, leaves the same. A
-   * box that was only selected loses the last step before the drag:
+   * before the move, and Repeat never brings the move back, also when Undo
+   * had taken back a step before the move. Esc with Ctrl still held, which
+   * opens the Start menu of Windows, leaves the same.
+   *
+   * A box that was only selected loses the last step before the drag:
    * Windows 95 does this. With a line drawn last, the line is gone at the
    * cancel, also by Esc with Ctrl still held, the first Undo changes nothing
    * that shows, the second takes back the step before the line, and Repeat
-   * never gives the line back. An area of the Free-Form Select tool does
-   * the same, only selected or moved before, by Esc after Ctrl was released
-   * and, only selected, by the other button. Not measured: a cancel before
-   * the first move, which takes back nothing here; a cancel after an Undo,
-   * which here takes back one more step and leaves nothing to Repeat; a
-   * pasted box, the box that the other button
-   * has left hidden and a box changed by the plus key or a command of the
-   * Image menu, which go back to the step before their put-down here as the
-   * moved box does.
+   * never gives the line back. An area of the Free-Form Select tool that
+   * was only selected does the same, by Esc after Ctrl was released and by
+   * the other button; an area moved before does what the moved box does,
+   * by Esc after Ctrl was released. After an Undo, the same cancel of a box
+   * only selected brings back the step that Undo took back, as Repeat does,
+   * and so it is built here. Measured in Windows 95 Paint, not built: with
+   * three lines drawn and the last one undone, Repeat is still enabled
+   * right after the cancel, and the third line is part of every step before
+   * as well: the first Undo takes back only the second line, the second
+   * only the first, and Repeat gives them back in turn, with the third line
+   * kept all the while; the third Repeat changes nothing that shows. Here,
+   * Repeat is grey after the cancel, and Undo takes back the third line
+   * first, as after any Repeat.
+   *
+   * Not measured: a cancel before the first move, which takes back nothing
+   * here; a pasted box, the box that the other button has left hidden and
+   * a box changed by the plus key or a command of the Image menu, which go
+   * back to the step before their put-down here as the moved box does.
    */
   private cancelCopy(drawingContext: DrawingContext): void {
     const { element, history, previewContext } = drawingContext;
@@ -578,7 +590,11 @@ export class SelectTool implements Tool {
     this.dirtyBeforeMove = undefined;
     clearContext(previewContext);
     drawingContext.selection = null;
-    history?.dropLast();
+    if (history?.canRedo()) {
+      history.redo();
+    } else {
+      history?.dropLast();
+    }
     updateContext(element);
   }
 

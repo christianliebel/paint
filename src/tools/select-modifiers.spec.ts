@@ -714,6 +714,68 @@ describe('SelectTool with a drag with Ctrl that is cancelled', () => {
   );
 });
 
+describe('SelectTool with a drag with Ctrl cancelled after an Undo', () => {
+  const LINES = [
+    'primary:blue',
+    'line:100,100,30,0',
+    'primary:green',
+    'line:100,110,30,0',
+    'primary:red',
+    'line:100,120,30,0',
+    'primary:black',
+    'key:ctrl-z',
+    'drag:95,95,39,29',
+  ];
+
+  /**
+   * The colors of the three lines and the states of Undo and Repeat.
+   */
+  function read({ drawingContext, picture }: Scene): string {
+    const lines = [100, 110, 120].map((y) => picture.rows[y][110]).join('');
+    const undo = new UndoAction().canExecute(drawingContext) ? 'U' : '-';
+    const redo = new RedoAction().canExecute(drawingContext) ? 'R' : '-';
+    return `${lines} ${undo}${redo}`;
+  }
+
+  // The cancel brings back the undone line as Repeat does, and the steps
+  // afterwards are those after a Repeat. Measured in Windows 95 Paint, not
+  // built: what Undo and Repeat give after it, see SelectTool.cancelCopy().
+  test.each(['down:right|up:right|keyup:ctrl|up', 'keyup:ctrl|key:esc|up'])(
+    'gives the steps of a Repeat after the cancel by %s',
+    async (cancel) => {
+      const scene = createScene();
+      await runAll(scene, [
+        ...LINES,
+        'at:110,105',
+        'keydown:ctrl',
+        'down',
+        'move:10,0',
+        ...cancel.split('|'),
+        'at:300,300',
+        'click',
+      ]);
+      const keys = ['ctrl-z', 'ctrl-z', 'ctrl-z', 'f4', 'f4', 'f4'];
+      const shown = [
+        read(scene),
+        ...keys.map((key) => {
+          runStep(scene, `key:${key}`);
+          return read(scene);
+        }),
+      ];
+
+      expect(shown).toEqual([
+        'bgr U-',
+        'bg. UR',
+        'b.. UR',
+        '... -R',
+        'b.. UR',
+        'bg. UR',
+        'bgr U-',
+      ]);
+    },
+  );
+});
+
 describe('FreeFormSelectTool with the Shift key', () => {
   // Measured in Windows 95 Paint: Shift counts as it is at the press, as
   // for the Select tool. With the transparent option, the moved area does
