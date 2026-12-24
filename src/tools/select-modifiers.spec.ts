@@ -628,9 +628,7 @@ describe('SelectTool and the Shift of the last press inside a box', () => {
 
   // Measured in Windows 95 Paint, see SelectTool.beginMove(): a press of
   // the left button inside the box writes it, and a cancel of the drag
-  // takes that back; Esc with Shift held is no cancel. Not measured: the
-  // right button with a box only selected and a Shift press, here as with
-  // a pasted box.
+  // takes that back; Esc with Shift held is no cancel.
   test.each<[string, string[], boolean | 'kept']>([
     [
       'a Shift trail of a box only selected',
@@ -725,6 +723,49 @@ describe('SelectTool and the Shift of the last press inside a box', () => {
         'key:ctrl-c',
         'key:ctrl-v',
         'at:15,15',
+        'keydown:shift',
+        'down',
+        'move:20,0',
+        'down:right',
+        'up:right',
+        'up',
+        'keyup:shift',
+      ],
+      'kept',
+    ],
+    [
+      'a Shift drag of a box only selected cancelled by the right button',
+      [
+        'at:110,105',
+        'keydown:shift',
+        'down',
+        'move:20,0',
+        'down:right',
+        'up:right',
+        'up',
+        'keyup:shift',
+      ],
+      'kept',
+    ],
+    [
+      'a Shift drag cancelled by Esc after Shift was released',
+      [
+        'at:110,105',
+        'keydown:shift',
+        'down',
+        'move:10,0',
+        'keyup:shift',
+        'move:10,0',
+        'key:esc',
+        'up',
+      ],
+      'kept',
+    ],
+    [
+      'a Shift drag of a stretched box cancelled by the right button',
+      [
+        'stretch:200,100',
+        'at:110,105',
         'keydown:shift',
         'down',
         'move:20,0',
