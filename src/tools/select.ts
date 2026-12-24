@@ -368,16 +368,17 @@ export class SelectTool implements Tool {
    * changes nothing, and Del afterwards removes nothing.
    *
    * Measured in Windows 95 Paint with the Select tool, for a box that floats
-   * without a move: a pasted box and one scaled by the plus key are one
-   * step, the first Undo takes them back and the second the step before,
-   * and Repeat gives the box back as a picture after the steps before it.
-   * A box stretched by Image > Stretch/Skew is two steps, as a moved one,
-   * and a skewed box one, see StretchSkewAction; a flip by Image >
-   * Flip/Rotate changes the picture as a step of its own, see
-   * FlipRotateAction. Measured with the Free-Form Select tool: an area
-   * stretched or skewed by Image > Stretch/Skew is one step; an area scaled
-   * by the plus key is none, which is not built, see scaleSelection(). Not
-   * measured: a pasted or flipped area, which does the same here as a box.
+   * without a move: a pasted box and one scaled by the plus key are one step,
+   * the first Undo takes them back and the second the step before, and Repeat
+   * gives the box back as a picture after the steps before it. A box stretched
+   * by Image > Stretch/Skew, in either direction, or skewed vertically is two
+   * steps, as a moved one, and a box skewed horizontally one, see
+   * StretchSkewAction; a flip by Image > Flip/Rotate changes the picture as a
+   * step of its own, see FlipRotateAction. Measured with the Free-Form Select
+   * tool: an area stretched horizontally or skewed horizontally by Image >
+   * Stretch/Skew is one step, stretched or skewed vertically two; an area
+   * scaled by the plus key is none, which is not built, see scaleSelection().
+   * Not measured: a pasted or flipped area, which does the same here as a box.
    */
   onUndo(drawingContext: DrawingContext): boolean {
     if (!drawingContext.selection?.pixels) {
@@ -530,9 +531,12 @@ export class SelectTool implements Tool {
    * beginMove(): the first Undo gives back the picture before the move, the
    * second changes nothing that shows, the third takes back the step
    * before, and the third Repeat gives back the moved box. A drag with Ctrl
-   * is taken back by cancelCopy(). Not measured: the Free-Form Select tool,
-   * which does the same here; a pasted box dragged with Shift and cancelled,
-   * which goes back to the picture before the paste here.
+   * is taken back by cancelCopy(). An area of the Free-Form Select tool
+   * does the same with Shift: only selected, by Esc after Shift was
+   * released; moved before, by Esc and by the other button. Not measured:
+   * the other button with an area only selected; a pasted box dragged with
+   * Shift and cancelled, which goes back to the picture before the paste
+   * here.
    */
   private restoreDirty({ document }: DrawingContext): void {
     if (this.dirtyBeforeMove !== undefined) {
@@ -556,14 +560,17 @@ export class SelectTool implements Tool {
    * still held, which opens the Start menu of Windows, leaves the same. A
    * box that was only selected loses the last step before the drag:
    * Windows 95 does this. With a line drawn last, the line is gone at the
-   * cancel, the first Undo changes nothing that shows, the second takes back
-   * the step before the line, and Repeat never gives the line back. Not
-   * measured: Esc with Ctrl still held for a box that was only selected; a
-   * cancel before the first move, which takes back nothing here; the
-   * Free-Form Select tool, which does the same here; a pasted box, the box
-   * that the other button has left hidden and a box changed by the plus key
-   * or a command of the Image menu, which go back to the step before their
-   * put-down here as the moved box does.
+   * cancel, also by Esc with Ctrl still held, the first Undo changes nothing
+   * that shows, the second takes back the step before the line, and Repeat
+   * never gives the line back. An area of the Free-Form Select tool does
+   * the same, only selected or moved before, by Esc after Ctrl was released
+   * and, only selected, by the other button. Not measured: a cancel before
+   * the first move, which takes back nothing here; a cancel after an Undo,
+   * which here takes back one more step and leaves nothing to Repeat; a
+   * pasted box, the box that the other button
+   * has left hidden and a box changed by the plus key or a command of the
+   * Image menu, which go back to the step before their put-down here as the
+   * moved box does.
    */
   private cancelCopy(drawingContext: DrawingContext): void {
     const { element, history, previewContext } = drawingContext;
@@ -807,17 +814,19 @@ export class SelectTool implements Tool {
    * Stretch/Skew, in none of two stretched and of one skewed. Without it,
    * the box moves as without a key and leaves no copy. What decides that
    * was not found. A box flipped in the picture, which does not float, left
-   * its copy in the one reading, as a box only selected does. Del while the button is held does
-   * nothing, with or without a key, as every shortcut of the menus. Not
-   * measured: Ctrl with Shift, which does what Ctrl does here; a pasted box
-   * changed by the plus key or a command and dragged with Shift, which is
-   * not put down here.
+   * its copy in the one reading, as a box only selected does. Del while the
+   * button is held does nothing, with or without a key, as every shortcut of
+   * the menus. Not measured: Ctrl with Shift, which does what Ctrl does here;
+   * a pasted box changed by the plus key or a command and dragged with
+   * Shift, which is not put down here; the step more after a horizontal
+   * skew with Ctrl, which is recorded here as with Shift.
    *
    * Measured in Windows 95 Paint with the Select tool, for the box that the
    * other button has left hidden: Ctrl at the press puts the box down where
    * it lies, as for a moved box, with every timing that was tried; Ctrl
-   * pressed after the button gives a move without a key. Shift at the press leaves a copy at every
-   * position the mouse reports from the first one on, see leavesTrail(), but
+   * pressed after the button gives a move without a key. Shift at the press
+   * leaves a copy at every position the mouse reports from the first one
+   * on, see leavesTrail(), but
    * none at the place of the press, and the first Undo after the box is let
    * go of and the second both give back the picture before. In four of 23
    * readings the box was put down at the press as well, as a step of its
