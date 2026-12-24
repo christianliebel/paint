@@ -240,6 +240,7 @@ export class MenuBar extends LitElement {
                 state.open && state.item === index
                   ? html`<paint-menu
                       controlled
+                      fitsPage
                       .label="${entry.caption}"
                       .entries="${entry.entries ?? []}"
                       .drawingContext="${this.drawingContext}"
