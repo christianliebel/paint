@@ -2351,3 +2351,137 @@ describe('SelectTool and the position in the status bar', () => {
     },
   );
 });
+
+describe('SelectTool and a pasted box emptied by a press with Shift', () => {
+  const PASTED = [
+    'secondary:yellow',
+    'diag:100,100,20',
+    'drag:100,100,39,29',
+    'key:ctrl-c',
+    'key:ctrl-v',
+  ];
+
+  // Not measured: an emptied frame partly or wholly outside of the
+  // picture, which has the secondary color there, see
+  // SelectTool.emptyPaste().
+  test.each([
+    ['partly', 24, 10, 120],
+    ['wholly', 60, -50, 200],
+  ])(
+    'puts no transparent pixels down from a frame %s outside of the picture',
+    async (_, left, at, right) => {
+      const scene = createScene();
+      await runAll(scene, [...PASTED, 'at:30,15', 'down', `move:-${left},0`]);
+      await runAll(scene, ['up', `at:${at},15`, 'keydown:shift', 'down']);
+      await runAll(scene, ['up', 'keyup:shift', 'down', `move:${right},0`]);
+      await runAll(scene, ['up', 'at:290,230', 'click']);
+      expect(scene.drawingContext.selection).toBeNull();
+      expect(scene.picture.rows.join('')).not.toContain(' ');
+      expect(scene.picture.rows[15].slice(0, 300)).toContain('y');
+    },
+  );
+
+  /**
+   * Moves the pasted box by the given amount, empties it by a press with
+   * Shift, drags it to (150, 150) and lets go of it there. Returns the rows
+   * of the box at its new place.
+   */
+  async function emptyAt(
+    scene: Scene,
+    x: number,
+    y: number,
+  ): Promise<string[]> {
+    const at = `at:${Math.min(15 + x, 299)},${Math.min(15 + y, 239)}`;
+    await runAll(scene, [...PASTED, 'at:15,15', 'down', `move:${x},${y}`]);
+    await runAll(scene, ['up', at, 'keydown:shift', 'down', 'up']);
+    await runAll(scene, ['keyup:shift', 'down', `move:${150 - x},${150 - y}`]);
+    await runAll(scene, ['up', 'at:290,230', 'click']);
+    expect(scene.drawingContext.selection).toBeNull();
+    return scene.picture.rows.slice(150, 180).map((row) => row.slice(150, 190));
+  }
+
+  // Not measured either, see above.
+  test('keeps the picture below a frame over the right and the bottom edge', async () => {
+    const scene = createScene();
+    await runAll(scene, ['line:280,220,0,0', 'line:290,225,0,0']);
+    const rows = await emptyAt(scene, 280, 220);
+    expect(rows[0].slice(0, 21)).toBe('#' + '.'.repeat(19) + 'y');
+    expect(rows[5].slice(9, 12)).toBe('.#.');
+    expect(rows[19][19]).toBe('.');
+    expect(rows[20]).toBe('y'.repeat(40));
+    expect(rows.every((row) => row.endsWith('y'.repeat(20)))).toBe(true);
+  });
+
+  test('keeps the picture below a frame over the left and the top edge', async () => {
+    const scene = createScene();
+    await runAll(scene, ['line:0,0,0,0', 'line:5,3,0,0']);
+    const rows = await emptyAt(scene, -25, -15);
+    expect(rows.slice(0, 15).every((row) => row === 'y'.repeat(40))).toBe(true);
+    expect(rows[15].slice(24, 27)).toBe('y#.');
+    expect(rows[18].slice(29, 32)).toBe('.#.');
+    expect(rows.every((row) => row.startsWith('y'.repeat(25)))).toBe(true);
+  });
+
+  test('takes no pixels from the picture for a frame that only touches it', async () => {
+    const scene = createScene();
+    const { picture } = scene;
+    // A canvas does not give zero pixels, as it does not give fewer.
+    const getImageData = picture.getImageData.bind(picture);
+    jest
+      .spyOn(picture, 'getImageData')
+      .mockImplementation((left, top, width, height) => {
+        if (width <= 0 || height <= 0) {
+          throw new RangeError('The source width or height is 0.');
+        }
+        return getImageData(left, top, width, height);
+      });
+    await runAll(scene, [...PASTED, 'at:15,15', 'down', 'move:-40,0', 'up']);
+    await runAll(scene, ['at:-20,15', 'keydown:shift', 'down', 'up']);
+    await runAll(scene, ['keyup:shift', 'down', 'move:100,0', 'up']);
+    await runAll(scene, ['at:290,230', 'click']);
+    const rows = picture.rows.slice(0, 30).map((row) => row.slice(60, 100));
+    expect(rows.every((row) => row === 'y'.repeat(40))).toBe(true);
+  });
+
+  // Not measured: a press with Shift and a release without a move on a box
+  // that is not pasted, which changes nothing here. Measured in Windows 95
+  // Paint: with a move, such a box is put down or leaves its trail, as the
+  // scenes above show, and a pasted box is emptied without one, see
+  // SelectTool.endMove().
+  test.each([
+    ['moved', ['at:110,105', 'down', 'move:20,0', 'up'], 'at:130,105'],
+    ['stretched', ['stretch:200,100'], 'at:110,105'],
+    ['skewed', ['skew:20'], 'at:110,105'],
+  ])(
+    'leaves a %s box as it was after a press with Shift without a move',
+    async (_, change, at) => {
+      const scene = createScene();
+      await runAll(scene, [...PASTED.slice(0, 3), ...change]);
+      const { drawingContext } = scene;
+      const pixels = Array.from(drawingContext.selection?.pixels?.data ?? []);
+      await runAll(scene, [at, 'keydown:shift', 'down', 'up', 'keyup:shift']);
+      expect(drawingContext.selection?.hidden).toBeFalsy();
+      expect(Array.from(drawingContext.selection?.pixels?.data ?? [])).toEqual(
+        pixels,
+      );
+      expect(pixels.length).toBeGreaterThan(0);
+    },
+  );
+
+  // Not measured: the box that the other button has left hidden, pressed
+  // with Shift and released without a move, which stays as it was here.
+  test('leaves the hidden box as it was after a press with Shift', async () => {
+    const scene = createScene();
+    await runAll(scene, ['diag:100,100,31', 'drag:100,100,30,30']);
+    await runAll(scene, ['at:131,115', 'down', 'move:15,0', 'key:kp_add']);
+    await runAll(scene, ['down:right', 'up:right', 'up']);
+    const { drawingContext } = scene;
+    const pixels = Array.from(drawingContext.selection?.pixels?.data ?? []);
+    expect(drawingContext.selection?.hidden).toBe(true);
+    await runAll(scene, ['at:115,115', 'keydown:shift', 'down', 'up']);
+    expect(drawingContext.selection?.hidden).toBe(true);
+    expect(Array.from(drawingContext.selection?.pixels?.data ?? [])).toEqual(
+      pixels,
+    );
+  });
+});
