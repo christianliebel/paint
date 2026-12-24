@@ -9,9 +9,13 @@ import {
 import { customElement, property, query } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
+import { getHeldButton } from '../../helpers/dialog-keys';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
-import { getAnswerByKey } from '../../helpers/message-box-keys';
+import {
+  getAnswerByKey,
+  getArrowKeyAction,
+} from '../../helpers/message-box-keys';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import { Window } from '../window/window';
 
@@ -111,8 +115,9 @@ export class MessageBox extends LitElement {
    * as its only button where it has one. Y and N press Yes and No, the
    * buttons whose letters are underlined, see getAnswerByKey(). Enter and
    * the space bar press the button that has the focus, the default button.
-   * Tab goes from button to button and stays in the message box: nothing
-   * behind it can be reached with the keyboard either. See DialogKeys.
+   * Tab and the arrow keys go from button to button and stay in the message
+   * box: nothing behind it can be reached with the keyboard either. See
+   * DialogKeys and getArrowKeyAction().
    *
    * Measured in Windows 95 Paint: the question about black and white, which
    * has Yes and No only, has to be answered: Esc left it open, Y answered
@@ -136,9 +141,35 @@ export class MessageBox extends LitElement {
       const answer = getAnswerByKey(event, this.layout);
       return answer && (() => this.onClose(answer));
     },
+    onOtherKey: (event) => this.onArrowKey(event),
     // Not measured: Alt pressed and released alone in a message box.
     waitsAfterAlt: false,
   });
+
+  /**
+   * Lets the arrow keys move the focus from button to button and press the
+   * button that the space bar holds down, see getArrowKeyAction(). The
+   * message box takes them, also where they do nothing.
+   */
+  private onArrowKey(event: KeyboardEvent): void {
+    const root = this.shadowRoot;
+    const buttons = [
+      ...(root?.querySelectorAll<HTMLElement>('paint-button') ?? []),
+    ];
+    const action = getArrowKeyAction(
+      event,
+      buttons,
+      root?.activeElement,
+      getHeldButton(root) !== undefined,
+    );
+    if (!action) {
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    action.focus?.focus();
+    action.press?.click();
+  }
 
   connectedCallback(): void {
     super.connectedCallback();

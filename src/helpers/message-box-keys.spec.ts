@@ -1,4 +1,4 @@
-import { getAnswerByKey } from './message-box-keys';
+import { getAnswerByKey, getArrowKeyAction } from './message-box-keys';
 
 /**
  * Returns a key press of the given key at the given place.
@@ -37,4 +37,104 @@ describe('getAnswerByKey', () => {
       ).toBeUndefined();
     },
   );
+});
+
+describe('getArrowKeyAction', () => {
+  const SAVE = ['Yes', 'No', 'Cancel'];
+  const BW = ['Yes', 'No'];
+  const OK = ['OK'];
+  const arrow = (key: string, altKey = false) => ({
+    key,
+    altKey,
+    shiftKey: false,
+    ctrlKey: false,
+  });
+
+  // Measured in Windows 95 Paint: the buttons, the button that has the
+  // focus, an arrow key pressed one time after the other, and the buttons
+  // that had the focus after each press (and the default line with it).
+  test.each([
+    [SAVE, 'Yes', 'ArrowRight', 'No Cancel Yes No'],
+    [SAVE, 'No', 'ArrowLeft', 'Yes Cancel No Yes'],
+    [SAVE, 'Yes', 'ArrowDown', 'No Cancel Yes'],
+    [SAVE, 'Yes', 'ArrowUp', 'Cancel No Yes'],
+    [BW, 'Yes', 'ArrowRight', 'No Yes No'],
+    [BW, 'No', 'ArrowLeft', 'Yes No Yes'],
+    [BW, 'Yes', 'ArrowDown', 'No'],
+    [BW, 'No', 'ArrowUp', 'Yes'],
+    [OK, 'OK', 'ArrowRight', 'OK'],
+    [OK, 'OK', 'ArrowLeft', 'OK'],
+    [OK, 'OK', 'ArrowDown', 'OK'],
+    [OK, 'OK', 'ArrowUp', 'OK'],
+  ])('in %p from %p, %p focuses %p', (buttons, from, key, expected) => {
+    let focused = from;
+    for (const next of expected.split(' ')) {
+      const action = getArrowKeyAction(arrow(key), buttons, focused, false);
+      expect(action).toEqual({ focus: next, press: undefined });
+      focused = next;
+    }
+  });
+
+  // Measured in Windows 95 Paint, in the question to save: Shift+Right from
+  // Yes gave No, Ctrl+Right Cancel, Shift+Left from Cancel No, Ctrl+Left Yes.
+  test.each([
+    ['Yes', 'ArrowRight', { shiftKey: true }, 'No'],
+    ['No', 'ArrowRight', { ctrlKey: true }, 'Cancel'],
+    ['Cancel', 'ArrowLeft', { shiftKey: true }, 'No'],
+    ['No', 'ArrowLeft', { ctrlKey: true }, 'Yes'],
+  ])('from %p, %p with %p focuses %p', (from, key, modifier, to) => {
+    const event = { ...arrow(key), ...modifier };
+    expect(getArrowKeyAction(event, SAVE, from, false)?.focus).toBe(to);
+  });
+
+  // Measured in Windows 95 Paint: Alt+Right on Cancel and Alt+Left on Yes
+  // of the question to save left the focus where it was. Not measured:
+  // Alt+Up and Alt+Down.
+  test.each(['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'])(
+    'does nothing with Alt+%p',
+    (key) => {
+      expect(getArrowKeyAction(arrow(key, true), SAVE, 'No', false)).toEqual(
+        {},
+      );
+      expect(getArrowKeyAction(arrow(key, true), SAVE, 'No', true)).toEqual({});
+    },
+  );
+
+  // Measured in Windows 95 Paint: Home and End did nothing; the other keys
+  // are not the arrows'.
+  test.each(['Home', 'End', 'Tab', 'Enter', ' ', 'y'])(
+    'leaves %p alone',
+    (key) => {
+      expect(getArrowKeyAction(arrow(key), SAVE, 'Yes', false)).toBeUndefined();
+    },
+  );
+
+  // Measured in Windows 95 Paint: with the space bar held on Yes of the
+  // question to save, Right pressed Yes at once. Not measured: the other
+  // arrows, other buttons and the message with OK only.
+  test.each([
+    [SAVE, 'Yes', 'ArrowRight', 'No'],
+    [SAVE, 'Cancel', 'ArrowRight', 'Yes'],
+    [SAVE, 'Yes', 'ArrowLeft', 'Cancel'],
+    [SAVE, 'No', 'ArrowUp', 'Yes'],
+    [BW, 'No', 'ArrowDown', 'Yes'],
+    [OK, 'OK', 'ArrowRight', 'OK'],
+  ])('in %p with %p held, %p presses it', (buttons, held, key, to) => {
+    expect(getArrowKeyAction(arrow(key), buttons, held, true)).toEqual({
+      focus: to,
+      press: held,
+    });
+  });
+
+  // Not measured: the focus on none of the buttons.
+  test('starts at either end without a focused button', () => {
+    expect(getArrowKeyAction(arrow('ArrowRight'), SAVE, null, true)).toEqual({
+      focus: 'Yes',
+      press: undefined,
+    });
+    expect(getArrowKeyAction(arrow('ArrowLeft'), SAVE, null, false)).toEqual({
+      focus: 'Cancel',
+      press: undefined,
+    });
+  });
 });

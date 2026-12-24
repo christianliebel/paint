@@ -2,7 +2,9 @@ import type {
   DialogLayout,
   MessageBoxResult,
 } from '../elements/dialogs/message-box';
+import { getNextStop } from './get-next-stop';
 import { getKeyLetter } from './key-letter';
+import { ARROW_KEY_STEPS } from './option-button';
 
 /**
  * The answers of the buttons whose letters are underlined, by the letter.
@@ -33,4 +35,63 @@ export function getAnswerByKey(
   }
   const letter = getKeyLetter(event);
   return letter ? LETTER_ANSWERS[letter] : undefined;
+}
+
+/**
+ * What an arrow key does in a message box: the push button that gets the
+ * focus, and with it the default line, and the one that it presses.
+ */
+export interface ArrowKeyAction<T> {
+  focus?: T;
+  press?: T;
+}
+
+/**
+ * Returns what an arrow key does in a message box with the given push
+ * buttons, in their order, or undefined for any other key. Right and Down
+ * give the focus to the next button, Left and Up to the one before, and
+ * both go on at the other end; in a message box with one button the focus
+ * stays on it. Shift and Ctrl change nothing; with Alt an arrow does
+ * nothing at all. While the space bar holds the focused button down
+ * (`spaceHeld`), an arrow presses that button.
+ *
+ * Measured in Windows 95 Paint, in the question to save with Yes, No and
+ * Cancel: from Yes, Right four times gave No, Cancel, Yes, No, then Left
+ * four times Yes, Cancel, No, Yes; Down three times No, Cancel, Yes; Up
+ * three times Cancel, No, Yes; Left and Up from Yes gave Cancel. The
+ * default line went with the focus every time. Shift+Right and Ctrl+Right
+ * moved as Right, Shift+Left and Ctrl+Left as Left; Alt+Right and Alt+Left
+ * left the focus where it was. In the question about black and white, with
+ * Yes and No: Right three times No, Yes, No, Left three times Yes, No,
+ * Yes, Down No, Up Yes. In the message with OK only, Right, Left, Down and
+ * Up left the focus on OK. With the space bar held on Yes of the question
+ * to save, Right pressed Yes before the space bar came up.
+ *
+ * Not measured: an arrow with the space bar held other than Right on Yes
+ * (every arrow presses the held button here, also with Shift or Ctrl, as
+ * Right did there), Alt+Up and Alt+Down (nothing here, as Alt+Right and
+ * Alt+Left), the Command key with an arrow (moves here, as with Ctrl), the
+ * question to enlarge the picture for a paste (treated the same), an arrow
+ * held down (every repeat moves on here) and an arrow while the mouse holds
+ * a button down (the focus moves and the release presses nothing here, as
+ * with Tab).
+ */
+export function getArrowKeyAction<T>(
+  event: Pick<KeyboardEvent, 'key' | 'altKey'>,
+  buttons: T[],
+  focused: unknown,
+  spaceHeld: boolean,
+): ArrowKeyAction<T> | undefined {
+  const step = ARROW_KEY_STEPS[event.key];
+  if (!step) {
+    return undefined;
+  }
+  if (event.altKey) {
+    return {};
+  }
+  const held = spaceHeld && buttons.includes(focused as T);
+  return {
+    focus: getNextStop(buttons, focused, step),
+    press: held ? (focused as T) : undefined,
+  };
 }
