@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Two applications on a page of its own</title>
+    <style>
+      body {
+        margin: 8px;
+        font: 15px serif;
+      }
+
+      .box {
+        display: inline-block;
+        vertical-align: top;
+        width: 470px;
+        height: 420px;
+        border: 1px solid black;
+      }
+
+      paint-app {
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <p>
+      <label>Before <input id="before" /></label>
+    </p>
+    <div class="box" id="first"><paint-app></paint-app></div>
+    <div class="box" id="second"><paint-app></paint-app></div>
+    <p>
+      <label>After <input id="after" /></label>
+      <button id="page-button" type="button">A button of the page</button>
+    </p>
+    <script type="module" src="/src/elements/index.ts"></script>
+  </body>
+</html>
