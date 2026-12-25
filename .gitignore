@@ -4,3 +4,6 @@ dist
 node_modules
 .DS_Store
 .eslintcache
+cypress/screenshots
+cypress/videos
+cypress/downloads
