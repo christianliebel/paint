@@ -8,11 +8,7 @@ import {
 } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { focusWhenShown } from '../../helpers/dialog-focus';
-import {
-  FIRST_DIALOG_PLACE,
-  placeOnApp,
-  placeWhenShown,
-} from '../../helpers/dialog-place';
+import { centreOnApp, placeWhenShown } from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 
@@ -79,9 +75,7 @@ export class About extends LitElement {
 
   async firstUpdated(_changedProperties: PropertyValues): Promise<void> {
     super.firstUpdated(_changedProperties);
-    placeWhenShown(this, (window) =>
-      placeOnApp(this, window, FIRST_DIALOG_PLACE, 'centred'),
-    );
+    placeWhenShown(this, (window) => centreOnApp(this, window));
     focusWhenShown(this, 'paint-button');
 
     if ('storage' in navigator) {

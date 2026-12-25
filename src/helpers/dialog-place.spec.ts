@@ -4,6 +4,7 @@ import {
   centreIn,
   fillsBox,
   getDialogRoom,
+  getPaintWindowBox,
   holdsView,
   isWholeBox,
   keepDialogOnPage,
@@ -37,9 +38,11 @@ function createWindow() {
 }
 
 describe('placeBelowMenuBar', () => {
-  // Measured in Windows 95 Paint: Options > Edit Colors at (7, 42) and
-  // Stretch and Skew at (31, 120) of the screen, below a menu bar whose
-  // lower left corner gives them the offsets (3, 0) and (27, 78).
+  // Measured in Windows 95 Paint: Options > Edit Colors at (7, 42),
+  // Stretch and Skew at (31, 120), Flip and Rotate at (52, 68) and Custom
+  // Zoom at (28, 68) from the corner of Paint's window, below a menu bar
+  // whose lower left corner, (4, 42) of the window, gives them the offsets
+  // (3, 0), (27, 78), (48, 26) and (24, 26).
   test.each([
     [
       { x: 3, y: 0 },
@@ -48,6 +51,14 @@ describe('placeBelowMenuBar', () => {
     [
       { x: 27, y: 78 },
       { x: 27, y: 98 },
+    ],
+    [
+      { x: 48, y: 26 },
+      { x: 48, y: 46 },
+    ],
+    [
+      { x: 24, y: 26 },
+      { x: 24, y: 46 },
     ],
   ])('places the frame at %o from the bar', (place, position) => {
     const window = createWindow();
@@ -320,6 +331,44 @@ describe('centreIn', () => {
     expect(place).toEqual({
       x: left === '-' ? place.x : +left,
       y: +top,
+    });
+  });
+});
+
+describe('getPaintWindowBox', () => {
+  // Measured in Windows 95 Paint: the smallest window, 275 by 400 pixels,
+  // has 267 by 374 pixels inside its frame of 4 pixels and below its title
+  // bar of 18 rows.
+  test('is the window around the application', () => {
+    expect(getPaintWindowBox({ x: 4, y: 22, width: 267, height: 374 })).toEqual(
+      { x: 0, y: 0, width: 275, height: 400 },
+    );
+  });
+
+  // Measured in Windows 95 Paint: "<window x y w h> <dialog w h> <x y>",
+  // Attributes (306 by 179), About (348 by 283), the questions about black
+  // and white (497 by 126), to save (266 by 119) and to enlarge the picture
+  // (318 by 119) centred on Paint's window, read where they were not kept
+  // off an edge. Here the box is the application's inside the window.
+  test.each([
+    '262 86 275 400 306 179 246 197',
+    '262 86 275 400 348 283 225 145',
+    '262 86 275 400 497 126 151 223',
+    '262 86 275 400 266 119 266 227',
+    '262 86 275 400 318 119 240 227',
+    '262 86 276 401 306 179 247 197',
+    '262 86 276 401 348 283 226 145',
+    '262 86 276 401 497 126 152 223',
+    '262 86 276 401 318 119 241 227',
+    '0 172 275 400 266 119 4 313',
+    '525 0 275 400 266 119 529 141',
+    '300 20 276 401 266 119 305 161',
+  ])('centres a dialog on the application as "%s"', (line) => {
+    const [x, y, w, h, width, height, left, top] = line.split(' ').map(Number);
+    const app = { x: x + 4, y: y + 22, width: w - 8, height: h - 26 };
+    expect(centreIn(getPaintWindowBox(app), { width, height })).toEqual({
+      x: left,
+      y: top,
     });
   });
 });
