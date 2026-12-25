@@ -1,6 +1,11 @@
 import type { LitElement } from 'lit';
 import { isActiveApp, onActiveAppChange } from './active-app';
-import { DialogKeys, type DialogKeyOptions } from './dialog-key-controller';
+import {
+  DialogKeys,
+  type DialogKeyOptions,
+  isWaitingAfterAlt,
+  keepsWaiting,
+} from './dialog-key-controller';
 
 // The dialogs lie in the active application of the page, unless a test says
 // otherwise.
@@ -45,12 +50,12 @@ function createDialog(letter = jest.fn(), extra?: Partial<DialogKeyOptions>) {
     querySelectorAll: (selector: string) =>
       selector === 'paint-button' ? [ok, cancelButton] : [],
   });
-  const host = {
+  const host = Object.assign(new EventTarget(), {
     addController: jest.fn(),
     renderRoot: root,
     shadowRoot: root,
     isConnected: true,
-  };
+  });
   const cancel = jest.fn();
   const keys = new DialogKeys(host as unknown as LitElement, {
     cancel,
@@ -455,9 +460,9 @@ describe('DialogKeys', () => {
       expect(cancelsAfterChange('focus', true)).toBe(1);
     });
 
-    // A press outside of the dialog keeps the mode, as it always did.
-    test('keeps the mode when its application stops being active by a press', () => {
-      expect(cancelsAfterChange('press', true)).toBe(0);
+    // Another application of the page was used meanwhile, say.
+    test('ends the mode once its application stops being active by a press', () => {
+      expect(cancelsAfterChange('press', true)).toBe(1);
     });
 
     test('keeps the mode when another application stops being active', () => {
@@ -474,16 +479,138 @@ describe('DialogKeys', () => {
       expect(stop).toHaveBeenCalledTimes(1);
     });
 
-    test('ends the mode at a press of the mouse in the dialog', () => {
-      // Measured in Windows 95 Paint: after a click into Width, one Esc
-      // closed the dialog.
-      const { cancel, keys, root } = tapAlt();
+    /**
+     * Sends a press or a release of a mouse button, or the browser's
+     * request for its menu, to the dialog, and returns it.
+     */
+    function sendPointer(
+      target: EventTarget,
+      type: string,
+      button = 0,
+      from: unknown = target,
+    ) {
+      const event = Object.assign(new Event(type, { cancelable: true }), {
+        button,
+        composedPath: () => [from],
+        stopPropagation: jest.fn(),
+      });
+      target.dispatchEvent(event);
+      return event;
+    }
 
-      root.dispatchEvent(new Event('pointerdown'));
+    test('ends the mode at a press of the left button', () => {
+      // Measured in Windows 95 Paint: after a click into Width, on the face,
+      // on Default, on Colors or on the picture behind the dialog (which
+      // the dialog covers here), one Esc closed the dialog.
+      const { cancel, keys, host } = tapAlt();
+
+      sendPointer(host, 'pointerdown');
+      const waits = isWaitingAfterAlt(host as unknown as Element);
       sendKey('keydown', 'Escape');
       keys.hostDisconnected();
 
-      expect(cancel).toHaveBeenCalledTimes(1);
+      expect([waits, cancel.mock.calls.length]).toEqual([false, 1]);
+    });
+
+    test('keeps the mode at the right and the middle button', () => {
+      // Measured in Windows 95 Paint, two rounds each: after the right
+      // button on the face, on Width, on OK and on the title bar, and the
+      // middle button on the face, nothing opened, and the first Esc did
+      // not close the dialog.
+      const { cancel, keys, host } = tapAlt();
+
+      const events = [
+        sendPointer(host, 'pointerdown', 2),
+        sendPointer(host, 'pointerup', 2),
+        sendPointer(host, 'contextmenu', 2),
+        sendPointer(host, 'pointerdown', 1),
+      ];
+      const waits = isWaitingAfterAlt(host as unknown as Element);
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(events.map((event) => event.defaultPrevented)).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]);
+      // The parts of the dialog do not hear them.
+      expect(
+        events.map((event) => event.stopPropagation.mock.calls.length),
+      ).toEqual([1, 1, 1, 1]);
+      expect([waits, cancel.mock.calls.length]).toEqual([true, 0]);
+      expect(isWaitingAfterAlt(host as unknown as Element)).toBe(false);
+    });
+
+    test('keeps the focus in the dialog at a press beside it', () => {
+      // Measured in Windows 95 Paint, after the Alt tap: a click on the
+      // picture behind the dialog left Width with its selected text.
+      const { keys, host, root, ok } = createDialog();
+      keys.hostConnected();
+      root.activeElement = ok;
+
+      const beside = sendPointer(host, 'pointerdown');
+      // A press on a part of the dialog, which the host hears on its way.
+      const inside = sendPointer(host, 'pointerdown', 0, ok);
+      // A release and the browser's request for its menu beside it.
+      const release = sendPointer(host, 'pointerup');
+      const menu = sendPointer(host, 'contextmenu');
+      root.activeElement = null;
+      const unfocused = sendPointer(host, 'pointerdown');
+      keys.hostDisconnected();
+
+      expect(
+        [beside, inside, release, menu, unfocused].map(
+          (event) => event.defaultPrevented,
+        ),
+      ).toEqual([true, false, false, false, false]);
+    });
+
+    test('hears the mouse before the parts of the dialog do', () => {
+      const { keys, host } = createDialog();
+      const add = jest.spyOn(host, 'addEventListener');
+
+      keys.hostConnected();
+      keys.hostDisconnected();
+
+      expect(
+        add.mock.calls.map(([type, , capture]) => [type, capture]),
+      ).toEqual(
+        ['pointerdown', 'pointerup', 'contextmenu'].map((type) => [type, true]),
+      );
+    });
+
+    test.each([
+      [
+        'a key',
+        () => {
+          sendKey('keydown', 'i');
+        },
+      ],
+      [
+        'being taken off the page',
+        (keys: DialogKeys) => keys.hostDisconnected(),
+      ],
+    ])('no longer counts as waiting after %s', (_, end) => {
+      const { keys, host } = tapAlt();
+      const waits = isWaitingAfterAlt(host as unknown as Element);
+
+      end(keys);
+      const after = isWaitingAfterAlt(host as unknown as Element);
+      keys.hostDisconnected();
+
+      expect([waits, after]).toEqual([true, false]);
+    });
+
+    test('leaves the right button alone while not waiting', () => {
+      const { keys, host } = createDialog();
+      keys.hostConnected();
+
+      const press = sendPointer(host, 'pointerdown', 2);
+      keys.hostDisconnected();
+
+      expect(press.defaultPrevented).toBe(false);
     });
 
     test('opens the menu of the title bar with Down', () => {
@@ -634,7 +761,9 @@ describe('DialogKeys', () => {
     test.each([true, false])(
       'takes away every listener it adds (waits: %p)',
       (waitsAfterAlt) => {
-        const { keys, root } = createDialog(jest.fn(), { waitsAfterAlt });
+        const { keys, root, host } = createDialog(jest.fn(), {
+          waitsAfterAlt,
+        });
         const listeners = new Map<string, number>();
         const count = (target: EventTarget) => {
           for (const [name, add] of [
@@ -643,21 +772,27 @@ describe('DialogKeys', () => {
           ] as const) {
             jest
               .spyOn(target, name)
-              .mockImplementation((...[type, listener]: unknown[]) => {
-                const id = `${String(type)} ${String(listener)}`;
+              .mockImplementation((...[type, listener, options]: unknown[]) => {
+                const capture =
+                  typeof options === 'object'
+                    ? !!(options as AddEventListenerOptions | null)?.capture
+                    : !!options;
+                // The same listener in the other phase is another one.
+                const id = `${String(type)} ${String(listener)} ${String(capture)}`;
                 listeners.set(id, (listeners.get(id) ?? 0) + add);
               });
           }
         };
         count(window);
         count(root);
+        count(host);
 
         keys.hostConnected();
         const added = [...listeners.values()].filter((n) => n > 0).length;
         keys.hostDisconnected();
         jest.restoreAllMocks();
 
-        expect(added).toBe(waitsAfterAlt ? 6 : 3);
+        expect(added).toBe(waitsAfterAlt ? 8 : 3);
         // Taking away one that was never added does nothing.
         expect([...listeners.values()].every((n) => n <= 0)).toBe(true);
       },
@@ -748,5 +883,22 @@ describe('DialogKeys', () => {
       expect(atFirstRepeat).toBe(1);
       expect(ok.click).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('keepsWaiting', () => {
+  // Measured in Windows 95 Paint: the left button ended the waiting after
+  // Alt and acted as it does anyway (also for the help of the dialog, which
+  // hears only the presses that do not keep the waiting); the right and the
+  // middle button did not, and opened nothing.
+  test.each([
+    ['pointerdown', 0, false],
+    ['pointerup', 0, false],
+    ['pointerdown', 2, true],
+    ['pointerup', 2, true],
+    ['pointerdown', 1, true],
+    ['contextmenu', 0, true],
+  ])('%s of button %i: %p', (type, button, keeps) => {
+    expect(keepsWaiting({ type, button })).toBe(keeps);
   });
 });
