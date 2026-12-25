@@ -37,6 +37,34 @@ describe('keepMenuOnScreen', () => {
     ).toEqual({ x: left, y: top });
   });
 
+  // Measured in Windows 95 Paint, maximized, with a box selected and
+  // clicked with the right button: "<pointer x y> <menu x y>". The menu
+  // opens at the pointer where it ends at the screen's last column or row
+  // at the latest, to the left of the pointer where it would reach past
+  // the last column, and pushed up to end at the last row where it would
+  // reach past it, over the task bar: both limits read on both sides.
+  test.each([
+    '677 300 677 300',
+    '678 300 555 300',
+    '500 406 500 406',
+    '500 407 500 406',
+    '500 378 500 378',
+    '500 379 500 379',
+    '677 406 677 406',
+    '678 407 555 406',
+    '770 470 647 406',
+    '400 200 400 200',
+  ])('places the menu as "%s"', (line) => {
+    const [x, y, left, top] = line.split(' ').map(Number);
+    expect(
+      keepMenuOnScreen(
+        { x, y },
+        { width: 123, height: 194 },
+        { width: 800, height: 600 },
+      ),
+    ).toEqual({ x: left, y: top });
+  });
+
   // Not measured: a screen too small for the menu either way.
   test('keeps the menu inside of a screen that is too small', () => {
     expect(
