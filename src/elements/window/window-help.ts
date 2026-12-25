@@ -1,6 +1,14 @@
-import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  PropertyValues,
+  TemplateResult,
+} from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { DIALOG_HELP_TEXTS } from '../../data/dialog-help';
+import { placesOwnWindows } from '../../helpers/app-room';
 import {
   type DialogHelpKey,
   findHelpPart,
@@ -109,15 +117,20 @@ export class WindowHelp extends LitElement {
 
   static get styles(): CSSResultGroup {
     return css`
+      /*
+       * The layer covers the application on a page that embeds it, and
+       * nothing of the page around it; elsewhere, as on the application's
+       * own page, the browser's view, see willUpdate().
+       */
       :host {
-        position: fixed;
+        position: absolute;
         inset: 0;
         z-index: calc(var(--z-index-dialog) + 1);
         pointer-events: none;
       }
 
       div.catcher {
-        position: fixed;
+        position: absolute;
         inset: 0;
         pointer-events: auto;
         cursor: default;
@@ -149,11 +162,14 @@ export class WindowHelp extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     // The question mark ends and a help window goes away, as with Esc, once
-    // the application stops being active other than by a press, see
-    // Activity; a press does so anyway.
-    this.stopFollowingActivity = onActiveAppChange((kind) => {
+    // the application stops being active, see Activity. The application's
+    // own rule: also by a press on an element of the page around the
+    // application, which the layer does not cover, as a press outside of the
+    // dialog ends them. Not handled: a press on the bare page around it, its
+    // root or body element itself, leaves the application active and so
+    // leaves them as they are.
+    this.stopFollowingActivity = onActiveAppChange(() => {
       if (
-        kind !== 'press' &&
         !isActiveApp(this) &&
         (this.helpState === 'question' || this.helpState === 'shown')
       ) {
@@ -165,6 +181,13 @@ export class WindowHelp extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.stopFollowingActivity?.();
+  }
+
+  protected willUpdate(changedProperties: PropertyValues): void {
+    super.willUpdate(changedProperties);
+    // Where the application does not place its windows on itself, see
+    // placesOwnWindows(), the browser's view stands for the screen.
+    this.style.position = placesOwnWindows(this) ? '' : 'fixed';
   }
 
   render(): TemplateResult {

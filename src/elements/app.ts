@@ -121,6 +121,21 @@ export class App extends LitElement {
         display: inline-flex;
         flex-direction: column;
         /*
+         * The windows of the application are placed on it, and its dialogs
+         * cover it and nothing of the page around it: the application stands
+         * for the screen of Windows 95. A page may place them on a box of its
+         * own around the application instead, with "position: static" on it,
+         * as the application's own page does on its body: the browser's view
+         * then stands for the screen, see getAppRoom(). Placed on the
+         * application, the windows are clipped by every box around it whose
+         * overflow is not "visible" (one that scrolls, or one with "overflow:
+         * hidden" or "clip"), and by the application itself with such an
+         * overflow, also a dialog wider than the application, which such a
+         * box without a position of its own did not clip before. Dragging
+         * the dialog back inside brings the part that was cut off into reach.
+         */
+        position: relative;
+        /*
          * Measured in Windows 95 Paint: the window can be made no smaller
          * than 275 by 400 pixels, with its frame of 4 pixels on each side
          * and its title bar in the 18 rows above the menu bar. What lies

@@ -61,7 +61,13 @@ body {
   font-display: fallback;
 }
 
+/*
+ * The windows of the application are placed on the body, see above, and
+ * the browser's view stands for the screen: the application places them on
+ * itself and keeps them to its own box otherwise.
+ */
 paint-app {
+  position: static;
   width: 100%;
   font-family: 'Paint Sans Serif', sans-serif;
   font-size: 11px;
