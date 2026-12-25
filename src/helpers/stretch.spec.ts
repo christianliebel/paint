@@ -12,13 +12,14 @@ import {
 /**
  * A stretch measured in Windows 95 Paint: the axis, the size of the box, the
  * size it is stretched to and the columns or rows of the box that the ones
- * of the stretched box show.
+ * of the stretched box show. A column or row that is the same in several
+ * columns or rows of the box was read as any of them.
  */
 type Win95Stretch = [
   axis: 'columns' | 'rows',
   size: number,
   target: number,
-  sources: number[],
+  sources: number[][],
 ];
 
 function readStretches(fileName: string): Win95Stretch[] {
@@ -34,23 +35,42 @@ function readStretches(fileName: string): Win95Stretch[] {
         axis as 'columns' | 'rows',
         Number(size),
         Number(target),
-        sources.split(',').map(Number),
+        sources.split(',').map((choices) => choices.split('|').map(Number)),
       ];
     });
+}
+
+/**
+ * Expects the sources to be those that were read, each one of the choices
+ * of its column or row.
+ */
+function expectSources(sources: number[], choices: number[][]): void {
+  expect(
+    sources.map((source, index) =>
+      choices[index]?.includes(source) ? choices[index] : [source],
+    ),
+  ).toEqual(choices);
 }
 
 describe('getStretchSources', () => {
   test.each(readStretches('win95-select-stretch-sources.txt'))(
     'takes the %s like Windows 95: %i stretched to %i',
     (axis, size, target, sources) => {
-      expect(getStretchSources(size, target, axis)).toEqual(sources);
+      expectSources(getStretchSources(size, target, axis), sources);
     },
   );
 
   test.each(readStretches('win95-stretch-sources-true-color.txt'))(
     'takes the %s like Windows 95 at True Color: %i stretched to %i',
     (axis, size, target, sources) => {
-      expect(getStretchSources(size, target, axis)).toEqual(sources);
+      expectSources(getStretchSources(size, target, axis), sources);
+    },
+  );
+
+  test.each(readStretches('win95-stretch-sources-black-and-white.txt'))(
+    'takes the %s like Windows 95 in black and white: %i stretched to %i',
+    (axis, size, target, sources) => {
+      expectSources(getStretchSources(size, target, axis, true), sources);
     },
   );
 
@@ -162,33 +182,31 @@ describe('stretchFreeFormPath', () => {
   });
 });
 
-// Measured in Windows 95 Paint, in black and white: a picture of 200 by 150
-// pixels stretched to 300 columns; columns 15 to 23 showed these columns.
-test('takes the columns of a picture in black and white as measured', () => {
-  expect(getStretchSources(200, 300, 'columns', true).slice(15, 24)).toEqual([
-    10, 11, 11, 12, 13, 13, 14, 15, 15,
-  ]);
-  expect(getStretchSources(200, 300, 'columns').slice(15, 24)).toEqual([
-    10, 10, 11, 12, 12, 13, 14, 14, 15,
-  ]);
-});
+// The rules measured in colors and in black and white, for a size that was
+// not measured: columns 0, 0, 1, 2, 2, 3 and rows 0, 1, 1, 2, 3, 3 in
+// colors, columns 0, 1, 1, 2, 3, 3 and rows 0, 0, 1, 2, 2, 3 in black and
+// white.
+test.each([
+  [false, '##.##./....../....../##.##./....../......'],
+  [true, '#..#../#..#../....../#..#../#..#../......'],
+])(
+  'stretches the columns and rows of a picture (black and white: %p)',
+  (blackAndWhite, rows) => {
+    const picture = new Picture(['#.#.', '....', '#.#.', '....']);
+    const stretched = new Picture(Array(6).fill(' '.repeat(6)));
 
-test('stretches the pixels of a picture in black and white as measured', () => {
-  const picture = new Picture(['#.#.']);
-  const pixels = picture.getImageData(0, 0, 4, 1) as ImageData;
-  const stretch = (blackAndWhite: boolean) => {
-    const stretched = stretchPixels(
-      picture as unknown as CanvasRenderingContext2D,
-      pixels,
-      6,
-      1,
-      blackAndWhite,
+    stretched.putImageData(
+      stretchPixels(
+        picture as unknown as CanvasRenderingContext2D,
+        picture.getImageData(0, 0, 4, 4) as ImageData,
+        6,
+        6,
+        blackAndWhite,
+      ),
+      0,
+      0,
     );
-    const target = new Picture(['      ']);
-    target.putImageData(stretched, 0, 0);
-    return target.rows[0];
-  };
 
-  expect(stretch(false)).toBe('##.##.');
-  expect(stretch(true)).toBe('#..#..');
-});
+    expect(stretched.rows).toEqual(rows.split('/'));
+  },
+);
