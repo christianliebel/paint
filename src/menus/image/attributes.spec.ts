@@ -201,19 +201,67 @@ describe('AttributesAction', () => {
     },
   );
 
-  test.each([0, -5])('refuses the width %d with a message', async (width) => {
-    answer(width, 768);
+  // Measured in Windows 95 Paint (9 of 9): a width or a height of 0, also
+  // read from an empty field or from letters, brings the message; the
+  // picture keeps its size, and the next new picture has the screen's size.
+  // A negative size is not remembered here, unlike in Windows 95 Paint.
+  test.each<[number, number, boolean]>([
+    [0, 768, true],
+    [1024, 0, true],
+    [0, 0, true],
+    [-5, 768, false],
+    [1024, -500, false],
+    [0, -1, false],
+  ])(
+    'refuses the size %d by %d with a message, remembered: %s',
+    async (width, height, isRemembered) => {
+      answer(width, height);
 
-    await new AttributesAction().execute(drawingContext);
+      await new AttributesAction().execute(drawingContext);
 
-    expect(showMessageBoxMock).toHaveBeenCalledWith(
-      drawingContext.element,
-      'Bitmaps must be greater than one pixel on a side.',
-      'warning',
-      'Paint',
-    );
-    expect(resizePictureMock).not.toHaveBeenCalled();
-    expect(storeCanvasSizeMock).not.toHaveBeenCalled();
+      expect(showMessageBoxMock.mock.calls).toEqual([
+        [
+          drawingContext.element,
+          'Bitmaps must be greater than one pixel on a side.',
+          'warning',
+          'Paint',
+        ],
+      ]);
+      expect(resizePictureMock).not.toHaveBeenCalled();
+      expect(commit).not.toHaveBeenCalled();
+      expect(storeCanvasSizeMock.mock.calls).toEqual(
+        isRemembered ? [[{ width, height }]] : [],
+      );
+    },
+  );
+
+  // A remembered side of 0 is no size: the next new picture, also after a
+  // reload, has the size of the screen, as Default gives it. The local
+  // storage is the test's own, see useOwnLocalStorage().
+  test('gives the next new picture the size of the screen after a width of 0', async () => {
+    const screen = Object.getOwnPropertyDescriptor(globalThis, 'screen');
+    const { storeCanvasSize: store, getNewPictureSize } = jest.requireActual<
+      typeof import('../../helpers/stored-canvas-size')
+    >('../../helpers/stored-canvas-size');
+    storeCanvasSizeMock.mockImplementationOnce((size) => store(size));
+    store({ width: 500, height: 400 });
+    Object.defineProperty(globalThis, 'screen', {
+      configurable: true,
+      value: { width: 800, height: 600 },
+    });
+    answer(0, 768);
+
+    try {
+      await new AttributesAction().execute(drawingContext);
+
+      expect(getNewPictureSize()).toEqual({ width: 800, height: 600 });
+    } finally {
+      if (screen) {
+        Object.defineProperty(globalThis, 'screen', screen);
+      } else {
+        delete (globalThis as { screen?: Screen }).screen;
+      }
+    }
   });
 
   describe('black and white', () => {
@@ -299,6 +347,53 @@ describe('AttributesAction', () => {
         turnBlackAndWhiteMock.mock.invocationCallOrder[0],
       );
     });
+
+    // Measured in Windows 95 Paint: a width of 0 with Black and white
+    // chosen in the same OK brings the message first, then the question
+    // (2 of 2); Yes converted (1 reading), No converted nothing (1
+    // reading). The picture keeps its size.
+    test.each([
+      ['yes', 1],
+      ['no', 0],
+    ])(
+      'still asks after a refused size and converts with %s',
+      async (reply, conversions) => {
+        answerColor('black-and-white', reply, 0, 768);
+
+        await new AttributesAction().execute(drawingContext);
+
+        expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
+        expect(showMessageBoxMock.mock.invocationCallOrder[0]).toBeLessThan(
+          showDialogMock.mock.invocationCallOrder[1],
+        );
+        expect(question()).toEqual([
+          drawingContext.element,
+          'paint-dialog-message-box',
+          expect.objectContaining({ layout: 'yes-no' }),
+        ]);
+        expect(turnBlackAndWhiteMock).toHaveBeenCalledTimes(conversions);
+        expect(resizePictureMock).not.toHaveBeenCalled();
+      },
+    );
+
+    // Measured in Windows 95 Paint: a picture in black and white, a width of
+    // 0 and Colors: the message, then the picture is in colours (1 reading).
+    // Not measured: a negative size with other colours, which stops here.
+    test.each([
+      [0, 1],
+      [-500, 0],
+    ])(
+      'gives the colors back after the refused width %d: %d times',
+      async (width, conversions) => {
+        drawingContext.blackAndWhite = true;
+        answerColor('colors', undefined, width, 768);
+
+        await new AttributesAction().execute(drawingContext);
+
+        expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
+        expect(turnColorsMock).toHaveBeenCalledTimes(conversions);
+      },
+    );
 
     // Measured in Windows 95 Paint: back to Colors asks nothing.
     test('gives the colors back without asking', async () => {
