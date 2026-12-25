@@ -10,6 +10,10 @@ import { UnreadableFileError } from './unreadable-file';
 jest.mock('./dialog', () => ({ showDialog: jest.fn() }));
 jest.mock('./get-image-from-blob');
 jest.mock('./message-box', () => ({ showMessageBox: jest.fn() }));
+jest.mock('./stored-canvas-size', () => ({
+  ...jest.requireActual('./stored-canvas-size'),
+  getNewPictureSize: () => ({ width: 1024, height: 768 }),
+}));
 jest.mock('./png-size', () => ({
   ...jest.requireActual('./png-size'),
   readPngSize: jest.fn(),
@@ -44,6 +48,7 @@ describe('loadFileAndAdjustCanvas', () => {
 
     getImageFromBlobMock.mockReset();
     showMessageBoxMock.mockReset();
+    showDialogMock.mockReset();
     readPngSizeMock.mockReset();
   });
 
@@ -161,5 +166,24 @@ describe('loadFileAndAdjustCanvas', () => {
     );
     expect(drawingContext.canvas?.width).toBe(300);
     expect(context.drawImage).not.toHaveBeenCalled();
+  });
+
+  // Measured in Windows 95 Paint: a file of 0 bytes opens as a new white
+  // picture of the remembered size, without a message.
+  test('reads a file of no bytes as a new white picture', async () => {
+    const onBeforeAdjust = jest.fn();
+    const empty = { name: 'empty.bmp', size: 0, slice } as unknown as File;
+
+    expect(
+      await loadFileAndAdjustCanvas(empty, drawingContext, onBeforeAdjust),
+    ).toBe(false);
+
+    expect(onBeforeAdjust).toHaveBeenCalledTimes(1);
+    expect(drawingContext.canvas).toEqual({ width: 1024, height: 768 });
+    expect(drawingContext.previewCanvas).toEqual({ width: 1024, height: 768 });
+    expect(context.fillStyle).toBe('white');
+    expect(context.fillRect).toHaveBeenCalledWith(0, 0, 1024, 768);
+    expect(getImageFromBlobMock).not.toHaveBeenCalled();
+    expect(showDialogMock).not.toHaveBeenCalled();
   });
 });
