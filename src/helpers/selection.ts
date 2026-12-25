@@ -198,7 +198,7 @@ export function letGoOfSelection(drawingContext: DrawingContext): boolean {
     stampSelection(drawingContext);
     clearContext(drawingContext.previewContext);
   }
-  drawingContext.selection = null;
+  endSelection(drawingContext);
   return isFloating;
 }
 
@@ -212,7 +212,7 @@ export function discardSelection(drawingContext: DrawingContext): boolean {
     clearContext(drawingContext.previewContext);
     drawingContext.history?.revert();
   }
-  drawingContext.selection = null;
+  endSelection(drawingContext);
   return isFloating;
 }
 
@@ -227,6 +227,8 @@ export function clearSelection(drawingContext: DrawingContext): void {
     return;
   }
 
+  // The sides go first, so that the box is filled over what remains.
+  endSelection(drawingContext);
   if (selection.pixels) {
     clearContext(previewContext);
   } else {
@@ -235,6 +237,56 @@ export function clearSelection(drawingContext: DrawingContext): void {
     // position multiplied by the magnification. The app fills the selected
     // pixels at every size.
     fillSelection(context, selection, colors.secondary);
+  }
+}
+
+/**
+ * Ends the selected box. A box that was only selected, not lifted, takes
+ * the pixels that Undo of an open polygon left out of the picture where it
+ * lies, see History.leaveOutPixels().
+ *
+ * Measured in Windows 95 Paint (every scene twice): when such a box ends,
+ * the sides of the polygon lose the rectangle from its left and top edge
+ * to one pixel beyond its right and bottom edge, whichever corner it was
+ * dragged from (38 scenes): a box of x 180 to 240 takes x 200 to 241 of a
+ * side from x 200, one ending at x 199 takes x 200, one ending at x 198
+ * takes nothing, one starting at x 201 leaves x 200; rows alike, also at
+ * line width 3. An area of the Free-Form Select tool takes its bounding
+ * box and one more column and row in the same way, also where the area
+ * itself does not reach (triangles and L shapes). Every end takes the
+ * same: a click away, the press of a new box, another tool, Esc, Esc
+ * after Ctrl+C, Select All, which then takes everything when its own box
+ * ends, and Del; a menu only opened and closed takes nothing. Only Del is
+ * a step: it fills the box itself with the secondary colour, while the
+ * extra row shows the picture as it is without the sides. Undo
+ * never brings that part back, and neither does the Undo of Clear Image.
+ * A box elsewhere leaves the sides, and so does the press that starts a
+ * box.
+ *
+ * Not rebuilt: after Esc, the screen of Windows 95 Paint keeps showing the
+ * sides until that part is painted again, as when a menu opens; here they
+ * go at once. Measured, not built: a box that was moved, copied with Ctrl
+ * or pasted onto the sides takes, when it is put down, its place and one
+ * column and row more, and while it is dragged the sides go inside the
+ * rectangle spanning its old and new place, also where the box never lay
+ * and under a transparent box; the first Undo afterwards brings back that
+ * rectangle with the sides for a move, while the one column beyond the
+ * box stays gone, only the box's place for a copy, and nothing for a
+ * paste. Here such a box takes nothing. Not measured: Del's extra column
+ * over a side, which shows the picture without them here as the row does;
+ * a box that ends by Paste, which takes the sides here as well, and by Open
+ * or New, whose new picture has none.
+ */
+function endSelection(drawingContext: DrawingContext): void {
+  const { selection } = drawingContext;
+  if (selection && !selection.pixels) {
+    const { x, y, width, height } = selection;
+    drawingContext.history?.leaveOutPixels({
+      x,
+      y,
+      width: width + 1,
+      height: height + 1,
+    });
   }
   drawingContext.selection = null;
 }

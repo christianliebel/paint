@@ -73,10 +73,10 @@ export class PolygonTool implements Tool {
    */
   private hasDrawnOnPress = false;
   /**
-   * Whether the sides of a polygon that Undo or Repeat left alone still
-   * show, see leaveOnScreen().
+   * Whether the last press wiped the sides that Undo or Repeat left, see
+   * onPointerDown().
    */
-  private isLeftOnScreen = false;
+  private hasWiped = false;
 
   /**
    * @param now Returns the current time in milliseconds.
@@ -109,13 +109,22 @@ export class PolygonTool implements Tool {
         DOUBLE_CLICK_DISTANCE,
       );
     this.lastPress = press;
-    this.hasDrawnOnPress = false;
+    const hasWipedBefore = this.hasWiped;
+    this.hasWiped = false;
 
-    // Measured in Windows 95 Paint: the next click with the Polygon tool
-    // wipes the sides that Undo or Repeat left on the screen, and draws
-    // nothing: no side is added.
-    if (this.isLeftOnScreen) {
-      this.end(drawingContext);
+    // Measured in Windows 95 Paint: the next press with the Polygon tool,
+    // with either button, wipes the sides that Undo or Repeat left, see
+    // leaveOnScreen(), and draws nothing: no side is added. The press is a
+    // step: Repeat is grey afterwards, and Undo then changes nothing that
+    // shows. A double click does the same, and its second click draws
+    // nothing either. Not measured: sides that a later step holds, where
+    // the press starts a polygon here and that step keeps them.
+    this.hasDrawnOnPress = drawingContext.history?.wipeLeftPixels() ?? false;
+    if (this.hasDrawnOnPress) {
+      this.hasWiped = true;
+      return;
+    }
+    if (hasWipedBefore && isDoubleClick) {
       return;
     }
 
@@ -238,10 +247,8 @@ export class PolygonTool implements Tool {
    * With nothing to repeat, Repeat does nothing, also to the polygon.
    */
   onRepeat(drawingContext: DrawingContext): boolean {
-    // Measured in Windows 95 Paint: sides left on the screen stay shown
-    // through further Undo and Repeat.
     if (!this.isOpen()) {
-      return this.isLeftOnScreen;
+      return false;
     }
 
     const command = getOpenPolygonCommand(
@@ -299,7 +306,9 @@ export class PolygonTool implements Tool {
       lineWidth,
       drawingContext,
     );
-    fillBlocks(previewContext, getPolygonSides(corners, lineWidth));
+    // While a side is set, it leads to the pointer, without its end pixel
+    // at width 1 as after the release, see getOpenSides().
+    fillBlocks(previewContext, getOpenSides(corners, lineWidth));
   }
 
   /**
@@ -314,23 +323,43 @@ export class PolygonTool implements Tool {
 
   /**
    * Ends the polygon as Undo and Repeat do with the pointer over the
-   * picture: its sides stay shown above the picture, but the polygon is
-   * not open any more and never becomes part of the picture.
+   * picture: its sides are drawn into the picture, but they are no step,
+   * and the polygon is not open any more, see History.leavePixels().
    *
-   * Measured in Windows 95 Paint: Undo and Repeat change the picture under
-   * the sides, and the sides stay shown; the next click with the Polygon
-   * tool wipes them and draws nothing. There the sides are part of the
-   * picture that shows, but not of the step history: they stay when another
-   * tool is chosen, at Esc, a zoom or View Bitmap, which shows them; only a
-   * press in the picture or Clear Image wipes them, and the press is a step
-   * of its own. Here the sides stay above the picture instead, and whatever
-   * ends a polygon wipes them: another tool, Esc, and the commands that
-   * finish what is being drawn, such as File > New; none of them draws the
-   * sides.
+   * Measured in Windows 95 Paint (every scene twice): Undo and Repeat change
+   * the picture under the sides, and the sides stay. They are ordinary
+   * pixels of the picture for the Pencil, Fill, Pick Color, a box of the
+   * Select tool that is moved or copied, Flip, Invert Colors, Attributes,
+   * Stretch and Save, and they stay when another tool is chosen, at Esc, a
+   * scroll, a zoom and View Bitmap. A step drawn over them holds them, so
+   * that its Undo puts them back. Every Undo and Repeat afterwards goes on
+   * with the steps before and leaves them; after Clear Image, its Undo
+   * brings them back. The Brush, the Eraser, the Airbrush, the Text tool
+   * and the Magnifier leave them too. The press of a shape tool wipes them,
+   * Line, Polygon, Rectangle, Ellipse and Rounded Rectangle, also a click
+   * that draws nothing: the picture goes back to the last step, see
+   * History.wipeLeftPixels(), and the steps before do not hold them any
+   * more. The press of the Curve takes them out of the picture as well,
+   * for good once the curve is finished; a curve dropped before brings them
+   * back, see CurveTool. A box of the
+   * Select or the Free-Form Select tool takes the part under it when it
+   * ends, see endSelection() in the selection helpers.
    */
   private leaveOnScreen(drawingContext: DrawingContext): void {
-    this.forget(drawingContext);
-    this.isLeftOnScreen = true;
+    const { color } = this;
+    const corners = this.end(drawingContext);
+    const { history, lineWidth } = drawingContext;
+    if (!color || !history) {
+      return;
+    }
+
+    const fillStyle = getLineColor(
+      color.stroke.value,
+      lineWidth,
+      drawingContext,
+    );
+    const sides = getOpenSides(corners, lineWidth);
+    history.leavePixels(sides, fillStyle);
   }
 
   /**
@@ -343,7 +372,6 @@ export class PolygonTool implements Tool {
     this.color = undefined;
     this.lastPress = undefined;
     this.isSettingCorner = false;
-    this.isLeftOnScreen = false;
     if (corners.length > 0) {
       dispatchAreaEndEvent(element);
       updateContext(element);
@@ -390,6 +418,36 @@ export class PolygonTool implements Tool {
  */
 function isNextTo(a: Point, b: Point, distance: number): boolean {
   return Math.abs(a.x - b.x) <= distance && Math.abs(a.y - b.y) <= distance;
+}
+
+/**
+ * Returns the sides of a polygon that is open between two clicks, as they
+ * show: the lines from each corner to the next one, the last one without
+ * its end pixel at the last corner.
+ *
+ * Measured in Windows 95 Paint (2 of 2 each): an open side from (200, 100)
+ * to (300, 100) shows 100 pixels, without (300, 100), while the button is
+ * held and after the release, and closed by Repeat it is a line of 101; the
+ * second side to (300, 180) lacks (300, 180) the same way; two sides that
+ * Undo leaves have 101 and 79 pixels. Wider sides keep their ends: at
+ * width 2 the open side is the Line tool's line, rows 99 and 100 from x
+ * 199 to 300 (204 pixels); at width 3 a full block, rows 99 to 101 from x
+ * 199 to 301 (309 pixels), square at the ends where the Line tool's line
+ * lacks its four corner pixels; the second side columns 299 to 300 and 299
+ * to 301. Not measured: a pixel of another side at the last corner, which
+ * stays here; widths 4 and 5, which keep all their pixels here; a press
+ * without a move at width 1, which shows no pixel here.
+ */
+function getOpenSides(corners: Point[], lineWidth: number): PixelBlock[] {
+  const last = corners.at(-1);
+  if (lineWidth !== 1 || !last) {
+    return getPolygonSides(corners, lineWidth);
+  }
+
+  const lastSide = getPolygonSides(corners.slice(-2), lineWidth).filter(
+    ({ x, y }) => x !== last.x || y !== last.y,
+  );
+  return [...getPolygonSides(corners.slice(0, -1), lineWidth), ...lastSide];
 }
 
 function fillBlocks(

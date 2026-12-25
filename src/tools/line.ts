@@ -19,6 +19,9 @@ export class LineTool implements Tool {
     drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
+    // Measured in Windows 95 Paint: the press wipes the sides of a polygon
+    // that Undo or Repeat left, see PolygonTool.
+    drawingContext.history?.wipeLeftPixels();
     const { previewContext, context, element, lineWidth } = drawingContext;
     if (previewContext && context) {
       this.startPosition = { x, y };

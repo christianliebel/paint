@@ -40,46 +40,168 @@ describe('History', () => {
     expect(picture.rows).toEqual(['br']);
   });
 
-  // Setting the size of a canvas clears it. Measured in Windows 95 Paint:
-  // the sides of a polygon that Undo and Repeat leave on the screen stay
-  // shown, see PolygonTool.
-  test.each<[string, number, number]>([
-    ['keeps the preview while the size stays', 2, 0],
-    ['gives the preview a new size with the picture', 3, 2],
-  ])('%s', (_name, width, sizes) => {
-    const picture = new Picture(['rr']);
-    let sizesSet = 0;
-    const previewCanvas = { width, height: 1 };
-    const counted = {
-      get width(): number {
-        return previewCanvas.width;
-      },
-      set width(value: number) {
-        sizesSet++;
-        previewCanvas.width = value;
-      },
-      get height(): number {
-        return previewCanvas.height;
-      },
-      set height(value: number) {
-        sizesSet++;
-        previewCanvas.height = value;
-      },
-    };
-    const history = new History({
-      canvas: picture,
-      previewCanvas: counted,
-      context: picture,
-      document: { dirty: false },
-    } as unknown as DrawingContext);
-    history.commit();
-    paint(picture, '#0000ff');
-    history.commit();
+  describe('with pixels left in the picture', () => {
+    /**
+     * Returns a picture whose first pixel was painted blue as a step after
+     * the first one, with a black pixel left at its end.
+     */
+    function createLeft(): { picture: Picture; history: History } {
+      const picture = new Picture(['rrrr']);
+      const history = new History({
+        canvas: picture,
+        previewCanvas: {},
+        context: picture,
+        document: { dirty: false },
+      } as unknown as DrawingContext);
+      history.commit();
+      paint(picture, '#0000ff');
+      history.commit();
+      history.leavePixels([{ x: 3, y: 0, width: 1, height: 1 }], '#000000');
+      return { picture, history };
+    }
 
-    history.undo();
+    test('draws them as no step', () => {
+      const { picture, history } = createLeft();
 
-    expect(sizesSet).toBe(sizes);
-    expect(previewCanvas.width).toBe(2);
+      expect(picture.rows).toEqual(['brr#']);
+      expect(history.canRedo()).toBe(false);
+      history.undo();
+      expect(picture.rows).toEqual(['rrr#']);
+      expect(history.canUndo()).toBe(false);
+    });
+
+    test('keeps them through Undo and Repeat of the steps before', () => {
+      const { picture, history } = createLeft();
+
+      history.undo();
+      history.redo();
+
+      expect(picture.rows).toEqual(['brr#']);
+    });
+
+    test('keeps the colour of the tool', () => {
+      const { picture, history } = createLeft();
+      picture.fillStyle = '#00ff00';
+
+      history.undo();
+
+      expect(picture.fillStyle).toBe('#00ff00');
+    });
+
+    test('lets a step drawn over them hold them as they are then', () => {
+      const { picture, history } = createLeft();
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(2, 0, 2, 1);
+      history.commit();
+
+      history.undo();
+      expect(picture.rows).toEqual(['brr#']);
+      history.redo();
+      expect(picture.rows).toEqual(['brgg']);
+    });
+
+    test('puts back the last step when they are wiped', () => {
+      const { picture, history } = createLeft();
+
+      expect(history.wipeLeftPixels()).toBe(true);
+      expect(picture.rows).toEqual(['brrr']);
+      history.undo();
+      expect(picture.rows).toEqual(['rrrr']);
+      expect(history.wipeLeftPixels()).toBe(false);
+    });
+
+    test('leaves a step that holds them when they are wiped', () => {
+      const { picture, history } = createLeft();
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(1, 0, 1, 1);
+      history.commit();
+
+      history.wipeLeftPixels();
+      expect(picture.rows).toEqual(['bgr#']);
+      history.undo();
+      expect(picture.rows).toEqual(['brrr']);
+    });
+
+    test('keeps them for a step that repeats one from before', () => {
+      const { picture, history } = createLeft();
+
+      history.repeatLast();
+      history.undo();
+      history.redo();
+      expect(picture.rows).toEqual(['brr#']);
+      history.wipeLeftPixels();
+      expect(picture.rows).toEqual(['brrr']);
+    });
+
+    test('can still wipe them after the last step was dropped', () => {
+      const { picture, history } = createLeft();
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(1, 0, 1, 1);
+      history.commit();
+
+      history.dropLast();
+      expect(picture.rows).toEqual(['brr#']);
+      history.wipeLeftPixels();
+      expect(picture.rows).toEqual(['brrr']);
+    });
+
+    test('takes the part in a box out of the picture and the steps', () => {
+      const { picture, history } = createLeft();
+      history.leavePixels([{ x: 1, y: 0, width: 3, height: 1 }], '#000000');
+
+      history.leaveOutPixels({ x: 0, y: 0, width: 3, height: 1 });
+      expect(picture.rows).toEqual(['brr#']);
+      history.undo();
+      expect(picture.rows).toEqual(['rrr#']);
+    });
+
+    test('hides them until Undo goes back to a step from before', () => {
+      const { picture, history } = createLeft();
+
+      history.hideLeftPixels();
+      expect(picture.rows).toEqual(['brrr']);
+      history.undo();
+      expect(picture.rows).toEqual(['rrr#']);
+    });
+
+    test('shows them again after hiding them', () => {
+      const { picture, history } = createLeft();
+
+      history.hideLeftPixels();
+      history.showLeftPixels();
+
+      expect(picture.rows).toEqual(['brr#']);
+      expect(history.commitIfChanged()).toBe(false);
+    });
+
+    test('records no step for a picture as it shows after hiding them', () => {
+      const { history } = createLeft();
+
+      history.hideLeftPixels();
+
+      expect(history.commitIfChanged()).toBe(false);
+    });
+
+    test('forgets them for a new picture', () => {
+      const { picture, history } = createLeft();
+
+      history.clear();
+      // A new picture, as File > New gives it.
+      picture.fillStyle = '#ff0000';
+      picture.fillRect(0, 0, 4, 1);
+      history.commit();
+      paint(picture, '#0000ff');
+      history.commit();
+      history.undo();
+
+      expect(picture.rows).toEqual(['rrrr']);
+      // No step of the old picture can come back, so the record is the
+      // only thing that tells whether they were forgotten.
+      expect(
+        (history as unknown as { leftPixels?: unknown }).leftPixels,
+      ).toBeUndefined();
+      expect(history.wipeLeftPixels()).toBe(false);
+    });
   });
 
   test('has nothing to take back after the first step', () => {

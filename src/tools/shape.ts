@@ -26,7 +26,15 @@ export interface Box {
 export abstract class ShapeTool implements Tool {
   private startPosition: Point = { x: 0, y: 0 };
 
-  onPointerDown(x: number, y: number, { element }: DrawingContext): void {
+  onPointerDown(
+    x: number,
+    y: number,
+    { element, history }: DrawingContext,
+  ): void {
+    // Measured in Windows 95 Paint: the press wipes the sides of a polygon
+    // that Undo or Repeat left, see PolygonTool, also a click that draws
+    // nothing and is no step.
+    history?.wipeLeftPixels();
     this.startPosition = { x, y };
     dispatchAreaEvent(this.startPosition, { x, y }, element, true);
   }

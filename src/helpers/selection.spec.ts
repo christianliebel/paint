@@ -32,7 +32,7 @@ function createStage(drawOpaque = true): {
     colors: { primary: palette['#'], secondary: palette.b },
     drawOpaque,
     selection: { x: 1, y: 1, width: 3, height: 2 },
-    history: { revert: jest.fn() },
+    history: { revert: jest.fn(), leaveOutPixels: jest.fn() },
   } as unknown as DrawingContext;
   return { picture, preview, drawingContext };
 }
