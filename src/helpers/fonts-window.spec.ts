@@ -13,6 +13,12 @@ import {
 const PICTURE = { x: 66, y: 47 };
 
 /**
+ * Where the application's corner lay on that screen, inside the maximized
+ * window's frame and below its title bar.
+ */
+const APP = { x: 4, y: 22 };
+
+/**
  * The page of the measurements: the screen of 800 by 600 pixels.
  */
 const PAGE = { width: 800, height: 600 };
@@ -79,7 +85,12 @@ describe('moveFontsWindowForBox', () => {
    * Makes a box of 100 by 40 at the given place of the picture, with the
    * window where it was last, if given, and returns where the window lies.
    */
-  const moveFor = (x: number, y: number, fontsWindow?: Point): Point => {
+  const moveFor = (
+    x: number,
+    y: number,
+    fontsWindow?: Point,
+    places = { picture: PICTURE, app: APP },
+  ): Point => {
     const text: TextContext = {
       active: true,
       font: 'Arial',
@@ -94,9 +105,33 @@ describe('moveFontsWindowForBox', () => {
       height: 40,
       fontsWindow,
     };
-    moveFontsWindowForBox(text, PICTURE, PAGE);
+    moveFontsWindowForBox(text, places, PAGE);
     return text.fontsWindow ?? { x: NaN, y: NaN };
   };
+
+  // Measured in Windows 95 Paint: "<window x y> <Fonts window x y>", where
+  // the Fonts window showed first with Paint's window at the given place
+  // (maximized at (0, 0)), not kept on the screen. The application's corner
+  // lies at (4, 22) of the window, its picture's first pixel at (62, 25) of
+  // the application; the box lies out of the way. The last case is the
+  // application's own: the window is kept below the page's first row
+  // (measured: at -3).
+  test.each([
+    '0 0 15 15',
+    '300 150 315 165',
+    '650 300 665 315',
+    '200 100 215 115',
+    '420 60 435 75',
+    '-30 -18 -15 0',
+  ])('shows first at the window "%s"', (line) => {
+    const [x, y, left, top] = line.split(' ').map(Number);
+    const app = { x: x + 4, y: y + 22 };
+    const picture = { x: app.x + 62, y: app.y + 25 };
+    expect(moveFor(400, 400, undefined, { picture, app })).toEqual<Point>({
+      x: left,
+      y: top,
+    });
+  });
 
   // Measured in Windows 95 Paint: the window at (145, 92) with the picture
   // at (66, 47), the place the reference installation had kept; a box at
@@ -107,8 +142,18 @@ describe('moveFontsWindowForBox', () => {
     [100, 10, 2],
     [300, 200, 92],
     [10, 50, 42],
-  ])('begins where the reference had it, box at (%d, %d)', (x, y, row) => {
-    expect(moveFor(x, y)).toEqual<Point>({ x: 145, y: row });
+  ])('moves from where the reference had it, box at (%d, %d)', (x, y, row) => {
+    expect(moveFor(x, y, { x: 145, y: 92 })).toEqual<Point>({
+      x: 145,
+      y: row,
+    });
+  });
+
+  // Measured in Windows 95 Paint: the first place of the maximized window,
+  // (15, 15), and a box under it at (100, 10) of the picture, which moves it
+  // 55 rows above the box. Not measured: that box as the first one.
+  test('moves from its first place', () => {
+    expect(moveFor(100, 10)).toEqual<Point>({ x: 15, y: 2 });
   });
 
   // Not measured: Windows 95 has the whole screen around Paint. A window
@@ -116,9 +161,9 @@ describe('moveFontsWindowForBox', () => {
   // that shows a few pixels stays.
   test.each([
     ['out of the way', 400, 100, 400, 100],
-    ['left of the page', -343, 100, 145, 92],
-    ['right of the page', 800, 100, 145, 92],
-    ['below the page', 145, 600, 145, 92],
+    ['left of the page', -343, 100, 15, 15],
+    ['right of the page', 800, 100, 15, 15],
+    ['below the page', 145, 600, 15, 15],
     ['nearly off the page', -342, 599, -342, 599],
     ['right, within the page', 700, 100, 700, 100],
   ])('lies where it should when it was %s', (_case, x, y, x2, y2) => {

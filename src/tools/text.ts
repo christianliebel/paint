@@ -6,6 +6,7 @@ import {
 import { drawDragOutline } from '../helpers/drag-outline';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { moveFontsWindowForBox } from '../helpers/fonts-window';
+import { getOwnApp } from '../helpers/own-app';
 import { type FrameHandle, movesBox } from '../helpers/selection-frame';
 import {
   getDragReach,
@@ -141,9 +142,13 @@ export class TextTool implements Tool {
     Object.assign(text, box, { active: true, reach });
     this.made = { width: box.width, height: box.height };
     const picture = canvas.getBoundingClientRect();
+    const app = getOwnApp(element)?.getBoundingClientRect();
     moveFontsWindowForBox(
       text,
-      { x: picture.left, y: picture.top },
+      {
+        picture: { x: picture.left, y: picture.top },
+        app: { x: app?.left ?? 0, y: app?.top ?? 0 },
+      },
       { width: globalThis.innerWidth, height: globalThis.innerHeight },
     );
     evaluateTextToolbarVisibility(drawingContext);
