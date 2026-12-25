@@ -68,6 +68,14 @@ import {
 } from '../helpers/stored-canvas-size';
 import { getOpenTextBox } from '../helpers/text-box';
 import { hitTextBoxFrame } from '../helpers/text-box-frame';
+import {
+  getTouchFrame,
+  moveTouch,
+  NO_TOUCHES,
+  pressTouch,
+  releaseTouch,
+  type TouchPan,
+} from '../helpers/touch-pan';
 import { updateContext } from '../helpers/update-context';
 import { PICTURE_MARGIN } from '../helpers/visible-picture';
 import type { DrawingContext } from '../models/drawing-context';
@@ -203,6 +211,16 @@ export class Canvas extends LitElement {
    * of the screen, see onScrollBarWheel().
    */
   private wheelRemainder: Point = { x: 0, y: 0 };
+  /**
+   * The fingers on the picture's area, which pan the view when there are
+   * two of them, see pressTouch().
+   */
+  private touches: TouchPan = NO_TOUCHES;
+  /**
+   * The frame in which the fingers that pan move the view, once one of
+   * them has moved, see followTouchPan().
+   */
+  private touchFrame?: number;
   /**
    * Where the picture is to be scrolled once it shows in its new size, in
    * pixels of the picture.
@@ -1179,8 +1197,11 @@ export class Canvas extends LitElement {
     this.throttledPointerMove(event);
   private readonly pointerUpListener = (event: PointerEvent): void =>
     this.onPointerUp(event);
-  private readonly pointerCancelListener = (event: PointerEvent): void =>
-    this.onTextBoxPointerCancel(event);
+  private readonly pointerCancelListener = (event: PointerEvent): void => {
+    if (!this.releaseTouchPan(event)) {
+      this.onTextBoxPointerCancel(event);
+    }
+  };
 
   /**
    * Adds the listeners on the document, or removes them. They are added
@@ -1206,6 +1227,10 @@ export class Canvas extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.togglePageListeners(false);
+    // The releases of the fingers are not heard while the application is
+    // away: the fingers are forgotten, and the next one uses the tool.
+    this.stopTouchFrame();
+    this.touches = NO_TOUCHES;
   }
 
   firstUpdated(): void {
@@ -1318,6 +1343,10 @@ export class Canvas extends LitElement {
     // A move that was taken for a press is no move: a press brings none.
     if (event === this.pressFromMove) {
       this.pressFromMove = undefined;
+      return;
+    }
+
+    if (this.followTouchPan(event)) {
       return;
     }
 
@@ -1438,6 +1467,10 @@ export class Canvas extends LitElement {
   }
 
   onPointerDown(event: PointerEvent): void {
+    if (this.pressTouchPan(event)) {
+      return;
+    }
+
     // While a handle of the picture is held, a press of another pointer, a
     // second finger for example, begins nothing: the releases that follow
     // belong to the handle. The middle button begins nothing either, see
@@ -1528,6 +1561,10 @@ export class Canvas extends LitElement {
   }
 
   onPointerUp(event: PointerEvent): void {
+    if (this.releaseTouchPan(event)) {
+      return;
+    }
+
     if (this.pictureDrag) {
       // The release of another pointer is not the release of the handle.
       if (event.pointerId === this.pictureDrag.pointerId) {
@@ -1813,6 +1850,111 @@ export class Canvas extends LitElement {
     this.requestUpdate();
   }
 
+  /**
+   * Takes the press of a finger on the picture's area, see pressTouch(),
+   * and returns whether it belongs to a pan of the view. A second finger
+   * takes back what the first one is doing, as the other mouse button
+   * does, or as Esc does where the other button would leave it as it is. A
+   * finger that comes down while a mouse or a pen holds the picture is
+   * left as it is.
+   *
+   * As after the other mouse button, the shortcuts of the menus do nothing
+   * while the fingers are down only if the first finger had begun
+   * something. Two fingers in the field of an open box for a text also
+   * select in it, as the field hears of them itself.
+   */
+  private pressTouchPan(event: PointerEvent): boolean {
+    const isHeld = this.pointerDown || !!this.pictureDrag;
+    const isOtherPointerHeld = isHeld && this.touches.touches.length === 0;
+    if (event.pointerType !== 'touch' || isOtherPointerHeld) {
+      return false;
+    }
+
+    const { clientX: x, clientY: y, isPrimary, pointerId } = event;
+    const step = pressTouch(this.touches, pointerId, { x, y }, isPrimary);
+    this.touches = step.state;
+    if (step.cancel && isHeld) {
+      const keepsDrag = this.tool?.keepsDragOnOtherButton?.();
+      this.cancel(keepsDrag ? 'escape' : 'other-button');
+    }
+    if (step.handled) {
+      event.preventDefault();
+    }
+    return step.handled;
+  }
+
+  /**
+   * Takes the move of a finger, see moveTouch(), and returns whether it
+   * belongs to the pan, which the tool does not hear of. The browser tells
+   * of the moves of the two fingers one by one, so the view follows them
+   * once per frame of the screen, from where both are then, see
+   * moveTouchView(). The moves of a tool are not delayed.
+   */
+  private followTouchPan(event: PointerEvent): boolean {
+    if (event.pointerType !== 'touch') {
+      return false;
+    }
+
+    const { clientX: x, clientY: y, pointerId } = event;
+    const step = moveTouch(this.touches, pointerId, { x, y });
+    this.touches = step.state;
+    if (step.state.pan && this.touchFrame === undefined) {
+      this.touchFrame = requestAnimationFrame(() => this.moveTouchView());
+    }
+    return step.handled;
+  }
+
+  /**
+   * Scrolls the view as far as the fingers that pan ask for, see
+   * getTouchFrame(), as its scroll bars do.
+   */
+  private moveTouchView(): void {
+    this.touchFrame = undefined;
+    const { state, scrollBy } = getTouchFrame(this.touches);
+    this.touches = state;
+    if (scrollBy) {
+      this.scrollContainer?.scrollBy({ left: scrollBy.x, top: scrollBy.y });
+    }
+  }
+
+  /**
+   * Moves the view for what the fingers have done since the last frame
+   * now, if they have moved, and forgets the frame.
+   */
+  private flushTouchFrame(): void {
+    if (this.touchFrame !== undefined) {
+      this.stopTouchFrame();
+      this.moveTouchView();
+    }
+  }
+
+  private stopTouchFrame(): void {
+    if (this.touchFrame !== undefined) {
+      cancelAnimationFrame(this.touchFrame);
+      this.touchFrame = undefined;
+    }
+  }
+
+  /**
+   * Takes the release or the cancel of a finger, see releaseTouch(), and
+   * returns whether it belongs to a pan. Once every finger of a pan is up,
+   * the next finger uses the tool again.
+   */
+  private releaseTouchPan(event: PointerEvent): boolean {
+    if (event.pointerType !== 'touch') {
+      return false;
+    }
+
+    // The moves before the release count.
+    this.flushTouchFrame();
+    const step = releaseTouch(this.touches, event.pointerId);
+    this.touches = step.state;
+    if (step.done) {
+      this.endCancel();
+    }
+    return step.handled;
+  }
+
   private endCancel(): void {
     this.textBoxEnded = false;
     if (this.cancelled) {
@@ -1986,6 +2128,10 @@ export class Canvas extends LitElement {
    * moves it, also back into the picture.
    */
   private onMarginPointerDown(event: PointerEvent): void {
+    if (this.pressTouchPan(event)) {
+      return;
+    }
+
     // The middle button takes hold of nothing, see isIgnoredPress(), and
     // does not start the browser's scrolling of the picture's area. The
     // field of an open box for a text keeps its own events, so that a press
