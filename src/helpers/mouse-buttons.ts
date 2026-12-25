@@ -165,3 +165,31 @@ export function getPressDuringIgnoredButtonTarget(
   }
   return isOnPicture ? 'picture' : 'margin';
 }
+
+/**
+ * Returns whether a move of the pointer tells of the release of the right
+ * mouse button while another button is still held: the browser sends the
+ * release of the pointer only when every button is up.
+ *
+ * Measured in Windows 95 Paint: a menu that opens with the press of the
+ * right button inside of a selection chooses the entry the right button is
+ * released on, see paint-menu, also while the middle button is still held,
+ * and closes as without it. A press and release of the left button
+ * meanwhile changes nothing, and the right release on the menu's corner
+ * then leaves the menu open. Not measured: the right release on an entry
+ * after the left button was pressed and released meanwhile, or while the
+ * left button is still held, and the fourth and the fifth button; they
+ * choose the entry the same way here.
+ */
+export function isRightReleaseDuringOtherButton({
+  pointerType,
+  button,
+  buttons,
+}: ButtonChange): boolean {
+  return (
+    pointerType === 'mouse' &&
+    button === 2 &&
+    (buttons & 2) === 0 &&
+    buttons !== 0
+  );
+}

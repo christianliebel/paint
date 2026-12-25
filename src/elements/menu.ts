@@ -15,6 +15,7 @@ import {
   MenuKey,
 } from '../helpers/menu-keys';
 import { getMenuMargin, getScale } from '../helpers/menu-on-page';
+import { isRightReleaseDuringOtherButton } from '../helpers/mouse-buttons';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
 
@@ -334,7 +335,7 @@ export class Menu extends LitElement {
         @pointerenter="${(event: PointerEvent) =>
           this.highlightUnderPointer(event, index)}"
         @pointermove="${(event: PointerEvent) =>
-          this.highlightUnderPointer(event, index)}"
+          this.onPointerMove(event, entry, index)}"
         @pointerdown="${(event: PointerEvent) =>
           this.highlightUnderPointer(event, index)}"
         @pointerleave="${(event: PointerEvent) => this.onPointerLeave(event)}"
@@ -459,6 +460,32 @@ export class Menu extends LitElement {
       this.tell('highlight', index, event);
     } else if (this.highlighted !== index) {
       this.highlight(index);
+    }
+  }
+
+  /**
+   * Highlights the entry under the pointer, and chooses it when the move
+   * tells of the release of the right button while another button is still
+   * held, see isRightReleaseDuringOtherButton(): the browser sends no
+   * release of the pointer then. This holds for every menu that the menu
+   * bar does not control: the menu of a selection, of an open box for a
+   * text, "What's This?" and the menus of the title bars of the dialogs and
+   * of the thumbnail. Not measured for the menus other than the
+   * selection's: they follow their rule for a plain release of the right
+   * button. The menus of the menu bar are left as they are.
+   */
+  private onPointerMove(
+    event: PointerEvent,
+    entry: MenuEntry,
+    index: number,
+  ): void {
+    this.highlightUnderPointer(event, index);
+    if (
+      !this.controlled &&
+      !this.isFromSubmenu(event) &&
+      isRightReleaseDuringOtherButton(event)
+    ) {
+      this.execute(entry);
     }
   }
 
