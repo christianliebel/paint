@@ -67,12 +67,15 @@ export function getFontsWindowPlace(last: Point, box: Box): Point {
  * of and 22 above the application's, see getPaintWindowBox(), so the place
  * lies 7 rows above the application's box.
  *
- * The application's own: the page shows nothing above its first row, and
- * the window is kept below it, as it is for every box, see
- * getFontsWindowPlace(), so that its title bar shows whole: on a page that
- * the application fills from its first row, it opens at that row. Not
- * measured: the first place with the tool box or the colour box elsewhere
- * than at their first places.
+ * The application's own: Windows 95 Paint does not keep the first place
+ * from going above anything, but the application has no title bar for the
+ * window to lie over, so the first place is kept from going above the
+ * application's top edge: the window opens at (11, 0) from its corner. On
+ * the application's own page that is the page's first row, which every
+ * place of the window is kept below, see getFontsWindowPlace(); on a page
+ * that embeds the application, the window does not cover the page above
+ * it. Not measured: the first place with the tool box or the colour box
+ * elsewhere than at their first places.
  */
 const FIRST_PLACE: Readonly<Point> = { x: 11, y: -7 };
 
@@ -108,7 +111,10 @@ export function moveFontsWindowForBox(
   { picture, app }: { picture: Point; app: Point },
   page: Size,
 ): void {
-  const first = { x: app.x + FIRST_PLACE.x, y: app.y + FIRST_PLACE.y };
+  const first = {
+    x: app.x + FIRST_PLACE.x,
+    y: Math.max(app.y, app.y + FIRST_PLACE.y),
+  };
   const kept = text.fontsWindow;
   const last = kept && !isOffPage(kept, page) ? kept : first;
   const box = {

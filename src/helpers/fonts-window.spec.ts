@@ -113,23 +113,40 @@ describe('moveFontsWindowForBox', () => {
   // the Fonts window showed first with Paint's window at the given place
   // (maximized at (0, 0)), not kept on the screen. The application's corner
   // lies at (4, 22) of the window, its picture's first pixel at (62, 25) of
-  // the application; the box lies out of the way. The last case is the
-  // application's own: the window is kept below the page's first row
-  // (measured: at -3).
+  // the application; the box lies out of the way. The column is the
+  // measured one; the row is the application's own: the application's top
+  // edge, 7 rows below the measured row, as the window is kept from going
+  // above it.
   test.each([
     '0 0 15 15',
     '300 150 315 165',
     '650 300 665 315',
     '200 100 215 115',
     '420 60 435 75',
-    '-30 -18 -15 0',
+    '-30 -18 -15 -3',
   ])('shows first at the window "%s"', (line) => {
     const [x, y, left, top] = line.split(' ').map(Number);
     const app = { x: x + 4, y: y + 22 };
     const picture = { x: app.x + 62, y: app.y + 25 };
     expect(moveFor(400, 400, undefined, { picture, app })).toEqual<Point>({
       x: left,
-      y: top,
+      y: top + 7,
+    });
+  });
+
+  // The application's own: the first place kept from going above the
+  // application's top edge, and then below the page's first row, where the
+  // application begins above the page.
+  test.each([
+    ['at the first row of the page', 0, 0],
+    ['below the first row of the page', 60, 60],
+    ['above the page', -40, 0],
+  ])('shows first at the top edge of the application %s', (_case, top, row) => {
+    const app = { x: 150, y: top };
+    const picture = { x: 213, y: top + 25 };
+    expect(moveFor(400, 400, undefined, { picture, app })).toEqual<Point>({
+      x: 161,
+      y: row,
     });
   });
 
@@ -149,9 +166,10 @@ describe('moveFontsWindowForBox', () => {
     });
   });
 
-  // Measured in Windows 95 Paint: the first place of the maximized window,
-  // (15, 15), and a box under it at (100, 10) of the picture, which moves it
-  // 55 rows above the box. Not measured: that box as the first one.
+  // Measured in Windows 95 Paint: a box under the window at (100, 10) of the
+  // picture moves it 55 rows above the box. Not measured: that box as the
+  // first one, under the first place, here (15, 22) as the application keeps
+  // it below its top edge.
   test('moves from its first place', () => {
     expect(moveFor(100, 10)).toEqual<Point>({ x: 15, y: 2 });
   });
@@ -161,9 +179,9 @@ describe('moveFontsWindowForBox', () => {
   // that shows a few pixels stays.
   test.each([
     ['out of the way', 400, 100, 400, 100],
-    ['left of the page', -343, 100, 15, 15],
-    ['right of the page', 800, 100, 15, 15],
-    ['below the page', 145, 600, 15, 15],
+    ['left of the page', -343, 100, 15, 22],
+    ['right of the page', 800, 100, 15, 22],
+    ['below the page', 145, 600, 15, 22],
     ['nearly off the page', -342, 599, -342, 599],
     ['right, within the page', 700, 100, 700, 100],
   ])('lies where it should when it was %s', (_case, x, y, x2, y2) => {
