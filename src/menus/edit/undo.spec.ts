@@ -27,8 +27,7 @@ describe('UndoAction', () => {
     expect(undo).toHaveBeenCalledTimes(1);
   });
 
-  // Measured in Windows 95: Undo removes an open polygon and leaves the
-  // picture as it is.
+  // A tool whose unfinished shape is all that Undo takes, see Tool.onCancel().
   test('discards a shape that is still being drawn instead', () => {
     const onCancel = jest.fn(() => true);
     const { undo, drawingContext } = createContext({ onCancel });

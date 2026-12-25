@@ -66,13 +66,32 @@ describe('RedoAction', () => {
     expect(calls).toEqual(expected);
   });
 
-  test('only lets the tool finish if there is no step to repeat', () => {
+  // Measured in Windows 95 Paint: with nothing to repeat, Repeat does
+  // nothing, also to an open polygon.
+  test('does nothing if there is no step to repeat', () => {
     const { calls, drawingContext } = createContext(undefined, false);
     drawingContext.tool.instance = createTool(calls, false);
 
     new RedoAction().execute(drawingContext);
 
-    expect(calls).toEqual(['finish']);
+    expect(calls).toEqual([]);
+  });
+
+  // An open polygon with the pointer over the picture stays on the screen,
+  // and the step is repeated, see PolygonTool.onRepeat().
+  test('lets a tool deal with its shape itself', () => {
+    const { calls, drawingContext } = createContext();
+    drawingContext.tool.instance = {
+      ...createTool(calls, true),
+      onRepeat: () => {
+        calls.push('repeat');
+        return true;
+      },
+    };
+
+    new RedoAction().execute(drawingContext);
+
+    expect(calls).toEqual(['repeat', 'redo']);
   });
 
   test('can be executed if there is a step to repeat', () => {

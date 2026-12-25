@@ -65,10 +65,10 @@ export interface Tool {
     screenPosition?: Point,
   ): boolean | void;
   /**
-   * Returns whether the tool is in the middle of a shape that becomes part of
-   * the picture when it is finished, like an open polygon. Undo is offered to
-   * discard such a shape. It is not a change that has not been saved: as in
-   * Windows 95, Paint closes without asking about it.
+   * Returns whether the tool is in the middle of something that Undo takes
+   * back, like a selected box that has been moved. Undo is offered for it
+   * even if the picture has no step to undo. It is not a change that has
+   * not been saved: as in Windows 95, Paint closes without asking about it.
    */
   isDrawing?(drawingContext?: DrawingContext): boolean;
   /**
@@ -89,6 +89,14 @@ export interface Tool {
    * all Undo has to do; if it returns false, Undo takes back the last step.
    */
   onUndo?(drawingContext: DrawingContext): boolean;
+  /**
+   * What Repeat does first, for a tool that ends what it is still drawing
+   * in its own way there. Returns true if the tool has dealt with it;
+   * otherwise Repeat lets the tool finish it as other commands do
+   * {@see onFinish}. Repeat then repeats the step that was undone, if one is
+   * left to repeat.
+   */
+  onRepeat?(drawingContext: DrawingContext): boolean;
   /**
    * Called when the other mouse button or the Esc key cancels a drag; the
    * second argument says which of the two it is.

@@ -40,6 +40,48 @@ describe('History', () => {
     expect(picture.rows).toEqual(['br']);
   });
 
+  // Setting the size of a canvas clears it. Measured in Windows 95 Paint:
+  // the sides of a polygon that Undo and Repeat leave on the screen stay
+  // shown, see PolygonTool.
+  test.each<[string, number, number]>([
+    ['keeps the preview while the size stays', 2, 0],
+    ['gives the preview a new size with the picture', 3, 2],
+  ])('%s', (_name, width, sizes) => {
+    const picture = new Picture(['rr']);
+    let sizesSet = 0;
+    const previewCanvas = { width, height: 1 };
+    const counted = {
+      get width(): number {
+        return previewCanvas.width;
+      },
+      set width(value: number) {
+        sizesSet++;
+        previewCanvas.width = value;
+      },
+      get height(): number {
+        return previewCanvas.height;
+      },
+      set height(value: number) {
+        sizesSet++;
+        previewCanvas.height = value;
+      },
+    };
+    const history = new History({
+      canvas: picture,
+      previewCanvas: counted,
+      context: picture,
+      document: { dirty: false },
+    } as unknown as DrawingContext);
+    history.commit();
+    paint(picture, '#0000ff');
+    history.commit();
+
+    history.undo();
+
+    expect(sizesSet).toBe(sizes);
+    expect(previewCanvas.width).toBe(2);
+  });
+
   test('has nothing to take back after the first step', () => {
     const { history } = createHistory();
 

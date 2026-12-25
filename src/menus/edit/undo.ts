@@ -26,9 +26,10 @@ export class UndoAction implements MenuAction {
     }
 
     // As in Windows 95 Paint, a shape that is still being drawn is discarded.
-    // An open polygon is discarded instead of the last step, an unfinished
-    // curve together with it. A selected box that floats is put down as a
-    // step, which is then taken back. The tool tells which applies.
+    // An unfinished curve is discarded together with the last step, and an
+    // open polygon depends on where the pointer is, see PolygonTool.onUndo().
+    // A selected box that floats is put down as a step, which is then taken
+    // back. The tool tells which applies.
     const tool = drawingContext?.tool.instance;
     const isDone =
       drawingContext &&

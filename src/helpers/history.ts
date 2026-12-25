@@ -180,8 +180,16 @@ export class History {
     const { height, width, imageData } = this.stack[this.stackPointer];
     const { canvas, previewCanvas, context } = this.drawingContext;
     if (canvas && previewCanvas && context) {
-      canvas.height = previewCanvas.height = height;
-      canvas.width = previewCanvas.width = width;
+      canvas.height = height;
+      canvas.width = width;
+      // A canvas whose size is set is cleared, even to the size it has.
+      // What shows above the picture stays while the size does, such as
+      // the sides of a polygon that Undo and Repeat leave on the screen,
+      // see PolygonTool.
+      if (previewCanvas.width !== width || previewCanvas.height !== height) {
+        previewCanvas.height = height;
+        previewCanvas.width = width;
+      }
       context.putImageData(imageData, 0, 0);
     }
 

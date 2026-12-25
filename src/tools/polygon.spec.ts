@@ -52,6 +52,8 @@ describe('PolygonTool', () => {
     stage = new ToolStage(new PolygonTool(() => clock.time));
   });
 
+  const polygon = (): PolygonTool => stage.tool as PolygonTool;
+
   /**
    * Clicks at the given position after a pause that is longer than a double
    * click allows.
@@ -288,7 +290,7 @@ describe('PolygonTool', () => {
 
     expect(stage.context.pixels.size).toBe(0);
     expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
-    expect(stage.tool.isDrawing?.()).toBe(true);
+    expect(polygon().isOpen()).toBe(true);
   });
 
   test('does not add a corner with the second click of a double click', () => {
@@ -333,31 +335,36 @@ describe('PolygonTool', () => {
     expect(stage.previewContext.pixels.size).toBe(0);
   });
 
-  test('is drawing from the first press until the polygon is closed', () => {
-    expect(stage.tool.isDrawing?.()).toBe(false);
+  test('is open from the first press until the polygon is closed', () => {
+    expect(polygon().isOpen()).toBe(false);
 
     stage.press(triangle[0]);
-    expect(stage.tool.isDrawing?.()).toBe(true);
+    expect(polygon().isOpen()).toBe(true);
 
     stage.moveTo(triangle[1]);
     stage.release(triangle[1]);
     click(triangle[2]);
-    expect(stage.tool.isDrawing?.()).toBe(true);
+    expect(polygon().isOpen()).toBe(true);
 
     stage.tool.onFinish?.(stage.drawingContext);
-    expect(stage.tool.isDrawing?.()).toBe(false);
+    expect(polygon().isOpen()).toBe(false);
   });
 
-  // The menu offers Undo for an open polygon, so it has to learn about one.
-  test('tells the application when a polygon is started or discarded', () => {
+  // Measured in Windows 95 Paint: an open polygon does not make Undo
+  // available, see UndoAction.
+  test('does not tell the menus that something is being drawn', () => {
+    stage.drag(triangle[0], triangle[1]);
+
+    expect(stage.tool.isDrawing).toBeUndefined();
+  });
+
+  test('tells the application when a polygon is discarded', () => {
     const changed = 'drawing-context-changed';
-
-    stage.press(triangle[0]);
-    expect(changed in stage.statusBar).toBe(true);
-
-    stage.release(triangle[1]);
+    stage.drag(triangle[0], triangle[1]);
     delete stage.statusBar[changed];
+
     stage.tool.onCancel?.(stage.drawingContext);
+
     expect(changed in stage.statusBar).toBe(true);
   });
 
@@ -376,6 +383,110 @@ describe('PolygonTool', () => {
 
   test('has nothing to cancel when no polygon is being drawn', () => {
     expect(stage.tool.onCancel?.(stage.drawingContext)).toBe(false);
+  });
+
+  // Measured in Windows 95 Paint (every scene twice): with the entry of the
+  // Edit menu grey, Undo and Repeat do nothing to an open polygon; with the
+  // pointer off the picture, they close it as a step first; with the
+  // pointer over the picture, its sides stay shown and the next click with
+  // the Polygon tool wipes them and draws nothing.
+  describe('for Undo and Repeat', () => {
+    let commit: jest.Mock;
+    let canStep: boolean;
+
+    beforeEach(() => {
+      commit = jest.fn();
+      canStep = true;
+      stage.drawingContext.history = {
+        commit,
+        canUndo: () => canStep,
+        canRedo: () => canStep,
+      } as unknown as typeof stage.drawingContext.history;
+      stage.drag(triangle[0], triangle[1]);
+      click(triangle[2]);
+    });
+
+    function pointOverPicture(): void {
+      Object.assign(stage.drawingContext.element as object, {
+        isPointerOverPicture: true,
+      });
+    }
+
+    test('closes an open polygon as a step for Undo with the pointer off the picture', () => {
+      expect(stage.tool.onUndo?.(stage.drawingContext)).toBe(false);
+
+      expect(stage.context.draw(10, 5, 9, 5)).toEqual(outlinedTriangle);
+      expect(commit).toHaveBeenCalledTimes(1);
+      expect(polygon().isOpen()).toBe(false);
+    });
+
+    test('leaves the closing to Repeat with the pointer off the picture', () => {
+      expect(stage.tool.onRepeat?.(stage.drawingContext)).toBe(false);
+
+      expect(polygon().isOpen()).toBe(true);
+    });
+
+    test.each(['onUndo', 'onRepeat'] as const)(
+      'leaves the sides on the screen for %s with the pointer over the picture',
+      (command) => {
+        pointOverPicture();
+
+        stage.tool[command]?.(stage.drawingContext);
+
+        expect(stage.context.pixels.size).toBe(0);
+        expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+        expect(commit).not.toHaveBeenCalled();
+        expect(polygon().isOpen()).toBe(false);
+        // The next click wipes the sides and draws nothing.
+        clock.time += 1000;
+        expect(stage.drag(triangle[2], triangle[2])).toBe(false);
+        expect(stage.previewContext.pixels.size).toBe(0);
+        expect(stage.context.pixels.size).toBe(0);
+        expect(polygon().isOpen()).toBe(false);
+      },
+    );
+
+    test.each(['onUndo', 'onRepeat'] as const)(
+      'leaves the polygon open for %s while the entry is grey',
+      (command) => {
+        canStep = false;
+
+        expect(stage.tool[command]?.(stage.drawingContext)).toBe(true);
+
+        expect(polygon().isOpen()).toBe(true);
+        expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+        expect(commit).not.toHaveBeenCalled();
+      },
+    );
+
+    test('lets another tool wipe the sides left on the screen', () => {
+      pointOverPicture();
+      stage.tool.onUndo?.(stage.drawingContext);
+
+      expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(false);
+
+      expect(stage.previewContext.pixels.size).toBe(0);
+      expect(stage.context.pixels.size).toBe(0);
+    });
+  });
+
+  test('leaves the last step to Undo when no polygon is open', () => {
+    expect(stage.tool.onUndo?.(stage.drawingContext)).toBe(false);
+    expect(stage.tool.onRepeat?.(stage.drawingContext)).toBe(false);
+  });
+
+  test('only discards a polygon for Undo whose first side is still dragged', () => {
+    stage.drawingContext.history = {
+      commit: jest.fn(),
+      canUndo: () => true,
+    } as unknown as typeof stage.drawingContext.history;
+    stage.press(triangle[0]);
+    stage.moveTo(triangle[1]);
+
+    expect(stage.tool.onUndo?.(stage.drawingContext)).toBe(true);
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(polygon().isOpen()).toBe(false);
   });
 
   // The canvas records a step that can be undone unless the tool says that a
