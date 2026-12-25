@@ -292,25 +292,29 @@ function readStretches(): Win95Stretch[] {
 
 /**
  * A box stretched by its right or bottom handle, measured in Windows 95
- * Paint at True Color: the handle, the size of the box, the size it is
- * stretched to and the picture after.
+ * Paint at True Color: whether the picture is in black and white, the
+ * handle, the size of the box, the size it is stretched to and the picture
+ * after.
  */
 type Win95HandleStretch = [
+  blackAndWhite: boolean,
   handle: string,
   size: number,
   target: number,
   after: string[],
 ];
 
-function readHandleStretches(): Win95HandleStretch[] {
-  return readFixture('win95-select-handles-true-color.txt').map(
-    ([handle, size, target, after]) => [
-      handle,
-      Number(size),
-      Number(target),
-      parseRows(after),
-    ],
-  );
+function readHandleStretches(
+  fileName: string,
+  blackAndWhite: boolean,
+): Win95HandleStretch[] {
+  return readFixture(fileName).map(([handle, size, target, after]) => [
+    blackAndWhite,
+    handle,
+    Number(size),
+    Number(target),
+    parseRows(after),
+  ]);
 }
 
 /**
@@ -929,9 +933,12 @@ describe('SelectTool with a handle of the frame', () => {
     },
   );
 
-  test.each(readHandleStretches())(
-    'stretches the box like Windows 95 at True Color: %s handle, %i to %i',
-    (handle, size, target, after) => {
+  test.each([
+    ...readHandleStretches('win95-select-handles-true-color.txt', false),
+    ...readHandleStretches('win95-select-handles-black-and-white.txt', true),
+  ])(
+    'stretches the box like Windows 95 at True Color (black and white: %p): %s handle, %i to %i',
+    (blackAndWhite, handle, size, target, after) => {
       // A white picture with a line of the size's pixels from (10, 10).
       const stage = createMoveStage(
         after.map((row, y) =>
@@ -940,6 +947,7 @@ describe('SelectTool with a handle of the frame', () => {
           ).join(''),
         ),
       );
+      stage.drawingContext.blackAndWhite = blackAndWhite;
       const middle = 10 + Math.floor(size / 2);
       const [x, y] =
         handle === 'right' ? [10 + size, middle] : [middle, 10 + size];
