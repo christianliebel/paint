@@ -323,3 +323,79 @@ describe('centreOnApp and the place', () => {
     expect(window.position).toEqual({ x: left, y: top });
   });
 });
+
+describe('centreOnApp and a dialog that stays open', () => {
+  /**
+   * Returns where a message of the given width, 119 high, shows when it is
+   * centred on Stretch and Skew (384 by 270) at the given place, with the
+   * application filling a page of 800 pixels by the given height.
+   */
+  const placeOverDialog = (
+    { x, y }: { x: number; y: number },
+    width: number,
+    height: number,
+  ): unknown => {
+    const body = { x: 0, y: 0, width: 800, height };
+    page = {
+      view: { width: 800, height },
+      scale: 1,
+      cover: body,
+      body,
+      padding: 0,
+      app: body,
+      margin: 0,
+    };
+    const { dialog } = createDialog();
+    const window = createWindow(width, 119);
+    const over = {
+      getBoundingClientRect: () => rect({ x, y, width: 384, height: 270 }),
+    } as unknown as Element;
+
+    centreOnApp(dialog, window, over);
+    return window.position;
+  };
+
+  // Measured in Windows 95 Paint: the messages of Stretch and Skew (384 by
+  // 270) about its numbers, 282, 188 and 276 by 119, centred on the dialog
+  // at its first place and dragged by (150, 90), with Paint's window at
+  // (100, 60) and at (40, 30): "<dialog x y> <message w> <place x y>", 11
+  // readings (the first row twice: 999 and 0 bring the same message). The
+  // application stands for the screen of 800 by 600 pixels.
+  test.each([
+    '131 180 282 182 256',
+    '131 180 188 229 256',
+    '131 180 276 185 256',
+    '281 270 282 332 346',
+    '281 270 276 335 346',
+    '71 150 282 122 226',
+    '71 150 188 169 226',
+    '71 150 276 125 226',
+    '221 240 282 272 316',
+    '221 240 276 275 316',
+  ])('places the message as "%s"', (line) => {
+    const [x, y, width, left, top] = line.split(' ').map(Number);
+    expect(placeOverDialog({ x, y }, width, 600)).toEqual({ x: left, y: top });
+  });
+
+  // Measured in Windows 95 Paint: the message about a number out of range
+  // in Stretch (282 by 119) with Stretch and Skew dragged to the screen's
+  // edges: "<dialog x y> <place x y>", 10 readings. It ends at the
+  // screen's last column, 799, and at row 571 above the task bar, and
+  // begins at column 0 at the earliest. The application stands for the
+  // screen above the task bar, 800 by 572 pixels.
+  test.each([
+    '601 180 518 256',
+    '468 180 518 256',
+    '467 180 518 256',
+    '464 180 515 256',
+    '167 480 218 453',
+    '167 376 218 452',
+    '167 380 218 453',
+    '-150 380 0 453',
+    '-55 380 0 453',
+    '-47 380 4 453',
+  ])('keeps the message on the page as "%s"', (line) => {
+    const [x, y, left, top] = line.split(' ').map(Number);
+    expect(placeOverDialog({ x, y }, 282, 572)).toEqual({ x: left, y: top });
+  });
+});

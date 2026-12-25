@@ -617,7 +617,28 @@ export function placeBelowMenuBar(
  *
  * Measured in Windows 95 Paint: Image > Attributes, Help > About Paint and
  * the message boxes are centred on Paint's window, whatever its size and
- * place, the message about five characters on the Attributes dialog.
+ * place, also those of a dialog that closes before they show (Attributes'
+ * message about the size, Get Colors' about a file it cannot read) and
+ * the Fonts window's message about the size (21 readings: 20 of those
+ * messages and of File > Open's and Paste From's about a file they cannot
+ * read, 1 of the question whether to save the changes). A message of a
+ * dialog that stays open is centred on that dialog, also after it was
+ * dragged: the message about five characters on the Attributes dialog (7
+ * readings), and the messages about the numbers of Stretch and Skew (11
+ * readings of three of them: a number out of range in Stretch, a letter in
+ * Stretch, a number out of range in Skew). A message is then kept on the
+ * screen as a dialog is, see keepDialogOnPage(): one centred on Stretch
+ * and Skew dragged to the screen's right, left or lower edge began at
+ * column 0 at the earliest and ended at the screen's last column or at
+ * the row above the task bar (10 readings), and one centred on Paint's
+ * window moved to those edges as well (5 readings); the screen's top
+ * could not be reached.
+ *
+ * Not measured: Stretch and Skew's other messages, as "Please enter a
+ * positive integer." for a letter in Skew, which are centred on the dialog
+ * by the same rule; the message about too little memory, centred on
+ * Paint's window.
+ *
  * Paint's window has the same middle column as the application's box and
  * its middle row 9 rows higher: the window begins 22 rows above the box
  * and is 26 rows higher, half of which is 13.

@@ -10,7 +10,7 @@ import { customElement, query, queryAll, state } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { placeBelowMenuBar } from '../../helpers/dialog-place';
-import { showMessageBox } from '../../helpers/message-box';
+import { showDialogMessage } from '../../helpers/message-box';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import {
   checkStretchSkewField,
@@ -460,7 +460,7 @@ export class StretchSkew extends LitElement {
       const message = checkStretchSkewField(field, this.values[field.name]);
       if (message) {
         await this.keys.showMessage(async () => {
-          await showMessageBox(this, message, 'warning', 'Paint');
+          await showDialogMessage(this, message);
           this.focusField(field.name);
         });
         return;
