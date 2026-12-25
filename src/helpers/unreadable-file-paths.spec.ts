@@ -12,6 +12,10 @@ import { registerDragDrop } from './register-drag-drop';
 import { SHARE_TARGET_HASH, SHARE_TARGET_PATH } from './share-target';
 
 jest.mock('browser-fs-access', () => ({ fileOpen: jest.fn() }));
+jest.mock('./stored-canvas-size', () => ({
+  ...jest.requireActual('./stored-canvas-size'),
+  getNewPictureSize: () => ({ width: 1024, height: 768 }),
+}));
 jest.mock('./dialog', () => ({ showDialog: jest.fn() }));
 jest.mock('./get-image-from-blob');
 jest.mock('./message-box', () => ({ showMessageBox: jest.fn() }));
@@ -218,6 +222,25 @@ describe('a file that is no image', () => {
       expect(pasteImageMock).not.toHaveBeenCalled();
     },
   );
+
+  // Measured in Windows 95 Paint: a file of 0 bytes opens without a message
+  // as a new white picture of the remembered size, named after the file;
+  // Paste From does nothing with it. Not measured: whether the question to
+  // save comes first, which it does here as for any file.
+  test.each(PATHS)('$name: a file of no bytes', async ({ run, opens }) => {
+    await run(new File([], 'empty.png'), drawingContext);
+
+    expect(prompts).toEqual(opens ? [SAVE_QUESTION] : []);
+    expect(getImageFromBlobMock).not.toHaveBeenCalled();
+    expect(drawingContext.canvas).toEqual(
+      opens ? { width: 1024, height: 768 } : { width: 300, height: 200 },
+    );
+    expect(drawingContext.document.title).toBe(
+      opens ? 'empty.png' : 'untitled',
+    );
+    expect(drawingContext.document.dirty).toBe(!opens);
+    expect(pasteImageMock).not.toHaveBeenCalled();
+  });
 
   test.each(PATHS)('$name takes an image without the message', async (path) => {
     const image = { width: 10, height: 20 } as ImageBitmap;

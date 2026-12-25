@@ -23,6 +23,11 @@ export class PasteFromAction implements MenuAction {
       getTextEditing(context)?.blockKeys();
       throw error;
     }
+    // Measured in Windows 95 Paint: a file of 0 bytes gives no message and
+    // pastes nothing (2 readings).
+    if (file.size === 0) {
+      return;
+    }
     // A file that is not an image has been reported: nothing is pasted.
     const image = await readImageFile(file, context.element).catch(
       () => undefined,
