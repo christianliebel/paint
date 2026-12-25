@@ -508,15 +508,16 @@ describe('DialogKeys', () => {
       expect(letter.defaultPrevented).toBe(true);
     });
 
-    test('lets Ctrl with a letter end the mode and act', () => {
-      // Not measured in a dialog.
+    test('lets Ctrl with a letter end the mode and do nothing else', () => {
+      // Measured in Windows 95 Paint: after the tap, Ctrl+V pasted nothing,
+      // and one Esc closed the dialog.
       const { cancel, keys } = tapAlt();
 
       const paste = sendKey('keydown', 'v', false, { ctrlKey: true });
       sendKey('keydown', 'Escape');
       keys.hostDisconnected();
 
-      expect(paste.defaultPrevented).toBe(false);
+      expect(paste.defaultPrevented).toBe(true);
       expect(cancel).toHaveBeenCalledTimes(1);
     });
 
