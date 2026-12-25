@@ -1,10 +1,13 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { BITMAP_HEADER_LENGTH } from './bitmap-file';
+import { showDialog } from './dialog';
 import { getImageFromBlob } from './get-image-from-blob';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { showMessageBox } from './message-box';
 import { PNG_SIZE_HEADER_LENGTH, readPngSize } from './png-size';
+import { UnreadableFileError } from './unreadable-file';
 
+jest.mock('./dialog', () => ({ showDialog: jest.fn() }));
 jest.mock('./get-image-from-blob');
 jest.mock('./message-box', () => ({ showMessageBox: jest.fn() }));
 jest.mock('./png-size', () => ({
@@ -14,6 +17,7 @@ jest.mock('./png-size', () => ({
 
 const getImageFromBlobMock = jest.mocked(getImageFromBlob);
 const showMessageBoxMock = jest.mocked(showMessageBox);
+const showDialogMock = jest.mocked(showDialog);
 const readPngSizeMock = jest.mocked(readPngSize);
 
 function createImage(width: number, height: number): ImageBitmap {
@@ -88,7 +92,7 @@ describe('loadFileAndAdjustCanvas', () => {
 
     await expect(
       loadFileAndAdjustCanvas(file, drawingContext, onBeforeAdjust),
-    ).rejects.toThrow('decode failed');
+    ).rejects.toBeInstanceOf(UnreadableFileError);
 
     expect(onBeforeAdjust).not.toHaveBeenCalled();
   });
@@ -139,13 +143,23 @@ describe('loadFileAndAdjustCanvas', () => {
     expectRejectedWithMessage();
   });
 
-  test('does not show a message when the image cannot be decoded', async () => {
+  // Measured in Windows 95 Paint: File > Open of a text file.
+  test('tells that a file that is no image cannot be read', async () => {
     getImageFromBlobMock.mockRejectedValue(new Error('decode failed'));
 
-    await expect(loadFileAndAdjustCanvas(file, drawingContext)).rejects.toThrow(
-      'decode failed',
-    );
+    await expect(
+      loadFileAndAdjustCanvas(file, drawingContext),
+    ).rejects.toBeInstanceOf(UnreadableFileError);
 
-    expect(showMessageBoxMock).not.toHaveBeenCalled();
+    expect(showDialogMock).toHaveBeenCalledWith(
+      drawingContext.element,
+      'paint-dialog-message-box',
+      expect.objectContaining({
+        prompt:
+          'image.png\nPaint cannot read this file.\nThis is not a valid bitmap file.',
+      }),
+    );
+    expect(drawingContext.canvas?.width).toBe(300);
+    expect(context.drawImage).not.toHaveBeenCalled();
   });
 });
