@@ -1,43 +1,16 @@
-context('About', () => {
+describe('About', () => {
   beforeEach(() => {
-    cy.visit('http://localhost:5173');
+    cy.openPaint();
   });
 
-  it('clicking Help > About should open about dialog', () => {
-    cy.get('paint-app')
-      .find('paint-menu-bar')
-      .find('ul > li:last') // Help
-      .click();
-
-    cy.get('paint-app')
-      .find('paint-menu-bar')
-      .find('ul > li.active')
-      .find('paint-menu')
-      .find('.menu-entry:last > span.opener') // About
-      .click();
-
-    cy.get('paint-app').find('paint-dialog-about').should('exist');
+  it('opens from Help > About Paint', () => {
+    cy.menu('Help', 'About Paint');
+    cy.dialog('About Paint').should('be.visible');
   });
 
-  it('clicking the OK button within the about dialog should close it', () => {
-    cy.get('paint-app')
-      .find('paint-menu-bar')
-      .find('ul > li:last') // Help
-      .click();
-
-    cy.get('paint-app')
-      .find('paint-menu-bar')
-      .find('ul > li.active')
-      .find('paint-menu')
-      .find('.menu-entry:last > span.opener') // About
-      .click();
-
-    cy.get('paint-app')
-      .find('paint-dialog-about')
-      .find('paint-window')
-      .find('paint-button')
-      .click();
-
-    cy.get('paint-app').find('paint-dialog-about').should('not.exist');
+  it('closes with its OK button', () => {
+    cy.menu('Help', 'About Paint');
+    cy.dialog('About Paint').clickButton('OK');
+    cy.paintApp().find('paint-dialog-about').should('not.exist');
   });
 });
