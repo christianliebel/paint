@@ -31,8 +31,9 @@ export function getUnreadableFileMessage(fileName: string): string {
 
 /**
  * Reads the image of a file that the user picked or handed over. If it
- * cannot be read, the user is told so in the application of the given node
- * and an UnreadableFileError is thrown once the message is closed.
+ * cannot be read, the given function is called, then the user is told so in
+ * the application of the given node, and an UnreadableFileError is thrown
+ * once the message is closed.
  *
  * Measured in Windows 95 Paint: after OK the dialog of File > Open or
  * Edit > Paste From does not show again, and the picture keeps its pixels.
@@ -51,10 +52,12 @@ export function getUnreadableFileMessage(fileName: string): string {
 export async function readImageFile(
   file: File,
   owner: Node | null,
+  onUnreadable?: () => void,
 ): Promise<ImageBitmap | HTMLImageElement> {
   try {
     return await getImageFromBlob(file);
   } catch {
+    onUnreadable?.();
     await showDialog(owner, 'paint-dialog-message-box', {
       prompt: getUnreadableFileMessage(file.name),
       icon: 'warning',

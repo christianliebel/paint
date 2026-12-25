@@ -1,3 +1,4 @@
+import { UNTITLED } from '../data/untitled';
 import type { DrawingContext } from '../models/drawing-context';
 import { enterBlackAndWhite, leaveBlackAndWhite } from './black-and-white-mode';
 import { getCurrentContext } from './current-context';
@@ -23,15 +24,24 @@ import { updateDocumentContext } from './update-document-context';
  * writes; other files are saved via Save As.
  *
  * A file that is not an image is reported to the user, after the question to
- * save, and leaves the picture, its title, its history and whether it has
- * unsaved changes as they were, see readImageFile(). Measured in Windows 95
- * Paint: with unsaved changes the question "Save changes to ...?" comes
- * first, then the message (File > Open of a text file, answered No); after
- * OK the pixels stay. Not measured: the picture after answering Yes or No
- * (the picture of that reading was empty), and a dropped file, a file
- * opened with the application by the system and a shared file, which take
- * this way. Not followed: in that one reading the next File > Open asked no
- * question, as if the answer No had dropped the changes.
+ * save, see readImageFile(). The picture keeps its pixels and its size, but
+ * the document is given up before the message shows: the picture is
+ * untitled, without a file to save to, Undo and Repeat have nothing to do,
+ * and it counts as unchanged. Measured in Windows 95 Paint (File > Open of a
+ * text file, every case twice): with unsaved changes the question "Save
+ * changes to ...?" comes first; after No the message, then the marks are
+ * kept, the title is "untitled" (also for a picture opened from a file,
+ * already while the message shows), Undo and Repeat are grey and File > New
+ * asks nothing. Without unsaved changes a named picture is "untitled" as
+ * well, and Save As proposes "untitled". Cancel, and Yes followed by a
+ * Save As that is cancelled, give no message and change nothing.
+ *
+ * Not measured: Yes on a named picture, which would save (here the picture
+ * is saved, then the message shows and the picture is untitled without a
+ * file to save to); a box that was moved and still floats (here it is put
+ * down before the question, its pixels kept); the picture shown at 400 %;
+ * a dropped file, a file opened with the application by the system and a
+ * shared file, which take this way.
  */
 export async function openDocument(
   file: File,
@@ -58,12 +68,15 @@ export async function openDocument(
   // must not happen to the picture of the new document.
   let oneBit: boolean;
   try {
-    oneBit = await loadFileAndAdjustCanvas(currentFile, drawingContext, () =>
-      cancelDrawing(drawingContext),
+    oneBit = await loadFileAndAdjustCanvas(
+      currentFile,
+      drawingContext,
+      () => cancelDrawing(drawingContext),
+      () => giveUpDocument(drawingContext),
     );
   } catch (error) {
     if (error instanceof UnreadableFileError) {
-      // The user has been told; the current document stays as it is.
+      // The user has been told, and the picture is an untitled one.
       return;
     }
     throw error;
@@ -91,4 +104,17 @@ export async function openDocument(
     currentFile.name,
     drawingContext,
   );
+}
+
+/**
+ * Makes the picture an untitled one without steps to undo or repeat, that
+ * counts as unchanged, keeping its pixels: what is left of the document when
+ * the file that was to replace it cannot be read, see openDocument().
+ */
+function giveUpDocument(drawingContext: DrawingContext): void {
+  const current = getCurrentContext(drawingContext);
+  current.history?.clear();
+  current.history?.commit();
+  current.document.dirty = false;
+  updateDocumentContext(undefined, UNTITLED, current);
 }
