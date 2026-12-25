@@ -163,8 +163,10 @@ export class Button extends LitElement {
    * that takes the focus away from it (Tab, or Alt with a letter), draws the
    * button at rest, and the release of the mouse button does nothing. The
    * space bar while the mouse button is held does nothing; the release of
-   * the mouse button presses the button. (Tab while the space bar is held is
-   * the dialog's, see handleDialogKey().)
+   * the mouse button presses the button (12 of 12, on OK, Cancel and Default
+   * of Image > Attributes, OK of Flip and Rotate, "Define Custom Colors" and
+   * No of the question to save). (Tab while the space bar is held is the
+   * dialog's, see handleDialogKey().)
    * A press of the mouse while the space bar is held on another button
    * does not press this one, see isPressRefused().
    *

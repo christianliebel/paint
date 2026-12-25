@@ -148,6 +148,7 @@ export class MessageBox extends LitElement {
         this.onClose(this.layout === 'ok' ? 'ok' : 'cancel');
       }
     },
+    cancels: () => this.layout !== 'yes-no',
     mnemonic: (event) => {
       const answer = getAnswerByKey(event, this.layout);
       return answer && (() => this.onClose(answer));

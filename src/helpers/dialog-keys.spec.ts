@@ -471,6 +471,26 @@ describe('handleDialogKey', () => {
     expect(event.stopImmediatePropagation).toHaveBeenCalled();
   });
 
+  test('lets Esc drop the held button where it does not close', () => {
+    // Measured in Windows 95 Paint, in the question about black and white,
+    // two rounds each: with Yes or No held with the space bar, Esc showed
+    // the button at rest and pressed nothing; the question stayed.
+    const held = createPart('PAINT-BUTTON', { spaceHeld: true });
+    const event = createEvent('Escape', held);
+
+    const taken = handleDialogKey(
+      event as unknown as KeyboardEvent,
+      createRoot([held, CANCEL], held),
+      { cancel, cancels: () => false },
+    );
+
+    expect(taken).toBe(true);
+    expect(held.forgetSpace).toHaveBeenCalledTimes(1);
+    expect(held.click).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(event.stopImmediatePropagation).toHaveBeenCalled();
+  });
+
   test.each([
     ['a field', WIDTH],
     ['an option button', CHOSEN],
