@@ -1,15 +1,16 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { BITMAP_HEADER_LENGTH, isBlackAndWhiteBitmap } from './bitmap-file';
 import { isSupportedCanvasSize, showCanvasSizeError } from './canvas-size';
-import { getImageFromBlob } from './get-image-from-blob';
 import { PNG_SIZE_HEADER_LENGTH, readPngSize } from './png-size';
+import { readImageFile } from './unreadable-file';
 
 /**
  * Reads the image of the file and replaces the picture by it. The given
  * function is called when the image has been read, right before it takes the
  * place of the picture: whatever is still to be done with the picture as it
  * was has to be done then. Returns whether the file is a bitmap of one bit,
- * see isBlackAndWhiteBitmap().
+ * see isBlackAndWhiteBitmap(). A file that is not an image is reported to
+ * the user and rejected, see readImageFile().
  */
 export async function loadFileAndAdjustCanvas(
   file: File,
@@ -32,7 +33,7 @@ export async function loadFileAndAdjustCanvas(
     await rejectCanvasSize(element);
   }
 
-  const image = await getImageFromBlob(file);
+  const image = await readImageFile(file, element);
   if (!isSupportedCanvasSize(image.width, image.height)) {
     if ('close' in image) {
       image.close();

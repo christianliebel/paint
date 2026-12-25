@@ -5,6 +5,7 @@ import { handleUnsavedChanges } from './handle-unsaved-changes';
 import type { History } from './history';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { openDocument } from './open-document';
+import { UnreadableFileError } from './unreadable-file';
 
 jest.mock('./handle-unsaved-changes', () => ({
   handleUnsavedChanges: jest.fn(),
@@ -272,6 +273,31 @@ describe('openDocument', () => {
     await openDocument(createFile('image.png'), undefined, drawingContext);
 
     expect(drawingContext.document.dirty).toBe(false);
+  });
+
+  // Measured in Windows 95 Paint: File > Open of a text file with unsaved
+  // changes asks to save them first, then tells that the file cannot be
+  // read; after OK the picture and its title stay.
+  test('keeps the previous document when the file is no image', async () => {
+    loadFileAndAdjustCanvasMock.mockImplementation(async (file) => {
+      // readImageFile() has shown the message by then.
+      calls.push('message');
+      throw new UnreadableFileError(file.name);
+    });
+
+    await expect(
+      openDocument(
+        createFile('notes.txt'),
+        createHandle('notes.txt'),
+        drawingContext,
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(calls).toEqual(['unsaved changes', 'message']);
+    expect(drawingContext.document.title).toBe('previous.png');
+    expect(drawingContext.document.handle).toBe(previousHandle);
+    expect(drawingContext.document.dirty).toBe(true);
+    expect(drawingContext.magnifierSize).toBeUndefined();
   });
 
   test('keeps the previous document when the file cannot be loaded', async () => {

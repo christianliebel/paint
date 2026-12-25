@@ -6,6 +6,7 @@ import { handleUnsavedChanges } from './handle-unsaved-changes';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { resetView } from './magnifier';
 import { isPngFileName } from './png-file-name';
+import { UnreadableFileError } from './unreadable-file';
 import { updateDocumentContext } from './update-document-context';
 
 /**
@@ -20,6 +21,17 @@ import { updateDocumentContext } from './update-document-context';
  * file that cannot be loaded never becomes the target of the Save action. The
  * file handle is only kept for PNG files, as this is the only format Paint
  * writes; other files are saved via Save As.
+ *
+ * A file that is not an image is reported to the user, after the question to
+ * save, and leaves the picture, its title, its history and whether it has
+ * unsaved changes as they were, see readImageFile(). Measured in Windows 95
+ * Paint: with unsaved changes the question "Save changes to ...?" comes
+ * first, then the message (File > Open of a text file, answered No); after
+ * OK the pixels stay. Not measured: the picture after answering Yes or No
+ * (the picture of that reading was empty), and a dropped file, a file
+ * opened with the application by the system and a shared file, which take
+ * this way. Not followed: in that one reading the next File > Open asked no
+ * question, as if the answer No had dropped the changes.
  */
 export async function openDocument(
   file: File,
@@ -44,11 +56,18 @@ export async function openDocument(
   // the image takes the place of the picture: discarding a selected box
   // that has been moved puts the picture back to its last step, and that
   // must not happen to the picture of the new document.
-  const oneBit = await loadFileAndAdjustCanvas(
-    currentFile,
-    drawingContext,
-    () => cancelDrawing(drawingContext),
-  );
+  let oneBit: boolean;
+  try {
+    oneBit = await loadFileAndAdjustCanvas(currentFile, drawingContext, () =>
+      cancelDrawing(drawingContext),
+    );
+  } catch (error) {
+    if (error instanceof UnreadableFileError) {
+      // The user has been told; the current document stays as it is.
+      return;
+    }
+    throw error;
+  }
 
   // The history of the previous document must not be restored into this one.
   drawingContext.history?.clear();
