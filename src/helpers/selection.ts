@@ -81,6 +81,16 @@ export function liftSelection(
  * Where the area was when it was lifted, the picture keeps the secondary
  * color of that moment: it is not filled again when the area is let go.
  *
+ * Measured in Windows 95 Paint at True Color: a box in a picture in black
+ * and white that is stretched by its handles takes its columns and rows by
+ * the rules of a picture in black and white (20 and 37 pixels made 8, 15,
+ * one pixel more or less and twice as large, both handles, 20 of 20). Not
+ * measured in black and white: a box stretched by Image > Stretch/Skew, by
+ * the plus and the minus key, an area of the Free-Form Select tool, a box
+ * shrunk to a single column or row, and a box that is stretched a second
+ * time; they take the same rules here. Not measured either: a box in a
+ * picture that was put back into colors, which takes the rules in colors.
+ *
  * Not measured: an area whose colors were inverted, for the pixels that are
  * white afterwards. They are left out here.
  */
@@ -89,7 +99,8 @@ export function stretchSelection(
   { x, y, width, height }: Box,
   leavesOutWhite = true,
 ): void {
-  const { colors, context, drawOpaque, selection } = drawingContext;
+  const { blackAndWhite, colors, context, drawOpaque, selection } =
+    drawingContext;
   if (!context || !selection) {
     return;
   }
@@ -103,7 +114,13 @@ export function stretchSelection(
         ? { secondary: colors.secondary, drawOpaque }
         : undefined;
     }
-    selection.pixels = stretchPixels(context, selection.pixels, width, height);
+    selection.pixels = stretchPixels(
+      context,
+      selection.pixels,
+      width,
+      height,
+      blackAndWhite,
+    );
     // A box whose pixels did not show shows them stretched.
     Object.assign(selection, { x, y, width, height, hidden: undefined });
   }
