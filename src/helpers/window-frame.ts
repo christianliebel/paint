@@ -26,6 +26,17 @@ export function toWindowFrame({ x, y }: Point, frame: WindowFrame): Point {
 }
 
 /**
+ * Turns a point of the given frame, see getWindowFrame(), into one of the
+ * browser's view.
+ */
+export function fromWindowFrame({ x, y }: Point, frame: WindowFrame): Point {
+  return {
+    x: frame.origin.x + x * frame.scale,
+    y: frame.origin.y + y * frame.scale,
+  };
+}
+
+/**
  * Turns a box of the browser's view into one of the given frame.
  */
 export function toWindowFrameBox(box: Box, frame: WindowFrame): Box {

@@ -164,6 +164,27 @@ describe('getWaitingKeyStep', () => {
 });
 
 describe('getMoveStep', () => {
+  // Not measured, the application's own rule: on a page that embeds the
+  // application, the point that holds the window stops at the edge of the
+  // application's part of the view, here 600 by 500 pixels at (150, 94),
+  // moved by the arrow keys and by the mouse after an arrow key.
+  test.each(['arrow keys', 'mouse'])(
+    'the holding point stops at the edge of a room by "%s"',
+    (way) => {
+      const room = { x: 150, y: 94, width: 600, height: 500 };
+      const inputs =
+        way === 'mouse'
+          ? [key('ArrowRight'), to(500, 500), to(100, 0)]
+          : [key('ArrowLeft'), key('ArrowLeft'), key('ArrowUp')];
+      const { state } = run(
+        (current: MoveState, input) => getMoveStep(current, input, room),
+        startMove({ x: 160, y: 100 }),
+        inputs,
+      );
+      expect(state.hold).toEqual({ x: 150, y: 94 });
+    },
+  );
+
   // Measured in Windows 95 Paint: the Tools window held at the middle of
   // its title bar, (328, 135).
   test('each arrow key moves the window by 9 pixels', () => {

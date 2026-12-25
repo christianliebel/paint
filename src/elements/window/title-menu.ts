@@ -5,6 +5,7 @@ import {
   isActiveApp,
   onActiveAppChange,
 } from '../../helpers/active-app';
+import { getAppRoom } from '../../helpers/app-room';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
 import { getOwnApp } from '../../helpers/own-app';
@@ -388,9 +389,12 @@ export class WindowTitleMenu extends LitElement {
    */
   private follow(input: TitleModeInput): void {
     const { moving, sizing } = this;
-    const page = { width: innerWidth, height: innerHeight };
     if (moving) {
-      const { state, end } = getMoveStep(moving.state, input, page);
+      const { state, end } = getMoveStep(
+        moving.state,
+        input,
+        getAppRoom(moving.window),
+      );
       const { window, from, holdFrom } = moving;
       const place = {
         x: from.x + state.hold.x - holdFrom.x,

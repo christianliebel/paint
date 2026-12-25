@@ -20,3 +20,22 @@ describe('stopAtPageEdge', () => {
     );
   });
 });
+
+describe('stopAtPageEdge in a room', () => {
+  // The application's own rule: on a page that embeds the application, the
+  // room of 600 by 500 pixels at (150, 94) stands for the screen.
+  // "<x y> <stopped x y>".
+  test.each([
+    '400 300 400 300',
+    '100 300 150 300',
+    '1000 300 749 300',
+    '400 20 400 94',
+    '400 900 400 593',
+    '-50 -50 150 94',
+  ])('takes the pointer "%s"', (row) => {
+    const [x, y, stoppedX, stoppedY] = row.split(' ').map(Number);
+    expect(
+      stopAtPageEdge({ x, y }, { x: 150, y: 94, width: 600, height: 500 }),
+    ).toEqual({ x: stoppedX, y: stoppedY });
+  });
+});

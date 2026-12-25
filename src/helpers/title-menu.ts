@@ -1,8 +1,7 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
-import type { Size } from '../models/size';
 import { type FrameHandle, getHandleCursor } from './selection-frame';
-import { stopAtPageEdge } from './page-edge';
+import { type PageRoom, stopAtPageEdge } from './page-edge';
 
 /**
  * What an entry of the menu of a window's title bar does.
@@ -244,7 +243,7 @@ export interface MoveStep {
 export function getMoveStep(
   state: MoveState,
   input: TitleModeInput,
-  page: Size,
+  page: PageRoom,
 ): MoveStep {
   if (input.type === 'press') {
     return { state, end: 'keep' };
