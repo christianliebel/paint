@@ -23,6 +23,13 @@ import {
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { finishDrawing } from '../helpers/finish-drawing';
 import { inlineStyle } from '../helpers/inline-style';
+import {
+  hasHeldButtons,
+  getPressDuringIgnoredButtonTarget,
+  hasReleasedDragButton,
+  isIgnoredButtonChange,
+  isIgnoredPress,
+} from '../helpers/mouse-buttons';
 import { fillWithPatterns } from '../helpers/pattern-fill';
 import {
   getHeldHandlePosition,
@@ -674,6 +681,7 @@ export class Canvas extends LitElement {
           id="picture-area"
           @scroll="${this.onScroll}"
           @pointerdown="${this.onMarginPointerDown}"
+          @pointermove="${this.onPressDuringIgnoredButton}"
           @contextmenu="${this.onMarginContextMenu}"
           @lostpointercapture="${this.onLostPointerCapture}"
         >
@@ -1301,6 +1309,12 @@ export class Canvas extends LitElement {
   }
 
   throttledPointerMove(event: PointerEvent): void {
+    // A move that was taken for a press is no move: a press brings none.
+    if (event === this.pressFromMove) {
+      this.pressFromMove = undefined;
+      return;
+    }
+
     // While a handle of the picture is held, only the pointer that holds it
     // counts: not a second finger, for example.
     if (this.pictureDrag && event.pointerId !== this.pictureDrag.pointerId) {
@@ -1312,7 +1326,7 @@ export class Canvas extends LitElement {
     // is still held. The browser tells of that release only by a move.
     if (this.textBoxHeld && (event.buttons & 1) === 0) {
       this.setLastPointerPosition(event);
-      this.endTextBoxDrag(event.buttons !== 0);
+      this.endTextBoxDrag(hasHeldButtons(event));
       return;
     }
 
@@ -1332,19 +1346,36 @@ export class Canvas extends LitElement {
       }
     }
 
+    if (this.endReleasedDrag(event)) {
+      return;
+    }
+
     if (this.pictureDrag) {
       this.movePictureHandle(event);
       return;
     }
 
     if (this.cancelled) {
-      if (event.buttons !== 0) {
+      if (hasHeldButtons(event)) {
         // Nothing follows the pointer until every button is released.
         this.setLastPointerPosition(event);
         return;
       }
       // The release itself has not arrived, as it happened somewhere else.
       this.endCancel();
+    }
+
+    this.followMove(event);
+  }
+
+  /**
+   * Hands a move of the pointer to the tool, at most about every 8
+   * milliseconds, unless it tells only of a button that is ignored, see
+   * isIgnoredButtonChange().
+   */
+  private followMove(event: PointerEvent): void {
+    if (isIgnoredButtonChange(event)) {
+      return;
     }
 
     const currentTime = Date.now();
@@ -1354,6 +1385,31 @@ export class Canvas extends LitElement {
     }
     this.lastPointerEventTime = currentTime;
     this.onPointerMove(event);
+  }
+
+  /**
+   * Ends a drag whose own button is up while another one is still held, see
+   * hasReleasedDragButton(), as its release would. Returns whether it did.
+   *
+   * Measured in Windows 95 Paint: the release of the drag's own button ends
+   * it, also while the middle button is still held.
+   */
+  private endReleasedDrag(event: PointerEvent): boolean {
+    if (this.pictureDrag) {
+      const isReleased = hasReleasedDragButton(event, false);
+      if (isReleased) {
+        this.releasePictureHandle(event);
+      }
+      return isReleased;
+    }
+
+    const isReleased =
+      this.pointerDown &&
+      hasReleasedDragButton(event, this.previewColor === 'secondary');
+    if (isReleased) {
+      this.onPointerUp(event);
+    }
+    return isReleased;
   }
 
   getToolEventArgs(
@@ -1378,8 +1434,9 @@ export class Canvas extends LitElement {
   onPointerDown(event: PointerEvent): void {
     // While a handle of the picture is held, a press of another pointer, a
     // second finger for example, begins nothing: the releases that follow
-    // belong to the handle.
-    if (this.pictureDrag) {
+    // belong to the handle. The middle button begins nothing either, see
+    // isIgnoredPress(), nor does it start the browser's scrolling.
+    if (this.pictureDrag || isIgnoredPress(event)) {
       event.preventDefault();
       return;
     }
@@ -1923,6 +1980,17 @@ export class Canvas extends LitElement {
    * moves it, also back into the picture.
    */
   private onMarginPointerDown(event: PointerEvent): void {
+    // The middle button takes hold of nothing, see isIgnoredPress(), and
+    // does not start the browser's scrolling of the picture's area. The
+    // field of an open box for a text keeps its own events, so that a press
+    // of the left button that follows puts the caret and selects there.
+    if (isIgnoredPress(event)) {
+      if (!this.isInTextBoxField(event)) {
+        event.preventDefault();
+      }
+      return;
+    }
+
     const handle = this.getPictureHandle(event);
     if (this.isOnFrameInMargin(event)) {
       this.onPointerDown(event);
@@ -1939,6 +2007,36 @@ export class Canvas extends LitElement {
       this.pressPictureHandle(handle, event);
     }
   }
+
+  /**
+   * The move that was last taken for a press, see
+   * onPressDuringIgnoredButton(). The listener on the document hears it
+   * afterwards and must not take it for a move.
+   */
+  private pressFromMove?: PointerEvent;
+
+  /**
+   * Takes a press of the left or the right button that arrives as a move,
+   * while only buttons are held that the application ignores (the middle
+   * one, the fourth or the fifth), for a press, on the picture or next to
+   * it, see getPressDuringIgnoredButtonTarget().
+   */
+  private readonly onPressDuringIgnoredButton = (event: PointerEvent): void => {
+    const target = getPressDuringIgnoredButtonTarget(event, {
+      isDragging: this.pointerDown || !!this.pictureDrag,
+      isOnPicture: event.target === this.drawingContext.canvas,
+    });
+    if (!target) {
+      return;
+    }
+
+    this.pressFromMove = event;
+    if (target === 'picture') {
+      this.onPointerDown(event);
+    } else {
+      this.onMarginPointerDown(event);
+    }
+  };
 
   /**
    * Keeps the browser from showing its menu for a press of the right button
@@ -2093,6 +2191,14 @@ export class Canvas extends LitElement {
     this.textBoxHeld = false;
     this.cancelled = isButtonHeld;
     this.updateCursor();
+  }
+
+  /**
+   * Returns whether an event happens in the field of an open box for a
+   * text, which handles its own presses.
+   */
+  private isInTextBoxField(event: Event): boolean {
+    return !!this.textArea && event.composedPath().includes(this.textArea);
   }
 
   /**
