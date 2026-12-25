@@ -13,7 +13,11 @@ import {
   focusWhenUpdated,
   keepFocus,
 } from '../../helpers/dialog-focus';
-import { placeBelowMenuBar, placeWhenShown } from '../../helpers/dialog-place';
+import {
+  CUSTOM_ZOOM_PLACE,
+  placeBelowMenuBar,
+  placeWhenShown,
+} from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
@@ -26,16 +30,6 @@ import {
 export interface CustomZoomResult {
   magnifierSize: number;
 }
-
-/**
- * Where the dialog opens: the upper left corner of its frame, in pixels from
- * the lower left corner of the menu bar, see placeBelowMenuBar().
- *
- * Measured in Windows 95 Paint: at (28, 68) from the corner of Paint's
- * window, whatever its size and place: read with the window at seven
- * places, kept off the screen's right or lower edge at three of them.
- */
-const PLACE = { x: 24, y: 26 };
 
 /**
  * The dialog of View > Zoom > Custom.
@@ -182,7 +176,9 @@ export class CustomZoom extends LitElement {
     this.selectedMagnifierSize = this.currentMagnifierSize;
     // Measured in Windows 95 Paint: the option button of the current size
     // has the focus.
-    placeWhenShown(this, (window) => placeBelowMenuBar(this, window, PLACE));
+    placeWhenShown(this, (window) =>
+      placeBelowMenuBar(this, window, CUSTOM_ZOOM_PLACE),
+    );
     focusWhenShown(this, 'input[type="radio"]:checked');
   }
 

@@ -547,6 +547,26 @@ export function holdsView(view: Box, box: Size): boolean {
 }
 
 /**
+ * Where Image > Flip/Rotate opens: the upper left corner of its frame, in
+ * pixels from the lower left corner of the menu bar, see
+ * placeBelowMenuBar().
+ *
+ * Measured in Windows 95 Paint: at (52, 68) from the corner of Paint's
+ * window, whatever its size and place: read with the window at seven
+ * places, kept off the screen's right or lower edge at three of them.
+ */
+export const FLIP_AND_ROTATE_PLACE: Readonly<Point> = { x: 48, y: 26 };
+
+/**
+ * Where View > Zoom > Custom opens, as FLIP_AND_ROTATE_PLACE.
+ *
+ * Measured in Windows 95 Paint: at (28, 68) from the corner of Paint's
+ * window, whatever its size and place: read with the window at seven
+ * places, kept off the screen's right or lower edge at three of them.
+ */
+export const CUSTOM_ZOOM_PLACE: Readonly<Point> = { x: 24, y: 26 };
+
+/**
  * Places the window of a dialog at a fixed offset from the lower left
  * corner of its application's menu bar: `place` is where the upper left
  * corner of the window's frame goes, in pixels from that corner. The
