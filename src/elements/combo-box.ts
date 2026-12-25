@@ -416,10 +416,17 @@ export class ComboBox extends LitElement {
 
   /**
    * A press on the arrow, or on a field that cannot be typed into, opens
-   * the list or closes it.
+   * the list or closes it. The other buttons do nothing there, and the
+   * focus stays where it is.
+   *
+   * Measured in Windows 95 Paint, in the Fonts window: the right button on
+   * the font name box and on its arrow opened nothing, the list did not
+   * drop, and nothing changed on the screen (two rounds). Not measured: the
+   * middle button, and the right button on a box without the focus.
    */
   private onPress(event: PointerEvent): void {
     if (event.button !== 0) {
+      event.preventDefault();
       return;
     }
 

@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { leavesMenuToBrowser } from '../../helpers/dialog-help';
 import { stopAtPageEdge } from '../../helpers/page-edge';
 import type { Point } from '../../models/point';
 import type { PointerPosition } from '../../models/pointer-position';
@@ -184,6 +185,12 @@ export class Window extends LitElement {
     });
     this.addEventListener('pointerup', (event) => this.onTitleRelease(event), {
       capture: true,
+    });
+    // The browser's own menu stays away, see leavesMenuToBrowser().
+    this.addEventListener('contextmenu', (event) => {
+      if (!leavesMenuToBrowser(event.composedPath()[0] as Element)) {
+        event.preventDefault();
+      }
     });
 
     this.moveWindow();

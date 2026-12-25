@@ -529,3 +529,42 @@ export function getOpenMenuKeyStep(
     ? 'nothing'
     : 'menu';
 }
+
+/**
+ * Returns whether the browser may show its own menu for a press of the
+ * right button on a part of a window: on a field that can be typed into,
+ * whose own menu Windows 95 opens there, and on a link of the
+ * application's own About dialog. Everywhere else in a window it shows
+ * none: in every dialog and message box, and in the Fonts window, whose
+ * field keeps the browser's menu. The floating tool box and colour box and
+ * the thumbnail are windows as well; there the browser's menu stayed away
+ * already before, and the right button on their tools and colours keeps
+ * its own meaning.
+ *
+ * Measured in Windows 95 Paint, without the question mark and without a
+ * waiting after the Alt tap: the right button on the empty face of Image >
+ * Attributes, Flip and Rotate, Stretch and Skew, View > Zoom > Custom,
+ * About Paint and the question to save did nothing; on the text and the
+ * buttons of About Paint and of the question it did nothing either. The
+ * same on the face of the Fonts window, on its font name box, the box's
+ * arrow and the buttons B, I and U. On Width's field it opened the field's
+ * own menu (Undo, Cut, Copy, Paste, Delete, Select All), and on a field
+ * without the focus the field took the focus first; so did the size box of
+ * the Fonts window. On the face of Image > Attributes it did nothing also
+ * with the question mark and in the waiting. The parts with help open the
+ * menu "What's This?", see getHelpStep(), and the title bar its own menu.
+ * In Options > Edit Colors the empty face opened "What's This?" too; the
+ * application has no help for that dialog, so nothing opens there. Not
+ * measured: the faces of the other message boxes; that no browser's menu
+ * shows on them is the application's own choice.
+ */
+export function leavesMenuToBrowser(
+  target: Partial<Pick<HTMLInputElement, 'tagName' | 'type' | 'disabled'>>,
+): boolean {
+  if (target.tagName === 'A') {
+    return true;
+  }
+  return (
+    target.tagName === 'INPUT' && target.type === 'text' && !target.disabled
+  );
+}
