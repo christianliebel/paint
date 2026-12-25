@@ -291,6 +291,29 @@ function readStretches(): Win95Stretch[] {
 }
 
 /**
+ * A box stretched by its right or bottom handle, measured in Windows 95
+ * Paint at True Color: the handle, the size of the box, the size it is
+ * stretched to and the picture after.
+ */
+type Win95HandleStretch = [
+  handle: string,
+  size: number,
+  target: number,
+  after: string[],
+];
+
+function readHandleStretches(): Win95HandleStretch[] {
+  return readFixture('win95-select-handles-true-color.txt').map(
+    ([handle, size, target, after]) => [
+      handle,
+      Number(size),
+      Number(target),
+      parseRows(after),
+    ],
+  );
+}
+
+/**
  * Carries out a step of the fixture of stretched boxes:
  * "select:<x>,<y>,<dx>,<dy>" and "drag:<x>,<y>,<dx>,<dy>[,<key>]" press the
  * button at (x, y) and release it (dx, dy) further, the latter with the Shift
@@ -901,6 +924,36 @@ describe('SelectTool with a handle of the frame', () => {
       );
 
       steps.split(';').forEach((step) => runStep(stage, step));
+
+      expect(stage.picture.rows).toEqual(after);
+    },
+  );
+
+  test.each(readHandleStretches())(
+    'stretches the box like Windows 95 at True Color: %s handle, %i to %i',
+    (handle, size, target, after) => {
+      // A white picture with a line of the size's pixels from (10, 10).
+      const stage = createMoveStage(
+        after.map((row, y) =>
+          Array.from(row, (_, x) =>
+            x === y && x >= 10 && x < 10 + size ? '#' : '.',
+          ).join(''),
+        ),
+      );
+      const middle = 10 + Math.floor(size / 2);
+      const [x, y] =
+        handle === 'right' ? [10 + size, middle] : [middle, 10 + size];
+      const change = target - size;
+
+      dragAlong(stage, [
+        [10, 10],
+        [9 + size, 9 + size],
+      ]);
+      dragAlong(stage, [
+        [x, y],
+        handle === 'right' ? [x + change, y] : [x, y + change],
+      ]);
+      letGo(stage);
 
       expect(stage.picture.rows).toEqual(after);
     },
