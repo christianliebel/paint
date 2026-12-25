@@ -9,6 +9,7 @@ import {
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { AREA_RESIZE_EVENT } from '../helpers/app-room';
 import { blockNextContextMenu } from '../helpers/block-context-menu';
 import { cancelDrag } from '../helpers/cancel-drag';
 import { getToolSize } from '../helpers/change-tool-size';
@@ -1296,8 +1297,13 @@ export class Canvas extends LitElement {
 
     // The bars follow the size of the frame, which changes with the window,
     // and the size of the picture, which changes with the zoom and when the
-    // picture is resized.
-    const resizeObserver = new ResizeObserver(() => this.layoutScrollBars());
+    // picture is resized. The separate windows of the application hear it as
+    // well, see AREA_RESIZE_EVENT: the frame changes its size with the
+    // application's.
+    const resizeObserver = new ResizeObserver(() => {
+      this.layoutScrollBars();
+      this.dispatchEvent(new Event(AREA_RESIZE_EVENT, { bubbles: true }));
+    });
     if (this.frame && this.documentArea) {
       resizeObserver.observe(this.frame);
       resizeObserver.observe(this.documentArea);

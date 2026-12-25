@@ -6,6 +6,7 @@ import {
   isPaintActive,
   onActivity,
 } from '../../helpers/active-window';
+import { getWindowRoom, onAreaResize } from '../../helpers/app-room';
 import {
   type BarHost,
   getShownBarPlace,
@@ -83,11 +84,12 @@ export class FloatingBarDialog extends LitElement {
   }
 
   /**
-   * Shows the window anew when the page changes its size: it stays where it
-   * can be reached, see getShownBarPlace().
+   * Shows the window anew when the page or the application changes its
+   * size: it stays where it can be reached, see getShownBarPlace().
    */
   private readonly resize = (): void => this.requestUpdate();
   private stopHearingActivity?: () => void;
+  private stopHearingArea?: () => void;
 
   /**
    * Moves the window from the menu of its title bar: the bar floats at the
@@ -105,7 +107,7 @@ export class FloatingBarDialog extends LitElement {
         this.bar,
         { docked: false, x, y },
         0,
-        { width: innerWidth, height: innerHeight },
+        getWindowRoom(this.getHost()),
       );
       if (done) {
         storeBars(view);
@@ -117,12 +119,14 @@ export class FloatingBarDialog extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     globalThis.addEventListener('resize', this.resize);
+    this.stopHearingArea = onAreaResize(this, this.resize);
     this.stopHearingActivity = onActivity(() => this.requestUpdate());
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     globalThis.removeEventListener('resize', this.resize);
+    this.stopHearingArea?.();
     this.stopHearingActivity?.();
   }
 

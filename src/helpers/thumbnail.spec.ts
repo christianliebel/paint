@@ -180,6 +180,20 @@ describe('fitThumbnailWindow', () => {
     const box = toBox([5, 8, 357, 233]);
     expect(fitThumbnailWindow(box, PAGE)).toEqual(box);
   });
+
+  // Not measured, the application's own rule: on a page that embeds the
+  // application, its part of the view, 600 by 500 pixels at (150, 94),
+  // stands for the page.
+  test('keeps the window in the room of an embedded application', () => {
+    expect(
+      fitThumbnailWindow(toBox([900, 700, 120, 120]), {
+        x: 150,
+        y: 94,
+        width: 600,
+        height: 500,
+      }),
+    ).toEqual(toBox([636, 575, 120, 120]));
+  });
 });
 
 describe('getOwnThumbnailPlace', () => {

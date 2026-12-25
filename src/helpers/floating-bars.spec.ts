@@ -280,4 +280,23 @@ describe('keepBarReachable', () => {
   `('keeps $case', ({ bar, place, room, kept }) => {
     expect(keepBarReachable(bar, place, room, PAGE)).toEqual(kept);
   });
+
+  // Not measured: the application's own rule for a page that embeds the
+  // application, whose part of the view, 600 by 500 pixels at (150, 94),
+  // stands for the page. "<bar> <x y> <kept x y>".
+  test.each([
+    'toolBox 296 124 296 124',
+    'toolBox 50 124 112 124',
+    'toolBox 1245 124 691 124',
+    'toolBox 270 -287 270 90',
+    'colorBox 500 786 493 575',
+    'colorBox 1000 -65 493 90',
+  ])('keeps a window in a room "%s"', (row) => {
+    const [bar, ...numbers] = row.split(' ');
+    const [x, y, keptX, keptY] = numbers.map(Number);
+    const room = { x: 150, y: 94, width: 600, height: 500 };
+    expect(
+      keepBarReachable(bar as 'toolBox' | 'colorBox', floating(x, y), 0, room),
+    ).toEqual(floating(keptX, keptY));
+  });
 });
