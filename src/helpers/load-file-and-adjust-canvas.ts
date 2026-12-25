@@ -11,7 +11,8 @@ import { readImageFile } from './unreadable-file';
  * place of the picture: whatever is still to be done with the picture as it
  * was has to be done then. Returns whether the file is a bitmap of one bit,
  * see isBlackAndWhiteBitmap(). A file that is not an image is reported to
- * the user and rejected, see readImageFile().
+ * the user and rejected; the last function is called right before the
+ * message shows, see readImageFile().
  *
  * A file of no bytes reads as a white picture of the size of a new one, see
  * getNewPictureSize(). Measured in Windows 95 Paint: File > Open of a file
@@ -28,6 +29,7 @@ export async function loadFileAndAdjustCanvas(
   file: File,
   { canvas, previewCanvas, context, element }: DrawingContext,
   onBeforeAdjust?: () => void,
+  onUnreadable?: () => void,
 ): Promise<boolean> {
   if (file.size === 0) {
     const { width, height } = getNewPictureSize();
@@ -56,7 +58,7 @@ export async function loadFileAndAdjustCanvas(
     await rejectCanvasSize(element);
   }
 
-  const image = await readImageFile(file, element);
+  const image = await readImageFile(file, element, onUnreadable);
   if (!isSupportedCanvasSize(image.width, image.height)) {
     if ('close' in image) {
       image.close();

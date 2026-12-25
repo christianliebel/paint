@@ -177,7 +177,9 @@ export function receiveSharedImage(
       app.dispatchEvent(
         new CustomEvent('invoke-action', {
           detail: (drawingContext: DrawingContext) =>
-            // A file that cannot be read leaves the picture as it was.
+            // Opening reports a file that cannot be read and decides what
+            // is left of the picture (its pixels, not its name, see
+            // openDocument()); its failure ends here.
             open(file, drawingContext).catch(() => undefined),
         }),
       );

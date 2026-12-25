@@ -238,6 +238,7 @@ describe('openDocument', () => {
       savedFile,
       drawingContext,
       expect.any(Function),
+      expect.any(Function),
     );
   });
 
@@ -249,6 +250,7 @@ describe('openDocument', () => {
     expect(loadFileAndAdjustCanvasMock).toHaveBeenCalledWith(
       file,
       drawingContext,
+      expect.any(Function),
       expect.any(Function),
     );
   });
@@ -276,14 +278,17 @@ describe('openDocument', () => {
   });
 
   // Measured in Windows 95 Paint: File > Open of a text file with unsaved
-  // changes asks to save them first, then tells that the file cannot be
-  // read; after OK the picture and its title stay.
-  test('keeps the previous document when the file is no image', async () => {
-    loadFileAndAdjustCanvasMock.mockImplementation(async (file) => {
-      // readImageFile() has shown the message by then.
-      calls.push('message');
-      throw new UnreadableFileError(file.name);
-    });
+  // changes asks to save them first; after No the message, and the picture
+  // keeps its marks but is untitled, without steps and unchanged, already
+  // while the message shows.
+  test('gives up the previous document when the file is no image', async () => {
+    loadFileAndAdjustCanvasMock.mockImplementation(
+      async (file, _context, _onBeforeAdjust, onUnreadable) => {
+        onUnreadable?.();
+        calls.push(`message: ${drawingContext.document.title}`);
+        throw new UnreadableFileError(file.name);
+      },
+    );
 
     await expect(
       openDocument(
@@ -293,10 +298,15 @@ describe('openDocument', () => {
       ),
     ).resolves.toBeUndefined();
 
-    expect(calls).toEqual(['unsaved changes', 'message']);
-    expect(drawingContext.document.title).toBe('previous.png');
-    expect(drawingContext.document.handle).toBe(previousHandle);
-    expect(drawingContext.document.dirty).toBe(true);
+    expect(calls).toEqual([
+      'unsaved changes',
+      'clear',
+      'commit',
+      'message: untitled',
+    ]);
+    expect(drawingContext.document.title).toBe('untitled');
+    expect(drawingContext.document.handle).toBeUndefined();
+    expect(drawingContext.document.dirty).toBe(false);
     expect(drawingContext.magnifierSize).toBeUndefined();
   });
 

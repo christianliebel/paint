@@ -74,11 +74,24 @@ describe('readImageFile', () => {
     );
   });
 
-  test('fails only after the message was closed', async () => {
+  // Measured in Windows 95 Paint: after File > Open the title is "untitled"
+  // already while the message shows.
+  test('tells the caller before the message, and fails after it', async () => {
     getImageFromBlobMock.mockRejectedValue(new Error('decode failed'));
 
-    await readImageFile(file, owner).catch(() => calls.push('failed'));
+    await readImageFile(file, owner, () => calls.push('unreadable')).catch(() =>
+      calls.push('failed'),
+    );
 
-    expect(calls).toEqual(['message', 'failed']);
+    expect(calls).toEqual(['unreadable', 'message', 'failed']);
+  });
+
+  test('does not tell the caller about a file that can be read', async () => {
+    getImageFromBlobMock.mockResolvedValue({} as ImageBitmap);
+    const onUnreadable = jest.fn();
+
+    await readImageFile(file, owner, onUnreadable);
+
+    expect(onUnreadable).not.toHaveBeenCalled();
   });
 });
