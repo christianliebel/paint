@@ -32,6 +32,7 @@ import {
   isIgnoredButtonChange,
   isIgnoredPress,
 } from '../helpers/mouse-buttons';
+import { PointerPlace } from '../helpers/open-polygon-command';
 import { fillWithPatterns } from '../helpers/pattern-fill';
 import {
   getHeldHandlePosition,
@@ -98,6 +99,7 @@ import { userTextStyles } from './user-text-styles';
 export class Canvas extends LitElement {
   @property() drawingContext = DRAWING_CONTEXT;
   @property({ attribute: false }) inCanvas = false;
+  private readonly pointerPlace = new PointerPlace();
   /**
    * Whether the menu bar of the same app is active: an item marked or a menu
    * open.
@@ -534,7 +536,18 @@ export class Canvas extends LitElement {
     `;
   }
 
-  willUpdate(): void {
+  /**
+   * Whether the pointer counts as over the picture for Undo and Repeat, see
+   * PointerPlace.
+   */
+  get isPointerOverPicture(): boolean {
+    return this.pointerPlace.isOverPicture;
+  }
+
+  willUpdate(changedProperties: PropertyValues): void {
+    if (changedProperties.has('menuBarActive')) {
+      this.pointerPlace.setMenuBarActive(this.menuBarActive);
+    }
     const tool = this.drawingContext.tool.instance;
     const toolSize = getToolSize(this.drawingContext);
     const hasNewSize = tool === this.tool && toolSize !== this.toolSize;
@@ -2136,6 +2149,7 @@ export class Canvas extends LitElement {
 
   onPointerEnter(): void {
     this.inCanvas = true;
+    this.pointerPlace.move(true);
     this.updateCursor();
   }
 
@@ -2347,6 +2361,7 @@ export class Canvas extends LitElement {
 
   onPointerLeave(event?: PointerEvent): void {
     this.inCanvas = false;
+    this.pointerPlace.move(false);
     this.toolCursor = undefined;
     this.magnifierFrame = undefined;
     // The pointer that goes on to an open box for a text leaves the

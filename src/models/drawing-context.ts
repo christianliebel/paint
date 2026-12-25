@@ -232,7 +232,8 @@ export interface DrawingContext {
    * Contains an element used for dispatching updates when the drawing context
    * changes and there's no direct reference to another element
    * {@see updateContext}. It is the canvas, which also tells whether a mouse
-   * button is held in the picture {@see isPointerHeld} and how far the
+   * button is held in the picture {@see isPointerHeld}, whether the pointer
+   * is over the picture {@see isPointerOverPicture} and how far the
    * picture is scrolled, in pixels of the picture and of the screen
    * {@see getScrollPosition} {@see getScrollOffset}, and how large the area
    * is that shows it (viewSize, in pixels of the screen), which ends a text
@@ -245,6 +246,7 @@ export interface DrawingContext {
     | (HTMLElement & {
         drawingContext: DrawingContext;
         isPointerHeld?: boolean;
+        isPointerOverPicture?: boolean;
         scrollPosition?: Point;
         scrollOffset?: Point;
         viewSize?: Size;
