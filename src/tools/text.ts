@@ -7,6 +7,11 @@ import { drawDragOutline } from '../helpers/drag-outline';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { moveFontsWindowForBox } from '../helpers/fonts-window';
 import { getOwnApp } from '../helpers/own-app';
+import {
+  getWindowFrame,
+  toWindowFrame,
+  toWindowFrameBox,
+} from '../helpers/window-frame';
 import { type FrameHandle, movesBox } from '../helpers/selection-frame';
 import {
   getDragReach,
@@ -141,15 +146,25 @@ export class TextTool implements Tool {
     const reach = getDragReach(press, { x, y }, canvas, visible);
     Object.assign(text, box, { active: true, reach });
     this.made = { width: box.width, height: box.height };
-    const picture = canvas.getBoundingClientRect();
-    const app = getOwnApp(element)?.getBoundingClientRect();
+    // The window, the box, the application's corner and the visible part
+    // of the page are compared in the pixels that the window is placed in.
+    const app = getOwnApp(element);
+    const frame = app ? getWindowFrame(app) : undefined;
+    const view = {
+      x: 0,
+      y: 0,
+      width: globalThis.innerWidth,
+      height: globalThis.innerHeight,
+    };
+    const own = ({ left, top }: { left: number; top: number }): Point =>
+      frame ? toWindowFrame({ x: left, y: top }, frame) : { x: left, y: top };
     moveFontsWindowForBox(
       text,
       {
-        picture: { x: picture.left, y: picture.top },
-        app: { x: app?.left ?? 0, y: app?.top ?? 0 },
+        picture: own(canvas.getBoundingClientRect()),
+        app: own(app?.getBoundingClientRect() ?? { left: 0, top: 0 }),
       },
-      { width: globalThis.innerWidth, height: globalThis.innerHeight },
+      frame ? toWindowFrameBox(view, frame) : view,
     );
     evaluateTextToolbarVisibility(drawingContext);
     updateContext(element);

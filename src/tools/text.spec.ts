@@ -7,7 +7,13 @@ import { TextTool } from './text';
  * Arial 12 in Windows 95 Paint. The preview records how many pixels it
  * shows.
  */
-function createStage(): {
+/**
+ * Makes the stage. `probe` is where an element placed at (0, 0) of the
+ * application's shadow root lies in the browser's view, and how wide it is
+ * there, see getWindowFrame(); without it the application has no shadow
+ * root, and the view's pixels are the window's.
+ */
+function createStage(probe?: { left: number; top: number; width: number }): {
   tool: TextTool;
   drawingContext: DrawingContext;
   statusBar: Record<string, unknown>;
@@ -68,6 +74,16 @@ function createStage(): {
           isConnected: true,
           getBoundingClientRect: () => ({ left: 300, top: 120 }),
           getRootNode: () => ({}),
+          ...(probe && {
+            shadowRoot: { appendChild: () => undefined },
+            ownerDocument: {
+              createElement: () => ({
+                style: {},
+                getBoundingClientRect: () => probe,
+                remove: () => undefined,
+              }),
+            },
+          }),
         },
       }),
       dispatchEvent: ({ type, detail }: CustomEvent) => {
@@ -255,6 +271,72 @@ describe('TextTool', () => {
     tool.onPointerUp(220, 140, drawingContext);
 
     expect(drawingContext.text.fontsWindow).toEqual({ x: 311, y: 120 });
+  });
+
+  // The application's own: the window is placed in the pixels of the box
+  // it counts from, here one whose corner lies 60 rows above the view, as
+  // on a page scrolled by 60 rows, and one shown at half its size from
+  // (100, 20). The application's corner lies at (300, 120) of the view.
+  test.each(['0 -60 100 311 180', '100 20 50 411 200'])(
+    'puts the Fonts window at its first place in its own pixels as "%s"',
+    (line) => {
+      const [left, top, width, x, y] = line.split(' ').map(Number);
+      const { tool, drawingContext } = createStage({ left, top, width });
+      tool.onPointerDown(100, 100, drawingContext);
+      tool.onPointerUp(220, 140, drawingContext);
+
+      expect(drawingContext.text.fontsWindow).toEqual({ x, y });
+    },
+  );
+
+  // The application's own: the visible part of the page is taken in the
+  // window's pixels, too: "<frame's corner x y> <width of 100 there> <window
+  // x y>", a view of 1024 by 500 pixels and a window kept where it lies in
+  // the view, which stays there for a box that is not in its way. In a
+  // frame whose corner lies 900 rows above the view, the window lies at
+  // the frame's row 1000; in one shown at half its size, the view is 2048
+  // by 1000 of the frame's pixels, and the window lies at its row 700.
+  test.each(['0 -900 100 400 1000', '0 0 50 400 700'])(
+    'keeps the Fonts window that lies in the view as "%s"',
+    (line) => {
+      const [left, top, width, x, y] = line.split(' ').map(Number);
+      const view = {
+        width: globalThis.innerWidth,
+        height: globalThis.innerHeight,
+      };
+      Object.assign(globalThis, { innerWidth: 1024, innerHeight: 500 });
+      try {
+        const { tool, drawingContext } = createStage({ left, top, width });
+        drawingContext.text.fontsWindow = { x, y };
+        tool.onPointerDown(100, 100, drawingContext);
+        tool.onPointerUp(220, 140, drawingContext);
+
+        expect(drawingContext.text.fontsWindow).toEqual({ x, y });
+      } finally {
+        Object.assign(globalThis, {
+          innerWidth: view.width,
+          innerHeight: view.height,
+        });
+      }
+    },
+  );
+
+  // The application's own: the box is compared with the window in the
+  // window's pixels, too. In a frame whose corner lies 60 rows above the
+  // view, the window first lies at (311, 180) there; a box from the
+  // picture's (260, 100), at (323, 185) there, covers it and moves it 55
+  // rows above the box's first row.
+  test('moves the Fonts window out of the way in its own pixels', () => {
+    const { tool, drawingContext } = createStage({
+      left: 0,
+      top: -60,
+      width: 100,
+    });
+    tool.onPointerDown(260, 100, drawingContext);
+    tool.onPointerUp(300, 140, drawingContext);
+
+    expect(drawingContext.text.y).toBe(100);
+    expect(drawingContext.text.fontsWindow).toEqual({ x: 311, y: 130 });
   });
 
   // Measured in Windows 95 Paint: the window moves out of the way of a new
