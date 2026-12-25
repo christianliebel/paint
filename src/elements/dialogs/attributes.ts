@@ -26,7 +26,7 @@ import { keepFocus } from '../../helpers/dialog-focus';
 import { centreOnApp, placeWhenShown } from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
-import { showMessageBox } from '../../helpers/message-box';
+import { showDialogMessage } from '../../helpers/message-box';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import { ARROW_KEY_STEPS } from '../../helpers/option-button';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
@@ -55,15 +55,8 @@ export interface AttributesResult {
  */
 function showTooLongMessageBox(
   owner: HTMLElement,
-): ReturnType<typeof showMessageBox> {
-  return showMessageBox(
-    owner,
-    'Please enter no more than 5 characters.',
-    'warning',
-    'Paint',
-    'ok',
-    owner.shadowRoot?.querySelector('paint-window') ?? undefined,
-  );
+): ReturnType<typeof showDialogMessage> {
+  return showDialogMessage(owner, 'Please enter no more than 5 characters.');
 }
 
 // TODO: Pixel-perfectness

@@ -23,3 +23,25 @@ export function showMessageBox(
     ...(over ? { over } : {}),
   });
 }
+
+/**
+ * Shows a message of a dialog that stays open behind it, centred on the
+ * dialog's window, see centreOnApp(), and returns when it was closed.
+ *
+ * Measured in Windows 95 Paint: the messages of Stretch and Skew about its
+ * numbers and that of Attributes about five characters are centred on the
+ * dialog, also after it was dragged.
+ */
+export function showDialogMessage(
+  dialog: HTMLElement,
+  prompt: string,
+): Promise<MessageBoxResult | undefined> {
+  return showMessageBox(
+    dialog,
+    prompt,
+    'warning',
+    'Paint',
+    'ok',
+    dialog.shadowRoot?.querySelector('paint-window') ?? undefined,
+  );
+}

@@ -1,5 +1,5 @@
 import { showDialog } from './dialog';
-import { showMessageBox } from './message-box';
+import { showDialogMessage, showMessageBox } from './message-box';
 
 jest.mock('./dialog', () => ({ showDialog: jest.fn() }));
 
@@ -15,6 +15,35 @@ describe('showMessageBox', () => {
       owner,
       'paint-dialog-message-box',
       { prompt: 'Prompt', icon: 'warning', title: 'Paint', layout: 'yes-no' },
+    );
+  });
+});
+
+describe('showDialogMessage', () => {
+  // Measured in Windows 95 Paint: the messages of Stretch and Skew are
+  // centred on the dialog, which stays open behind them.
+  test('centres the message on the window of the dialog', () => {
+    const window = { localName: 'paint-window' };
+    const dialog = {
+      localName: 'paint-dialog-stretch-skew',
+      shadowRoot: {
+        querySelector: (selector: string) =>
+          selector === 'paint-window' ? window : null,
+      },
+    } as unknown as HTMLElement;
+
+    void showDialogMessage(dialog, 'Please enter an integer.');
+
+    expect(jest.mocked(showDialog)).toHaveBeenCalledWith(
+      dialog,
+      'paint-dialog-message-box',
+      {
+        prompt: 'Please enter an integer.',
+        icon: 'warning',
+        title: 'Paint',
+        layout: 'ok',
+        over: window,
+      },
     );
   });
 });
