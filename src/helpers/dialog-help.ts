@@ -247,7 +247,16 @@ export type HelpInput =
       button: 'left' | 'right';
       target: HelpTarget;
     }
-  | { type: 'key'; key: string; shiftKey: boolean };
+  | {
+      type: 'key';
+      key: string;
+      shiftKey: boolean;
+      ctrlKey?: boolean;
+      /**
+       * Whether the focus is in a field that can be typed into.
+       */
+      inField?: boolean;
+    };
 
 /**
  * What follows from a HelpInput.
@@ -264,9 +273,10 @@ export interface HelpStep {
    */
   hide?: true;
   /**
-   * Opens the menu "What's This?" of the part that was released on.
+   * Opens the menu "What's This?" of the part that was released on, or of
+   * the one that has the focus, at the pointer (`focused`).
    */
-  menu?: true;
+  menu?: true | 'focused';
   /**
    * Closes the dialog as Cancel does.
    */
@@ -319,7 +329,7 @@ const isPart = (target: HelpTarget): boolean =>
  */
 export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   if (input.type === 'key') {
-    return getKeyStep(state, input.key, input.shiftKey);
+    return getKeyStep(state, input);
   }
 
   const { type, button, target } = input;
@@ -427,7 +437,9 @@ const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
  * question mark, Esc ends it and leaves the dialog open, F1 shows the help
  * window of the part that has the focus, every other key that was tried
  * (Tab, Alt+I, the space bar, a letter) does nothing. Without it, Shift+F1
- * shows the help window of the part that has the focus.
+ * shows the help window of the part that has the focus, and so does Ctrl+F1
+ * (one reading, in Image > Attributes), and Shift+F10 and the context-menu
+ * key open its menu "What's This?", see isMenuKey().
  *
  * F1 alone opens Paint's own Help Topics in Windows 95 (and in two of four
  * readings the help window of the focused part as well). The application
@@ -439,8 +451,7 @@ const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
  */
 function getKeyStep(
   state: HelpState,
-  key: string,
-  shiftKey: boolean,
+  { key, shiftKey, ctrlKey, inField }: Extract<HelpInput, { type: 'key' }>,
 ): HelpStep {
   if (state === 'shown') {
     return MODIFIER_KEYS.has(key)
@@ -453,8 +464,68 @@ function getKeyStep(
     }
     return { state: key === 'Escape' ? 'idle' : 'question', swallow: true };
   }
-  if (key === 'F1' && shiftKey) {
+  if (key === 'F1' && (shiftKey || !!ctrlKey)) {
     return { state: 'shown', show: 'focused', swallow: true };
   }
+  if (isMenuKey(key, shiftKey) && !inField) {
+    return { state, menu: 'focused', swallow: true };
+  }
   return { state, swallow: false };
+}
+
+/**
+ * Returns whether a key asks for the menu of what has the focus: the
+ * context-menu key, or Shift+F10.
+ *
+ * Measured in Windows 95 Paint, both keys alike: with the focus on Pels,
+ * Colors, OK, Cancel or Default of Image > Attributes, on the first option
+ * button or OK of Flip and Rotate, on the first option button of Stretch
+ * and Skew and of View > Zoom > Custom, and on the first colour of
+ * Options > Edit Colors, the menu "What's This?" opened with its upper
+ * left corner at the pointer, also with the pointer outside of the dialog
+ * or over another part; its entry showed the help window of the FOCUSED
+ * part, at that part's place. The first Esc closed the menu, the second
+ * the dialog. With the focus in Width, both opened the field's own menu at
+ * the caret instead: the browser's menu of the field is left to come here.
+ * The application has no help for Options > Edit Colors, so nothing opens
+ * there.
+ */
+export function isMenuKey(key: string, shiftKey: boolean): boolean {
+  return key === 'ContextMenu' || (key === 'F10' && shiftKey);
+}
+
+/**
+ * What a key does while the menu "What's This?" is open, see
+ * getOpenMenuKeyStep(): what the menu does with it (`menu`), nothing, or
+ * closing the menu and leaving the dialog waiting as after Alt pressed and
+ * released alone (`waits`).
+ */
+export type OpenMenuKeyStep = 'menu' | 'nothing' | 'waits';
+
+/**
+ * Returns what a key does while the menu "What's This?" is open; whether
+ * its entry is highlighted is told by `highlighted`.
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes with the menu opened
+ * by Shift+F10 on OK: Enter with the entry not highlighted did nothing and
+ * the menu stayed (three rounds, and two with the menu opened by the right
+ * button); Down highlighted the entry and Enter then showed OK's help
+ * window. A second Shift+F10 closed the menu and nothing else, and the
+ * dialog then waited as after the Alt tap: the first Esc did not close it,
+ * and the letter I after it chose nothing (three rounds). The context-menu
+ * key did nothing, the menu stayed. Not measured: Shift+F10 and the
+ * context-menu key in the menu opened by the right button, which do the
+ * same here.
+ */
+export function getOpenMenuKeyStep(
+  key: string,
+  shiftKey: boolean,
+  highlighted: boolean,
+): OpenMenuKeyStep {
+  if (key === 'F10' && shiftKey) {
+    return 'waits';
+  }
+  return key === 'ContextMenu' || (key === 'Enter' && !highlighted)
+    ? 'nothing'
+    : 'menu';
 }

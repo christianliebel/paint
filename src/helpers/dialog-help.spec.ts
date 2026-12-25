@@ -1,6 +1,7 @@
 import type { Box } from '../models/selection';
 import {
   breakHelpText,
+  getOpenMenuKeyStep,
   type DialogHelpKey,
   findHelpPart,
   getHelpLineHeight,
@@ -9,6 +10,7 @@ import {
   type HelpInput,
   type HelpState,
   type HelpStep,
+  isMenuKey,
   joinBoxes,
   keepsFocusFromMenu,
   placeHelpWindow,
@@ -315,11 +317,18 @@ describe('the help window', () => {
 describe('the question mark', () => {
   /**
    * Reads an input: "press left help-button", "release right part", "key
-   * Escape", "key F1 shift".
+   * Escape", "key F1 shift", "key F1 ctrl", "key ContextMenu - field" (the focus in a
+   * field).
    */
-  const toInput = ([type, a, b]: string[]): HelpInput =>
+  const toInput = ([type, a, b, c]: string[]): HelpInput =>
     type === 'key'
-      ? { type, key: a, shiftKey: b === 'shift' }
+      ? {
+          type,
+          key: a,
+          shiftKey: b === 'shift',
+          ctrlKey: b === 'ctrl',
+          inField: c === 'field',
+        }
       : ({ type, button: a, target: b } as HelpInput);
 
   /**
@@ -361,7 +370,13 @@ describe('the question mark', () => {
       idle | release right part | idle menu swallow
       idle | release right face | idle
       idle | key F1 shift | shown show:focused swallow
+      idle | key F1 ctrl | shown show:focused swallow
       idle | key x | idle
+      idle | key F10 shift | idle menu:focused swallow
+      idle | key ContextMenu | idle menu:focused swallow
+      idle | key F10 shift field | idle
+      idle | key ContextMenu - field | idle
+      idle | key F10 | idle
       idle | press right part | idle keepFocus
       idle | release right field | idle
       question | release right field | question menu swallow
@@ -382,6 +397,8 @@ describe('the question mark', () => {
       idle | release left help-button | idle (not measured)
       shown | release left part | shown (not measured)
       shown | key Meta | shown (not measured)
+      question | key ContextMenu | question swallow (not measured)
+      shown | key F10 shift | idle hide swallow (not measured)
     `).map((row) => row.join(' ').replace(' (not measured)', '').split(' | ')),
   )('%s: %s gives %s', (state, input, step) => {
     expect(getHelpStep(state as HelpState, toInput(input.split(' ')))).toEqual(
@@ -403,5 +420,39 @@ describe('a press while the menu "What\'s This?" is open', () => {
     [{ type: 'press', button: 'right', target: 'face' }, false],
   ])('%j keeps the focus: %s', (input, keeps) => {
     expect(keepsFocusFromMenu(input)).toBe(keeps);
+  });
+});
+
+describe('isMenuKey', () => {
+  // Measured in Windows 95 Paint: Shift+F10 and the context-menu key opened
+  // the same menu; F10 alone made the dialog wait after it, as Alt does.
+  test.each([
+    ['ContextMenu', false, true],
+    ['ContextMenu', true, true],
+    ['F10', true, true],
+    ['F10', false, false],
+    ['F1', true, false],
+  ])('%s with Shift %p: %p', (key, shiftKey, expected) => {
+    expect(isMenuKey(key, shiftKey)).toBe(expected);
+  });
+});
+
+describe('getOpenMenuKeyStep', () => {
+  // Measured in Windows 95 Paint, in Image > Attributes with the menu open:
+  // Enter did nothing until Down highlighted the entry; a second Shift+F10
+  // closed the menu and left the dialog waiting; the context-menu key did
+  // nothing. Not measured: Esc and the other keys, which the menu has.
+  test.each([
+    ['Enter', false, false, 'nothing'],
+    ['Enter', false, true, 'menu'],
+    ['ArrowDown', false, false, 'menu'],
+    ['F10', true, false, 'waits'],
+    ['F10', true, true, 'waits'],
+    ['F10', false, false, 'menu'],
+    ['ContextMenu', false, false, 'nothing'],
+    ['Escape', false, false, 'menu'],
+    ['w', false, false, 'menu'],
+  ])('%s (Shift: %p, highlighted: %p): %s', (key, shift, highlighted, step) => {
+    expect(getOpenMenuKeyStep(key, shift, highlighted)).toBe(step);
   });
 });

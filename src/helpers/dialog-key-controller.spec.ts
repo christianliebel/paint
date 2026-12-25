@@ -5,6 +5,7 @@ import {
   type DialogKeyOptions,
   isWaitingAfterAlt,
   keepsWaiting,
+  waitAsAfterAlt,
 } from './dialog-key-controller';
 
 // The dialogs lie in the active application of the page, unless a test says
@@ -612,6 +613,35 @@ describe('DialogKeys', () => {
 
       expect(press.defaultPrevented).toBe(false);
     });
+
+    test.each([
+      ['connected', true, true, 0],
+      ['in a message box', true, false, 1],
+      ['once taken off the page', false, true, 1],
+    ])(
+      'waits as after Alt when told so, %s',
+      (_, connected, waitsAfterAlt, cancels) => {
+        // Measured in Windows 95 Paint: a second Shift+F10 closed the menu
+        // "What's This?" and left the dialog waiting; the first Esc did not
+        // close it.
+        const { cancel, keys, host } = createDialog(jest.fn(), {
+          waitsAfterAlt,
+        });
+        keys.hostConnected();
+        if (!connected) {
+          keys.hostDisconnected();
+        }
+
+        waitAsAfterAlt(host as unknown as Element);
+        if (!connected) {
+          keys.hostConnected();
+        }
+        sendKey('keydown', 'Escape');
+        keys.hostDisconnected();
+
+        expect(cancel).toHaveBeenCalledTimes(cancels);
+      },
+    );
 
     test('opens the menu of the title bar with Down', () => {
       // Measured in Windows 95 Paint: Alt and then Down opened the

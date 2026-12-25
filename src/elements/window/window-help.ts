@@ -9,6 +9,7 @@ import {
   type HelpState,
   type HelpStep,
   type HelpTarget,
+  getOpenMenuKeyStep,
   joinBoxes,
   keepsFocusFromMenu,
 } from '../../helpers/dialog-help';
@@ -22,6 +23,7 @@ import {
 import {
   isWaitingAfterAlt,
   keepsWaiting,
+  waitAsAfterAlt,
 } from '../../helpers/dialog-key-controller';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
@@ -360,23 +362,38 @@ export class WindowHelp extends LitElement {
         helpState = 'idle';
       }
     }
-    if (step.menu && point) {
-      this.menuPart = this.getPartOf(this.getHit(point));
-      this.menuPosition = this.menuPart ? { ...point } : undefined;
-      // Looked for from the root the application lies in, which the
-      // document does not see into when it is a closed one.
-      this.focusBeforeMenu = getFocusedElement(
-        (getOwnApp(this)?.getRootNode() as DocumentOrShadowRoot | undefined) ??
-          document,
-      );
+    if (step.menu) {
+      this.openMenu(step.menu, point);
     }
-    this.setHelpState(helpState, point);
+    this.setHelpState(helpState, step.menu === 'focused' ? undefined : point);
     return step;
   }
 
   /**
+   * Opens the menu "What's This?" of the part under a point, or of the one
+   * that has the focus (`focused`), at the point. Without a point, which
+   * the page gives only once the pointer has moved over it, the menu of
+   * the focused part opens at its middle (the application's own).
+   */
+  private openMenu(of: true | 'focused', point?: Point): void {
+    const part = this.getPartOf(
+      of === 'focused' ? getFocusedElement() : point && this.getHit(point),
+    );
+    const at = point ?? (part && middleOf(part.box));
+    this.menuPart = at ? part : undefined;
+    this.menuPosition = this.menuPart && at ? { ...at } : undefined;
+    // Looked for from the root the application lies in, which the
+    // document does not see into when it is a closed one.
+    this.focusBeforeMenu = getFocusedElement(
+      (getOwnApp(this)?.getRootNode() as DocumentOrShadowRoot | undefined) ??
+        document,
+    );
+  }
+
+  /**
    * Returns whether the dialog waits after Alt pressed and released alone:
-   * its help then hears only the left button, see keepsWaiting().
+   * its help then hears only the left button, see keepsWaiting(), and
+   * leaves it the keys, see leavesKey().
    */
   isDialogWaiting(): boolean {
     return isWaitingAfterAlt(this.getDialogRoot()?.host);
@@ -469,17 +486,25 @@ export class WindowHelp extends LitElement {
   }
 
   /**
-   * Carries out a key in the menu "What's This?". The keys of a dialog are
-   * heard before those of the menu, so the menu hears them from here.
-   * Measured in Windows 95 Paint: Enter closes the menu and shows nothing,
-   * Down and Enter choose its entry, as W does; a press outside of the menu
-   * closes it and acts where it is (a click on Cancel closed the dialog).
+   * Carries out a key in the menu "What's This?", see getOpenMenuKeyStep().
+   * The keys of a dialog are heard before those of the menu, so the menu
+   * hears them from here. Measured in Windows 95 Paint: Down and Enter
+   * choose its entry, as W does; a press outside of the menu closes it and
+   * acts where it is (a click on Cancel closed the dialog).
    */
   handleMenuKey(event: KeyboardEvent): HelpStep {
     const menu = this.renderRoot
       .querySelector('paint-context-menu')
       ?.shadowRoot?.querySelector<Menu>('paint-menu');
-    if (menu?.handleKey(event)) {
+    const step = getOpenMenuKeyStep(
+      event.key,
+      event.shiftKey,
+      (menu?.highlighted ?? -1) >= 0,
+    );
+    if (step === 'waits') {
+      this.onMenuClosed();
+      waitAsAfterAlt(this.getDialogRoot()?.host);
+    } else if (step === 'menu' && menu?.handleKey(event)) {
       this.onMenuClosed();
     }
     return { state: this.helpState, swallow: true };
@@ -513,6 +538,39 @@ const pointOf = ({ clientX, clientY }: MouseEvent): Point => ({
   x: clientX,
   y: clientY,
 });
+
+const middleOf = ({ x, y, width, height }: Box): Point => ({
+  x: x + width / 2,
+  y: y + height / 2,
+});
+
+/**
+ * Where the pointer was last seen on the page, for the menu "What's This?"
+ * that a key opens there, see isMenuKey().
+ */
+let lastPointer: Point | undefined;
+
+/**
+ * Returns whether the help leaves a key to the dialog: the keys of a
+ * message in front of the dialog are its own, and so are those of a dialog
+ * that waits after Alt, see getAltTapKeyDownStep(). Measured in Windows 95
+ * Paint, in the waiting: Shift+F10 and the context-menu key opened no menu
+ * "What's This?", and Shift+F1 and Ctrl+F1 showed no help window.
+ */
+const leavesKey = (layer: WindowHelp): boolean =>
+  !layer.hasFocus() || layer.isDialogWaiting();
+
+/**
+ * Returns whether the focus is in a field that can be typed into.
+ */
+const isFocusInField = (): boolean => {
+  const focused = getFocusedElement();
+  return (
+    focused instanceof HTMLInputElement &&
+    focused.type === 'text' &&
+    !focused.disabled
+  );
+};
 
 const buttonOf = ({ button }: MouseEvent): 'left' | 'right' | undefined =>
   (({ 0: 'left', 2: 'right' }) as const)[button as 0 | 2];
@@ -614,17 +672,25 @@ addEventListener(
   (event) => {
     // Only the active application of the page takes them, see Activity.
     const layer = front();
-    // The keys of a message in front of the dialog are its own.
     if (
       !layer ||
-      (layer.state === 'idle' && !layer.isMenuOpen && !layer.hasFocus())
+      (layer.state === 'idle' && !layer.isMenuOpen && leavesKey(layer))
     ) {
       return;
     }
 
     const step = layer.isMenuOpen
       ? layer.handleMenuKey(event)
-      : layer.handle({ type: 'key', key: event.key, shiftKey: event.shiftKey });
+      : layer.handle(
+          {
+            type: 'key',
+            key: event.key,
+            shiftKey: event.shiftKey,
+            ctrlKey: event.ctrlKey,
+            inField: isFocusInField(),
+          },
+          lastPointer,
+        );
     if (step.swallow) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -638,6 +704,7 @@ addEventListener(
  * mark, which catches the mouse itself.
  */
 const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
+  lastPointer = pointOf(event);
   for (const layer of layersFor(event)) {
     onLayerButton(layer, event, type);
   }
@@ -679,6 +746,13 @@ const onLayerButton = (
 
 addEventListener('pointerdown', (event) => onButton(event, 'press'), true);
 addEventListener('pointerup', (event) => onButton(event, 'release'), true);
+addEventListener(
+  'pointermove',
+  (event) => {
+    lastPointer = pointOf(event);
+  },
+  { capture: true, passive: true },
+);
 
 addEventListener(
   'contextmenu',
