@@ -21,15 +21,9 @@ type Win95Stretch = [
   sources: number[],
 ];
 
-function readStretches(): Win95Stretch[] {
+function readStretches(fileName: string): Win95Stretch[] {
   return readFileSync(
-    join(
-      __dirname,
-      '..',
-      'tools',
-      '__fixtures__',
-      'win95-select-stretch-sources.txt',
-    ),
+    join(__dirname, '..', 'tools', '__fixtures__', fileName),
     'utf8',
   )
     .split('\n')
@@ -46,8 +40,15 @@ function readStretches(): Win95Stretch[] {
 }
 
 describe('getStretchSources', () => {
-  test.each(readStretches())(
+  test.each(readStretches('win95-select-stretch-sources.txt'))(
     'takes the %s like Windows 95: %i stretched to %i',
+    (axis, size, target, sources) => {
+      expect(getStretchSources(size, target, axis)).toEqual(sources);
+    },
+  );
+
+  test.each(readStretches('win95-stretch-sources-true-color.txt'))(
+    'takes the %s like Windows 95 at True Color: %i stretched to %i',
     (axis, size, target, sources) => {
       expect(getStretchSources(size, target, axis)).toEqual(sources);
     },

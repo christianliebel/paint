@@ -6,14 +6,29 @@ import type { Size } from '../models/size';
  * stretched box shows: for each of the `target` columns (rows) the number of
  * one of the `size` columns (rows) of the box, counted from 0.
  *
- * Measured in Windows 95 Paint, with boxes of 12 to 45 pixels stretched to
- * every size from one pixel to twice their own: every column of the
- * stretched box is a copy of one column of the box, nothing is mixed, and
- * columns and rows are taken independently of each other. The numbers are
- * those of a division that is rounded down, with an offset that differs
- * between columns and rows and between a box that grows and one that
- * shrinks. A box that grows or shrinks by exactly one pixel doubles or
- * loses its last column or row and leaves the others where they are.
+ * Measured in Windows 95 Paint at 256 colors, with boxes of 12 to 45
+ * pixels stretched to every size from one pixel to twice their own: every
+ * column of the stretched box is a copy of one column of the box, nothing
+ * is mixed, and columns and rows are taken independently of each other.
+ * The numbers are those of a division that is rounded down, with an offset
+ * that differs between columns and rows and between a box that grows and
+ * one that shrinks. A box that grows or shrinks by exactly one pixel
+ * doubles or loses its last column or row and leaves the others where they
+ * are.
+ *
+ * Measured in Windows 95 Paint at True Color, with Image > Stretch/Skew and
+ * with the handles of a selected box (364 readings, 17341 columns and rows
+ * of pictures and boxes of 1 to 200 pixels, 1 to 500 percent): the same
+ * rules, and Image > Stretch/Skew takes its columns and rows the same way
+ * as the handles. A narrower box takes the column of the division also
+ * for its first column when the division leaves no remainder, while rows
+ * take the row before in that case (60 cases chosen for it, 30 by Image >
+ * Stretch/Skew and 30 by a handle, all 60 so; e.g. 20 to 8 columns: the
+ * first shows column 2, the first of 8 rows row 1). A box shrunk to a
+ * single column or row shows its last one (35 of 35), one that grows or
+ * shrinks by one pixel doubles or loses its last column or row (44 of 44,
+ * boxes and pictures of 12 to 100 pixels), and a box of a single column
+ * shows it in every column (6 of 6).
  *
  * Measured in Windows 95 Paint, in black and white: a picture of 200 pixels
  * stretched to 300 columns took its columns with the offset of the rows
@@ -45,12 +60,11 @@ export function getStretchSources(
 
   return indexes.map((index) => {
     const value = (index + 1) * size - Math.floor(target / 2);
-    const source = Math.floor(value / target);
-    // A division without a remainder takes the row before. For columns,
-    // only the first column does.
-    const takesOneBefore =
-      value % target === 0 && (axis === 'rows' || index === 0);
-    return takesOneBefore ? source - 1 : source;
+    // A division without a remainder takes the row before, but not the
+    // column before. A single column is the last one.
+    return axis === 'rows'
+      ? Math.ceil(value / target) - 1
+      : Math.min(Math.floor(value / target), size - 1);
   });
 }
 
