@@ -1,6 +1,7 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
+import type { PageRoom } from './page-edge';
 
 /**
  * The two bars that can float: the tool box and the colour box.
@@ -412,22 +413,26 @@ const TITLE_TO_HOLD = 8;
  * Windows 95 (measured: the tool box floated at x -4). Not measured either:
  * two windows put at the same place of a small page cover each other, the
  * colour box's window over the tool box's, until one of them is moved.
+ * The page is the room that the window is kept in, see PageRoom: on a page
+ * that embeds the application, its whole box, see getWindowRoom().
  */
 export function fitFloatingWindow(
   { x, y, width, height }: Box,
-  page: Size,
+  page: PageRoom,
 ): Box {
+  const left = page.x ?? 0;
+  const top = page.y ?? 0;
   // The last column of the close button and the last row of the title bar
   // lie on the page, and so do the first column of the close button, less
   // the columns of the title to hold, and the first row of the title bar.
-  const right = page.width - 1 - (width - CLOSE_BUTTON.right);
-  const bottom = page.height - 1 - TITLE_BAR.bottom;
+  const right = left + page.width - 1 - (width - CLOSE_BUTTON.right);
+  const bottom = top + page.height - 1 - TITLE_BAR.bottom;
   return {
     x: Math.max(
-      TITLE_TO_HOLD - (width - CLOSE_BUTTON.left),
+      left + TITLE_TO_HOLD - (width - CLOSE_BUTTON.left),
       Math.min(x, right),
     ),
-    y: Math.max(-TITLE_BAR.top, Math.min(y, bottom)),
+    y: Math.max(top - TITLE_BAR.top, Math.min(y, bottom)),
     width,
     height,
   };
@@ -457,7 +462,7 @@ export function keepBarReachable(
   bar: Bar,
   place: BarPlace,
   room: number,
-  page: Size,
+  page: PageRoom,
 ): BarPlace {
   if (place.docked) {
     return {

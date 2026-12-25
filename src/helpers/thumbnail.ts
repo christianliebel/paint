@@ -2,6 +2,7 @@ import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
 import { fitFloatingWindow } from './floating-bars';
+import type { PageRoom } from './page-edge';
 import type { FrameHandle } from './selection-frame';
 import { PICTURE_MARGIN } from './visible-picture';
 
@@ -172,7 +173,7 @@ function getFirstShown(
 export function getThumbnailWindow(
   kept: Box | undefined,
   picture: Point,
-  page: Size,
+  page: PageRoom,
 ): Box {
   if (kept) {
     return fitThumbnailWindow(kept, page);
@@ -197,7 +198,7 @@ export function getThumbnailWindow(
  * screen of Windows 95 does not shrink, while the page can become smaller
  * than the place of the window, which could then not be reached.
  */
-export function fitThumbnailWindow(box: Box, page: Size): Box {
+export function fitThumbnailWindow(box: Box, page: PageRoom): Box {
   return fitFloatingWindow(box, page);
 }
 

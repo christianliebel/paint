@@ -1,6 +1,6 @@
 import type { BarOutline as BarOutlineElement } from '../elements/bar-outline';
 import type { DrawingContext } from '../models/drawing-context';
-import type { Size } from '../models/size';
+import type { Point } from '../models/point';
 import {
   type Bar,
   type BarDocks,
@@ -9,6 +9,7 @@ import {
   type BarPlace,
   type Dock,
   type DockSide,
+  fitDockedOffset,
   getBarOutline,
   getBarPlaceKey,
   getDockedOutline,
@@ -22,9 +23,16 @@ import {
   isLateDragEvent,
   LATE_EVENT_TIME,
 } from './bar-drag-step';
+import { getAppRoom, getWindowRoom, IDENTITY_FRAME } from './app-room';
 import { stopAtPageEdge } from './page-edge';
 import { storeBars } from './stored-bars';
 import { updateContext } from './update-context';
+import {
+  fromWindowFrame,
+  getWindowFrame,
+  toWindowFrame,
+  type WindowFrame,
+} from './window-frame';
 
 /**
  * The application's element, which lays out the bars.
@@ -102,15 +110,22 @@ function getRoom(host: BarHost, place: BarPlace): number {
 
 /**
  * Returns where a bar shows: at its place, but where it can be reached also
- * after the page became smaller, see keepBarReachable(). The place itself
- * is kept, and the bar shows there again when the page grows. A drag begins
- * at the place where the bar shows, so a drag on a smaller page, also one
- * released without a move, keeps that place instead (not measured: the
- * screen of Windows 95 does not shrink).
+ * after the page became smaller, see fitDockedOffset() and
+ * keepBarReachable(). The place itself is kept, and the bar shows there
+ * again when the page grows. A drag begins at the place where the bar
+ * shows, so a drag on a smaller page, also one released without a move,
+ * keeps that place instead (not measured: the screen of Windows 95 does not
+ * shrink). A floating bar is kept in the application's whole box, see
+ * getWindowRoom(), so that scrolling the page does not move it.
  */
 export function getShownBarPlace(host: BarHost, bar: Bar): BarPlace {
   const place = host.drawingContext.view[getBarPlaceKey(bar)];
-  return keepBarReachable(bar, place, getRoom(host, place), getPage());
+  return place.docked
+    ? {
+        ...place,
+        offset: fitDockedOffset(place.side, place.offset, getRoom(host, place)),
+      }
+    : keepBarReachable(bar, place, 0, getWindowRoom(host));
 }
 
 /**
@@ -122,10 +137,35 @@ export function getShownBarOffset(host: BarHost, bar: Bar): number {
 }
 
 /**
- * Returns the size of the page.
+ * Returns the frame that a floating bar's window is placed in, see
+ * getWindowFrame(): the pixels in which its place is kept and stored.
  */
-function getPage(): Size {
-  return { width: innerWidth, height: innerHeight };
+function getBarFrame(host: BarHost): WindowFrame {
+  return getWindowFrame(host) ?? IDENTITY_FRAME;
+}
+
+/**
+ * Returns the place of a floating bar's window, kept in pixels of its frame,
+ * in pixels of the browser's view, where its drag's outline shows, and the
+ * place of a docked bar as it is.
+ */
+function toViewPlace(place: BarPlace, frame: WindowFrame): BarPlace {
+  return place.docked
+    ? place
+    : { docked: false, ...fromWindowFrame(place, frame) };
+}
+
+/**
+ * Returns the place where a drag puts a bar, given in pixels of the
+ * browser's view, in whole pixels of the frame that its window is placed in,
+ * see toViewPlace().
+ */
+function toFramePlace(place: BarPlace, frame: WindowFrame): BarPlace {
+  if (place.docked) {
+    return place;
+  }
+  const { x, y }: Point = toWindowFrame(place, frame);
+  return { docked: false, x: Math.round(x), y: Math.round(y) };
 }
 
 /**
@@ -184,8 +224,10 @@ export function isOnBarControl(event: Event): boolean {
  * (Delete with a selected box, Ctrl+Z, the letter x, Ctrl+T).
  *
  * The application's own rules, not measured: one bar is dragged at a time,
- * and the pointer is taken to stop at the page's edge, see stopAtPageEdge();
- * the bar is put where it can be reached, see keepBarReachable().
+ * and the pointer is taken to stop at the edge of the application's part of
+ * the view, see stopAtPageEdge() and getAppRoom(); the bar is put where it
+ * can be reached in the application's whole box, see keepBarReachable() and
+ * getWindowRoom().
  */
 export function startBarDrag(
   host: BarHost,
@@ -202,11 +244,15 @@ export function startBarDrag(
   // On a Mac, a press with Ctrl asks for the browser's menu as well.
   blockNextContextMenu();
   const docks = getDocks(host);
+  // The outline and the pointer are followed in pixels of the browser's
+  // view, and stop at the edge of the application's part of it.
+  const frame = getBarFrame(host);
+  const room = getAppRoom(host);
   const start: BarDragStart = {
     bar,
     docks,
-    place: getShownBarPlace(host, bar),
-    pointer: stopAtPageEdge({ x: event.clientX, y: event.clientY }, getPage()),
+    place: toViewPlace(getShownBarPlace(host, bar), frame),
+    pointer: stopAtPageEdge({ x: event.clientX, y: event.clientY }, room),
   };
   const element = document.createElement(
     'paint-bar-outline',
@@ -223,7 +269,11 @@ export function startBarDrag(
   const show = (): void => {
     if (showing) {
       outline = getBarOutline(start, pointer, floatOnly);
-      element.box = outline.box;
+      // Found in pixels of the view, shown in the frame of the windows.
+      element.box = {
+        ...outline.box,
+        ...toWindowFrame(outline.box, frame),
+      };
       element.thin = outline.docks;
     }
   };
@@ -264,12 +314,12 @@ export function startBarDrag(
    */
   const place = (): void => {
     if (showing) {
-      const released = getReleasedBarPlace(docks, outline);
+      const released = toFramePlace(getReleasedBarPlace(docks, outline), frame);
       host.drawingContext.view[getBarPlaceKey(bar)] = keepBarReachable(
         bar,
         released,
         released.docked ? docks[released.side].room : 0,
-        getPage(),
+        getWindowRoom(host),
       );
       storeBars(host.drawingContext.view);
       updateContext(host);
@@ -306,7 +356,7 @@ export function startBarDrag(
     } else if (step === 'follow' && pointerEvent) {
       pointer = stopAtPageEdge(
         { x: pointerEvent.clientX, y: pointerEvent.clientY },
-        getPage(),
+        room,
       );
       show();
     }

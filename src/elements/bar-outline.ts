@@ -18,7 +18,8 @@ import type { Box } from '../models/selection';
  * pixels wide and inverts a checker of pixels: those whose column and row on
  * the screen add up to an odd number. The screen there had 16 colours, so
  * silver turned grey; here every colour is inverted, as by the other
- * outlines of the application.
+ * outlines of the application. The outline is placed in the frame of the
+ * application's windows, see getWindowFrame(), where its owner puts it.
  */
 @customElement('paint-bar-outline')
 export class BarOutline extends LitElement {
@@ -29,7 +30,7 @@ export class BarOutline extends LitElement {
     return css`
       :host {
         --width: 3px;
-        position: fixed;
+        position: absolute;
         z-index: calc(var(--z-index-dialog) + 1);
         pointer-events: none;
         mix-blend-mode: difference;

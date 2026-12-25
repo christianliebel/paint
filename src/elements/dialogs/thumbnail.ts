@@ -9,8 +9,14 @@ import {
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import { setToolWindowActive } from '../../helpers/active-window';
+import {
+  getWindowRoom,
+  IDENTITY_FRAME,
+  onAreaResize,
+} from '../../helpers/app-room';
 import { getScrollPosition } from '../../helpers/get-scroll-position';
 import { inlineStyle } from '../../helpers/inline-style';
+import { getOwnApp } from '../../helpers/own-app';
 import {
   type FrameHandle,
   getHandleCursor,
@@ -30,6 +36,11 @@ import {
 import { showsPreviewInThumbnail } from '../../helpers/thumbnail-preview';
 import { updateContext } from '../../helpers/update-context';
 import { PICTURE_MARGIN } from '../../helpers/visible-picture';
+import {
+  getWindowFrame,
+  toWindowFrame,
+  type WindowFrame,
+} from '../../helpers/window-frame';
 import { THUMBNAIL_MENU_ENTRIES } from '../../menus/thumbnail';
 import type { Point } from '../../models/point';
 import type { Box } from '../../models/selection';
@@ -79,10 +90,11 @@ export class ThumbnailDialog extends LitElement {
    * too small for that place, see fitThumbnailWindow().
    */
   private places?: ThumbnailPlaces;
+  private stopHearingArea?: () => void;
   /**
-   * Keeps the window where it can be reached when the page changes its
-   * size, see fitThumbnailWindow(): from the place it was put at, so that it
-   * goes back there when the page grows again.
+   * Keeps the window where it can be reached when the page or the
+   * application changes its size, see fitThumbnailWindow(): from the place
+   * it was put at, so that it goes back there when the page grows again.
    */
   private readonly fitToPage = (): void => {
     const { window } = this;
@@ -90,7 +102,10 @@ export class ThumbnailDialog extends LitElement {
       return;
     }
     const own = getOwnThumbnailPlace(window.position, this.places);
-    const { x, y } = fitThumbnailWindow({ ...own, ...this.size }, getPage());
+    const { x, y } = fitThumbnailWindow(
+      { ...own, ...this.size },
+      getWindowRoom(this),
+    );
     this.places = { own, shown: { x, y } };
     this.place({ x, y, ...this.size });
   };
@@ -188,6 +203,7 @@ export class ThumbnailDialog extends LitElement {
     this.readFace();
     this.colorScheme?.addEventListener('change', this.readFace);
     globalThis.addEventListener('resize', this.fitToPage);
+    this.stopHearingArea = onAreaResize(this, this.fitToPage);
     this.frame = requestAnimationFrame(() => this.draw());
   }
 
@@ -198,6 +214,7 @@ export class ThumbnailDialog extends LitElement {
     });
     this.colorScheme?.removeEventListener('change', this.readFace);
     globalThis.removeEventListener('resize', this.fitToPage);
+    this.stopHearingArea?.();
     cancelAnimationFrame(this.frame);
     this.keepPlace();
     setToolWindowActive('thumbnail', false);
@@ -213,7 +230,11 @@ export class ThumbnailDialog extends LitElement {
   protected firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
     const kept = this.drawingContext.view.thumbnailWindow;
-    const box = getThumbnailWindow(kept, this.getPicturePlace(), getPage());
+    const box = getThumbnailWindow(
+      kept,
+      this.getPicturePlace(),
+      getWindowRoom(this),
+    );
     this.places = kept
       ? { own: { x: kept.x, y: kept.y }, shown: { x: box.x, y: box.y } }
       : undefined;
@@ -221,17 +242,27 @@ export class ThumbnailDialog extends LitElement {
   }
 
   /**
-   * Returns where the picture's first pixel lies on the page when the
-   * picture is not scrolled: after the strip at the start of its area.
+   * Returns the frame that the window is placed in, see getWindowFrame():
+   * the pixels of its place.
+   */
+  private getFrame(): WindowFrame {
+    const app = getOwnApp(this);
+    return (app && getWindowFrame(app)) ?? IDENTITY_FRAME;
+  }
+
+  /**
+   * Returns where the picture's first pixel lies in the window's frame when
+   * the picture is not scrolled: after the strip at the start of its area.
    */
   private getPicturePlace(): Point {
     const area = this.drawingContext.element?.shadowRoot
       ?.querySelector('.scroll-container')
       ?.getBoundingClientRect();
-    return {
-      x: (area?.left ?? 0) + PICTURE_MARGIN,
-      y: (area?.top ?? 0) + PICTURE_MARGIN,
-    };
+    const corner = toWindowFrame(
+      { x: area?.left ?? 0, y: area?.top ?? 0 },
+      this.getFrame(),
+    );
+    return { x: corner.x + PICTURE_MARGIN, y: corner.y + PICTURE_MARGIN };
   }
 
   /**
@@ -448,11 +479,4 @@ export class ThumbnailDialog extends LitElement {
       ></paint-context-menu>
     `;
   }
-}
-
-/**
- * Returns the size of the page, where the window has to be reachable.
- */
-function getPage(): { width: number; height: number } {
-  return { width: globalThis.innerWidth, height: globalThis.innerHeight };
 }
