@@ -209,9 +209,7 @@ export function getOwnThumbnailPlace(
   position: Point,
   places: ThumbnailPlaces | undefined,
 ): Point {
-  return places &&
-    places.shown.x === position.x &&
-    places.shown.y === position.y
+  return places?.shown.x === position.x && places.shown.y === position.y
     ? { ...places.own }
     : { ...position };
 }
