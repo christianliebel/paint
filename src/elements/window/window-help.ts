@@ -761,8 +761,9 @@ addEventListener(
     // This?" opens.
     const layer = frontFor(event);
     if (
-      layer?.state !== 'question' &&
-      layer?.getTarget(pointOf(event)) === 'part'
+      layer?.isMenuOpen ||
+      (layer?.state !== 'question' &&
+        layer?.getTarget(pointOf(event)) === 'part')
     ) {
       event.preventDefault();
     }

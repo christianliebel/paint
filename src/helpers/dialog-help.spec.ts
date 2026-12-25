@@ -13,6 +13,7 @@ import {
   isMenuKey,
   joinBoxes,
   keepsFocusFromMenu,
+  leavesMenuToBrowser,
   placeHelpWindow,
 } from './dialog-help';
 
@@ -454,5 +455,21 @@ describe('getOpenMenuKeyStep', () => {
     ['w', false, false, 'menu'],
   ])('%s (Shift: %p, highlighted: %p): %s', (key, shift, highlighted, step) => {
     expect(getOpenMenuKeyStep(key, shift, highlighted)).toBe(step);
+  });
+});
+
+describe('leavesMenuToBrowser', () => {
+  // Measured in Windows 95 Paint: the right button opened the field's own
+  // menu on Width and nothing on the face. The links are the application's
+  // own.
+  test.each([
+    [{ tagName: 'INPUT', type: 'text' }, true],
+    [{ tagName: 'INPUT', type: 'text', disabled: true }, false],
+    [{ tagName: 'INPUT', type: 'radio' }, false],
+    [{ tagName: 'DIV' }, false],
+    [{ tagName: 'PAINT-BUTTON' }, false],
+    [{ tagName: 'A' }, true],
+  ])('%j: %p', (target, expected) => {
+    expect(leavesMenuToBrowser(target)).toBe(expected);
   });
 });
