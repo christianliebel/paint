@@ -1,0 +1,319 @@
+import type { PaintAppElement, Pixel } from '../support/commands';
+import {
+  BLACK,
+  type Legend,
+  RED,
+  WHITE,
+  boundingBox,
+  countColor,
+  cssToHex,
+  decodeBox,
+  decodeCounted,
+  decodeRuns,
+  fixtureLine,
+  pixelAt,
+  symbolRows,
+  type SymbolPicture,
+  withMargin,
+} from '../support/pixels';
+import { fixturePath, selectFillStyle } from '../support/paint';
+
+/**
+ * Where the strokes begin: far enough from the picture's edges for every
+ * measured stroke that is used here.
+ */
+const START: Pixel = [40, 40];
+const INK: Legend = { '#': BLACK, '.': WHITE };
+
+/**
+ * Expects the part of the picture that the given picture covers to show it.
+ */
+function expectPicture(picture: SymbolPicture, legend: Legend): void {
+  cy.picture().symbols(picture, legend).should('equal', symbolRows(picture));
+}
+
+/**
+ * A stroke measured in Windows 95 Paint, in the fixtures whose rows list runs
+ * of pixels relative to the press: the steps are the jumps of the pointer.
+ */
+function expectStroke(
+  tool: string,
+  file: string,
+  size: string,
+  steps: Pixel[],
+  legend: Legend = INK,
+): void {
+  cy.readFile(fixturePath(file)).then((text: string) => {
+    const key = steps.map(([dx, dy]) => `${dx}x${dy}`).join('>');
+    const [, , origin, rows] = fixtureLine(text, size, key);
+    const [left, top] = origin.split(',').map(Number);
+    const [x, y] = START;
+    cy.selectTool(tool);
+    cy.drag([START, ...steps.map(([dx, dy]): Pixel => [x + dx, y + dy])]);
+    expectPicture(
+      withMargin({ left: x + left, top: y + top, rows: decodeRuns(rows) }, 2),
+      legend,
+    );
+  });
+}
+
+/**
+ * A shape measured in Windows 95 Paint, dragged from the start by its size.
+ */
+function expectShape(
+  tool: string,
+  file: string,
+  style: 'outline' | 'filled' | 'solid',
+  size: [number, number],
+): void {
+  cy.readFile(fixturePath(file)).then((text: string) => {
+    const [, , , rows] = fixtureLine(text, style, '1', size.join('x'));
+    const [x, y] = START;
+    cy.selectTool(tool);
+    selectFillStyle(style);
+    cy.drag([START, [x + size[0], y + size[1]]]);
+    expectPicture(withMargin({ left: x, top: y, rows: decodeBox(rows) }, 2), {
+      '#': BLACK,
+      o: RED,
+      '.': WHITE,
+    });
+  });
+}
+
+describe('Drawing', () => {
+  beforeEach(() => {
+    cy.openPaint();
+  });
+
+  it('draws a Pencil stroke like Windows 95 Paint', () => {
+    expectStroke('Pencil', 'win95-pencil.txt', '1', [[-20, -14]]);
+  });
+
+  it('draws a Line like Windows 95 Paint', () => {
+    expectStroke('Line', 'win95-line.txt', '1', [[10, -3]]);
+  });
+
+  it('draws a Line of the line width chosen below the tool box', () => {
+    cy.selectTool('Line');
+    cy.paintApp()
+      .find('paint-tool-line-width')
+      .find('li')
+      .filter((_, item) => item.querySelector('div')?.style.height === '3px')
+      .click();
+    cy.paintApp().its('0.drawingContext.lineWidth').should('equal', 3);
+    expectStroke('Line', 'win95-line-wide.txt', '3', [[6, -2]]);
+  });
+
+  it('draws a round Brush stroke like Windows 95 Paint', () => {
+    expectStroke('Brush', 'win95-brush-circle.txt', '4', [[-10, -6]]);
+  });
+
+  it('erases with the secondary colour like Windows 95 Paint', () => {
+    cy.chooseColor('#FF0000', 'right');
+    expectStroke('Eraser/Color Eraser', 'win95-eraser.txt', '8', [[-10, -6]], {
+      '#': RED,
+      '.': WHITE,
+    });
+  });
+
+  (['outline', 'filled', 'solid'] as const).forEach((style) => {
+    it(`draws a Rectangle with the fill style "${style}"`, () => {
+      cy.chooseColor('#FF0000', 'right');
+      expectShape(
+        'Rectangle',
+        'win95-rectangle-' + style + '.txt',
+        style,
+        [12, 9],
+      );
+    });
+  });
+
+  it('draws an Ellipse and a Rounded Rectangle like Windows 95 Paint', () => {
+    expectShape('Ellipse', 'win95-ellipse-outline.txt', 'outline', [12, 9]);
+    // A white picture again for the second shape.
+    cy.menu('Image', 'Clear Image');
+    expectShape(
+      'Rounded Rectangle',
+      'win95-rounded-rectangle-outline.txt',
+      'outline',
+      [20, 12],
+    );
+  });
+
+  it('draws a Polygon like Windows 95 Paint', () => {
+    cy.readFile(fixturePath('win95-polygon.txt')).then((text: string) => {
+      const [, , corners, origin, rows] = fixtureLine(
+        text,
+        'outline',
+        '1',
+        '0,0;30,10;0,20;10,10',
+      );
+      const [x, y] = START;
+      const points = corners.split(';').map((corner): Pixel => {
+        const [dx, dy] = corner.split(',').map(Number);
+        return [x + dx, y + dy];
+      });
+      const [left, top] = origin.split(',').map(Number);
+      cy.selectTool('Polygon');
+      cy.drag([points[0], points[1]]);
+      points.slice(2).forEach((point) => cy.clickPixel(point));
+      // The second click on the last corner within the double-click time
+      // closes the polygon.
+      cy.clickPixel(points[points.length - 1], { delay: 100 });
+      expectPicture(
+        withMargin(
+          { left: x + left, top: y + top, rows: decodeCounted(rows) },
+          2,
+        ),
+        INK,
+      );
+    });
+  });
+
+  it('draws a Curve like Windows 95 Paint', () => {
+    cy.readFile(fixturePath('win95-curve.txt')).then((text: string) => {
+      const [, points, origin, rows] = fixtureLine(
+        text,
+        '1',
+        '0,0;60,0;30,40;30,-40',
+      );
+      const [x, y] = START;
+      const [start, end, ...bends] = points.split(';').map((point): Pixel => {
+        const [dx, dy] = point.split(',').map(Number);
+        return [x + dx, y + dy];
+      });
+      const [left, top] = origin.split(',').map(Number);
+      cy.selectTool('Curve');
+      cy.drag([start, end]);
+      bends.forEach((bend) => cy.clickPixel(bend));
+      expectPicture(
+        withMargin(
+          { left: x + left, top: y + top, rows: decodeCounted(rows) },
+          2,
+        ),
+        INK,
+      );
+    });
+  });
+
+  it('fills the inside of a shape and nothing outside it', () => {
+    expectShape('Rectangle', 'win95-rectangle-outline.txt', 'outline', [12, 9]);
+    cy.chooseColor('#FF0000');
+    cy.selectTool('Fill With Color');
+    cy.clickPixel([START[0] + 5, START[1] + 4]);
+    const inside = `#${'r'.repeat(10)}#`;
+    expectPicture(
+      withMargin(
+        {
+          left: START[0],
+          top: START[1],
+          rows: ['#'.repeat(12), ...Array(7).fill(inside), '#'.repeat(12)],
+        },
+        2,
+      ),
+      { '#': BLACK, r: RED, '.': WHITE },
+    );
+  });
+
+  it('draws with the secondary colour by the right button and with a pen', () => {
+    cy.chooseColor('#FF0000', 'right');
+    cy.selectTool('Pencil');
+    cy.drag(
+      [
+        [10, 10],
+        [14, 10],
+      ],
+      { button: 'right' },
+    );
+    cy.drag(
+      [
+        [10, 12],
+        [14, 12],
+      ],
+      { pointerType: 'pen' },
+    );
+    expectPicture(
+      withMargin({ left: 10, top: 10, rows: ['rrrrr', '.....', '#####'] }, 1),
+      { '#': BLACK, r: RED, '.': WHITE },
+    );
+  });
+
+  it('picks a colour from the picture and goes back to the tool before', () => {
+    cy.chooseColor('#FF0000');
+    cy.selectTool('Pencil');
+    cy.clickPixel([20, 20]);
+    cy.chooseColor('#000000');
+    cy.selectTool('Pick Color');
+    cy.clickPixel([20, 20]);
+    cy.paintApp().should(($app) => {
+      const { drawingContext } = $app[0] as PaintAppElement;
+      expect(cssToHex(drawingContext.colors.primary)).to.equal(RED);
+      expect(drawingContext.tool.tooltip).to.equal('Pencil');
+    });
+    cy.selectTool('Pick Color');
+    cy.clickPixel([20, 20], { button: 'right' });
+    cy.paintApp()
+      .its('0.drawingContext.colors.secondary')
+      .should((color: string) => expect(cssToHex(color)).to.equal(RED));
+  });
+
+  it('sprays ten dots around the pointer with the Airbrush', () => {
+    // The dots fall where Math.random says: a fixed sequence of ten values
+    // puts every burst on the same ten pixels, however many bursts the
+    // timer adds while the button is held.
+    cy.window().then((win) => {
+      let call = 0;
+      cy.stub(win.Math, 'random').callsFake(() => (call++ % 10) / 10 + 0.05);
+    });
+    cy.selectTool('Airbrush');
+    cy.clickPixel(START);
+    cy.picture()
+      .pixels(START[0] - 10, START[1] - 10, 21, 21)
+      .should((area) => {
+        expect(countColor(area, BLACK)).to.equal(10);
+        const box = boundingBox(area);
+        expect(box).to.be.an('object');
+        // The default size sprays within 4 pixels of the pointer.
+        expect(box?.left).to.be.gte(START[0] - 4);
+        expect(box?.right).to.be.lte(START[0] + 4);
+        expect(box?.top).to.be.gte(START[1] - 4);
+        expect(box?.bottom).to.be.lte(START[1] + 4);
+      });
+  });
+
+  it('undoes three steps, no fourth, and repeats one', () => {
+    const dots: Pixel[] = [
+      [10, 10],
+      [20, 10],
+      [30, 10],
+      [40, 10],
+    ];
+    cy.selectTool('Pencil');
+    dots.forEach((dot) => cy.clickPixel(dot));
+    const expectDots = (count: number): void => {
+      cy.picture()
+        .pixels(0, 10, 50, 1)
+        .should((area) => {
+          dots.forEach(([x, y], index) =>
+            expect(pixelAt(area, x, y), `dot ${index + 1}`).to.equal(
+              index < count ? BLACK : WHITE,
+            ),
+          );
+        });
+    };
+    expectDots(4);
+    cy.pressKeys('Ctrl+Z');
+    cy.pressKeys('Ctrl+Z');
+    cy.pressKeys('Ctrl+Z');
+    expectDots(1);
+    cy.pressKeys('Ctrl+Z');
+    expectDots(1);
+    cy.pressKeys('F4');
+    expectDots(2);
+    // The same by the Edit menu.
+    cy.menu('Edit', 'Undo');
+    expectDots(1);
+    cy.menu('Edit', 'Repeat');
+    expectDots(2);
+  });
+});
