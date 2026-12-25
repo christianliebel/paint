@@ -3,6 +3,7 @@ import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
 } from '../helpers/dispatch-area-event';
+import { getAppRoom } from '../helpers/app-room';
 import { drawDragOutline } from '../helpers/drag-outline';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { moveFontsWindowForBox } from '../helpers/fonts-window';
@@ -146,16 +147,11 @@ export class TextTool implements Tool {
     const reach = getDragReach(press, { x, y }, canvas, visible);
     Object.assign(text, box, { active: true, reach });
     this.made = { width: box.width, height: box.height };
-    // The window, the box, the application's corner and the visible part
-    // of the page are compared in the pixels that the window is placed in.
+    // The window, the box, the application's corner and its part of the
+    // view are compared in the pixels that the window is placed in.
     const app = getOwnApp(element);
     const frame = app ? getWindowFrame(app) : undefined;
-    const view = {
-      x: 0,
-      y: 0,
-      width: globalThis.innerWidth,
-      height: globalThis.innerHeight,
-    };
+    const room = getAppRoom(app);
     const own = ({ left, top }: { left: number; top: number }): Point =>
       frame ? toWindowFrame({ x: left, y: top }, frame) : { x: left, y: top };
     moveFontsWindowForBox(
@@ -164,7 +160,7 @@ export class TextTool implements Tool {
         picture: own(canvas.getBoundingClientRect()),
         app: own(app?.getBoundingClientRect() ?? { left: 0, top: 0 }),
       },
-      frame ? toWindowFrameBox(view, frame) : view,
+      frame ? toWindowFrameBox(room, frame) : room,
     );
     evaluateTextToolbarVisibility(drawingContext);
     updateContext(element);

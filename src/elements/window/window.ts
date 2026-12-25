@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { getAppRoom } from '../../helpers/app-room';
 import { leavesMenuToBrowser } from '../../helpers/dialog-help';
 import { stopAtPageEdge } from '../../helpers/page-edge';
 import type { Point } from '../../models/point';
@@ -346,11 +347,16 @@ export class Window extends LitElement {
     this.moveWindow();
   }
 
+  /**
+   * Moves the window with the pointer while its title is held. The pointer
+   * is taken to stop at the edge of the application's part of the view, see
+   * stopAtPageEdge() and getAppRoom(), as at the screen's edge in Windows 95.
+   */
   onPointerMove({ clientX, clientY }: PointerPosition): void {
     if (this.mousePosition) {
       ({ x: clientX, y: clientY } = stopAtPageEdge(
         { x: clientX, y: clientY },
-        { width: innerWidth, height: innerHeight },
+        getAppRoom(this),
       ));
       const deltaX = clientX - this.mousePosition.clientX;
       const deltaY = clientY - this.mousePosition.clientY;

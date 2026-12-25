@@ -11,9 +11,15 @@ import { TextTool } from './text';
  * Makes the stage. `probe` is where an element placed at (0, 0) of the
  * application's shadow root lies in the browser's view, and how wide it is
  * there, see getWindowFrame(); without it the application has no shadow
- * root, and the view's pixels are the window's.
+ * root, and the view's pixels are the window's. `own` is the size of the
+ * application's box where it is the box that its windows are placed on, as
+ * on a page that embeds it; without it the browser's view stands for the
+ * screen, see getAppRoom().
  */
-function createStage(probe?: { left: number; top: number; width: number }): {
+function createStage(
+  probe?: { left: number; top: number; width: number },
+  own?: { width: number; height: number },
+): {
   tool: TextTool;
   drawingContext: DrawingContext;
   statusBar: Record<string, unknown>;
@@ -72,7 +78,8 @@ function createStage(probe?: { left: number; top: number; width: number }): {
         host: {
           localName: 'paint-app',
           isConnected: true,
-          getBoundingClientRect: () => ({ left: 300, top: 120 }),
+          getBoundingClientRect: () => ({ left: 300, top: 120, ...own }),
+          getClientRects: () => (own ? [own] : []),
           getRootNode: () => ({}),
           ...(probe && {
             shadowRoot: { appendChild: () => undefined },
@@ -320,6 +327,42 @@ describe('TextTool', () => {
       }
     },
   );
+
+  // The application's own: on a page that embeds the application, the
+  // window is kept in the application's part of the view instead, see
+  // getAppRoom(). A window at (650, 10) of the application of 600 by 500
+  // pixels at (300, 120), whose frame it is, lies in the view of 1024 by
+  // 500 pixels but right of the application: it goes back to its first
+  // place.
+  test("keeps the Fonts window in its application's part of the view", () => {
+    const saved = {
+      innerWidth: globalThis.innerWidth,
+      innerHeight: globalThis.innerHeight,
+      getComputedStyle: globalThis.getComputedStyle,
+    };
+    Object.assign(globalThis, {
+      innerWidth: 1024,
+      innerHeight: 500,
+      getComputedStyle: () => ({
+        position: 'relative',
+        overflowX: 'visible',
+        overflowY: 'visible',
+      }),
+    });
+    try {
+      const { tool, drawingContext } = createStage(
+        { left: 300, top: 120, width: 100 },
+        { width: 600, height: 500 },
+      );
+      drawingContext.text.fontsWindow = { x: 650, y: 10 };
+      tool.onPointerDown(100, 100, drawingContext);
+      tool.onPointerUp(220, 140, drawingContext);
+
+      expect(drawingContext.text.fontsWindow).toEqual({ x: 11, y: 0 });
+    } finally {
+      Object.assign(globalThis, saved);
+    }
+  });
 
   // The application's own: the box is compared with the window in the
   // window's pixels, too. In a frame whose corner lies 60 rows above the

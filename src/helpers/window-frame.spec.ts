@@ -1,4 +1,5 @@
 import {
+  fromWindowFrame,
   getWindowFrame,
   toWindowFrame,
   toWindowFrameBox,
@@ -16,6 +17,21 @@ describe('toWindowFrame', () => {
     expect(
       toWindowFrame({ x: px, y: py }, { origin: { x, y }, scale }),
     ).toEqual({ x: ox, y: oy });
+  });
+});
+
+describe('fromWindowFrame', () => {
+  // The application's own: "<origin x y> <scale> <own x y> <view x y>".
+  test.each([
+    '0 0 1 161 98 161 98',
+    '150 94 1 10 20 160 114',
+    '-100 -60 1 300 200 200 140',
+    '150 94 0.75 100 40 225 124',
+  ])('turns a point of the frame into the view "%s"', (row) => {
+    const [x, y, scale, ownX, ownY, viewX, viewY] = row.split(' ').map(Number);
+    expect(
+      fromWindowFrame({ x: ownX, y: ownY }, { origin: { x, y }, scale }),
+    ).toEqual({ x: viewX, y: viewY });
   });
 });
 

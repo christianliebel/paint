@@ -111,8 +111,9 @@ function isOffPage({ x, y }: Point, page: Box): boolean {
  * application's upper left corner lie at the given places, and the page
  * shows the given box, all in the pixels that the window is placed in, see
  * getWindowFrame(): on a page that has scrolled, the visible part does not
- * begin at (0, 0) there. The visible part is the browser's view, not a
- * box of the page that clips the application.
+ * begin at (0, 0) there. The visible part is the application's part of the
+ * browser's view, see getAppRoom(): the whole view on the application's own
+ * page.
  *
  * Measured in Windows 95 Paint: the window moves also while it is hidden.
  * With Text Toolbar off and the window at the screen's row 92, a box at the
