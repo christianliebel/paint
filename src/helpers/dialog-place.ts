@@ -16,11 +16,11 @@ interface PlacedWindow {
 
 /**
  * How a dialog finds its first place, which decides how far it is kept
- * from the lower edge, see keepDialogOnPage(): centred on its application
- * or on another window, as Image > Attributes, Help > About Paint and the
- * message boxes are in Windows 95 Paint, or at a fixed offset from the
- * application's corner, as Flip and Rotate, Stretch and Skew, Custom Zoom
- * and Edit Colors are.
+ * from the lower edge, see keepDialogOnPage(): centred on Paint's window
+ * around its application or on another window, as Image > Attributes,
+ * Help > About Paint and the message boxes are in Windows 95 Paint, or at a
+ * fixed offset from the window's corner, as Flip and Rotate, Stretch and
+ * Skew, Custom Zoom and Edit Colors are.
  */
 export type DialogKind = 'centred' | 'offset';
 
@@ -104,6 +104,33 @@ export function centreIn(box: Box, size: Size): Point {
   return {
     x: box.x + Math.floor(box.width / 2) - Math.floor(size.width / 2),
     y: box.y + Math.floor(box.height / 2) - Math.floor(size.height / 2),
+  };
+}
+
+/**
+ * How far Paint's window reaches past the application's box on each side,
+ * in pixels.
+ *
+ * Measured in Windows 95 Paint: the window has a frame of 4 pixels on each
+ * side and its title bar in the 18 rows above the menu bar. The
+ * application has neither: its box is the inside of the window below the
+ * title bar, 267 by 374 pixels at (x + 4, y + 22) in Paint's smallest
+ * window of 275 by 400 pixels at (x, y).
+ */
+const PAINT_WINDOW_EDGES = { left: 4, top: 22, right: 4, bottom: 4 };
+
+/**
+ * Returns the box that Paint's window would have around the application's
+ * box, see PAINT_WINDOW_EDGES: what the dialogs that are centred on Paint's
+ * window are centred on.
+ */
+export function getPaintWindowBox(app: Box): Box {
+  const { left, top, right, bottom } = PAINT_WINDOW_EDGES;
+  return {
+    x: app.x - left,
+    y: app.y - top,
+    width: app.width + left + right,
+    height: app.height + top + bottom,
   };
 }
 
@@ -526,6 +553,14 @@ export function holdsView(view: Box, box: Size): boolean {
  * dialog lies over its application with its upper left corner at the
  * application's. The window is kept on the page, see keepDialogOnPage(),
  * as if it were `width` pixels wide where that is given.
+ *
+ * Measured in Windows 95 Paint: Flip and Rotate, Stretch and Skew, Custom
+ * Zoom and Edit Colors open at a fixed offset from the corner of Paint's
+ * window, whatever its size and place. The menu bar's lower left corner
+ * lies at (4, 42) of the window, below its frame, its title bar and the
+ * menu bar's 20 rows, as the application's lies at (0, 20) of its box, see
+ * PAINT_WINDOW_EDGES: an offset (x, y) from the window's corner is the
+ * offset (x - 4, y - 42) from the menu bar's corner.
  */
 export function placeBelowMenuBar(
   dialog: HTMLElement,
@@ -556,30 +591,16 @@ export function placeBelowMenuBar(
 }
 
 /**
- * Places the window of a dialog at the given offset from its application's
- * upper left corner, kept on the page, see keepDialogOnPage().
- */
-export function placeOnApp(
-  dialog: HTMLElement,
-  window: PlacedWindow | undefined,
-  place: Point,
-  kind: DialogKind,
-): void {
-  const frame = getDialogFrame(dialog);
-  if (!window || !frame) {
-    return;
-  }
-  moveOnPage(
-    window,
-    frame,
-    { x: frame.app.x + place.x, y: frame.app.y + place.y },
-    kind,
-  );
-}
-
-/**
- * Centres the window of a dialog on the given element, or on its
- * application, see centreIn(), kept on the page, see keepDialogOnPage().
+ * Centres the window of a dialog on the given element, or on Paint's
+ * window around its application, see getPaintWindowBox() and centreIn(),
+ * kept on the page, see keepDialogOnPage().
+ *
+ * Measured in Windows 95 Paint: Image > Attributes, Help > About Paint and
+ * the message boxes are centred on Paint's window, whatever its size and
+ * place, the message about five characters on the Attributes dialog.
+ * Paint's window has the same middle column as the application's box and
+ * its middle row 9 rows higher: the window begins 22 rows above the box
+ * and is 26 rows higher, half of which is 13.
  */
 export function centreOnApp(
   dialog: HTMLElement,
@@ -593,22 +614,11 @@ export function centreOnApp(
   }
   const box = over
     ? frame.toOwnBox(toBox(over.getBoundingClientRect()))
-    : frame.app;
+    : getPaintWindowBox(frame.app);
   const width = rect.width / frame.scale;
   const height = rect.height / frame.scale;
   moveOnPage(window, frame, centreIn(box, { width, height }), 'centred');
 }
-
-/**
- * Where the dialogs open that are not placed otherwise: Image > Attributes,
- * Image > Flip/Rotate, View > Zoom > Custom and Help > About Paint, in
- * pixels from the application's upper left corner (the application's own).
- *
- * Measured in Windows 95 Paint, not built: Attributes and About are centred
- * on Paint's window, Flip and Rotate opens at (52, 68) and Custom Zoom at
- * (28, 68) from the window's corner.
- */
-export const FIRST_DIALOG_PLACE: Readonly<Point> = { x: 100, y: 50 };
 
 /**
  * Places the window of a dialog once it has rendered itself, which gives
