@@ -1,0 +1,228 @@
+import type { Pixel } from '../support/commands';
+import {
+  BLACK,
+  type Legend,
+  RED,
+  WHITE,
+  pixelAt,
+  symbolRows,
+  withMargin,
+} from '../support/pixels';
+import { selectFillStyle, setSize } from '../support/paint';
+
+const CYAN = '#00ffff';
+const LEGEND: Legend = { r: RED, '#': BLACK, c: CYAN, '.': WHITE };
+
+/**
+ * A red block of 6 by 4 pixels at the given pixel, drawn with the Rectangle
+ * tool; afterwards the secondary colour is white again.
+ */
+function paintBlock([x, y]: Pixel): void {
+  cy.chooseColor('#FF0000', 'right');
+  cy.selectTool('Rectangle');
+  selectFillStyle('solid');
+  cy.drag([
+    [x, y],
+    [x + 6, y + 4],
+  ]);
+  cy.chooseColor('#FFFFFF', 'right');
+}
+
+/**
+ * Expects the picture's rows from the given pixel on: "r" for red.
+ */
+function expectRows(left: number, top: number, rows: string[]): void {
+  const picture = withMargin({ left, top, rows }, 1);
+  cy.picture().symbols(picture, LEGEND).should('equal', symbolRows(picture));
+}
+
+const BLOCK = ['rrrrrr', 'rrrrrr', 'rrrrrr', 'rrrrrr'];
+const NOTHING = ['......', '......', '......', '......'];
+
+/**
+ * Selects the box of 12 by 10 pixels at (18, 18) around the block at
+ * (20, 20): the box holds both ends of the drag.
+ */
+function selectAroundBlock(): void {
+  cy.selectTool('Select');
+  cy.drag([
+    [18, 18],
+    [29, 27],
+  ]);
+  cy.paintApp().its('0.drawingContext.selection').should('include', {
+    x: 18,
+    y: 18,
+    width: 12,
+    height: 10,
+  });
+}
+
+/**
+ * Replaces the browser's clipboard by one in memory: the application's
+ * own path through Copy, Cut and Paste runs as it is, without asking the
+ * system, which a browser without a window may deny.
+ */
+function useMemoryClipboard(): void {
+  cy.window().then((win) => {
+    let items: ClipboardItem[] = [];
+    Object.defineProperty(win.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        write: async (written: ClipboardItem[]) => {
+          items = written;
+        },
+        read: async () => items,
+      },
+    });
+  });
+}
+
+describe('Selection', () => {
+  beforeEach(() => {
+    cy.openPaint();
+    paintBlock([20, 20]);
+  });
+
+  it('moves a selected box and leaves the secondary colour behind', () => {
+    cy.chooseColor('#00FFFF', 'right');
+    selectAroundBlock();
+    cy.drag([
+      [22, 22],
+      [37, 22],
+      [52, 22],
+    ]);
+    // Choosing another tool puts the box down.
+    cy.selectTool('Pencil');
+    // The whole box that was lifted is cyan.
+    expectRows(18, 18, Array(10).fill('c'.repeat(12)));
+    expectRows(50, 20, BLOCK);
+  });
+
+  it('copies a selected box when it is dragged with Ctrl', () => {
+    selectAroundBlock();
+    cy.drag(
+      [
+        [22, 22],
+        [52, 22],
+      ],
+      { ctrlKey: true },
+    );
+    cy.selectTool('Pencil');
+    expectRows(20, 20, BLOCK);
+    expectRows(50, 20, BLOCK);
+  });
+
+  it('takes a box back to where it was with Esc while it is dragged', () => {
+    selectAroundBlock();
+    cy.pointer('down', [22, 22]);
+    cy.pointer('move', [52, 22]);
+    cy.pressKeys('Escape');
+    cy.pointer('up', [52, 22]);
+    cy.selectTool('Pencil');
+    expectRows(20, 20, BLOCK);
+    expectRows(50, 20, NOTHING);
+  });
+
+  it('clears a selected box with Del', () => {
+    selectAroundBlock();
+    cy.pressKeys('Delete');
+    expectRows(20, 20, NOTHING);
+  });
+
+  it('selects the whole picture with Select All', () => {
+    setSize(60, 40, 'OK');
+    cy.selectTool('Pencil');
+    cy.clickPixel([59, 39]);
+    cy.menu('Edit', 'Select All');
+    cy.pressKeys('Delete');
+    expectRows(20, 20, NOTHING);
+    // The far corner belongs to the selection as well.
+    cy.picture()
+      .pixels(59, 39, 1, 1)
+      .should((area) => expect(pixelAt(area, 59, 39)).to.equal(WHITE));
+  });
+
+  it('copies with Edit > Copy and pastes with Ctrl+V at the top left', () => {
+    useMemoryClipboard();
+    selectAroundBlock();
+    cy.menu('Edit', 'Copy');
+    cy.pressKeys('Ctrl+V');
+    cy.paintApp().its('0.drawingContext.selection').should('include', {
+      x: 0,
+      y: 0,
+      width: 12,
+      height: 10,
+    });
+    cy.selectTool('Pencil');
+    // The box held the block 2 pixels from its corner.
+    expectRows(2, 2, BLOCK);
+    expectRows(20, 20, BLOCK);
+  });
+
+  it('cuts with Ctrl+X and pastes with Edit > Paste', () => {
+    useMemoryClipboard();
+    selectAroundBlock();
+    cy.pressKeys('Ctrl+X');
+    expectRows(20, 20, NOTHING);
+    cy.menu('Edit', 'Paste');
+    cy.paintApp().its('0.drawingContext.selection').should('include', {
+      x: 0,
+      y: 0,
+    });
+    cy.selectTool('Pencil');
+    expectRows(2, 2, BLOCK);
+  });
+
+  it('opens the menu of a selection with the right button', () => {
+    selectAroundBlock();
+    cy.pointer('down', [22, 22], { button: 'right' });
+    cy.pointer('up', [22, 22], { button: 'right' });
+    cy.paintApp()
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('be.visible')
+      .chooseEntry('Invert Colors');
+    cy.paintApp()
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('not.exist');
+    cy.selectTool('Pencil');
+    // Within the box, red turns cyan and white turns black.
+    const black = '#'.repeat(12);
+    const block = '##cccccc####';
+    expectRows(18, 18, [
+      black,
+      black,
+      block,
+      block,
+      block,
+      block,
+      black,
+      black,
+      black,
+      black,
+    ]);
+  });
+
+  it('clears only the pixels inside a free-form selection', () => {
+    cy.selectTool('Pencil');
+    cy.clickPixel([35, 35]);
+    cy.selectTool('Free-Form Select');
+    // A triangle around the block, whose box also holds the dot.
+    cy.drag([
+      [17, 17],
+      [30, 17],
+      [40, 17],
+      [30, 27],
+      [17, 40],
+      [17, 30],
+      [17, 18],
+    ]);
+    cy.paintApp()
+      .its('0.drawingContext.selection.mask')
+      .should('not.equal', undefined);
+    cy.pressKeys('Delete');
+    expectRows(20, 20, NOTHING);
+    expectRows(35, 35, ['#']);
+  });
+});
