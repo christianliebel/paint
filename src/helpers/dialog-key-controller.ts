@@ -46,6 +46,36 @@ export interface DialogTitleMenu {
 }
 
 /**
+ * The dialogs that wait after Alt, see getAltTapKeyDownStep().
+ */
+const waitingDialogs = new WeakSet<Element>();
+
+/**
+ * Returns whether a dialog waits after Alt pressed and released alone, see
+ * getAltTapKeyDownStep(): its help then opens no menu, see DialogKeys.
+ */
+export function isWaitingAfterAlt(dialog: Element | undefined): boolean {
+  return !!dialog && waitingDialogs.has(dialog);
+}
+
+/**
+ * The events of the mouse that a dialog waiting after Alt hears before its
+ * parts do, see DialogKeys.
+ */
+const POINTER_EVENTS = ['pointerdown', 'pointerup', 'contextmenu'];
+
+/**
+ * Returns whether a press, a release or the browser's request for its menu
+ * leaves a dialog waiting after Alt, see getAltTapKeyDownStep(): all but
+ * those of the left button. They do nothing then.
+ */
+export function keepsWaiting(
+  event: Pick<MouseEvent, 'type' | 'button'>,
+): boolean {
+  return event.type === 'contextmenu' || event.button !== 0;
+}
+
+/**
  * The keys and the default button that every dialog and message box
  * shares, see handleDialogKey() and setDefaultButton(), and the mode that
  * Alt pressed and released alone puts a dialog into, see
@@ -67,15 +97,41 @@ export class DialogKeys implements ReactiveController {
   private readonly focusListener = (): void => this.showDefaultButton();
 
   /**
-   * A press of the mouse in the dialog ends the mode after Alt, and does
-   * what it does anyway. Measured in Windows 95 Paint: a click into Width
-   * placed the caret there, and one Esc then closed the dialog. Not
-   * measured: a press elsewhere in the dialog and a press of another
-   * button, treated alike, and a press outside of it (on the picture
-   * behind it), which keeps the mode here.
+   * A press of the left mouse button ends the mode after Alt, and does what
+   * it does anyway; the other buttons neither end it nor open a menu, see
+   * keepsWaiting().
+   *
+   * Measured in Windows 95 Paint, in Image > Attributes, two rounds each: a
+   * click into Width placed the caret there, a click on the face, on
+   * Default (which acted) or on the chosen Colors (which got the focus),
+   * and a click on the picture behind the dialog ended the mode: one Esc
+   * then closed the dialog. The right button on the face, on Width, on OK
+   * and on the title bar opened nothing (no menu of the field, no "What's
+   * This?", no menu of the title bar), and the middle button on the face
+   * did nothing; after each the dialog still waited. Not measured: the
+   * left button on the title bar and its buttons, which act here as they
+   * do without the waiting, and end it.
+   *
+   * A press beside the dialog, which lies over the whole application,
+   * leaves the focus where it is in the dialog. Measured in Windows 95
+   * Paint, after the Alt tap: the click on the picture changed nothing on
+   * the screen (Width kept its selected text). Not measured without the
+   * tap, where the focus now stays in the dialog as well (it went to the
+   * page before).
    */
-  private readonly pointerListener = (): void => {
-    this.altTap = 'off';
+  private readonly pointerListener = (event: Event): void => {
+    if (this.altTap === 'waiting' && keepsWaiting(event as MouseEvent)) {
+      event.preventDefault();
+      event.stopPropagation();
+    } else if (event.type === 'pointerdown') {
+      this.setAltTap('off');
+      if (
+        event.composedPath()[0] === this.host &&
+        this.host.shadowRoot?.activeElement
+      ) {
+        event.preventDefault();
+      }
+    }
   };
 
   /**
@@ -85,7 +141,7 @@ export class DialogKeys implements ReactiveController {
    * that waits already ends as well when the focus leaves; not measured.
    */
   private readonly windowBlurListener = (): void => {
-    this.altTap = 'off';
+    this.setAltTap('off');
   };
 
   /**
@@ -96,8 +152,11 @@ export class DialogKeys implements ReactiveController {
 
   /**
    * The dialog no longer waits after Alt once its application stops being
-   * active other than by a press, see Activity: a press outside of the
-   * dialog keeps the mode, see pointerListener.
+   * active, see Activity: by a press or the focus in another application
+   * or elsewhere on the page. A press beside the dialog in its own
+   * application ends the mode as a press in it does, see pointerListener.
+   * Not measured: another window used meanwhile; each application of the
+   * page stands for one here.
    */
   private stopFollowingActivity?: () => void;
 
@@ -169,17 +228,15 @@ export class DialogKeys implements ReactiveController {
     if (this.options.waitsAfterAlt !== false) {
       window.addEventListener('keyup', this.keyUpListener, true);
       window.addEventListener('blur', this.windowBlurListener);
-      this.host.renderRoot.addEventListener(
-        'pointerdown',
-        this.pointerListener,
-        true,
+      POINTER_EVENTS.forEach((type) =>
+        this.host.addEventListener(type, this.pointerListener, true),
       );
     }
     this.host.renderRoot.addEventListener('focusin', this.focusListener);
     this.host.renderRoot.addEventListener('focusout', this.blurListener);
-    this.stopFollowingActivity = onActiveAppChange((kind) => {
-      if (kind !== 'press' && !isActiveApp(this.host)) {
-        this.altTap = 'off';
+    this.stopFollowingActivity = onActiveAppChange(() => {
+      if (!isActiveApp(this.host)) {
+        this.setAltTap('off');
       }
     });
     // A dialog that is put back into the page has lost the focus meanwhile.
@@ -188,14 +245,12 @@ export class DialogKeys implements ReactiveController {
 
   hostDisconnected(): void {
     this.afterMessages = [];
-    this.altTap = 'off';
+    this.setAltTap('off');
     window.removeEventListener('keydown', this.keyDownListener, true);
     window.removeEventListener('keyup', this.keyUpListener, true);
     window.removeEventListener('blur', this.windowBlurListener);
-    this.host.renderRoot.removeEventListener(
-      'pointerdown',
-      this.pointerListener,
-      true,
+    POINTER_EVENTS.forEach((type) =>
+      this.host.removeEventListener(type, this.pointerListener, true),
     );
     this.host.renderRoot.removeEventListener('focusin', this.focusListener);
     this.host.renderRoot.removeEventListener('focusout', this.blurListener);
@@ -267,7 +322,7 @@ export class DialogKeys implements ReactiveController {
       return false;
     }
     const step = getAltTapKeyDownStep(this.altTap, event);
-    this.altTap = step.state;
+    this.setAltTap(step.state);
     if (step.takes) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -280,11 +335,22 @@ export class DialogKeys implements ReactiveController {
 
   private onKeyUp(event: KeyboardEvent): void {
     if (!this.showsMessage) {
-      this.altTap = getAltTapKeyUpState(
-        this.altTap,
-        event,
-        this.options.titleMenu?.isOpen(),
+      this.setAltTap(
+        getAltTapKeyUpState(
+          this.altTap,
+          event,
+          this.options.titleMenu?.isOpen(),
+        ),
       );
+    }
+  }
+
+  private setAltTap(state: AltTapState): void {
+    this.altTap = state;
+    if (state === 'waiting') {
+      waitingDialogs.add(this.host);
+    } else {
+      waitingDialogs.delete(this.host);
     }
   }
 }

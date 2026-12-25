@@ -19,6 +19,10 @@ import {
   isActiveApp,
   onActiveAppChange,
 } from '../../helpers/active-app';
+import {
+  isWaitingAfterAlt,
+  keepsWaiting,
+} from '../../helpers/dialog-key-controller';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
 import { getOwnApp, isFocusOutsideOwnApp } from '../../helpers/own-app';
@@ -370,6 +374,14 @@ export class WindowHelp extends LitElement {
     return step;
   }
 
+  /**
+   * Returns whether the dialog waits after Alt pressed and released alone:
+   * its help then hears only the left button, see keepsWaiting().
+   */
+  isDialogWaiting(): boolean {
+    return isWaitingAfterAlt(this.getDialogRoot()?.host);
+  }
+
   private setHelpState(helpState: HelpState, point?: Point): void {
     this.helpState = helpState;
     const button = this.window?.shadowRoot?.querySelector(
@@ -637,7 +649,13 @@ const onLayerButton = (
   type: 'press' | 'release',
 ): void => {
   const button = buttonOf(event);
-  if (!button || layer.state === 'question') {
+  // A dialog that waits after Alt hears only the left button, which ends
+  // the waiting and does what it does anyway, see DialogKeys.
+  if (
+    !button ||
+    layer.state === 'question' ||
+    (layer.isDialogWaiting() && keepsWaiting(event))
+  ) {
     return;
   }
 
