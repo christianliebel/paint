@@ -59,6 +59,21 @@ export function isWaitingAfterAlt(dialog: Element | undefined): boolean {
 }
 
 /**
+ * The dialogs that can wait after Alt, by their element, see waitAsAfterAlt().
+ */
+const dialogKeys = new WeakMap<Element, DialogKeys>();
+
+/**
+ * Makes a dialog wait as after Alt pressed and released alone, see
+ * getAltTapKeyDownStep(), if it waits after Alt at all.
+ */
+export function waitAsAfterAlt(dialog: Element | undefined): void {
+  if (dialog) {
+    dialogKeys.get(dialog)?.waitAsAfterAlt();
+  }
+}
+
+/**
  * The events of the mouse that a dialog waiting after Alt hears before its
  * parts do, see DialogKeys.
  */
@@ -226,6 +241,7 @@ export class DialogKeys implements ReactiveController {
   hostConnected(): void {
     window.addEventListener('keydown', this.keyDownListener, true);
     if (this.options.waitsAfterAlt !== false) {
+      dialogKeys.set(this.host, this);
       window.addEventListener('keyup', this.keyUpListener, true);
       window.addEventListener('blur', this.windowBlurListener);
       POINTER_EVENTS.forEach((type) =>
@@ -246,6 +262,7 @@ export class DialogKeys implements ReactiveController {
   hostDisconnected(): void {
     this.afterMessages = [];
     this.setAltTap('off');
+    dialogKeys.delete(this.host);
     window.removeEventListener('keydown', this.keyDownListener, true);
     window.removeEventListener('keyup', this.keyUpListener, true);
     window.removeEventListener('blur', this.windowBlurListener);
@@ -343,6 +360,14 @@ export class DialogKeys implements ReactiveController {
         ),
       );
     }
+  }
+
+  /**
+   * Makes the dialog wait as after Alt pressed and released alone, see
+   * waitAsAfterAlt().
+   */
+  waitAsAfterAlt(): void {
+    this.setAltTap('waiting');
   }
 
   private setAltTap(state: AltTapState): void {
