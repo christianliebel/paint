@@ -36,8 +36,22 @@ const CORNER_LENGTH = 19;
  * Where the thumbnail window lies first, relative to the picture's first
  * pixel when the picture is not scrolled.
  *
- * Measured in Windows 95 Paint: its frame at the screen's (75, 56), the
- * picture's first pixel at (66, 47).
+ * Measured in Windows 95 Paint: its frame at (9, 9) from the picture's
+ * first pixel, whatever the size and place of Paint's window when the
+ * thumbnail shows first, and not kept on the screen where that lies past
+ * an edge of it (6 readings with the bars at their first places, where it
+ * lay at (75, 56) from the window's corner: maximized, 415 by 520 pixels
+ * at (10, 10), 275 by 400 at (-100, -18) and (650, 299), and at (200, 100)
+ * and (420, 60)). It follows the picture when the bars move: with the
+ * tool box hidden or floating the picture and the thumbnail begin 57
+ * columns further left, with the colour box or the status bar hidden
+ * neither moves (12 readings, 6 states of the bars, each twice); with
+ * the tool box docked at the right the picture and the thumbnail begin 57
+ * columns further left, with the colour box docked at the top both begin
+ * 49 rows lower (5 readings: each twice, both at once once). The colour
+ * box does not dock at the left. Not measured: a thumbnail first made
+ * while the picture is scrolled, or magnified in another way than by
+ * View > Zoom > Large Size from 100 %.
  */
 const FIRST_PLACE: Readonly<Point> = { x: 9, y: 9 };
 
@@ -143,13 +157,14 @@ function getFirstShown(
 
 /**
  * Returns where the thumbnail window shows and how large it is, in pixels of
- * the page: where it was when it was hidden, or else where it shows first.
- * The picture's first pixel lies at the given place of the page when the
- * picture is not scrolled.
+ * the page: where it was when it was hidden, or else where it shows first,
+ * see FIRST_PLACE. The picture's first pixel lies at the given place of the
+ * page when the picture is not scrolled.
  *
  * Measured in Windows 95 Paint: hidden and shown again, the window comes
- * back at its place in its size (220 by 180 pixels at (75, 56)). The first
- * time, it shows at the screen's (75, 56), 120 by 120 pixels.
+ * back at its place in its size (220 by 180 pixels at (75, 56)), also
+ * after Paint's window was moved. The first time, it is 120 by 120
+ * pixels.
  *
  * Where it was is kept where it can be reached on the page, see
  * fitThumbnailWindow().

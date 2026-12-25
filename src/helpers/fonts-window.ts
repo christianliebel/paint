@@ -55,13 +55,26 @@ export function getFontsWindowPlace(last: Point, box: Box): Point {
 }
 
 /**
- * Where the Fonts window lies first, relative to the picture's first pixel.
- * This is not a measured default: it is the place the window had in the
- * reference installation of Windows 95 Paint (its frame at the screen's
- * (145, 92), the picture's first pixel at (66, 47)), where Paint had kept it
- * from earlier sessions. Where a fresh installation puts it is not known.
+ * Where the Fonts window lies first, relative to the application's upper
+ * left corner.
+ *
+ * Measured in Windows 95 Paint: its frame at (15, 15) from the corner of
+ * Paint's window, whatever the window's size and place when the Fonts
+ * window shows first (6 readings: maximized, 275 by 400 pixels at (300,
+ * 150), (650, 300) and (-30, -18), and at (200, 100) and (420, 60)), not
+ * kept on the screen there, also where it lies partly above it (at -3 for
+ * the window at (-30, -18)). Paint's window has its corner 4 pixels left
+ * of and 22 above the application's, see getPaintWindowBox(), so the place
+ * lies 7 rows above the application's box.
+ *
+ * The application's own: the page shows nothing above its first row, and
+ * the window is kept below it, as it is for every box, see
+ * getFontsWindowPlace(), so that its title bar shows whole: on a page that
+ * the application fills from its first row, it opens at that row. Not
+ * measured: the first place with the tool box or the colour box elsewhere
+ * than at their first places.
  */
-const FIRST_PLACE: Readonly<Point> = { x: 79, y: 45 };
+const FIRST_PLACE: Readonly<Point> = { x: 11, y: -7 };
 
 /**
  * Returns whether the Fonts window at the given place lies completely left
@@ -76,8 +89,9 @@ function isOffPage({ x, y }: Point, page: Size): boolean {
 
 /**
  * Moves the Fonts window out of the way of the box that has just been made,
- * see getFontsWindowPlace(). The picture's first pixel lies at the given
- * place of the browser's window, and the page has the given size.
+ * see getFontsWindowPlace(). The picture's first pixel and the
+ * application's upper left corner lie at the given places of the browser's
+ * window, and the page has the given size.
  *
  * Measured in Windows 95 Paint: the window moves also while it is hidden.
  * With Text Toolbar off and the window at the screen's row 92, a box at the
@@ -91,10 +105,10 @@ function isOffPage({ x, y }: Point, page: Size): boolean {
  */
 export function moveFontsWindowForBox(
   text: TextContext,
-  picture: Point,
+  { picture, app }: { picture: Point; app: Point },
   page: Size,
 ): void {
-  const first = { x: picture.x + FIRST_PLACE.x, y: picture.y + FIRST_PLACE.y };
+  const first = { x: app.x + FIRST_PLACE.x, y: app.y + FIRST_PLACE.y };
   const kept = text.fontsWindow;
   const last = kept && !isOffPage(kept, page) ? kept : first;
   const box = {

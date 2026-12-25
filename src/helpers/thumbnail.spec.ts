@@ -107,10 +107,31 @@ describe('getThumbnailPart', () => {
 });
 
 describe('getThumbnailWindow', () => {
-  // Measured in Windows 95 Paint: at (75, 56), 120 by 120 pixels.
-  test('shows first near the picture', () => {
-    expect(getThumbnailWindow(undefined, PICTURE, PAGE)).toEqual(
-      toBox([75, 56, 120, 120]),
+  // Measured in Windows 95 Paint: "<picture x y> <thumbnail x y>", where
+  // the thumbnail showed first, 120 by 120 pixels, with the picture's first
+  // pixel at the given place. With the bars at their first places, Paint's
+  // window maximized, at (10, 10), (-100, -18), (650, 299), (200, 100) and
+  // (420, 60), the picture at (66, 47) from its corner, also where that
+  // lies past the screen's edges; then with the window at (100, 60), all
+  // bars docked or the colour box or the status bar hidden (166, 107), the
+  // tool box hidden, floating or docked at the right (109, 107), each read
+  // twice, the colour box docked at the top (166, 156), read twice, and
+  // both at the right and at the top (109, 156), read once.
+  test.each([
+    '66 47 75 56',
+    '76 57 85 66',
+    '-34 29 -25 38',
+    '716 346 725 355',
+    '266 147 275 156',
+    '486 107 495 116',
+    '166 107 175 116',
+    '109 107 118 116',
+    '166 156 175 165',
+    '109 156 118 165',
+  ])('shows first at the picture "%s"', (line) => {
+    const [x, y, left, top] = line.split(' ').map(Number);
+    expect(getThumbnailWindow(undefined, { x, y }, PAGE)).toEqual(
+      toBox([left, top, 120, 120]),
     );
   });
 

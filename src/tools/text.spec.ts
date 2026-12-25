@@ -60,6 +60,8 @@ function createStage(): {
     view: { textToolbar: false },
     magnifierSize: 1,
     element: {
+      // The canvas lies in no application here.
+      getRootNode: () => ({}),
       dispatchEvent: ({ type, detail }: CustomEvent) => {
         statusBar[type] = detail;
         return true;
