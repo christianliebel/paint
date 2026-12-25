@@ -5,6 +5,7 @@ import {
   isIgnoredPress,
   getPressDuringIgnoredButtonTarget,
   isPressDuringIgnoredButton,
+  isRightReleaseDuringOtherButton,
 } from './mouse-buttons';
 
 describe('isIgnoredPress', () => {
@@ -141,6 +142,29 @@ describe('getPressDuringIgnoredButtonTarget', () => {
           { isDragging, isOnPicture },
         ),
       ).toBe(target);
+    },
+  );
+});
+
+describe('isRightReleaseDuringOtherButton', () => {
+  // The browser tells of the release of one button while another one is
+  // still held only by a move that names the released button.
+  test.each<[string, number, number, boolean]>([
+    ['mouse', 2, 4, true],
+    ['mouse', 2, 1, true],
+    ['mouse', 2, 8, true],
+    ['mouse', 2, 0, false],
+    ['mouse', 2, 6, false],
+    ['mouse', -1, 4, false],
+    ['mouse', 0, 4, false],
+    ['mouse', 1, 2, false],
+    ['pen', 2, 1, false],
+  ])(
+    'a %s naming the button %d with the buttons %d: %s',
+    (pointerType, button, buttons, result) => {
+      expect(
+        isRightReleaseDuringOtherButton({ pointerType, button, buttons }),
+      ).toBe(result);
     },
   );
 });
