@@ -1,0 +1,271 @@
+import { elementAt } from '../support/dom';
+import { BLACK, RED, WHITE, pixelAt, readArea } from '../support/pixels';
+
+/**
+ * The files that the pickers of a fake file system hand out and take in:
+ * the file that File > Open gets, and every file that has been saved.
+ */
+interface FakeFiles {
+  toOpen?: File;
+  saved: Blob[];
+  savePickers: number;
+  /** Whether the save picker is cancelled, as by its Cancel button. */
+  cancelSave?: boolean;
+}
+
+/**
+ * Gives the page pickers of files that ask no one: the open picker hands
+ * out the file to open, the save picker a file whose writes are kept. They
+ * are in place before the application loads, so that it uses them.
+ */
+function fakeFileSystem(files: FakeFiles): (win: Cypress.AUTWindow) => void {
+  return (win) => {
+    const handle = (name: string, read: () => File) => ({
+      kind: 'file',
+      name,
+      getFile: async () => read(),
+      createWritable: async () => {
+        const chunks: BlobPart[] = [];
+        return new win.WritableStream({
+          write: (chunk: BlobPart) => {
+            chunks.push(chunk);
+          },
+          close: () => {
+            files.saved.push(new win.Blob(chunks, { type: 'image/png' }));
+          },
+        });
+      },
+    });
+    Object.assign(win, {
+      showOpenFilePicker: async () => [
+        handle(files.toOpen?.name ?? '', () => files.toOpen as File),
+      ],
+      showSaveFilePicker: async () => {
+        files.savePickers++;
+        if (files.cancelSave) {
+          throw new win.DOMException(
+            'The user aborted a request.',
+            'AbortError',
+          );
+        }
+        return handle(
+          'saved.png',
+          () => new win.File(files.saved.slice(-1), 'saved.png'),
+        );
+      },
+    });
+  };
+}
+
+/**
+ * Makes a PNG file of 8 by 6 white pixels with a red one at (2, 3).
+ */
+function makePng(name: string): Cypress.Chainable<File> {
+  return cy.window().then(
+    (win) =>
+      new Cypress.Promise<File>((resolve) => {
+        const canvas = win.document.createElement('canvas');
+        canvas.width = 8;
+        canvas.height = 6;
+        const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+        context.fillStyle = WHITE;
+        context.fillRect(0, 0, 8, 6);
+        context.fillStyle = RED;
+        context.fillRect(2, 3, 1, 1);
+        canvas.toBlob((blob) =>
+          resolve(new win.File([blob as Blob], name, { type: 'image/png' })),
+        );
+      }),
+  );
+}
+
+/**
+ * Expects the picture to be the PNG of makePng() with the given title.
+ */
+function expectOpenedPng(name: string): void {
+  cy.picture().should(($canvas) => {
+    expect($canvas[0].width).to.equal(8);
+    expect($canvas[0].height).to.equal(6);
+    const area = readArea($canvas[0], 0, 0, 8, 6);
+    expect(pixelAt(area, 2, 3)).to.equal(RED);
+    expect(pixelAt(area, 3, 3)).to.equal(WHITE);
+  });
+  cy.title().should('equal', `${name} - Paint`);
+}
+
+/**
+ * Counts the bytes in which the pixels of two canvases of the same size
+ * differ.
+ */
+function countDifferentBytes(
+  first: HTMLCanvasElement,
+  second: HTMLCanvasElement,
+): number {
+  const read = (canvas: HTMLCanvasElement): Uint8ClampedArray =>
+    (canvas.getContext('2d') as CanvasRenderingContext2D).getImageData(
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    ).data;
+  const a = read(first);
+  const b = read(second);
+  let count = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Yields a canvas with the pixels of the first saved PNG, in an object so
+ * that Cypress does not wrap it in jQuery.
+ */
+function decodeSaved(
+  files: FakeFiles,
+): Cypress.Chainable<{ saved: HTMLCanvasElement }> {
+  return cy.window().then((win) =>
+    win.createImageBitmap(files.saved[0]).then((bitmap) => {
+      const canvas = win.document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+      return { saved: canvas };
+    }),
+  );
+}
+
+function answerSaveChanges(answer: 'Yes' | 'No' | 'Cancel'): void {
+  cy.paintApp()
+    .find('paint-dialog-message-box')
+    .find('#prompt')
+    .should('contain.text', 'Save changes to untitled?');
+  cy.paintApp().find('paint-dialog-message-box').clickButton(answer);
+  cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+}
+
+function expectDot(color: string): void {
+  cy.picture()
+    .pixels(10, 10, 1, 1)
+    .should((area) => expect(pixelAt(area, 10, 10)).to.equal(color));
+}
+
+describe('File', () => {
+  let files: FakeFiles;
+
+  beforeEach(() => {
+    files = { saved: [], savePickers: 0 };
+    cy.openPaint({ onBeforeLoad: fakeFileSystem(files) });
+    cy.selectTool('Pencil');
+    cy.clickPixel([10, 10]);
+  });
+
+  it('keeps a changed picture when File > New is cancelled', () => {
+    cy.menu('File', 'New');
+    answerSaveChanges('Cancel');
+    expectDot(BLACK);
+    cy.wrap(files).its('savePickers').should('equal', 0);
+  });
+
+  it('drops a changed picture for File > New without saving it', () => {
+    cy.menu('File', 'New');
+    answerSaveChanges('No');
+    expectDot(WHITE);
+    cy.wrap(files).its('savePickers').should('equal', 0);
+  });
+
+  it('saves a changed picture first for File > New', () => {
+    cy.menu('File', 'New');
+    answerSaveChanges('Yes');
+    cy.wrap(files).its('saved').should('have.length', 1);
+    // What was saved is the picture with the dot, before it was cleared.
+    decodeSaved(files).then(({ saved }) =>
+      expect(pixelAt(readArea(saved, 10, 10, 1, 1), 10, 10)).to.equal(BLACK),
+    );
+    expectDot(WHITE);
+  });
+
+  it('keeps a changed picture when its save for File > New is cancelled', () => {
+    files.cancelSave = true;
+    cy.menu('File', 'New');
+    answerSaveChanges('Yes');
+    cy.wrap(files).its('savePickers').should('equal', 1);
+    expectDot(BLACK);
+    cy.wrap(files).its('saved').should('have.length', 0);
+  });
+
+  it('saves the picture as a PNG with its pixels by File > Save', () => {
+    cy.menu('File', 'Save');
+    cy.wrap(files).its('saved').should('have.length', 1);
+    cy.title().should('equal', 'saved.png - Paint');
+    decodeSaved(files).then(({ saved }) => {
+      cy.picture().then(($picture) => {
+        const picture = $picture[0];
+        expect([saved.width, saved.height]).to.deep.equal([
+          picture.width,
+          picture.height,
+        ]);
+        const corner = readArea(saved, 0, 0, 40, 40);
+        expect(corner).to.deep.equal(readArea(picture, 0, 0, 40, 40));
+        expect(pixelAt(corner, 10, 10)).to.equal(BLACK);
+        // Every byte of the whole picture, not only the corner.
+        expect(countDifferentBytes(saved, picture)).to.equal(0);
+      });
+    });
+  });
+
+  it('opens a PNG by File > Open after asking to save the change', () => {
+    makePng('dot.png').then((file) => {
+      files.toOpen = file;
+    });
+    cy.menu('File', 'Open...');
+    answerSaveChanges('No');
+    expectOpenedPng('dot.png');
+  });
+
+  it('opens a PNG that is dropped on the application', () => {
+    makePng('dropped.png').then((file) => {
+      cy.picture().then(($canvas) => {
+        const canvas = $canvas[0];
+        const doc = canvas.ownerDocument;
+        const win = doc.defaultView as Window & typeof globalThis;
+        const rect = canvas.getBoundingClientRect();
+        // What a real drag of a file over the picture reaches.
+        const target = elementAt(doc, rect.left + 20, rect.top + 20);
+        expect(target).to.equal(canvas);
+        const dataTransfer = {
+          items: [
+            {
+              kind: 'file',
+              getAsFileSystemHandle: async () => ({
+                kind: 'file',
+                name: file.name,
+                getFile: async () => file,
+              }),
+            },
+          ],
+        };
+        const send = (type: 'dragover' | 'drop'): Event => {
+          const event = new win.Event(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          });
+          Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+          target?.dispatchEvent(event);
+          return event;
+        };
+        // The browser lets go of a file only where the drag over was
+        // accepted.
+        expect(send('dragover').defaultPrevented, 'dragover accepted').to.equal(
+          true,
+        );
+        send('drop');
+      });
+    });
+    answerSaveChanges('No');
+    expectOpenedPng('dropped.png');
+  });
+});
