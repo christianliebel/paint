@@ -116,7 +116,6 @@ function createHost(
     shadowRoot: {
       appendChild: () => undefined,
       append: () => undefined,
-      children: [{ tagName: 'DIV', getBoundingClientRect: () => far }],
       querySelector: (selector: string) =>
         selector.startsWith('div')
           ? { getBoundingClientRect: () => far }
@@ -252,5 +251,35 @@ describe('getShownBarPlace', () => {
     expect(place.docked ? 'docked' : `${place.x} ${place.y}`).toBe(
       shown.join(' '),
     );
+  });
+});
+
+describe('the docks', () => {
+  // Measured in Windows 95 Paint: the docked tool box's outline begins one
+  // column left of its column and one row below its top, the top of the
+  // row with the picture's area, which lies below the menu bar: here 20
+  // rows below the application's top, while the application's grid of the
+  // bars and the picture's area begins at its top.
+  test("are found in the row of the picture's area", () => {
+    const host = createHost([150, 94, 600, 500], 1, {
+      docked: true,
+      side: 'left',
+      offset: 0,
+    });
+    const rects: Record<string, DOMRect> = {
+      'div.layout': toRect([150, 94, 600, 480]),
+      'div.work-area': toRect([150, 114, 600, 400]),
+    };
+    Object.assign(host, {
+      shadowRoot: {
+        ...host.shadowRoot,
+        querySelector: (selector: string) =>
+          rects[selector] && { getBoundingClientRect: () => rects[selector] },
+      },
+    });
+    expect(drag(host, [160, 200], [160, 200])).toEqual({
+      outline: '-1 21',
+      place: 'docked',
+    });
   });
 });

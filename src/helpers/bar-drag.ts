@@ -75,10 +75,9 @@ const TOOL_COLUMN_WIDTH = 58;
  * the bottom, and above the row at the top, or would there.
  */
 function getDocks(host: BarHost): BarDocks {
-  const row = [...(host.shadowRoot?.children ?? [])].find(
-    (child) => child.tagName === 'DIV',
-  );
-  const area = row?.getBoundingClientRect() ?? new DOMRect();
+  const area =
+    host.shadowRoot?.querySelector('div.work-area')?.getBoundingClientRect() ??
+    new DOMRect();
   const colorRow = (side: DockSide): DOMRect | undefined =>
     host.shadowRoot
       ?.querySelector(`paint-tool-bar.color-box.${side}`)
