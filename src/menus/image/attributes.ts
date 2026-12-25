@@ -56,18 +56,8 @@ export class AttributesAction implements MenuAction {
     this.keepUnit(result.unit);
 
     const { width: newWidth, height: newHeight } = result;
-    if (!this.isValidValue(newWidth) || !this.isValidValue(newHeight)) {
-      await showMessageBox(
-        element,
-        'Bitmaps must be greater than one pixel on a side.',
-        'warning',
-        'Paint',
-      );
-      return;
-    }
-
-    if (!isSupportedCanvasSize(newWidth, newHeight)) {
-      await showCanvasSizeError(element);
+    const size = await checkSize(element, newWidth, newHeight);
+    if (size === 'stop') {
       return;
     }
 
@@ -81,7 +71,8 @@ export class AttributesAction implements MenuAction {
     // opened, that is another size than the one of the picture. A size typed
     // in the same OK as Black and white is applied also when the question is
     // answered with No.
-    if (newWidth !== canvas.width || newHeight !== canvas.height) {
+    const hasNewSize = newWidth !== canvas.width || newHeight !== canvas.height;
+    if (size === 'apply' && hasNewSize) {
       resizePicture(drawingContext, newWidth, newHeight);
       drawingContext.history?.commit();
       // The next visit starts with a picture of this size.
@@ -110,10 +101,52 @@ export class AttributesAction implements MenuAction {
     this.unit = unit;
     storeAttributesUnit(unit);
   }
+}
 
-  private isValidValue(value: number) {
-    return isFinite(value) && value > 0;
+/**
+ * Checks the size of OK in pixels and shows the message about a size that
+ * is refused. Returns whether the size is applied, refused while the rest
+ * of OK goes on, or whether OK stops there.
+ *
+ * Measured in Windows 95 Paint: a width or a height of 0, also one read
+ * from an empty field or from letters, brings the message "Bitmaps must be
+ * greater than one pixel on a side." after the dialog is gone; the picture
+ * keeps its size, and the size is remembered as it was read: the next new
+ * picture has the size of the screen, which Default gives as well (9 of 9).
+ * The colours chosen in the same OK still count: the question about black
+ * and white follows the message (2 of 2): Yes converted (1 reading), No
+ * converted nothing (1 reading); and Colors turns a picture in black and
+ * white back to colours (1 reading).
+ *
+ * Windows 95 Paint also remembers a negative size, after which no new
+ * picture can be made. That is left out: a negative size only brings the
+ * message, and OK stops there.
+ */
+async function checkSize(
+  owner: Node | null,
+  width: number,
+  height: number,
+): Promise<'apply' | 'refused' | 'stop'> {
+  if (width > 0 && height > 0) {
+    if (isSupportedCanvasSize(width, height)) {
+      return 'apply';
+    }
+    await showCanvasSizeError(owner);
+    return 'stop';
   }
+
+  await showMessageBox(
+    owner,
+    'Bitmaps must be greater than one pixel on a side.',
+    'warning',
+    'Paint',
+  );
+  if (width < 0 || height < 0) {
+    return 'stop';
+  }
+  // A side of 0 is no size: the next new picture gets the screen's size.
+  storeCanvasSize({ width, height });
+  return 'refused';
 }
 
 /**
