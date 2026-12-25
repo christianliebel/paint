@@ -30,10 +30,8 @@ import type { Size } from '../models/size';
  * boxes and pictures of 12 to 100 pixels), and a box of a single column
  * shows it in every column (6 of 6).
  *
- * Measured in Windows 95 Paint, in black and white: a picture of 200 pixels
- * stretched to 300 columns took its columns with the offset of the rows
- * (every pixel of one reading). Not measured in black and white: shrinking,
- * rows, and selected boxes; they follow the rules in colors.
+ * A picture in black and white takes its columns and rows by rules of its
+ * own, see getBlackAndWhiteSources().
  */
 export function getStretchSources(
   size: number,
@@ -46,15 +44,20 @@ export function getStretchSources(
     return indexes;
   }
 
+  // One pixel more or less doubles or loses the last column or row, also
+  // in black and white.
   if (Math.abs(target - size) === 1) {
     return indexes.map((index) => Math.min(index, size - 1));
+  }
+
+  if (blackAndWhite) {
+    return getBlackAndWhiteSources(size, indexes, axis);
   }
 
   const half = Math.floor(size / 2);
   if (target > size) {
     // A box of a single column has no column before its first one.
-    const offset =
-      axis === 'columns' && !blackAndWhite ? Math.max(half - 1, 0) : half;
+    const offset = axis === 'columns' ? Math.max(half - 1, 0) : half;
     return indexes.map((index) => Math.floor((index * size + offset) / target));
   }
 
@@ -66,6 +69,44 @@ export function getStretchSources(
       ? Math.ceil(value / target) - 1
       : Math.min(Math.floor(value / target), size - 1);
   });
+}
+
+/**
+ * Returns which column or row of a picture in black and white each of the
+ * given columns or rows of the stretched picture shows, see
+ * getStretchSources().
+ *
+ * Measured in Windows 95 Paint at True Color, with Image > Stretch/Skew in
+ * a picture converted to black and white (pictures of 28, 45 and 72 pixels
+ * made 33 to 500 percent of their size, 72 of 72 readings, 5536 of 5536
+ * columns and rows, and 8 older readings of a picture of 200 pixels, 1478
+ * of 1478): every column or row is one column or row of the picture, the
+ * division (t * size + k) / target rounded down for the column or row t,
+ * with k = target - 1 - (size mod target) for fewer columns, target mod
+ * size for more columns, the half of the target rounded down for fewer
+ * rows, and the half of size - 1 rounded down for more rows.
+ *
+ * Measured in the same way: a picture made a single column or row shows
+ * its first one, as the division says (pictures of 30 and 100 pixels at 1
+ * percent, 8 of 8), where in colors it shows its last one. A picture made
+ * one pixel larger or smaller doubles or loses its last column or row, as
+ * in colors (pictures of 20 and 100 pixels, 8 of 8), see
+ * getStretchSources(). Not measured: a picture in black and white opened
+ * from a file.
+ */
+function getBlackAndWhiteSources(
+  size: number,
+  indexes: number[],
+  axis: 'columns' | 'rows',
+): number[] {
+  const target = indexes.length;
+  let offset: number;
+  if (axis === 'columns') {
+    offset = target < size ? target - 1 - (size % target) : target % size;
+  } else {
+    offset = Math.floor((target < size ? target : size - 1) / 2);
+  }
+  return indexes.map((index) => Math.floor((index * size + offset) / target));
 }
 
 /**
@@ -156,7 +197,12 @@ function stretchValues(
     'columns',
     blackAndWhite,
   );
-  const rows = getStretchSources(source.length / sourceWidth, height, 'rows');
+  const rows = getStretchSources(
+    source.length / sourceWidth,
+    height,
+    'rows',
+    blackAndWhite,
+  );
   for (let row = 0; row < height; row++) {
     const sourceRow = rows[row] * sourceWidth;
     for (let column = 0; column < width; column++) {
