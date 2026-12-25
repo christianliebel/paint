@@ -57,6 +57,10 @@ export class CurveTool implements Tool {
     drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
+    // Measured in Windows 95 Paint: the press takes the sides of a polygon
+    // that Undo or Repeat left out of the picture, see PolygonTool, but
+    // not for good until the curve is finished, see end().
+    drawingContext.history?.hideLeftPixels();
     this.color = color;
     this.isSettingPoint = true;
     this.start ??= { x, y };
@@ -89,7 +93,7 @@ export class CurveTool implements Tool {
     }
 
     const { start, points, color } = this;
-    this.end(drawingContext);
+    this.end(drawingContext, true);
     const { context, lineWidth } = drawingContext;
     if (!context || !start || !color) {
       return false;
@@ -167,10 +171,21 @@ export class CurveTool implements Tool {
   }
 
   /**
-   * Ends the curve without drawing it: forgets its points and removes its
-   * preview and its size from the status bar.
+   * Forgets the curve: its points, its preview and its size in the status
+   * bar. Measured in Windows 95 Paint (every scene twice):
+   * the sides of a polygon left by Undo that the curve's press took out of
+   * the picture come back at once when the curve is dropped, by Esc, by the
+   * other button, by another tool or by the Undo that drops it, and none of
+   * these is a step. Once the curve is finished, they are gone for good:
+   * its Undo does not bring them back. See History.hideLeftPixels().
    */
-  private end({ previewContext, element }: DrawingContext): void {
+  private end(drawingContext: DrawingContext, isFinished = false): void {
+    if (isFinished) {
+      drawingContext.history?.wipeLeftPixels();
+    } else {
+      drawingContext.history?.showLeftPixels();
+    }
+    const { previewContext, element } = drawingContext;
     const hadCurve = this.start !== undefined;
     this.start = undefined;
     this.points = [];

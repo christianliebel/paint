@@ -7,6 +7,7 @@ import {
   readPolygons,
   ToolStage,
 } from '../testing/win95-shapes';
+import type { PixelBlock } from '../helpers/wide-line';
 import type { ToolColor } from '../models/tool';
 import { PolygonTool } from './polygon';
 
@@ -42,6 +43,12 @@ const openTriangle = [
   '.....#...',
   '....#....',
 ];
+
+/**
+ * The open triangle as it shows between two clicks and as Undo leaves its
+ * sides: without the end pixel at the last corner.
+ */
+const leftTriangle = [...openTriangle.slice(0, 4), '.........'];
 
 describe('PolygonTool', () => {
   let clock: { time: number };
@@ -139,8 +146,69 @@ describe('PolygonTool', () => {
     stage.drag(triangle[0], triangle[1]);
     click(triangle[2]);
 
-    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(leftTriangle);
     expect(stage.context.pixels.size).toBe(0);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2 each), a side from (200, 100) to
+  // (300, 100) after its release: width 1 without its end pixel, 100 of the
+  // Line tool's 101; width 2 the Line tool's line, rows 99 and 100 from x
+  // 199 to 300; width 3 a full block, rows 99 to 101 from x 199 to 301,
+  // where the Line tool's line lacks its four corners. Not measured: wider.
+  test.each([
+    '1: 100 pixels in 1 rows from x 200 to 299',
+    '2: 204 pixels in 2 rows from x 199 to 300',
+    '3: 309 pixels in 3 rows from x 199 to 301',
+  ])('shows the open side of width %s', (row) => {
+    const lineWidth = Number(row.split(':')[0]);
+    stage.drawingContext.lineWidth = lineWidth;
+    stage.drag([200, 100], [300, 100]);
+
+    const pixels = [...stage.previewContext.pixels.keys()].map((key) =>
+      key.split(',').map(Number),
+    );
+    const rows = new Set(pixels.map(([, y]) => y)).size;
+    const columns = pixels.map(([x]) => x);
+    expect(
+      `${lineWidth}: ${pixels.length} pixels in ${rows} rows from x ${Math.min(...columns)} to ${Math.max(...columns)}`,
+    ).toBe(row);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2 each): the second side, clicked to
+  // (300, 180) after the first one, below the rows of the first side.
+  test.each([
+    '1: columns 300 to 300, rows 100 to 179',
+    '2: columns 299 to 300, rows 99 to 180',
+    '3: columns 299 to 301, rows 99 to 181',
+  ])('shows the second open side of width %s', (row) => {
+    const lineWidth = Number(row.split(':')[0]);
+    stage.drawingContext.lineWidth = lineWidth;
+    stage.drag([200, 100], [300, 100]);
+    click([300, 180]);
+
+    const pixels = [...stage.previewContext.pixels.keys()]
+      .map((key) => key.split(',').map(Number))
+      .filter(([x]) => x >= 299);
+    const below = pixels.filter(([, y]) => y > 101);
+    const columns = below.map(([x]) => x);
+    const rows = pixels.filter(([x]) => x === 300).map(([, y]) => y);
+    expect(
+      `${lineWidth}: columns ${Math.min(...columns)} to ${Math.max(...columns)}, rows ${Math.min(...rows)} to ${Math.max(...rows)}`,
+    ).toBe(row);
+  });
+
+  test('shows the first side without its end pixel while it is held', () => {
+    stage.press([200, 100]);
+    stage.moveTo([300, 100]);
+
+    const columns = [...stage.previewContext.pixels.keys()].map((key) =>
+      Number(key.split(',')[0]),
+    );
+    expect([
+      columns.length,
+      Math.min(...columns),
+      Math.max(...columns),
+    ]).toEqual([100, 200, 299]);
   });
 
   test('shows the side to the pointer while a corner is being set', () => {
@@ -149,7 +217,9 @@ describe('PolygonTool', () => {
     stage.press([30, 20]);
     stage.moveTo(triangle[2]);
 
-    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+    // Measured in Windows 95 Paint: without the pixel under the pointer, as
+    // after the release.
+    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(leftTriangle);
   });
 
   test('sets a corner where a drag ends', () => {
@@ -393,14 +463,28 @@ describe('PolygonTool', () => {
   describe('for Undo and Repeat', () => {
     let commit: jest.Mock;
     let canStep: boolean;
+    let isLeft: boolean;
 
     beforeEach(() => {
       commit = jest.fn();
       canStep = true;
+      isLeft = false;
       stage.drawingContext.history = {
         commit,
         canUndo: () => canStep,
         canRedo: () => canStep,
+        leavePixels: (blocks: PixelBlock[], fillStyle: string) => {
+          isLeft = true;
+          stage.context.fillStyle = fillStyle;
+          blocks.forEach(({ x, y, width, height }) =>
+            stage.context.fillRect(x, y, width, height),
+          );
+        },
+        wipeLeftPixels: () => {
+          const wasLeft = isLeft;
+          isLeft = false;
+          return wasLeft;
+        },
       } as unknown as typeof stage.drawingContext.history;
       stage.drag(triangle[0], triangle[1]);
       click(triangle[2]);
@@ -427,24 +511,75 @@ describe('PolygonTool', () => {
     });
 
     test.each(['onUndo', 'onRepeat'] as const)(
-      'leaves the sides on the screen for %s with the pointer over the picture',
+      'leaves the sides in the picture for %s with the pointer over the picture',
       (command) => {
         pointOverPicture();
 
         stage.tool[command]?.(stage.drawingContext);
 
-        expect(stage.context.pixels.size).toBe(0);
-        expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
-        expect(commit).not.toHaveBeenCalled();
-        expect(polygon().isOpen()).toBe(false);
-        // The next click wipes the sides and draws nothing.
-        clock.time += 1000;
-        expect(stage.drag(triangle[2], triangle[2])).toBe(false);
+        expect(stage.context.draw(10, 5, 9, 5)).toEqual(leftTriangle);
         expect(stage.previewContext.pixels.size).toBe(0);
-        expect(stage.context.pixels.size).toBe(0);
+        expect(isLeft).toBe(true);
+        expect(commit).not.toHaveBeenCalled();
         expect(polygon().isOpen()).toBe(false);
       },
     );
+
+    // Measured in Windows 95 Paint: the next press wipes the sides, with
+    // either button, and draws nothing; the press is a step.
+    test.each(['left', 'right'])(
+      'wipes the sides with the next press of the %s button as a step',
+      (button) => {
+        pointOverPicture();
+        stage.tool.onUndo?.(stage.drawingContext);
+        const pixels = stage.context.pixels.size;
+        clock.time += 1000;
+
+        stage.press(triangle[2], {
+          stroke: {
+            key: button === 'left' ? 'primary' : 'secondary',
+            value: '#000000',
+          },
+          fill: { key: 'primary', value: '#000000' },
+        });
+        expect(stage.release(triangle[2])).toBe(true);
+
+        expect(isLeft).toBe(false);
+        expect(stage.context.pixels.size).toBe(pixels);
+        expect(stage.previewContext.pixels.size).toBe(0);
+        expect(polygon().isOpen()).toBe(false);
+      },
+    );
+
+    // Measured in Windows 95 Paint: a double click wipes them as one click,
+    // and its second click starts no polygon.
+    test('wipes the sides with a double click and draws nothing', () => {
+      pointOverPicture();
+      stage.tool.onUndo?.(stage.drawingContext);
+      clock.time += 1000;
+
+      expect(stage.drag(triangle[2], triangle[2])).toBe(true);
+      clock.time += 100;
+      expect(stage.drag(triangle[2], triangle[2])).toBe(false);
+
+      expect(stage.previewContext.pixels.size).toBe(0);
+      expect(polygon().isOpen()).toBe(false);
+    });
+
+    // Not measured: the second click of that double click dragged; it
+    // draws nothing either.
+    test('starts no polygon with the second click of that double click', () => {
+      pointOverPicture();
+      stage.tool.onUndo?.(stage.drawingContext);
+      clock.time += 1000;
+      stage.drag(triangle[2], triangle[2]);
+      clock.time += 100;
+
+      expect(stage.drag(triangle[2], triangle[0])).toBe(false);
+
+      expect(stage.previewContext.pixels.size).toBe(0);
+      expect(polygon().isOpen()).toBe(false);
+    });
 
     test.each(['onUndo', 'onRepeat'] as const)(
       'leaves the polygon open for %s while the entry is grey',
@@ -454,19 +589,20 @@ describe('PolygonTool', () => {
         expect(stage.tool[command]?.(stage.drawingContext)).toBe(true);
 
         expect(polygon().isOpen()).toBe(true);
-        expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+        expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(leftTriangle);
         expect(commit).not.toHaveBeenCalled();
       },
     );
 
-    test('lets another tool wipe the sides left on the screen', () => {
+    // Measured in Windows 95 Paint: choosing another tool leaves them.
+    test('leaves the sides when another tool is chosen', () => {
       pointOverPicture();
       stage.tool.onUndo?.(stage.drawingContext);
 
       expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(false);
 
-      expect(stage.previewContext.pixels.size).toBe(0);
-      expect(stage.context.pixels.size).toBe(0);
+      expect(isLeft).toBe(true);
+      expect(stage.context.draw(10, 5, 9, 5)).toEqual(leftTriangle);
     });
   });
 
@@ -479,6 +615,7 @@ describe('PolygonTool', () => {
     stage.drawingContext.history = {
       commit: jest.fn(),
       canUndo: () => true,
+      wipeLeftPixels: () => false,
     } as unknown as typeof stage.drawingContext.history;
     stage.press(triangle[0]);
     stage.moveTo(triangle[1]);
@@ -556,7 +693,7 @@ describe('PolygonTool', () => {
     clock.time += 1000;
     stage.drag([10, 15], [18, 15]);
 
-    expect(stage.previewContext.draw(10, 15, 9, 1)).toEqual(['#########']);
+    expect(stage.previewContext.draw(10, 15, 9, 1)).toEqual(['########.']);
     expect(stage.context.draw(10, 5, 9, 5)).toEqual(outlinedTriangle);
   });
 

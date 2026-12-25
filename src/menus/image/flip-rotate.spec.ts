@@ -58,7 +58,7 @@ function createContextFor(picture: Picture) {
     previewContext: new Picture([' ']),
     colors: { primary: '#000000', secondary: palette.s },
     drawOpaque: true,
-    history: { commit, revert },
+    history: { commit, revert, leaveOutPixels: jest.fn() },
     selection: { x: 100, y: 100, width: 60, height: 20 } as Selection,
   } as unknown as DrawingContext;
   return { drawingContext, picture, commit, revert };
@@ -172,7 +172,7 @@ describe('FlipRotateAction', () => {
         canvas,
         context,
         previewCanvas,
-        history: { commit },
+        history: { commit, leaveOutPixels: jest.fn() },
         selection: null,
       } as unknown as DrawingContext;
 

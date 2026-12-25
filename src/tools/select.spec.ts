@@ -185,6 +185,7 @@ function createMoveStage(rows: string[], secondary = palette['.']): MoveStage {
     history: {
       commit: () => calls.push('commit'),
       revert: () => calls.push('revert'),
+      leaveOutPixels: () => undefined,
     },
     element: {
       dispatchEvent: ({ type, detail }: CustomEvent) => {

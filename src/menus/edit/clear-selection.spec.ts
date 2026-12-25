@@ -15,7 +15,11 @@ describe('ClearSelectionAction', () => {
       context: picture,
       colors: { primary: '#000000', secondary: '#0000ff' },
       selection: { x: 1, y: 0, width: 2, height: 2 },
-      history: { commit: jest.fn(), commitIfChanged: jest.fn() },
+      history: {
+        commit: jest.fn(),
+        commitIfChanged: jest.fn(),
+        leaveOutPixels: jest.fn(),
+      },
     } as unknown as DrawingContext;
     return { picture, drawingContext };
   }

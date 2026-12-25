@@ -1,5 +1,7 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { subtractBox } from './pixel-blocks';
 import { updateContext } from './update-context';
+import type { PixelBlock } from './wide-line';
 
 const MAX_STACK_SIZE = 3;
 
@@ -16,12 +18,106 @@ function toPixels({ data }: ImageData): Uint32Array {
 export class History {
   private readonly stack: CanvasHistoryEntry[] = [];
   private stackPointer = -1;
+  /**
+   * Pixels in the picture that the steps recorded before them do not hold,
+   * see leavePixels(): the blocks and their colour, the pictures of those
+   * steps, whether the pixels show, and the picture that shows for the last
+   * of those steps that was put back.
+   */
+  private leftPixels?: {
+    blocks: PixelBlock[];
+    fillStyle: string;
+    steps: WeakSet<ImageData>;
+    isShown: boolean;
+    shown?: ImageData;
+  };
 
   constructor(private readonly drawingContext: DrawingContext) {}
 
   clear(): void {
     this.stack.length = 0;
     this.stackPointer = -1;
+    this.leftPixels = undefined;
+  }
+
+  /**
+   * Draws pixels into the picture that are no step and that the steps
+   * recorded so far do not hold, such as the sides of a polygon that Undo
+   * leaves. They are ordinary pixels of the picture for every tool and
+   * command, and a step recorded afterwards holds them as they are then.
+   * The steps recorded before keep them: whenever Undo or Repeat goes back
+   * to one of those, the pixels are drawn again, until wipeLeftPixels().
+   */
+  leavePixels(blocks: PixelBlock[], fillStyle: string): void {
+    this.leftPixels = {
+      blocks,
+      fillStyle,
+      steps: new WeakSet(this.stack.map(({ imageData }) => imageData)),
+      isShown: false,
+    };
+    this.drawLeftPixels(this.leftPixels);
+    this.updateElement();
+  }
+
+  /**
+   * Takes the pixels of leavePixels() out of the picture again: the picture
+   * goes back to the last step, unless that step was recorded after them
+   * and holds them. The steps recorded before do not keep them any more.
+   * Returns whether that has taken pixels out of the picture: not if they
+   * did not show, or if the last step holds them.
+   */
+  wipeLeftPixels(): boolean {
+    const { leftPixels } = this;
+    if (!leftPixels) {
+      return false;
+    }
+
+    this.leftPixels = undefined;
+    return this.showCurrentEntry(leftPixels, false);
+  }
+
+  /**
+   * Takes the pixels of leavePixels() out of the picture that shows, as
+   * wipeLeftPixels() does, but the steps recorded before keep them: Undo
+   * and Repeat that go back to one of those draw them again.
+   */
+  hideLeftPixels(): void {
+    const { leftPixels } = this;
+    if (leftPixels?.isShown) {
+      this.showCurrentEntry(leftPixels, false);
+    }
+  }
+
+  /**
+   * Draws the pixels of leavePixels() into the picture again after
+   * hideLeftPixels(), if the last step is one that keeps them.
+   */
+  showLeftPixels(): void {
+    const { leftPixels } = this;
+    const current = this.stack[this.stackPointer];
+    if (leftPixels && !leftPixels.isShown && current) {
+      if (leftPixels.steps.has(current.imageData)) {
+        this.drawLeftPixels(leftPixels);
+        this.updateElement();
+      }
+    }
+  }
+
+  /**
+   * Takes the part of the pixels of leavePixels() that lies in the given box
+   * out of the picture and out of the steps recorded before them.
+   */
+  leaveOutPixels(box: PixelBlock): void {
+    const { leftPixels } = this;
+    if (!leftPixels) {
+      return;
+    }
+
+    leftPixels.blocks = subtractBox(leftPixels.blocks, box);
+    if (leftPixels.blocks.length === 0) {
+      this.leftPixels = undefined;
+    }
+    this.showCurrentEntry(leftPixels, leftPixels.blocks.length > 0);
   }
 
   /**
@@ -120,7 +216,10 @@ export class History {
 
     this.stackPointer--;
     this.restoreEntry();
-    this.commit();
+    // The step is that picture, not what shows: pixels left in it, see
+    // leavePixels(), stay out of it, so that they can still be wiped.
+    this.push({ ...this.stack[this.stackPointer] });
+    this.updateElement();
   }
 
   private readEntry(): CanvasHistoryEntry | undefined {
@@ -165,9 +264,20 @@ export class History {
       return false;
     }
 
-    // Whole pixels are compared, four bytes at a time.
+    // Whole pixels are compared, four bytes at a time. With pixels left
+    // that the step does not hold, the picture that shows for the step is
+    // what counts: a release that leaves it as it is records no step, see
+    // commitIfChanged(). Measured in Windows 95 Paint, not built: every
+    // press of a drawing tool is a step there, also one that changes no
+    // pixel (the Pencil on black, the Brush in black, Fill with the colour
+    // that is there, the Eraser on white), with the sides of a polygon left
+    // or without; here a release that changes nothing records no step.
+    const { leftPixels } = this;
+    const shown = leftPixels?.steps.has(current.imageData)
+      ? leftPixels.shown
+      : undefined;
     const pixels = toPixels(imageData);
-    const currentPixels = toPixels(current.imageData);
+    const currentPixels = toPixels(shown ?? current.imageData);
     for (let index = 0; index < pixels.length; index++) {
       if (pixels[index] !== currentPixels[index]) {
         return false;
@@ -180,20 +290,62 @@ export class History {
     const { height, width, imageData } = this.stack[this.stackPointer];
     const { canvas, previewCanvas, context } = this.drawingContext;
     if (canvas && previewCanvas && context) {
-      canvas.height = height;
-      canvas.width = width;
-      // A canvas whose size is set is cleared, even to the size it has.
-      // What shows above the picture stays while the size does, such as
-      // the sides of a polygon that Undo and Repeat leave on the screen,
-      // see PolygonTool.
-      if (previewCanvas.width !== width || previewCanvas.height !== height) {
-        previewCanvas.height = height;
-        previewCanvas.width = width;
-      }
+      canvas.height = previewCanvas.height = height;
+      canvas.width = previewCanvas.width = width;
       context.putImageData(imageData, 0, 0);
+      if (this.leftPixels) {
+        this.leftPixels.isShown = false;
+        if (this.leftPixels.steps.has(imageData)) {
+          this.drawLeftPixels(this.leftPixels);
+        }
+      }
     }
 
     this.updateElement();
+  }
+
+  /**
+   * Puts back the picture of the last step where the given left pixels
+   * show, if that step does not hold them, with them or without them, and
+   * returns whether it has. The size of the picture stays, and so does
+   * what shows above it.
+   */
+  private showCurrentEntry(
+    leftPixels: NonNullable<History['leftPixels']>,
+    withPixels: boolean,
+  ): boolean {
+    const current = this.stack[this.stackPointer];
+    const { context } = this.drawingContext;
+    if (!leftPixels.isShown || !current || !context) {
+      return false;
+    }
+    if (!leftPixels.steps.has(current.imageData)) {
+      return false;
+    }
+
+    context.putImageData(current.imageData, 0, 0);
+    leftPixels.isShown = false;
+    leftPixels.shown = current.imageData;
+    if (withPixels) {
+      this.drawLeftPixels(leftPixels);
+    }
+    this.updateElement();
+    return true;
+  }
+
+  private drawLeftPixels(leftPixels: NonNullable<History['leftPixels']>): void {
+    const { context } = this.drawingContext;
+    if (context) {
+      // The colour that a tool has set stays for that tool.
+      const { fillStyle } = context;
+      context.fillStyle = leftPixels.fillStyle;
+      for (const { x, y, width, height } of leftPixels.blocks) {
+        context.fillRect(x, y, width, height);
+      }
+      context.fillStyle = fillStyle;
+      leftPixels.isShown = true;
+      leftPixels.shown = this.readEntry()?.imageData;
+    }
   }
 
   private updateElement(): void {
