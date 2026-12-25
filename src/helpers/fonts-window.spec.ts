@@ -21,7 +21,7 @@ const APP = { x: 4, y: 22 };
 /**
  * The page of the measurements: the screen of 800 by 600 pixels.
  */
-const PAGE = { width: 800, height: 600 };
+const PAGE = { x: 0, y: 0, width: 800, height: 600 };
 
 /**
  * Returns where the window shows, given where it was ([x, y]) and the box
@@ -90,6 +90,7 @@ describe('moveFontsWindowForBox', () => {
     y: number,
     fontsWindow?: Point,
     places = { picture: PICTURE, app: APP },
+    page = PAGE,
   ): Point => {
     const text: TextContext = {
       active: true,
@@ -105,7 +106,7 @@ describe('moveFontsWindowForBox', () => {
       height: 40,
       fontsWindow,
     };
-    moveFontsWindowForBox(text, places, PAGE);
+    moveFontsWindowForBox(text, places, page);
     return text.fontsWindow ?? { x: NaN, y: NaN };
   };
 
@@ -204,5 +205,42 @@ describe('moveFontsWindowForBox', () => {
     ['right, within the page', 700, 100, 700, 100],
   ])('lies where it should when it was %s', (_case, x, y, x2, y2) => {
     expect(moveFor(300, 300, { x, y })).toEqual<Point>({ x: x2, y: y2 });
+  });
+
+  // The application's own: "<visible part x y> <window x y> <place x y>",
+  // a page of 1024 by 500 pixels that shows the frame from the given place,
+  // as a page that has scrolled down by more than its height or right by
+  // more than its width, with the application's corner at (1100, 850), a
+  // box at the picture's (300, 400) and the window where it was last.
+  test.each([
+    '0 900 400 1000 400 1000',
+    '0 900 400 880 400 900',
+    '0 900 400 800 400 900',
+    '0 900 400 1399 400 1399',
+    '0 900 400 1400 1111 900',
+    '900 0 1200 100 1200 100',
+    '900 0 557 100 1111 850',
+    '900 0 1924 100 1111 850',
+  ])('keeps the window in the visible part of the page "%s"', (line) => {
+    const [left, top, x, y, placeX, placeY] = line.split(' ').map(Number);
+    const app = { x: 1100, y: 850 };
+    const picture = { x: app.x + 62, y: app.y + 25 };
+    const page = { x: left, y: top, width: 1024, height: 500 };
+    expect(moveFor(300, 400, { x, y }, { picture, app }, page)).toEqual({
+      x: placeX,
+      y: placeY,
+    });
+  });
+
+  // The application's own: the first place at the visible part's first
+  // row, where the application begins above it.
+  test('shows first at the first row of the visible part of the page', () => {
+    const app = { x: 1100, y: 850 };
+    const picture = { x: app.x + 62, y: app.y + 25 };
+    const page = { x: 900, y: 900, width: 1024, height: 500 };
+    expect(moveFor(300, 400, undefined, { picture, app }, page)).toEqual({
+      x: 1111,
+      y: 900,
+    });
   });
 });

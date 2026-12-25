@@ -44,9 +44,12 @@ function coversBox({ x, y }: Point, box: Box): boolean {
  * it, one at 488 did not. It never goes back down by itself. A box at the
  * picture's first row put it 8 pixels above the screen; for the next box,
  * which did not lie in its way, it showed at the screen's first row.
+ *
+ * The application's own: the visible part of the page stands in for the
+ * screen, and `top` is its first row, 0 where the page has not scrolled.
  */
-export function getFontsWindowPlace(last: Point, box: Box): Point {
-  const shown = { x: last.x, y: Math.max(0, last.y) };
+export function getFontsWindowPlace(last: Point, box: Box, top = 0): Point {
+  const shown = { x: last.x, y: Math.max(top, last.y) };
   if (!coversBox(shown, box)) {
     return shown;
   }
@@ -64,17 +67,17 @@ export function getFontsWindowPlace(last: Point, box: Box): Point {
  * 150), (650, 300) and (-30, -18), and at (200, 100) and (420, 60)), not
  * kept on the screen there, also where it lies partly above it (at -3 for
  * the window at (-30, -18)). Paint's window has its corner 4 pixels left
- * of and 22 above the application's, see getPaintWindowBox(), so the place
- * lies 7 rows above the application's box.
+ * of and 22 above the application's, see getPaintWindowBox(), so the
+ * measured place is (11, -7) from the application's corner, 7 rows above
+ * its box.
  *
  * The application's own: Windows 95 Paint does not keep the first place
  * from going above anything, but the application has no title bar for the
- * window to lie over, so the first place is kept from going above the
- * application's top edge: the window opens at (11, 0) from its corner. On
- * the application's own page that is the page's first row, which every
- * place of the window is kept below, see getFontsWindowPlace(); on a page
- * that embeds the application, the window does not cover the page above
- * it.
+ * window to lie over, so the window opens at the application's top edge
+ * instead, at (11, 0) from its corner. On the application's own page that
+ * is the page's first row, which every place of the window is kept below,
+ * see getFontsWindowPlace(); on a page that embeds the application, the
+ * window does not cover the page above it.
  *
  * Measured in Windows 95 Paint as well: the first place does not follow
  * the picture. With Paint's window at (100, 60), the Fonts window opened
@@ -87,24 +90,29 @@ export function getFontsWindowPlace(last: Point, box: Box): Point {
  * each twice, both at once once). The colour box does not dock at the
  * left.
  */
-const FIRST_PLACE: Readonly<Point> = { x: 11, y: -7 };
+const FIRST_PLACE: Readonly<Point> = { x: 11, y: 0 };
 
 /**
  * Returns whether the Fonts window at the given place lies completely left
- * of, right of or below the page. (A window above the page comes back to its
- * first row, see getFontsWindowPlace().)
+ * of, right of or below the visible part of the page. (A window above it
+ * comes back to its first row, see getFontsWindowPlace().)
  */
-function isOffPage({ x, y }: Point, page: Size): boolean {
+function isOffPage({ x, y }: Point, page: Box): boolean {
   return (
-    x + FONTS_WINDOW_SIZE.width <= 0 || x >= page.width || y >= page.height
+    x + FONTS_WINDOW_SIZE.width <= page.x ||
+    x >= page.x + page.width ||
+    y >= page.y + page.height
   );
 }
 
 /**
  * Moves the Fonts window out of the way of the box that has just been made,
  * see getFontsWindowPlace(). The picture's first pixel and the
- * application's upper left corner lie at the given places of the browser's
- * window, and the page has the given size.
+ * application's upper left corner lie at the given places, and the page
+ * shows the given box, all in the pixels that the window is placed in, see
+ * getWindowFrame(): on a page that has scrolled, the visible part does not
+ * begin at (0, 0) there. The visible part is the browser's view, not a
+ * box of the page that clips the application.
  *
  * Measured in Windows 95 Paint: the window moves also while it is hidden.
  * With Text Toolbar off and the window at the screen's row 92, a box at the
@@ -113,18 +121,19 @@ function isOffPage({ x, y }: Point, page: Size): boolean {
  *
  * Not measured, for the page only: Windows 95 has the whole screen around
  * Paint, the page has nothing around it. A window that was dragged off the
- * page, or that the page left behind when it became smaller, goes back to
- * its first place for the next box, so that it can be reached again.
+ * visible part of the page, or that the page left behind when it became
+ * smaller or scrolled, goes back to its first place for the next box, so
+ * that it can be reached again. Not handled: where the application's
+ * corner itself lies left of, right of or below the visible part, the
+ * first place lies out of view as well, until the page is scrolled; only
+ * its row is kept below the visible part's first row.
  */
 export function moveFontsWindowForBox(
   text: TextContext,
   { picture, app }: { picture: Point; app: Point },
-  page: Size,
+  page: Box,
 ): void {
-  const first = {
-    x: app.x + FIRST_PLACE.x,
-    y: Math.max(app.y, app.y + FIRST_PLACE.y),
-  };
+  const first = { x: app.x + FIRST_PLACE.x, y: app.y + FIRST_PLACE.y };
   const kept = text.fontsWindow;
   const last = kept && !isOffPage(kept, page) ? kept : first;
   const box = {
@@ -133,5 +142,5 @@ export function moveFontsWindowForBox(
     width: text.width ?? 0,
     height: text.height ?? 0,
   };
-  text.fontsWindow = getFontsWindowPlace(last, box);
+  text.fontsWindow = getFontsWindowPlace(last, box, page.y);
 }
