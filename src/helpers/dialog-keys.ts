@@ -7,6 +7,11 @@ import { getKeyLetter } from './key-letter';
 export interface DialogKeyActions {
   cancel: () => void;
   /**
+   * Whether Esc closes the dialog, see handleDialogKey(); unless told
+   * otherwise, it does.
+   */
+  cancels?: () => boolean;
+  /**
    * Returns what the underlined letter or digit that a key press stands for
    * does in the dialog, or undefined where the dialog has none, see
    * findMnemonic().
@@ -320,11 +325,14 @@ function swallow(event: KeyboardEvent): void {
  * The release afterwards does nothing more. With the space bar held on
  * Default of Image > Attributes, Esc closed the dialog: whether Default
  * was pressed before could not be seen; here it is, as Esc presses the
- * held button everywhere else. Not measured: a message box with OK only;
- * the question about black and white, which Esc alone does not close (Esc
- * presses the held button there as well); OK held with a text of more
- * than five characters, where Esc closes the dialog after the messages
- * here, as a letter acts after them.
+ * held button everywhere else. In the message box that Esc does not
+ * close, the question about black and white, Esc lets go of the held
+ * button without pressing it (see DialogKeyActions.cancels): the button
+ * shows at rest, the question stays, and the release of the space bar does
+ * nothing (Yes held and Esc; No held, Esc, then Enter, which answered No;
+ * two rounds each). Not measured: a message box with OK only; OK held with
+ * a text of more than five characters, where Esc closes the dialog after
+ * the messages here, as a letter acts after them.
  * Tab presses that button, and the focus goes on (Cancel closed View > Zoom
  * > Custom without a change, OK closed it with the zoom chosen, Default of
  * Image > Attributes filled in its size; Tab in a message box answered with
@@ -348,7 +356,9 @@ export function handleDialogKey(
 ): boolean {
   if (event.key === 'Escape') {
     swallow(event);
-    if (pressHeldButton(root) && actions.afterPress) {
+    if (actions.cancels?.() === false) {
+      getHeldButton(root)?.forgetSpace();
+    } else if (pressHeldButton(root) && actions.afterPress) {
       actions.afterPress(actions.cancel);
     } else {
       actions.cancel();
