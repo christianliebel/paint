@@ -287,3 +287,39 @@ describe('centreOnApp and the focus', () => {
     expect(part.scrollIntoView).toHaveBeenCalled();
   });
 });
+
+describe('centreOnApp and the place', () => {
+  /**
+   * A host page of 1024 by 768 pixels whose body is the box that the
+   * dialogs cover, with the application in the given box.
+   */
+  const pageWith = (app: Box): Page => {
+    const body = { x: 0, y: 0, width: 1024, height: 768 };
+    const view = { width: 1024, height: 768 };
+    return { view, scale: 1, cover: body, body, padding: 0, app, margin: 0 };
+  };
+
+  // Measured in Windows 95 Paint: a dialog of w x h centred on Paint's
+  // window of W x H at (x, y) lies at x + floor(W / 2) - floor(w / 2),
+  // y + floor(H / 2) - floor(h / 2). Paint's window reaches 4 pixels past
+  // the application's box at the sides and the bottom and 22 rows above
+  // it: "<application x y w h> <window w h> <place x y>", the Attributes
+  // dialog, a message box and a window of odd width, on applications of
+  // even and odd sizes.
+  test.each([
+    '0 0 1024 768 306 179 359 286',
+    '0 0 1024 768 265 99 380 326',
+    '0 0 1024 768 305 179 360 286',
+    '0 0 1023 767 306 179 358 285',
+    '60 69 400 400 306 179 107 171',
+  ])('places the window as "%s"', (line) => {
+    const [x, y, width, height, w, h, left, top] = line.split(' ').map(Number);
+    page = pageWith({ x, y, width, height });
+    const { dialog } = createDialog();
+    const window = createWindow(w, h);
+
+    centreOnApp(dialog, window);
+
+    expect(window.position).toEqual({ x: left, y: top });
+  });
+});

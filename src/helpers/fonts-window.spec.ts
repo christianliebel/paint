@@ -134,21 +134,39 @@ describe('moveFontsWindowForBox', () => {
     });
   });
 
-  // The application's own: the first place kept from going above the
-  // application's top edge, and then below the page's first row, where the
-  // application begins above the page.
-  test.each([
-    ['at the first row of the page', 0, 0],
-    ['below the first row of the page', 60, 60],
-    ['above the page', -40, 0],
-  ])('shows first at the top edge of the application %s', (_case, top, row) => {
-    const app = { x: 150, y: top };
-    const picture = { x: 213, y: top + 25 };
-    expect(moveFor(400, 400, undefined, { picture, app })).toEqual<Point>({
-      x: 161,
-      y: row,
-    });
-  });
+  // Measured in Windows 95 Paint: with Paint's window at (100, 60) the
+  // Fonts window showed first at (115, 75), with the picture's first pixel
+  // at (166, 107) where the tool box was docked, at (109, 107) where it
+  // was hidden, floating or docked at the right, at (166, 156) with the
+  // colour box docked at the top and at (109, 156) with both. The row is
+  // the application's own, as above.
+  test.each(['166 107', '109 107', '166 156', '109 156'])(
+    'shows first apart from the picture at "%s"',
+    (line) => {
+      const [x, y] = line.split(' ').map(Number);
+      const places = { picture: { x, y }, app: { x: 104, y: 82 } };
+      expect(moveFor(400, 400, undefined, places)).toEqual<Point>({
+        x: 115,
+        y: 82,
+      });
+    },
+  );
+
+  // The application's own: "<application's top> <row>", the first place at
+  // the application's top edge, at the page's first row, below it, and
+  // kept below it where the application begins above the page.
+  test.each(['0 0', '60 60', '-40 0'])(
+    'shows first at the top edge of the application "%s"',
+    (line) => {
+      const [top, row] = line.split(' ').map(Number);
+      const app = { x: 150, y: top };
+      const picture = { x: 213, y: top + 25 };
+      expect(moveFor(400, 400, undefined, { picture, app })).toEqual<Point>({
+        x: 161,
+        y: row,
+      });
+    },
+  );
 
   // Measured in Windows 95 Paint: the window at (145, 92) with the picture
   // at (66, 47), the place the reference installation had kept; a box at

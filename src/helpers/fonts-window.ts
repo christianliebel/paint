@@ -74,8 +74,18 @@ export function getFontsWindowPlace(last: Point, box: Box): Point {
  * the application's own page that is the page's first row, which every
  * place of the window is kept below, see getFontsWindowPlace(); on a page
  * that embeds the application, the window does not cover the page above
- * it. Not measured: the first place with the tool box or the colour box
- * elsewhere than at their first places.
+ * it.
+ *
+ * Measured in Windows 95 Paint as well: the first place does not follow
+ * the picture. With Paint's window at (100, 60), the Fonts window opened
+ * at (115, 75) with all bars docked, with the tool box, the colour box,
+ * both or the status bar hidden, with the tool box floating or docked at
+ * the right and with the colour box docked at the top, while the picture
+ * began 57 columns further left without the tool box docked at the left
+ * and 49 rows lower with the colour box at the top (17 readings: 6 states
+ * each twice, the tool box at the right and the colour box at the top
+ * each twice, both at once once). The colour box does not dock at the
+ * left.
  */
 const FIRST_PLACE: Readonly<Point> = { x: 11, y: -7 };
 

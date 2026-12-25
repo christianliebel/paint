@@ -2,6 +2,8 @@ import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import {
   centreIn,
+  CUSTOM_ZOOM_PLACE,
+  FLIP_AND_ROTATE_PLACE,
   fillsBox,
   getDialogRoom,
   getPaintWindowBox,
@@ -72,6 +74,29 @@ describe('placeBelowMenuBar', () => {
     expect(window.position).toEqual(position);
     expect(window.moveWindow).toHaveBeenCalled();
   });
+
+  // Measured in Windows 95 Paint: "<dialog> <x y>", Flip and Rotate and
+  // Custom Zoom from the corner of Paint's window, whose menu bar has its
+  // lower left corner at (4, 42).
+  const PLACES: Record<string, Point> = {
+    'Flip and Rotate': FLIP_AND_ROTATE_PLACE,
+    'Custom Zoom': CUSTOM_ZOOM_PLACE,
+  };
+  test.each(['Flip and Rotate 52 68', 'Custom Zoom 28 68'])(
+    'places "%s" as measured',
+    (line) => {
+      const [x, y] = line.split(' ').slice(-2).map(Number);
+      const window = createWindow();
+
+      placeBelowMenuBar(
+        createDialog({ left: 0, top: 0 }, { left: 4, bottom: 42 }),
+        window,
+        PLACES[line.split(' ').slice(0, -2).join(' ')],
+      );
+
+      expect(window.position).toEqual({ x, y });
+    },
+  );
 
   test('counts from the dialog, which lies over its application', () => {
     const window = createWindow();

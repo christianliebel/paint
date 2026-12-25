@@ -12,7 +12,11 @@ import {
   focusWhenUpdated,
   keepFocus,
 } from '../../helpers/dialog-focus';
-import { placeBelowMenuBar, placeWhenShown } from '../../helpers/dialog-place';
+import {
+  FLIP_AND_ROTATE_PLACE,
+  placeBelowMenuBar,
+  placeWhenShown,
+} from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
@@ -35,16 +39,6 @@ interface RotateResult {
 export type FlipRotateResult = FlipResult | RotateResult;
 
 type Degree = 90 | 180 | 270;
-
-/**
- * Where the dialog opens: the upper left corner of its frame, in pixels from
- * the lower left corner of the menu bar, see placeBelowMenuBar().
- *
- * Measured in Windows 95 Paint: at (52, 68) from the corner of Paint's
- * window, whatever its size and place: read with the window at seven
- * places, kept off the screen's right or lower edge at three of them.
- */
-const PLACE = { x: 48, y: 26 };
 
 /**
  * The dialog of Image > Flip/Rotate.
@@ -238,7 +232,9 @@ export class FlipAndRotate extends LitElement {
     super.firstUpdated(changedProperties);
     // Measured in Windows 95 Paint: Flip horizontal is chosen and has the
     // focus.
-    placeWhenShown(this, (window) => placeBelowMenuBar(this, window, PLACE));
+    placeWhenShown(this, (window) =>
+      placeBelowMenuBar(this, window, FLIP_AND_ROTATE_PLACE),
+    );
     focusWhenShown(this, 'input');
   }
 

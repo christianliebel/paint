@@ -60,8 +60,16 @@ function createStage(): {
     view: { textToolbar: false },
     magnifierSize: 1,
     element: {
-      // The canvas lies in no application here.
-      getRootNode: () => ({}),
+      // The canvas lies in an application whose corner lies at (300, 120),
+      // away from the picture's first pixel.
+      getRootNode: () => ({
+        host: {
+          localName: 'paint-app',
+          isConnected: true,
+          getBoundingClientRect: () => ({ left: 300, top: 120 }),
+          getRootNode: () => ({}),
+        },
+      }),
       dispatchEvent: ({ type, detail }: CustomEvent) => {
         statusBar[type] = detail;
         return true;
@@ -235,6 +243,18 @@ describe('TextTool', () => {
 
     expect(drawingContext.view.textToolbar).toBe(true);
     expect(statusBar['drawing-context-changed']).toBeDefined();
+  });
+
+  // Measured in Windows 95 Paint: the Fonts window first lies at (15, 15)
+  // from the corner of Paint's window, the column 11 from the
+  // application's; the application's own: the row of the application's
+  // top edge.
+  test('puts the Fonts window at its first place from the application', () => {
+    const { tool, drawingContext } = createStage();
+    tool.onPointerDown(100, 100, drawingContext);
+    tool.onPointerUp(220, 140, drawingContext);
+
+    expect(drawingContext.text.fontsWindow).toEqual({ x: 311, y: 120 });
   });
 
   // Measured in Windows 95 Paint: the window moves out of the way of a new
