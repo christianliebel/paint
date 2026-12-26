@@ -92,6 +92,7 @@ export class ToolStage {
     brush: { type: 'circle', size: 4 },
     magnifierSize: 1,
     shiftKey: false,
+    document: { dirty: false },
     element: {
       dispatchEvent: ({ type, detail }: CustomEvent) => {
         this.statusBar[type] = detail;
