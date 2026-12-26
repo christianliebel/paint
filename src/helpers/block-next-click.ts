@@ -110,3 +110,53 @@ export function blockClickOfLift(
   page.addEventListener('pointercancel', end, options);
   page.addEventListener('pointerdown', stop, options);
 }
+
+/**
+ * Keeps the rest of a press from the page: the release of the pointer that
+ * pressed and the click that follows it, see blockNextClick(). For a press
+ * that has already done all it does, such as one that took a window away,
+ * so that its release and click do not act on what lies there once the
+ * window has gone: the click of a finger goes to what lies under it at the
+ * time of the click, see followsReleaseWithClick().
+ *
+ * The watch ends with the release (or its cancel) of that pointer, and
+ * with its next press, so that no later release or click is lost; a press
+ * of another pointer, a mouse while a finger holds, leaves it. The
+ * returned function ends it as well: a listener of the page that hears the
+ * next press first and stops it calls it, so that the end does not depend
+ * on the order of the listeners. Only the browser's click is kept away,
+ * see isBrowserClick: one that a page sends by script passes.
+ */
+export function blockRestOfPress(
+  pointerId: number,
+  page: Page = window,
+  setTimer: (callback: () => void, ms: number) => unknown = setTimeout,
+  isBrowserClick: (event: Event) => boolean = (click) => click.isTrusted,
+): () => void {
+  const options = { capture: true };
+  const stop = (): void => {
+    page.removeEventListener('pointerup', onRelease, options);
+    page.removeEventListener('pointercancel', onRelease, options);
+    page.removeEventListener('pointerdown', onPress, options);
+  };
+  const onPress = (event: Event): void => {
+    if ((event as PointerEvent).pointerId === pointerId) {
+      stop();
+    }
+  };
+  const onRelease = (event: Event): void => {
+    if ((event as PointerEvent).pointerId !== pointerId) {
+      return;
+    }
+    stop();
+    if (event.type === 'pointerup') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      blockNextClick(page, setTimer, isBrowserClick);
+    }
+  };
+  page.addEventListener('pointerup', onRelease, options);
+  page.addEventListener('pointercancel', onRelease, options);
+  page.addEventListener('pointerdown', onPress, options);
+  return stop;
+}

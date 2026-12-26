@@ -9,6 +9,7 @@ import {
 import { customElement, state } from 'lit/decorators.js';
 import { DIALOG_HELP_TEXTS } from '../../data/dialog-help';
 import { placesOwnWindows } from '../../helpers/app-room';
+import { blockRestOfPress } from '../../helpers/block-next-click';
 import {
   type DialogHelpKey,
   findHelpPart,
@@ -421,6 +422,17 @@ export class WindowHelp extends LitElement {
   }
 
   /**
+   * Returns whether a point lies on the help window that shows.
+   */
+  isOnHelpWindow(point: Point): boolean {
+    const box = this.renderRoot
+      .querySelector('paint-help-window')
+      ?.shadowRoot?.querySelector('div.window')
+      ?.getBoundingClientRect();
+    return !!this.shown && !!box && inside(point, box);
+  }
+
+  /**
    * Returns whether the dialog waits after Alt pressed and released alone:
    * its help then hears only the left button, see keepsWaiting(), and
    * leaves it the keys, see leavesKey().
@@ -760,10 +772,50 @@ addEventListener(
  */
 const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
   lastPointer = pointOf(event);
+  if (type === 'press' && restOfPress?.pointerId === event.pointerId) {
+    restOfPress.stop();
+    restOfPress = undefined;
+  }
   for (const layer of layersFor(event)) {
     onLayerButton(layer, event, type);
   }
 };
+
+/**
+ * The watch over the rest of a press, see blockRestOfPress(). It ends at
+ * the next press of its pointer, which this listener may stop before the
+ * watch hears it; a press of another pointer leaves it.
+ */
+let restOfPress: { pointerId: number; stop: () => void } | undefined;
+
+function watchRestOfPress(pointerId: number): void {
+  restOfPress?.stop();
+  restOfPress = { pointerId, stop: blockRestOfPress(pointerId) };
+}
+
+/**
+ * Returns whether a press or a release happens in the application of a
+ * help layer. A press elsewhere on the page is never stopped or changed
+ * (the application's own). In a closed shadow root the page sees only the
+ * root's host, and the place tells.
+ */
+function isInApp(event: PointerEvent, layer: WindowHelp): boolean {
+  const app = (layer.getRootNode() as ShadowRoot).host;
+  const path = event.composedPath();
+  if (path.includes(app)) {
+    return true;
+  }
+  for (
+    let root = app.getRootNode();
+    root instanceof ShadowRoot;
+    root = root.host.getRootNode()
+  ) {
+    if (path.includes(root.host)) {
+      return inside(pointOf(event), app.getBoundingClientRect());
+    }
+  }
+  return false;
+}
 
 const onLayerButton = (
   layer: WindowHelp,
@@ -785,17 +837,31 @@ const onLayerButton = (
   if (layer.isMenuOpen) {
     // The menu itself lies in the layer and has presses of its own.
     const input = { type, button, target: layer.getTarget(point) };
-    if (!event.composedPath().includes(layer) && keepsFocusFromMenu(input)) {
+    if (
+      !event.composedPath().includes(layer) &&
+      isInApp(event, layer) &&
+      keepsFocusFromMenu(input)
+    ) {
       event.preventDefault();
     }
     return;
   }
+  const onWindow =
+    type === 'press' && button === 'left' && layer.isOnHelpWindow(point);
   const step = layer.handle(
-    { type, button, target: layer.getTarget(point) },
+    { type, button, target: onWindow ? 'help-window' : layer.getTarget(point) },
     point,
   );
+  if (!isInApp(event, layer)) {
+    return;
+  }
   if (step.keepFocus || step.state === 'held') {
     event.preventDefault();
+  }
+  if (type === 'press' && step.swallow) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    watchRestOfPress(event.pointerId);
   }
 };
 

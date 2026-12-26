@@ -225,10 +225,12 @@ export type HelpState = 'idle' | 'held' | 'question' | 'shown';
 /**
  * Where a press or a release of a mouse button lies: on a button of the
  * title bar, on the title bar, on a part with help that is a field that can
- * be typed into or another one, on the dialog's face, or outside of the
- * dialog (also where a window lies in front of it).
+ * be typed into or another one, on the dialog's face, outside of the
+ * dialog (also where a window lies in front of it), or, for the press of
+ * the left button, on the help window that shows.
  */
 export type HelpTarget =
+  | 'help-window'
   | 'help-button'
   | 'close-button'
   | 'title-bar'
@@ -332,7 +334,11 @@ const isPart = (target: HelpTarget): boolean =>
  *   part, the focus stays where it was (the Width field kept its selected
  *   text while the button was held on Pels).
  * - A press of either button takes a help window away and acts as it would
- *   without it.
+ *   without it; but a press of the left button on the help window itself
+ *   takes it away and does nothing more, wherever the window lies: over the
+ *   face, over Height's field (which got no focus, an x typed afterwards
+ *   went into Width) and over an option button of Stretch and Skew
+ *   (not chosen), and over Paint's picture off the dialog (no dot drawn).
  * - With the question mark, the right button pressed on the title bar ends
  *   it (the pointer is the arrow at the press, the button no longer
  *   pushed), and its release opens the menu of the title bar.
@@ -348,19 +354,10 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
 
   const { type, button, target } = input;
   if (state === 'shown') {
-    return type === 'press'
-      ? { ...getHelpStep('idle', input), hide: true }
-      : { state, swallow: false };
+    return getShownStep(input);
   }
   if (state === 'held') {
-    const released = type === 'release' && button === 'left';
-    if (!released) {
-      return { state, swallow: false };
-    }
-    return {
-      state: target === 'help-button' ? 'question' : 'idle',
-      swallow: false,
-    };
+    return getHeldStep(input);
   }
   if (button === 'right') {
     return getRightButtonStep(state, type, target);
@@ -391,6 +388,34 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
  */
 export function keepsFocusFromMenu(input: HelpInput): boolean {
   return !!getHelpStep('idle', input).keepFocus;
+}
+
+type ButtonInput = Extract<HelpInput, { type: 'press' | 'release' }>;
+
+/**
+ * Follows a button while a help window shows, see getHelpStep().
+ */
+function getShownStep(input: ButtonInput): HelpStep {
+  if (input.type === 'release') {
+    return { state: 'shown', swallow: false };
+  }
+  return input.target === 'help-window'
+    ? { state: 'idle', hide: true, swallow: true }
+    : { ...getHelpStep('idle', input), hide: true };
+}
+
+/**
+ * Follows a button while the question-mark button is held, see
+ * getHelpStep().
+ */
+function getHeldStep({ type, button, target }: ButtonInput): HelpStep {
+  if (type !== 'release' || button !== 'left') {
+    return { state: 'held', swallow: false };
+  }
+  return {
+    state: target === 'help-button' ? 'question' : 'idle',
+    swallow: false,
+  };
 }
 
 /**
