@@ -256,7 +256,8 @@ export class History {
    * Returns the last step in place of the given entry if both hold the same
    * picture, so that the pixels are kept once. Not if that step keeps the
    * pixels of leavePixels(): a step recorded now does not keep them, and the
-   * steps that do are told apart by their pixels.
+   * steps that do are known by the very ImageData that holds their pixels,
+   * which the new step would then share.
    */
   private shareUnchanged(entry: CanvasHistoryEntry): CanvasHistoryEntry {
     const current = this.stack[this.stackPointer];
