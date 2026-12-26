@@ -137,11 +137,14 @@ function decodeSaved(
   );
 }
 
-function answerSaveChanges(answer: 'Yes' | 'No' | 'Cancel'): void {
+function answerSaveChanges(
+  answer: 'Yes' | 'No' | 'Cancel',
+  title = 'untitled',
+): void {
   cy.paintApp()
     .find('paint-dialog-message-box')
     .find('#prompt')
-    .should('contain.text', 'Save changes to untitled?');
+    .should('contain.text', `Save changes to ${title}?`);
   cy.paintApp().find('paint-dialog-message-box').clickButton(answer);
   cy.paintApp().find('paint-dialog-message-box').should('not.exist');
 }
@@ -214,6 +217,25 @@ describe('File', () => {
         expect(countDifferentBytes(saved, picture)).to.equal(0);
       });
     });
+  });
+
+  // As in Windows 95 Paint: a saved picture counts as unchanged until the
+  // picture changes again.
+  it('asks nothing for File > New after File > Save', () => {
+    cy.menu('File', 'Save');
+    cy.wrap(files).its('saved').should('have.length', 1);
+    cy.menu('File', 'New');
+    expectDot(WHITE);
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+  });
+
+  it('asks for File > New after a change that follows File > Save', () => {
+    cy.menu('File', 'Save');
+    cy.wrap(files).its('saved').should('have.length', 1);
+    cy.clickPixel([12, 12]);
+    cy.menu('File', 'New');
+    answerSaveChanges('Cancel', 'saved.png');
+    expectDot(BLACK);
   });
 
   it('opens a PNG by File > Open after asking to save the change', () => {

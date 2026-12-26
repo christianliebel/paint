@@ -1,0 +1,69 @@
+import type { DrawingContext } from '../models/drawing-context';
+import { createSaves } from '../data/document';
+import { getCurrentContext } from './current-context';
+import { toBlob } from './to-blob';
+
+/**
+ * Writes the picture of the canvas with the given function and lets it count
+ * as unchanged once that has succeeded. File > New then asks nothing, as in
+ * Windows 95 Paint after Save and Save As; File > Open follows the same flag.
+ *
+ * If the user cancels the file dialog or the file cannot be written, the
+ * function rejects, and this save leaves the flag alone: the picture counts
+ * as changed or unchanged as the other saves leave it.
+ *
+ * The rest are rules of this application, as the save of Windows 95 Paint is
+ * modal:
+ * - The picture is read at once, when the save is chosen, and so is what
+ *   the save compares afterwards. The file gets that picture, whatever
+ *   happens while the file dialog is open or the file is being written.
+ * - A save lets the picture count as unchanged only if it ran alone: no
+ *   other save of the picture was under way when it began, and none began
+ *   before it ended. A save begun while another save of the picture is
+ *   under way never marks the picture unchanged. Besides, the picture must not have changed
+ *   since it was read. Undo and Repeat do not count: they never touch the
+ *   flag, as in Windows 95 Paint after a save.
+ * - Saves do not wait for each other. A save that ends after a later save
+ *   of the same picture has ended may have put the older picture into the
+ *   file, so the picture counts as changed again.
+ * - Without the File System Access API, the file is offered as a download,
+ *   and there is no way to know whether the user kept it: a download counts
+ *   as saved.
+ * - A box whose move is still held while the picture is saved, and that is
+ *   cancelled afterwards, puts back the flag of before the move: when that
+ *   was set, it is set again, and the application asks.
+ */
+export async function savePicture(
+  drawingContext: DrawingContext,
+  canvas: HTMLCanvasElement,
+  write: (blob: Blob) => Promise<FileSystemFileHandle | null>,
+): Promise<FileSystemFileHandle | null> {
+  const { document } = getCurrentContext(drawingContext);
+  const { changes } = document;
+  document.saves ??= createSaves();
+  const { saves } = document;
+  saves.started++;
+  const mine = saves.started;
+  const othersUnderWay = saves.inFlight > 0;
+  saves.inFlight++;
+  // The canvas is read when toBlob() is called, not when it resolves.
+  const blob = toBlob(canvas);
+
+  let file: FileSystemFileHandle | null;
+  try {
+    file = await write(await blob);
+  } finally {
+    saves.inFlight--;
+  }
+
+  if (mine < saves.finished) {
+    document.dirty = true;
+  } else {
+    saves.finished = mine;
+    const alone = !othersUnderWay && mine === saves.started;
+    if (alone && document.changes === changes) {
+      document.dirty = false;
+    }
+  }
+  return file;
+}

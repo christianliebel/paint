@@ -7,8 +7,8 @@ import {
   DEFAULT_CUSTOM_COLORS,
   DEFAULT_PALETTE,
 } from './colors';
+import { createDocument } from './document';
 import { DEFAULT_MAGNIFIER_SIZE } from './magnifier-sizes';
-import { UNTITLED } from './untitled';
 
 /**
  * Returns the drawing context an application starts with. Every application
@@ -52,10 +52,7 @@ export function createDrawingContext(): DrawingContext {
       thumbnail: getStoredThumbnailShown(),
       ...getStoredBars(),
     },
-    document: {
-      title: UNTITLED,
-      dirty: false,
-    },
+    document: createDocument(),
     text: {
       active: false,
       font: 'Arial',

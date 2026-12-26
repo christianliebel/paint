@@ -315,6 +315,8 @@ describe('a file that is no image', () => {
       title: 'drawing.png',
       dirty: true,
       handle: undefined,
+      // The cancelled Save As counts as a save that was started, and ended.
+      saves: { started: 1, inFlight: 0, finished: 0 },
     });
   });
 
