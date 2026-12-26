@@ -86,10 +86,10 @@ export abstract class ShapeTool implements Tool {
    * drag back to the pixel of the press. Not measured: the other line
    * widths, which do the same here.
    */
-  private getStep(end: Point, { document }: DrawingContext): boolean {
+  private getStep(end: Point, { history }: DrawingContext): boolean {
     const start = this.startPosition;
     if (end.x === start.x || end.y === start.y) {
-      document.dirty = true;
+      history?.markChanged();
       return false;
     }
     return true;
