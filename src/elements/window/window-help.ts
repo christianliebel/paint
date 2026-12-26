@@ -9,7 +9,10 @@ import {
 import { customElement, state } from 'lit/decorators.js';
 import { DIALOG_HELP_TEXTS } from '../../data/dialog-help';
 import { placesOwnWindows } from '../../helpers/app-room';
-import { blockRestOfPress } from '../../helpers/block-next-click';
+import {
+  blockBrowserClick,
+  blockRestOfPress,
+} from '../../helpers/block-next-click';
 import {
   type DialogHelpKey,
   findHelpPart,
@@ -106,6 +109,11 @@ export class WindowHelp extends LitElement {
    * button on the title bar.
    */
   private rightPressOnTitle = false;
+  /**
+   * The finger or pen whose press the layer took and that has not been
+   * lifted yet, see endTap().
+   */
+  @state() private tapPointer: number | undefined;
 
   private readonly menuEntries: MenuEntry[] = [
     {
@@ -199,7 +207,7 @@ export class WindowHelp extends LitElement {
 
   render(): TemplateResult {
     const question = this.helpState === 'question';
-    const catches = this.catchesMouse;
+    const catches = this.catchesMouse || this.tapPointer !== undefined;
     // Measured in Windows 95 Paint: over the menu "What's This?" and while
     // it is open, the pointer is the arrow.
     const pointer = this.menuPosition ? undefined : this.pointer;
@@ -529,6 +537,9 @@ export class WindowHelp extends LitElement {
 
   private onCatcherDown(event: PointerEvent): void {
     event.preventDefault();
+    if (event.pointerType !== 'mouse') {
+      this.tapPointer = event.pointerId;
+    }
     if (event.button === 0 || event.button === 2) {
       const target = this.getTarget(pointOf(event));
       this.rightPressOnTitle = event.button === 2 && target === 'title-bar';
@@ -559,6 +570,49 @@ export class WindowHelp extends LitElement {
         pointOf(event),
       );
     }
+  }
+
+  /**
+   * Ends the tap of a finger or a pen that the layer took, at its release
+   * or its cancel. The application's own, as Windows 95 has no touch: so
+   * that such a tap with the question mark does what the mouse does, the
+   * layer stays under it until it is lifted, though the press has changed
+   * the dialog (a help window shows, the question mark has ended): the
+   * release then goes to the layer, to where the press began or to what
+   * lies under the pointer, as the browser sends it. The click that the
+   * browser may send a moment later, once the layer has gone, is kept from
+   * the page, see blockBrowserClick(), as it would go to what lies there:
+   * the part under the question mark, or what lay under a dialog that the
+   * release closed; a click that is not the browser's, as a page sends by
+   * script, passes (a pen sends none in Chrome). The next press of any
+   * pointer ends a tap that waits for its release, see endStalePress().
+   * Seen in Chrome; Safari on iOS, which sends the click to what lies under
+   * the finger at the end, is reasoned only.
+   */
+  endTap(event: PointerEvent): void {
+    if (this.tapPointer === undefined || event.pointerId !== this.tapPointer) {
+      return;
+    }
+    this.tapPointer = undefined;
+    if (event.type === 'pointerup') {
+      blockBrowserClick();
+    }
+  }
+
+  /**
+   * Ends what waits for a release, at the next press of any pointer: a tap
+   * that keeps the layer over the application, see endTap(), and a press
+   * that the help holds, see cancelPress(), which ends as a release outside
+   * of the dialog. The application's own rule for touch, as Windows 95 has
+   * one pointer only: it covers a release that was not heard, and a press
+   * of another finger as well, so that a finger that holds the
+   * question-mark button or the close button while another one taps
+   * elsewhere neither brings the question mark nor closes the dialog when
+   * it is lifted.
+   */
+  endStalePress(): void {
+    this.tapPointer = undefined;
+    this.cancelPress();
   }
 
   private onCatcherMove(event: PointerEvent): void {
@@ -873,13 +927,17 @@ const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
     restOfPress = undefined;
   }
   if (type === 'press') {
+    layers.forEach((layer) => layer.endStalePress());
     if (event.button === 0) {
       heldPointer = event.composedPath().some(isControl)
         ? event.pointerId
         : undefined;
     }
-  } else if (event.pointerId === heldPointer) {
-    heldPointer = undefined;
+  } else {
+    if (event.pointerId === heldPointer) {
+      heldPointer = undefined;
+    }
+    layers.forEach((layer) => layer.endTap(event));
   }
   for (const layer of layersFor(event)) {
     onLayerButton(layer, event, type);
@@ -993,6 +1051,7 @@ addEventListener(
     if (event.pointerId === heldPointer) {
       heldPointer = undefined;
     }
+    layers.forEach((layer) => layer.endTap(event));
     layersFor(event).forEach((layer) => layer.cancelPress());
   },
   true,
