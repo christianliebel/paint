@@ -21,6 +21,7 @@ import {
 } from '../../helpers/dialog-help';
 import { getMnemonicKey } from '../../helpers/dialog-keys';
 import { getNextStop } from '../../helpers/get-next-stop';
+import { getCopiedPopupText } from '../../helpers/help-content';
 import { listenToPresses } from '../../helpers/app-presses';
 import { takesHelpFocus } from '../../helpers/help-focus';
 import { swallowClickOf } from '../../helpers/swallow-click';
@@ -63,6 +64,7 @@ const TEXT_BELOW = 15;
  * A pop-up that shows: its term's explanation and where it lies.
  */
 interface Popup {
+  term: HelpTerm;
   lines: string[][];
   box: Box;
 }
@@ -626,14 +628,23 @@ export class HelpTopicWindow extends LitElement {
    * O opens the Options menu, all without Alt, and with Alt as well;
    * Backspace and C do nothing; the arrows, PgDn, PgUp, Home and End scroll
    * the text, see getTopicScroll(); any key takes a pop-up away and does
-   * nothing else.
+   * nothing else, but Ctrl+C and Ctrl+Ins, which copy the pop-up's own
+   * text and leave it showing.
    */
   private onKeyDown(event: KeyboardEvent): void {
     if (this.menuPosition) {
       return;
     }
     if (this.popup) {
-      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+      const copies =
+        getTopicKey(event.key, getMnemonicKey(event), event.ctrlKey) === 'copy';
+      if (copies) {
+        event.preventDefault();
+        this.request({
+          kind: 'copy',
+          text: getCopiedPopupText(this.popup.term),
+        });
+      } else if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
         event.preventDefault();
         this.popup = undefined;
       }
@@ -713,6 +724,7 @@ export class HelpTopicWindow extends LitElement {
     const frame = (app && getWindowFrame(app)) ?? IDENTITY_FRAME;
     const rect = element.getBoundingClientRect();
     this.popup = {
+      term,
       lines,
       box: getPopupBox(
         toWindowFrameBox(
@@ -851,16 +863,32 @@ export class HelpTopicWindow extends LitElement {
    *
    * Measured in Windows 95 Paint: only Copy (o underlined) and Print
    * Topic... (P), the menu's corner at the pointer, the pop-up still
-   * under it; Esc closes the menu, a second Esc the pop-up. Not measured:
-   * what the two entries copy and print (the topic here, as in the
-   * Options menu).
+   * under it; Esc closes the menu, a second Esc the pop-up. Copy writes
+   * the pop-up's own text, see getCopiedPopupText(); Print Topic... does
+   * what it does in the Options menu.
    */
   private getPopupMenuEntries(): MenuEntry[] {
-    return this.getOptionsEntries().filter(
-      (entry): entry is MenuEntry =>
-        'caption' in entry &&
-        (entry.caption === 'Copy' || entry.caption === 'Print Topic...'),
-    );
+    const term = this.popup?.term;
+    return this.getOptionsEntries()
+      .filter(
+        (entry): entry is MenuEntry =>
+          'caption' in entry &&
+          (entry.caption === 'Copy' || entry.caption === 'Print Topic...'),
+      )
+      .map((entry) =>
+        entry.caption === 'Copy' && term
+          ? {
+              ...entry,
+              instance: {
+                execute: () =>
+                  this.request({
+                    kind: 'copy',
+                    text: getCopiedPopupText(term),
+                  }),
+              },
+            }
+          : entry,
+      );
   }
 
   /**

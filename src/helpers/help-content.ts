@@ -2,6 +2,7 @@ import type {
   HelpBlock,
   HelpContent,
   HelpStep,
+  HelpTerm,
   HelpText,
   HelpTopic,
 } from '../data/help-topics';
@@ -224,4 +225,17 @@ export function getCopiedText(topic: HelpTopic): string {
     addCopiedBlock(lines, block);
   }
   return `${lines.join('\r\n')}\r\n`;
+}
+
+/**
+ * Returns the text that Copy in the menu of a pop-up writes: the pop-up's
+ * own text, each paragraph on one line, then an empty line.
+ *
+ * Measured in Windows 95 Paint: no empty line between the paragraphs, two
+ * line breaks at the end. Not built: a pop-up that begins with a label of
+ * its own on the same line, which came with three spaces after it (one
+ * reading); the content model cannot hold a label in a pop-up.
+ */
+export function getCopiedPopupText(term: HelpTerm): string {
+  return [...term.popup, '', ''].join('\r\n');
 }

@@ -368,7 +368,7 @@ export class HelpElement extends LitElement {
         ];
         break;
       case 'copy':
-        void this.copy();
+        void this.copy(request.text);
         break;
       case 'print':
         this.print(this.topic === undefined ? [] : [this.topic]);
@@ -407,11 +407,12 @@ export class HelpElement extends LitElement {
    * Copies the topic's text, as Options > Copy and Ctrl+C do, see
    * getCopiedText().
    */
-  private async copy(): Promise<void> {
+  private async copy(given?: string): Promise<void> {
     const topic = findHelpTopic(this.content, this.topic ?? '');
-    if (topic) {
+    const text = given ?? (topic && getCopiedText(topic));
+    if (text !== undefined) {
       try {
-        await navigator.clipboard?.writeText(getCopiedText(topic));
+        await navigator.clipboard?.writeText(text);
       } catch {
         // The browser refused: nothing is copied.
       }
