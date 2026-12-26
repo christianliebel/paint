@@ -222,11 +222,13 @@ export function placeHelpWindow(
  * question mark or on a help window, see HELD_STATES: the question-mark
  * button pressed again (`held-again`), and after Esc (`held-ending`), the
  * close button (`closing`), the title bar (`title-held`), the help window
- * (`window-held`).
+ * (`window-held`); and the close button held without the question mark
+ * (`close-held`).
  */
 export type HelpState =
   | 'idle'
   | 'held'
+  | 'close-held'
   | 'question'
   | 'shown'
   | 'held-again'
@@ -240,6 +242,7 @@ export type HelpState =
  */
 const HELD_STATES = new Set<HelpState>([
   'held',
+  'close-held',
   'held-again',
   'held-ending',
   'closing',
@@ -408,7 +411,7 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   }
   if (state === 'idle') {
     return {
-      state: type === 'press' && target === 'help-button' ? 'held' : 'idle',
+      state: (type === 'press' && IDLE_PRESSES[target]) || 'idle',
       swallow: false,
     };
   }
@@ -417,12 +420,11 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
 }
 
 /**
- * Returns whether the left button is held after a press with the question
- * mark or on a help window, which the help keeps from the dialog, see
- * getHeldStep().
+ * Returns whether the help follows a press of the left button that is
+ * held, see HELD_STATES and getHeldStep().
  */
 export function holdsPress(state: HelpState): boolean {
-  return HELD_STATES.has(state) && state !== 'held';
+  return HELD_STATES.has(state);
 }
 
 /**
@@ -472,16 +474,30 @@ function getShownStep(input: ButtonInput): HelpStep {
  * picture). The release after a press on the
  * title bar does nothing. The help window held goes at the release.
  *
+ * Without the question mark, measured the same way: Esc and Enter while the
+ * close button is held do nothing, and nor does its release elsewhere;
+ * moved off, Esc, moved back and released there, it closes the dialog.
+ * The press and the release are the button's own.
+ *
  * Not measured: the release of the question-mark button pressed again
  * elsewhere (the question mark stays here), and that of the close button
- * elsewhere (no close here, as without the question mark); other buttons
- * while one is held (nothing here).
+ * elsewhere with the question mark (no close here, as without it).
+ *
+ * Measured, but not built: the help window held with the left button,
+ * moved onto OK and the right button pressed there: with the left button
+ * released first the help window went and the right release opened "What's
+ * This?" at the pointer; with the right one released first the help
+ * window's own menu opened. Here the right button does nothing while the
+ * left one is held, and OK acts at the left release. Without the question
+ * mark, the left button held on OK and a right click on another part
+ * opened "What's This?", whose entry showed OK's help, and OK did not act
+ * at its release; here the right press moves the focus and opens no menu.
  */
 function getHeldStep(
   state: HelpState,
   { type, button, target }: ButtonInput,
 ): HelpStep {
-  const own = state === 'held';
+  const own = state === 'held' || state === 'close-held';
   if (type !== 'release' || button !== 'left') {
     return { state, swallow: !own };
   }
@@ -491,6 +507,8 @@ function getHeldStep(
         state: target === 'help-button' ? 'question' : 'idle',
         swallow: false,
       };
+    case 'close-held':
+      return { state: 'idle', swallow: false };
     case 'held-again':
       return { state: 'question', swallow: true };
     case 'closing':
@@ -560,6 +578,16 @@ function getQuestionPressStep(
   }
   return { state: 'idle', swallow: true };
 }
+
+/**
+ * The buttons of the title bar whose press without the question mark holds
+ * the left button in a state of its own, see getHeldStep(). They are the
+ * buttons' own, the help only follows them.
+ */
+const IDLE_PRESSES: Partial<Record<HelpTarget, HelpState>> = {
+  'help-button': 'held',
+  'close-button': 'close-held',
+};
 
 /**
  * The parts whose press with the question mark holds the left button in a
@@ -814,6 +842,10 @@ function getHeldKeyStep(state: HelpState, key: string): HelpStep | undefined {
   if (state === 'title-held') {
     return key === 'Escape' ? { state, swallow: true } : undefined;
   }
+  // Measured: Esc and Enter do nothing while the close button is held, with
+  // the question mark and without it. Not measured: the other keys while a
+  // button of the title bar or a help window is held, kept from the dialog
+  // here.
   return HELD_STATES.has(state) && state !== 'held'
     ? { state, swallow: true }
     : undefined;
