@@ -16,7 +16,7 @@ import { setToolWindowActive } from '../helpers/active-window';
 import { listenToPresses } from '../helpers/app-presses';
 import { getWindowRoom } from '../helpers/app-room';
 import { showDialog } from '../helpers/dialog';
-import { findHelpTopic, getTopicLines } from '../helpers/help-content';
+import { findHelpTopic, getCopiedText } from '../helpers/help-content';
 import {
   createHelpSession,
   type HelpSession,
@@ -390,15 +390,14 @@ export class HelpElement extends LitElement {
   }
 
   /**
-   * Copies the topic's text, as Options > Copy does. Not measured: what
-   * the help copies (nothing was pasted in the readings); here the plain
-   * text of the topic, see getTopicLines().
+   * Copies the topic's text, as Options > Copy and Ctrl+C do, see
+   * getCopiedText().
    */
   private async copy(): Promise<void> {
     const topic = findHelpTopic(this.content, this.topic ?? '');
     if (topic) {
       try {
-        await navigator.clipboard?.writeText(getTopicLines(topic).join('\n'));
+        await navigator.clipboard?.writeText(getCopiedText(topic));
       } catch {
         // The browser refused: nothing is copied.
       }

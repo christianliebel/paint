@@ -45,8 +45,7 @@ function getBlockLines(block: HelpBlock): string[] {
 
 /**
  * Returns a topic as lines of plain text: its heading and the lines of its
- * blocks, see getBlockLines(). Options > Copy of the topic window copies
- * them, and the Find tab searches them.
+ * blocks, see getBlockLines(). The Find tab searches them.
  */
 export function getTopicLines(topic: HelpTopic): string[] {
   return [topic.heading ?? topic.title, ...topic.body.flatMap(getBlockLines)];
@@ -124,4 +123,49 @@ export function compareHelpText(a: string, b: string): number {
     return 0;
   }
   return a > b ? -1 : 1;
+}
+
+/**
+ * Returns the lines that Copy writes for a block, see getCopiedText(): a
+ * numbered step as its number, a tab and its text; a single step, a
+ * bullet and an entry of a note as a tab and the text, without a bullet;
+ * a list of keys as the keys, a tab and what they do.
+ */
+function getCopiedLines(block: HelpBlock): string[] {
+  const indented = (text: HelpText): string => `\t${getPlainText(text)}`;
+  switch (block.kind) {
+    case 'paragraph':
+      return [getPlainText(block.text)];
+    case 'steps':
+      return block.steps.flatMap((step, index) => [
+        block.steps.length > 1
+          ? `${index + 1}\t${getPlainText(step.text)}`
+          : indented(step.text),
+        ...(step.bullets ?? []).map(indented),
+      ]);
+    case 'bullets':
+      return block.items.map(indented);
+    case 'note':
+      return [block.heading, ...block.items.map(indented)];
+    case 'keys':
+      return getBlockLines(block);
+  }
+}
+
+/**
+ * Returns the text that Options > Copy and Ctrl+C of the topic window put
+ * on the clipboard.
+ *
+ * Measured in Windows 95 Paint, on one topic: the title on the first line,
+ * then an empty line; a numbered step as its number, a tab and the whole
+ * step on one line; a bullet as a tab and its text, without the bullet;
+ * the lines end with CR LF, the last one as well. That topic had an empty
+ * line after its first step and none between the later ones; here the
+ * blocks are apart by one empty line and the lines of one block follow
+ * each other, which is not measured, nor are the single step, the note and
+ * the list of keys (written as above here).
+ */
+export function getCopiedText(topic: HelpTopic): string {
+  const blocks = topic.body.map((block) => getCopiedLines(block).join('\r\n'));
+  return `${[topic.heading ?? topic.title, ...blocks].join('\r\n\r\n')}\r\n`;
 }

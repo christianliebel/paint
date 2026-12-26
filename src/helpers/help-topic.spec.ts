@@ -17,7 +17,13 @@ describe('the topic window', () => {
     expect(getTopicKey(key, letter)).toBe(does);
   });
 
-  // Not measured: PgUp, the arrows, Home and End.
+  // Measured: Ctrl+C copies the topic, C alone does nothing.
+  it('copies with Ctrl+C', () => {
+    expect(getTopicKey('c', 'c', true)).toBe('copy');
+    expect(getTopicKey('c', 'c', false)).toBeUndefined();
+  });
+
+  // Measured: PgUp, the arrows, Home and End scroll the text.
   it.each`
     key            | does
     ${'PageUp'}    | ${'page-up'}
@@ -25,7 +31,7 @@ describe('the topic window', () => {
     ${'ArrowUp'}   | ${'line-up'}
     ${'Home'}      | ${'start'}
     ${'End'}       | ${'end'}
-  `('does $does for $key (not measured)', ({ key, does }) => {
+  `('does $does for $key', ({ key, does }) => {
     expect(getTopicKey(key, undefined)).toBe(does);
   });
 
