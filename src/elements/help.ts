@@ -250,7 +250,10 @@ export class HelpElement extends LitElement {
     this.topicsBehind = false;
     this.related = undefined;
     this.setActive('topics');
-    void this.updateComplete.then(() => this.topicsWindow?.focusTab());
+    // Measured in Windows 95 Paint: the Index tab's text is selected.
+    void this.updateComplete.then(() =>
+      this.topicsWindow?.focusTab(this.session?.tab === 'index'),
+    );
   }
 
   private closeTopics(): void {

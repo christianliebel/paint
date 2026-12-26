@@ -222,12 +222,13 @@ export type IndexDisplay =
  *
  * Measured in Windows 95 Paint: a keyword of one topic shows it at once
  * and Help Topics closes; a keyword of several topics opens Topics Found;
- * a typed text that is no entry and begins none brings a message that the
- * word is not in the index (three readings).
- * Not measured: an empty field (nothing happens here), a text that only
- * begins the selected entry (that entry here, which the typing selected),
- * and an entry without topics of its own, one with second-level entries
- * only (nothing here).
+ * an entry with second-level entries only opens Topics Found with the
+ * topics of all of them; a typed text that is no entry and begins none
+ * brings a message that the word is not in the index (three readings); an
+ * empty field does nothing; a text that only begins the selected entry
+ * acts on that entry. Not measured: such an entry whose second-level
+ * entries have one topic between them (shown at once here, as a keyword
+ * of one topic).
  */
 export function getIndexDisplay(
   rows: readonly IndexRow[],
@@ -249,12 +250,31 @@ export function getIndexDisplay(
   if (!row) {
     return { kind: 'not-found' };
   }
-  if (row.topics.length === 0) {
+  const topics = getRowTopics(rows, row);
+  if (topics.length === 0) {
     return { kind: 'none' };
   }
-  return row.topics.length === 1
-    ? { kind: 'topic', topic: row.topics[0] }
-    : { kind: 'choose', topics: row.topics };
+  return topics.length === 1
+    ? { kind: 'topic', topic: topics[0] }
+    : { kind: 'choose', topics };
+}
+
+/**
+ * Returns the topics of a row: its own, or, for an entry with second-level
+ * entries only, those of all its second-level entries, each once.
+ */
+function getRowTopics(rows: readonly IndexRow[], row: IndexRow): string[] {
+  if (row.topics.length > 0 || row.subentry !== undefined) {
+    return [...row.topics];
+  }
+  const topics = new Set<string>();
+  for (const candidate of rows.slice(rows.indexOf(row) + 1)) {
+    if (candidate.subentry === undefined) {
+      break;
+    }
+    candidate.topics.forEach((topic) => topics.add(topic));
+  }
+  return [...topics];
 }
 
 /**
