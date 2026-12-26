@@ -150,9 +150,11 @@ export function getIndexStateForText(
 
 /**
  * Returns what a key in the field or the list does to the Index tab, or
- * nothing for another key: the arrows, PgDn and PgUp move the selection,
- * Home and End in the list go to the first and the last entry, and the
- * selected entry is written into the field.
+ * nothing for another key or one that changes nothing: the arrows, PgDn
+ * and PgUp move the selection, Home and End in the list go to the first
+ * and the last entry, a letter in the list (`letter`) goes to the first
+ * entry and the list's top, and the selected entry is written into the
+ * field.
  *
  * Measured in Windows 95 Paint: PgDn and PgUp move the selection by 16
  * rows and scroll the list no further than needed; with nothing selected
@@ -160,17 +162,27 @@ export function getIndexStateForText(
  * 17th); Home and End in the list select the first and the last entry,
  * in the field they only move its caret; Up and Down move the selection
  * by a row, and the first Down with nothing selected selects the first
- * row, in the field and in the list.
- * Not measured: Up with nothing selected (the first row here as well).
+ * row, in the field and in the list, and so do Up and PgUp. A letter
+ * typed in the list does not go into the field and does not search: it
+ * selects the first entry with the list at its top (4 of 4); with the
+ * first entry selected it changes nothing, and neither does Home, which
+ * leaves the list where it was scrolled to.
  */
 export function getIndexStateForKey(
   rows: readonly IndexRow[],
   state: IndexState,
   key: string,
   inList = false,
+  letter = false,
 ): IndexState | undefined {
   if (rows.length === 0) {
     return undefined;
+  }
+  if (letter) {
+    // Row 0 selected also brings the list to its top.
+    return inList && state.selected !== 0
+      ? selectIndexRow(rows, state, 0)
+      : undefined;
   }
   const last = rows.length - 1;
   const from = Math.max(state.selected, 0);
@@ -185,7 +197,8 @@ export function getIndexStateForKey(
   if (step === undefined) {
     return undefined;
   }
-  return selectIndexRow(rows, state, Math.min(Math.max(step, 0), last));
+  const row = Math.min(Math.max(step, 0), last);
+  return row === state.selected ? undefined : selectIndexRow(rows, state, row);
 }
 
 /**

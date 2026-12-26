@@ -140,6 +140,34 @@ describe('the Index tab', () => {
     expect(
       getIndexStateForKey(measured, FIRST_INDEX_STATE, 'ArrowDown'),
     ).toEqual({ text: 'acorn', selected: 0, top: 0 });
+    // Measured: Up and PgUp as well, in the field and in the list.
+    for (const key of ['ArrowUp', 'PageUp']) {
+      for (const inList of [false, true]) {
+        expect(
+          getIndexStateForKey(measured, FIRST_INDEX_STATE, key, inList),
+        ).toEqual({ text: 'acorn', selected: 0, top: 0 });
+      }
+    }
+  });
+
+  // Measured (4 of 4): a letter in the list selects the first entry with
+  // the list at its top; from the first entry it changes nothing, as Home
+  // does there.
+  it('goes to the first entry with a letter in the list', () => {
+    const scrolled = { text: 'x', selected: 30, top: 20 };
+    expect(getIndexStateForKey(measured, scrolled, 'z', true, true)).toEqual({
+      text: 'acorn',
+      selected: 0,
+      top: 0,
+    });
+    const first = { text: 'acorn', selected: 0, top: 12 };
+    expect(
+      getIndexStateForKey(measured, first, 'b', true, true),
+    ).toBeUndefined();
+    expect(getIndexStateForKey(measured, first, 'Home', true)).toBeUndefined();
+    expect(
+      getIndexStateForKey(measured, scrolled, 'z', false, true),
+    ).toBeUndefined();
   });
 
   // Measured: Home and End in the list select the first and the last
