@@ -912,6 +912,10 @@ export class HelpTopicsDialog extends LitElement {
       this.session.index,
       event.key,
       !!target.closest?.('.index-list'),
+      event.key.length === 1 &&
+        event.key !== ' ' &&
+        !event.ctrlKey &&
+        !event.metaKey,
     );
     if (next) {
       event.preventDefault();
