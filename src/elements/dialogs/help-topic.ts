@@ -47,7 +47,9 @@ import '../scroll-bar';
  * How far apart the lines of the text lie, in pixels.
  *
  * Measured in Windows 95 Paint: 15 with Options > Font > Normal, the
- * font the help starts with (Small 12, Large 18, see getOptionsEntries()).
+ * font the help starts with (Small 12, Large 18, see getOptionsEntries();
+ * paragraphs 16, 18 and 21 apart, the title and the first line 20, 22 and
+ * 25).
  */
 const LINE_HEIGHT = 15;
 
@@ -123,6 +125,15 @@ export class HelpTopicWindow extends LitElement {
   @state() private textHeight = 0;
   @state() private popup?: Popup;
   @state() private menuPosition?: Point;
+  /**
+   * Where the menu of a pop-up opens, while it shows.
+   */
+  @state() private popupMenuPosition?: Point;
+  /**
+   * Whether the next Tab goes to the first hotspot: after a pop-up has
+   * gone, see focusHotspot().
+   */
+  private tabFromStart = false;
 
   @query('.text') private readonly text?: HTMLElement;
   @query('.body') private readonly body?: HTMLElement;
@@ -542,6 +553,10 @@ export class HelpTopicWindow extends LitElement {
       this.textTop = 0;
       this.popup = undefined;
     }
+    if (changed.get('popup') && !this.popup) {
+      this.tabFromStart = true;
+      this.popupMenuPosition = undefined;
+    }
   }
 
   /**
@@ -630,12 +645,22 @@ export class HelpTopicWindow extends LitElement {
     }
   }
 
+  /**
+   * Moves the focus to the next hotspot, or the one before.
+   *
+   * Measured in Windows 95 Paint: after Esc has taken a pop-up away, Tab
+   * goes to the first hotspot again. Not measured: the same after a click
+   * took it away (so here as well), and Shift+Tab then (to the last
+   * hotspot here).
+   */
   private focusHotspot(step: 1 | -1): void {
     const root = this.shadowRoot;
     const hotspots = [
       ...(root?.querySelectorAll<HTMLElement>('.term, .related') ?? []),
     ];
-    getNextStop(hotspots, root?.activeElement, step)?.focus();
+    const from = this.tabFromStart ? undefined : root?.activeElement;
+    this.tabFromStart = false;
+    getNextStop(hotspots, from, step)?.focus();
   }
 
   // ----------------------------------------------------------- pop-ups
@@ -701,7 +726,7 @@ export class HelpTopicWindow extends LitElement {
   private onPress(event: PointerEvent): void {
     this.stopSwallowingClick?.();
     this.stopSwallowingClick = undefined;
-    if (!this.popup) {
+    if (!this.popup || this.isPopupMenuPress(event)) {
       return;
     }
     this.popup = undefined;
@@ -746,13 +771,15 @@ export class HelpTopicWindow extends LitElement {
   /**
    * The entries of the Options menu; those without a command are grey.
    *
-   * Measured in Windows 95 Paint: Font and Keep Help on Top open sub menus
-   * to the left (Small, Normal, Large; Default, On Top, Not On Top), and
-   * the menu is 136 pixels wide. Not built: the sub menus, which the menus
-   * opened at a place do not have; both entries are grey here, drawn as a
-   * grey entry, without the arrow of a sub menu (a grey entry with a sub
-   * menu was not seen). The menu is 131 pixels wide here, as its captions
-   * and columns make it.
+   * Measured in Windows 95 Paint: all six entries can be chosen; Font and
+   * Keep Help on Top open sub menus to the left (Small, Normal, Large;
+   * Default, On Top, Not On Top; Normal and Default ticked at first), and
+   * the menu is 136 pixels wide. Not built, grey here: Annotate..., which
+   * keeps notes in files of the help; Use System Colors, as a page has no
+   * colours of the system; Font and Keep Help on Top, whose sub menus the
+   * menus opened at a place do not have (drawn as a grey entry, without
+   * the arrow of a sub menu). The menu is 131 pixels wide here, as its
+   * captions and columns make it.
    */
   private getOptionsEntries(): (MenuEntry | MenuSeparator)[] {
     return [
@@ -774,6 +801,54 @@ export class HelpTopicWindow extends LitElement {
       { caption: 'Keep Help on Top', mnemonic: 'K', helpText: '' },
       { caption: 'Use System Colors', mnemonic: 'U', helpText: '' },
     ];
+  }
+
+  /**
+   * Returns whether a press keeps the pop-up: one of the right button on
+   * it, which opens its menu, or one on that menu.
+   */
+  private isPopupMenuPress(event: PointerEvent): boolean {
+    const path = event.composedPath();
+    const popup = this.shadowRoot?.querySelector('.popup');
+    const menu = this.shadowRoot?.querySelector('.popup-menu');
+    return (
+      (event.button === 2 && !!popup && path.includes(popup)) ||
+      (!!this.popupMenuPosition && !!menu && path.includes(menu))
+    );
+  }
+
+  /**
+   * The entries of the menu that the right button opens on a pop-up.
+   *
+   * Measured in Windows 95 Paint: only Copy (o underlined) and Print
+   * Topic... (P), the menu's corner at the pointer, the pop-up still
+   * under it; Esc closes the menu, a second Esc the pop-up. Not measured:
+   * what the two entries copy and print (the topic here, as in the
+   * Options menu).
+   */
+  private getPopupMenuEntries(): MenuEntry[] {
+    return this.getOptionsEntries().filter(
+      (entry): entry is MenuEntry =>
+        'caption' in entry &&
+        (entry.caption === 'Copy' || entry.caption === 'Print Topic...'),
+    );
+  }
+
+  /**
+   * Closes the menu of a pop-up; the keys are the topic window's again,
+   * the next one takes the pop-up away.
+   */
+  private readonly closePopupMenu = (): void => {
+    this.popupMenuPosition = undefined;
+    if (!this.shadowRoot?.activeElement) {
+      void this.takeFocus();
+    }
+  };
+
+  private onPopupContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.popupMenuPosition = { x: event.clientX, y: event.clientY };
   }
 
   /**
@@ -972,6 +1047,13 @@ export class HelpTopicWindow extends LitElement {
         .entries="${this.getOptionsEntries()}"
         .position="${this.menuPosition}"
         @close-context-menu="${() => (this.menuPosition = undefined)}"
+      ></paint-context-menu>
+      <paint-context-menu
+        class="popup-menu"
+        label="Pop-up"
+        .entries="${this.getPopupMenuEntries()}"
+        .position="${this.popupMenuPosition}"
+        @close-context-menu="${this.closePopupMenu}"
       ></paint-context-menu>`;
   }
 
@@ -990,7 +1072,13 @@ export class HelpTopicWindow extends LitElement {
         class="popup-shadow"
         style="${inlineStyle(place(x + HELP_SHADOW, y + HELP_SHADOW))}"
       ></div>
-      <div class="popup" role="tooltip" style="${inlineStyle(place(x, y))}">
+      <div
+        class="popup"
+        role="tooltip"
+        style="${inlineStyle(place(x, y))}"
+        @mousedown="${(event: MouseEvent) => event.preventDefault()}"
+        @contextmenu="${this.onPopupContextMenu}"
+      >
         ${popup.lines.map((lines) => this.renderPopupParagraph(lines))}
       </div>`;
   }
