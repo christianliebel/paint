@@ -318,17 +318,26 @@ describe('the help window', () => {
 describe('the question mark', () => {
   /**
    * Reads an input: "press left help-button", "release right part", "key
-   * Escape", "key F1 shift", "key F1 ctrl", "key ContextMenu - field" (the focus in a
-   * field).
+   * Escape", "key F1 shift", "key F1 ctrl", "key i alt", "key c meta", "key
+   * @ altgr" (Ctrl and Alt), "key @ altgr-meta" (Ctrl, Alt and Meta), "key ContextMenu - field" (the focus in a
+   * field), "key a - composing" (in a field, while an input method
+   * composes), "key Space - button" (the space bar on a push button or an
+   * option button), "key Space - cells" (on the colour cells of Edit
+   * Colors).
    */
   const toInput = ([type, a, b, c]: string[]): HelpInput =>
     type === 'key'
       ? {
           type,
-          key: a,
+          key: a === 'Space' ? ' ' : a,
           shiftKey: b === 'shift',
-          ctrlKey: b === 'ctrl',
-          inField: c === 'field',
+          ctrlKey: ['ctrl', 'altgr', 'altgr-meta'].includes(b),
+          altKey: ['alt', 'altgr', 'altgr-meta'].includes(b),
+          metaKey: b === 'meta' || b === 'altgr-meta',
+          inField: c === 'field' || c === 'composing',
+          onButton: c === 'button',
+          inCells: c === 'cells',
+          isComposing: c === 'composing',
         }
       : ({ type, button: a, target: b } as HelpInput);
 
@@ -346,10 +355,20 @@ describe('the question mark', () => {
   };
 
   // Measured in Windows 95 Paint, in Image > Attributes, unless the line
-  // says "not measured": the press of the left button acts with the
-  // question mark, not its release; the press of the right button does
-  // nothing; F1 alone opens Paint's own help, which the application does
-  // not have.
+  // says "not measured" or "rule". With the question mark: in Image >
+  // Attributes with the focus in Width ("field"), in Stretch and Skew, Flip
+  // and Rotate and Custom Zoom with the focus on an option button
+  // ("button"), and in Options > Edit Colors with the focus on the basic
+  // or the custom colours ("cells"): the keys reach the focused part but not
+  // the dialog's keys. The lines with no word after the key's modifier are
+  // the first readings, with the focus taken as on no such part. The lines marked "rule" follow the rule
+  // that these readings show, the field gets the keys it handles itself;
+  // the key itself was not read. With a help window, shown by Shift+F1 on
+  // Width (Tab in Stretch and Skew too): a key takes it away and does
+  // nothing else, or leaves it and does nothing.
+  // The press of the left button acts with the question mark, not its
+  // release; the press of the right button does nothing; F1 alone opens
+  // Paint's own help, which the application does not have.
   test.each(
     table(`
       idle | press left help-button | held
@@ -385,13 +404,13 @@ describe('the question mark', () => {
       shown | key Escape | idle hide swallow
       shown | key Control | shown
       shown | key Shift | shown
-      shown | key Alt | shown
+      shown | key Alt | shown swallow
       shown | press left part | idle hide
       shown | press right part | idle keepFocus hide
       shown | press left help-button | held hide
       question | press left field | shown show:pressed swallow
       question | release left part | question swallow (not measured)
-      question | press right part | question swallow (not measured)
+      question | press right part | question swallow
       idle | key F1 | idle (not measured)
       held | press right face | held (not measured)
       held | release right part | held (not measured)
@@ -399,8 +418,115 @@ describe('the question mark', () => {
       shown | release left part | shown (not measured)
       shown | key Meta | shown (not measured)
       question | key ContextMenu | question swallow (not measured)
-      shown | key F10 shift | idle hide swallow (not measured)
-    `).map((row) => row.join(' ').replace(' (not measured)', '').split(' | ')),
+      shown | key Tab shift | idle hide swallow (not measured)
+      question | key ContextMenu - field | question swallow (not measured)
+      question | key F10 shift | question swallow (not measured)
+      question | key Enter - composing | question (rule)
+      question | key ArrowDown - field | question (rule)
+      question | key ArrowRight ctrl field | question (rule)
+      question | key Home ctrl field | question (rule)
+      question | key End ctrl field | question (rule)
+      question | key y ctrl field | question (rule)
+      question | key s meta field | question swallow (rule)
+      question | key p meta field | question swallow (rule)
+      question | key @ altgr-meta field | question swallow (rule)
+      question | key ArrowDown - cells | question
+      question | key ArrowUp - cells | question
+      question | key ArrowLeft - cells | question
+      question | key ArrowRight - cells | question
+      question | key ArrowUp - button | question swallow
+      question | key ArrowLeft - button | question swallow
+      question | key ArrowRight - button | question swallow
+      question | key Home - button | question swallow
+      question | key End - button | question swallow
+      question | key PageUp - button | question swallow
+      question | key PageDown - button | question swallow
+      question | key F2 - button | question swallow
+      question | key 5 - button | question swallow
+      question | key Backspace - button | question swallow
+      question | key Delete - button | question swallow
+      question | key Shift shift button | question swallow
+      question | key Alt alt button | question swallow
+      question | key F10 - button | question swallow
+      question | key Tab - cells | question swallow (rule)
+      question | key ArrowRight ctrl cells | question swallow (rule)
+      question | key x - field | question
+      question | key 5 - field | question
+      question | key Space - field | question
+      question | key Backspace - field | question
+      question | key Delete - field | question
+      question | key ArrowLeft - field | question
+      question | key c ctrl field | question
+      question | key v ctrl field | question
+      question | key F10 shift field | question
+      question | key Tab - field | question swallow
+      question | key Tab shift field | question swallow
+      question | key Enter - field | question swallow
+      question | key i alt field | question swallow
+      question | key ArrowDown - button | question swallow
+      question | key Enter - button | question swallow
+      question | key x - button | question swallow
+      question | key Tab - button | question swallow
+      question | key Space - button | idle
+      question | key Space - cells | question
+      question | key x - cells | question swallow
+      question | key Enter - cells | question swallow
+      question | key Escape - field | idle swallow
+      question | key F1 - field | shown show:focused swallow
+      question | key F1 shift field | shown show:focused swallow
+      question | key . - field | question (rule)
+      question | key ; - field | question (rule)
+      question | key - - field | question (rule)
+      question | key X shift field | question (rule)
+      question | key @ altgr field | question (rule)
+      question | key Dead - field | question (rule)
+      question | key Process - field | question (rule)
+      question | key a - composing | question (rule)
+      question | key ArrowRight - field | question (rule)
+      question | key ArrowUp - field | question (rule)
+      question | key Home - field | question (rule)
+      question | key End shift field | question (rule)
+      question | key ArrowLeft ctrl field | question (rule)
+      question | key x ctrl field | question (rule)
+      question | key Z ctrl field | question (rule)
+      question | key a ctrl field | question (rule)
+      question | key c meta field | question (rule)
+      question | key Insert shift field | question (rule)
+      question | key Insert ctrl field | question (rule)
+      question | key Space alt field | question swallow (rule)
+      question | key Space ctrl field | question swallow (rule)
+      question | key Space ctrl button | question swallow (rule)
+      question | key Space alt button | question swallow (rule)
+      question | key Space meta button | question swallow (rule)
+      question | key s ctrl field | question swallow (rule)
+      question | key 1 alt field | question swallow (rule)
+      question | key c alt field | question swallow (rule)
+      question | key PageDown - field | question swallow (rule)
+      question | key F10 - field | question swallow (rule)
+      shown | key x | idle hide swallow
+      shown | key 5 | idle hide swallow
+      shown | key Backspace | idle hide swallow
+      shown | key ArrowDown | idle hide swallow
+      shown | key Space | idle hide swallow
+      shown | key Enter | idle hide swallow
+      shown | key F1 shift | idle hide swallow
+      shown | key Tab | shown swallow
+      shown | key i alt | shown swallow
+      shown | key F1 | shown swallow
+      shown | key F10 shift | shown swallow
+      shown | key b alt | shown swallow (not measured)
+      shown | key Space alt | idle hide swallow (not measured)
+      shown | key 1 alt | idle hide swallow (not measured)
+      shown | key Space ctrl | idle hide swallow (not measured)
+      shown | key Tab ctrl | idle hide swallow (not measured)
+      shown | key F1 ctrl | idle hide swallow (not measured)
+      shown | key F10 | idle hide swallow (not measured)
+    `).map((row) =>
+      row
+        .join(' ')
+        .replace(/ \((not measured|rule)\)$/, '')
+        .split(' | '),
+    ),
   )('%s: %s gives %s', (state, input, step) => {
     expect(getHelpStep(state as HelpState, toInput(input.split(' ')))).toEqual(
       toStep(step.split(' ')),

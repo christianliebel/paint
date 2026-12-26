@@ -376,7 +376,7 @@ export class WindowHelp extends LitElement {
     if (step.show) {
       const part = this.getPartOf(
         step.show === 'focused'
-          ? getFocusedElement()
+          ? this.getFocused()
           : point && this.getHit(point),
       );
       if (part) {
@@ -400,14 +400,21 @@ export class WindowHelp extends LitElement {
    */
   private openMenu(of: true | 'focused', point?: Point): void {
     const part = this.getPartOf(
-      of === 'focused' ? getFocusedElement() : point && this.getHit(point),
+      of === 'focused' ? this.getFocused() : point && this.getHit(point),
     );
     const at = point ?? (part && middleOf(part.box));
     this.menuPart = at ? part : undefined;
     this.menuPosition = this.menuPart && at ? { ...at } : undefined;
-    // Looked for from the root the application lies in, which the
-    // document does not see into when it is a closed one.
-    this.focusBeforeMenu = getFocusedElement(
+    this.focusBeforeMenu = this.getFocused();
+  }
+
+  /**
+   * Returns the element that has the focus, looked for from the root the
+   * application lies in, which the document does not see into when it is a
+   * closed one.
+   */
+  getFocused(): Element | null {
+    return getFocusedElement(
       (getOwnApp(this)?.getRootNode() as DocumentOrShadowRoot | undefined) ??
         document,
     );
@@ -472,7 +479,7 @@ export class WindowHelp extends LitElement {
    * for it and not for a message in front of it.
    */
   hasFocus(): boolean {
-    const focused = getFocusedElement();
+    const focused = this.getFocused();
     const root = this.window?.getRootNode();
     return !!focused && root instanceof ShadowRoot && root.contains(focused);
   }
@@ -584,14 +591,34 @@ const leavesKey = (layer: WindowHelp): boolean =>
   !layer.hasFocus() || layer.isDialogWaiting();
 
 /**
- * Returns whether the focus is in a field that can be typed into.
+ * Returns whether the focus is in a field of the layer's dialog that can be
+ * typed into.
  */
-const isFocusInField = (): boolean => {
-  const focused = getFocusedElement();
+const isFocusInField = (layer: WindowHelp): boolean => {
+  const focused = layer.getFocused();
   return (
     focused instanceof HTMLInputElement &&
     focused.type === 'text' &&
     !focused.disabled
+  );
+};
+
+/**
+ * Returns whether the focus is on a list of cells of the layer's dialog,
+ * the colours of Edit Colors.
+ */
+const isFocusInCells = (layer: WindowHelp): boolean =>
+  layer.getFocused()?.getAttribute('role') === 'listbox';
+
+/**
+ * Returns whether the focus is on a push button or an option button of the
+ * layer's dialog.
+ */
+const isFocusOnButton = (layer: WindowHelp): boolean => {
+  const focused = layer.getFocused();
+  return (
+    focused?.localName === 'paint-button' ||
+    (focused instanceof HTMLInputElement && focused.type === 'radio')
   );
 };
 
@@ -710,7 +737,12 @@ addEventListener(
             key: event.key,
             shiftKey: event.shiftKey,
             ctrlKey: event.ctrlKey,
-            inField: isFocusInField(),
+            altKey: event.altKey,
+            metaKey: event.metaKey,
+            isComposing: event.isComposing,
+            inField: isFocusInField(layer),
+            onButton: isFocusOnButton(layer),
+            inCells: isFocusInCells(layer),
           },
           lastPointer,
         );
