@@ -275,6 +275,8 @@ describe('openDocument', () => {
     await openDocument(createFile('image.png'), undefined, drawingContext);
 
     expect(drawingContext.document.dirty).toBe(false);
+    // A Save As of the picture before no longer names the document.
+    expect(drawingContext.document.generation).toBe(1);
   });
 
   // Measured in Windows 95 Paint: File > Open of a text file with unsaved
@@ -307,6 +309,7 @@ describe('openDocument', () => {
     expect(drawingContext.document.title).toBe('untitled');
     expect(drawingContext.document.handle).toBeUndefined();
     expect(drawingContext.document.dirty).toBe(false);
+    expect(drawingContext.document.generation).toBe(1);
     expect(drawingContext.magnifierSize).toBeUndefined();
   });
 

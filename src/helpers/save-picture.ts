@@ -3,6 +3,8 @@ import { createSaves } from '../data/document';
 import { getCurrentContext } from './current-context';
 import { toBlob } from './to-blob';
 
+type Document = DrawingContext['document'];
+
 /**
  * Writes the picture of the canvas with the given function and lets it count
  * as unchanged once that has succeeded. File > New then asks nothing, as in
@@ -20,12 +22,18 @@ import { toBlob } from './to-blob';
  * - A save lets the picture count as unchanged only if it ran alone: no
  *   other save of the picture was under way when it began, and none began
  *   before it ended. A save begun while another save of the picture is
- *   under way never marks the picture unchanged. Besides, the picture must not have changed
+ *   under way never marks the picture unchanged; saves of a picture that
+ *   File > New or File > Open has replaced do not count. Besides, the picture must not have changed
  *   since it was read. Undo and Repeat do not count: they never touch the
  *   flag, as in Windows 95 Paint after a save.
  * - Saves do not wait for each other. A save that ends after a later save
  *   of the same picture has ended may have put the older picture into the
  *   file, so the picture counts as changed again.
+ * - When File > New or File > Open has put another picture in the
+ *   document's place, a save of the picture before leaves the flag alone,
+ *   unless it has written the file that the document now has: that file no
+ *   longer holds the picture, so the picture counts as changed. When the
+ *   two files cannot be compared, it leaves the flag alone.
  * - Without the File System Access API, the file is offered as a download,
  *   and there is no way to know whether the user kept it: a download counts
  *   as saved.
@@ -39,7 +47,9 @@ export async function savePicture(
   write: (blob: Blob) => Promise<FileSystemFileHandle | null>,
 ): Promise<FileSystemFileHandle | null> {
   const { document } = getCurrentContext(drawingContext);
-  const { changes } = document;
+  const { changes, generation } = document;
+  // The saves of this picture: File > New and File > Open give the next
+  // picture counts of its own.
   document.saves ??= createSaves();
   const { saves } = document;
   saves.started++;
@@ -56,7 +66,9 @@ export async function savePicture(
     saves.inFlight--;
   }
 
-  if (mine < saves.finished) {
+  if (document.generation !== generation) {
+    await markIfDocumentFile(document, file);
+  } else if (mine < saves.finished) {
     document.dirty = true;
   } else {
     saves.finished = mine;
@@ -66,4 +78,27 @@ export async function savePicture(
     }
   }
   return file;
+}
+
+/**
+ * Marks the picture changed if the given file, written for a picture that
+ * has since been replaced, is the file of the document now.
+ */
+async function markIfDocumentFile(
+  document: Document,
+  file: FileSystemFileHandle | null,
+): Promise<void> {
+  const { generation, handle } = document;
+  if (!file?.isSameEntry || !handle) {
+    return;
+  }
+  let isDocumentFile: boolean;
+  try {
+    isDocumentFile = await file.isSameEntry(handle);
+  } catch {
+    return;
+  }
+  if (isDocumentFile && document.generation === generation) {
+    document.dirty = true;
+  }
 }

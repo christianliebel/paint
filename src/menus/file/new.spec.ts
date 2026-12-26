@@ -149,6 +149,8 @@ describe('NewAction', () => {
 
     expect(drawingContext.document.title).toBe('untitled');
     expect(drawingContext.document.dirty).toBe(false);
+    // A Save As of the picture before no longer names the document.
+    expect(drawingContext.document.generation).toBe(1);
   });
 
   // Measured in Windows 95 Paint: after File > New with well 16 clicked

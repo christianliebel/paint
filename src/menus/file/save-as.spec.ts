@@ -6,6 +6,7 @@ import {
 } from '../../helpers/handle-unsaved-changes';
 import type { History } from '../../helpers/history';
 import { showMessageBox } from '../../helpers/message-box';
+import { replaceDocument } from '../../helpers/update-document-context';
 import { toBlob } from '../../helpers/to-blob';
 import type { DrawingContext } from '../../models/drawing-context';
 import { SaveAction } from './save';
@@ -357,6 +358,100 @@ describe('the changed flag after saving', () => {
       },
     );
 
+    // File > New or File > Open has put another picture in the document's
+    // place, as replaceDocument() does for them.
+    test('leaves the flag of a picture that took the place of the saved one', async () => {
+      drawingContext.document.dirty = false;
+      void save();
+      void save();
+      await end(1);
+      replaceDocument(undefined, 'untitled', drawingContext);
+
+      await end(0);
+      expect(drawingContext.document.dirty).toBe(false);
+    });
+
+    test.each([
+      ['marks the new picture changed', y, true],
+      ['leaves the flag of the new picture', x, false],
+    ])(
+      'with a save of the picture before into the file of the new one ending last: %s',
+      async (_name, oldFile, dirty) => {
+        void saveAs();
+        replaceDocument(undefined, 'untitled', drawingContext);
+        void saveAs();
+        await end(1, y);
+        expect(drawingContext.document.handle).toBe(y);
+
+        await end(0, oldFile);
+        expect(drawingContext.document.dirty).toBe(dirty);
+      },
+    );
+
+    // Yet another picture takes the place while the files are compared.
+    test('leaves the flag of a picture that took the place during the comparison', async () => {
+      const compared = {
+        name: 'y.png',
+        isSameEntry: async () => {
+          replaceDocument(undefined, 'untitled', drawingContext);
+          return true;
+        },
+      } as unknown as FileSystemFileHandle;
+      void saveAs();
+      replaceDocument(undefined, 'untitled', drawingContext);
+      void saveAs();
+      await end(1, y);
+
+      await end(0, compared);
+      expect(drawingContext.document.dirty).toBe(false);
+    });
+
+    // The saves of the picture before do not count for the new one. The
+    // first write has not ended until the last lines of the test, as one
+    // that never ends.
+    test('clears the flag of a new picture while a save of the one before is still writing', async () => {
+      const old = save();
+      replaceDocument(undefined, 'untitled', drawingContext);
+      draw();
+      void saveAs();
+      await end(1, y);
+      expect(drawingContext.document.dirty).toBe(false);
+
+      draw();
+      void save();
+      await end(2, y);
+      expect(drawingContext.document.dirty).toBe(false);
+      expect(drawingContext.document.saves?.inFlight).toBe(0);
+
+      await end(0);
+      await old;
+      expect(drawingContext.document.saves?.inFlight).toBe(0);
+      expect(drawingContext.document.dirty).toBe(false);
+    });
+
+    test.each([
+      [
+        'the files cannot be compared',
+        y,
+        async (): Promise<boolean> => Promise.reject(new Error('gone')),
+      ],
+      [
+        'the document has no file',
+        undefined,
+        async (): Promise<boolean> => true,
+      ],
+    ])(
+      'leaves the flag of a new picture when %s',
+      async (_name, newFile, isSameEntry) => {
+        const ended = saveAs();
+        replaceDocument(newFile, 'untitled', drawingContext);
+        await end(0, { name: 'y.png', isSameEntry } as never);
+
+        await expect(ended).resolves.toBeUndefined();
+        expect(drawingContext.document.dirty).toBe(false);
+      },
+    );
+
     // The later save has put its picture into the file, and the earlier one
     // has overwritten it with the older picture.
     test('marks the picture changed when an earlier save ends last', async () => {
@@ -383,6 +478,28 @@ describe('the changed flag after saving', () => {
     expect(fileSaveMock).toHaveBeenCalledTimes(2);
     expect(drawingContext.document.dirty).toBe(false);
   });
+
+  // File > New or File > Open replaces the picture while the file of the
+  // picture before is still being written.
+  test.each([
+    ['SaveAsAction', () => new SaveAsAction()],
+    ['SaveAction without a file', () => new SaveAction()],
+  ])(
+    '%s does not name a picture that took its place after the file',
+    async (_name, createAction) => {
+      fileSaveMock.mockImplementation(async () => {
+        replaceDocument(undefined, 'untitled', drawingContext);
+        drawingContext.document.dirty = true;
+        return savedHandle;
+      });
+
+      await createAction().execute(drawingContext);
+
+      expect(drawingContext.document.title).toBe('untitled');
+      expect(drawingContext.document.handle).toBeUndefined();
+      expect(drawingContext.document.dirty).toBe(true);
+    },
+  );
 
   // The drawing context is replaced by a copy while the file is written.
   test('is cleared in the drawing context of now', async () => {

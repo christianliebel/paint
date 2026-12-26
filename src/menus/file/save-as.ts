@@ -15,6 +15,10 @@ export class SaveAsAction implements MenuAction {
     // A shape that is still being drawn is saved with the picture.
     finishDrawing(drawingContext);
 
+    // File > New or File > Open may put another picture in the document's
+    // place while the file is being written: that picture is not the file.
+    const { document } = drawingContext;
+    const generation = document.generation;
     const file = await savePicture(
       drawingContext,
       drawingContext.canvas,
@@ -26,7 +30,7 @@ export class SaveAsAction implements MenuAction {
         }),
     );
 
-    if (file) {
+    if (file && document.generation === generation) {
       updateDocumentContext(file, file.name, drawingContext);
     }
   }

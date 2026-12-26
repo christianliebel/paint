@@ -6,7 +6,7 @@ import { handleUnsavedChanges } from '../../helpers/handle-unsaved-changes';
 import { resetView } from '../../helpers/magnifier';
 import { resizePicture } from '../../helpers/resize-picture';
 import { getNewPictureSize } from '../../helpers/stored-canvas-size';
-import { updateDocumentContext } from '../../helpers/update-document-context';
+import { replaceDocument } from '../../helpers/update-document-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
 import { ClearImageAction } from '../image/clear-image';
@@ -48,8 +48,7 @@ export class NewAction implements MenuAction {
       current.history?.clear();
       new ClearImageAction().execute(current);
       current.colors = { ...DEFAULT_COLORS };
-      current.document.dirty = false;
-      updateDocumentContext(undefined, UNTITLED, current);
+      replaceDocument(undefined, UNTITLED, current);
     } catch {
       // Silently catch any errors
     }
