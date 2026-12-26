@@ -195,6 +195,15 @@ describe('Help Topics', () => {
       focusedPart().should('equal', 'tree');
     });
 
+    it('keeps the focus on the tab strip for the chosen tab and Ctrl+Tab', () => {
+      focusedPart().should('equal', 'tree');
+      helpTopics().find('[role="tab"]').contains('Contents').click();
+      focusedPart().should('equal', 'tabs');
+      cy.pressKeys('Ctrl+Tab');
+      chosenTab().should('equal', 'Index');
+      focusedPart().should('equal', 'tabs');
+    });
+
     it('offers eleven topics in ten rows with a scroll bar', () => {
       cy.pressKeys('Ctrl+Tab');
       helpTopics()
