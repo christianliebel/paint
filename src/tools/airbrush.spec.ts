@@ -148,7 +148,7 @@ describe('Airbrush', () => {
     const { tool, drawingContext, context, dots } = createStage();
 
     tool.onPointerDown(20, 10, drawingContext, color);
-    tool.onPointerUp(20, 10, drawingContext);
+    tool.onPointerUp();
 
     expect(dots).toHaveLength(10);
     expect(getReach(dots, 20, 10)).toBe(4);
@@ -175,7 +175,7 @@ describe('Airbrush', () => {
     const { tool, drawingContext, dots } = createStage();
 
     tool.onPointerDown(20, 10, drawingContext, color);
-    tool.onPointerUp(20, 10, drawingContext);
+    tool.onPointerUp();
     jest.advanceTimersByTime(1000);
     tool.onPointerMove(30, 10, drawingContext);
 
@@ -243,7 +243,7 @@ describe('Airbrush', () => {
     // 49 bursts of ten dots for the 49 pixels of the area.
     tool.onPointerDown(20, 10, drawingContext, color);
     jest.advanceTimersByTime(48 * 55);
-    tool.onPointerUp(20, 10, drawingContext);
+    tool.onPointerUp();
 
     const hits = new Map<string, number>();
     for (const dot of dots) {
@@ -271,7 +271,7 @@ describe('Airbrush', () => {
     ).drawingContext = { ...current, airbrushSize: 17 };
     dots.length = 0;
     jest.advanceTimersByTime(55);
-    tool.onPointerUp(0, 0, pressed);
+    tool.onPointerUp();
 
     expect(before).toBe(4);
     expect(getReach(dots, 0, 0)).toBe(8);

@@ -122,8 +122,10 @@ class Scene {
 
   /**
    * Runs the presses of a row, one after the other: "<tool> [right]
-   * [shift] <x>,<y>[-<x>,<y>]", where "right" presses the right button,
-   * and "later" lets a second pass before the next press.
+   * [shift] [wide] <x>,<y>[-<x>,<y>...]", where "right" presses the right
+   * button, "wide" takes the line width 3, the points after the first are
+   * where the pointer moves to, the last where it is released, and "later"
+   * lets a second pass before the next press.
    */
   act(action: string): void {
     for (const part of action.split(' then ')) {
@@ -141,11 +143,13 @@ class Scene {
    */
   private press(action: string): void {
     const words = action.split(' ');
-    const [from, to = from] = (words.pop() ?? '')
+    const [from, ...path] = (words.pop() ?? '')
       .split('-')
       .map((point) => point.split(',').map(Number) as [number, number]);
+    const to = path.at(-1) ?? from;
     const { drawingContext } = this;
     drawingContext.shiftKey = words.includes('shift');
+    drawingContext.lineWidth = words.includes('wide') ? 3 : 1;
     const Kind = tools[words[0]];
     const { instance } = drawingContext.tool;
     const tool =
@@ -167,7 +171,9 @@ class Scene {
       drawingContext.fillStyle = fillStyles.solid;
     }
     tool.onPointerDown?.(...from, drawingContext, color);
-    tool.onPointerMove?.(...to, drawingContext, color);
+    for (const point of path) {
+      tool.onPointerMove?.(...point, drawingContext, color);
+    }
     if (words.includes('held')) {
       jest.advanceTimersByTime(1000);
     }
@@ -232,13 +238,41 @@ describe('a press that changes no pixel', () => {
     // draws nothing at all.
     'Rectangle 2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
     'Pick 10,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    // Not measured: a press released outside of the picture, which is a
-    // step only if it has changed the picture.
-    'Pencil 10,5-30,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Fill 10,5-30,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Line 10,5-30,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle 9,4-30,11: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle 9,4-30,14: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    // A press released outside of the picture is a step as well, also
+    // when it changes no pixel: along black to the right and below.
+    'Pencil 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Pencil 10,5-10,30: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Brush 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Airbrush 14,8-30,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Line 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Eraser 2,9-2,30: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Fill 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    // The control: the right button fills at the press.
+    'Fill right 10,5-30,5: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Rectangle 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Rectangle filled black 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Rectangle solid black 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Ellipse 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'RoundedRectangle 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    // A box shape without width or without height draws nothing and is no
+    // step, as a single click.
+    'Rectangle 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle filled 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle solid 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle wide 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle wide 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle shift 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle shift filled 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Ellipse 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Ellipse 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Ellipse solid wide 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Ellipse 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'RoundedRectangle 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'RoundedRectangle filled wide 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'RoundedRectangle shift 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'RoundedRectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
   ])('%s', (row) => {
     const [action] = row.split(': ');
     const scene = new Scene(['A', 'B', 'C']);
