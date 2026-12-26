@@ -186,8 +186,12 @@ export class HelpChooser extends LitElement {
     } else if (event.key === 'Tab') {
       event.preventDefault();
       const root = this.shadowRoot;
+      // The scroll bar of the list takes no part: measured in Windows 95
+      // Paint, Tab goes from the list to Display and Cancel.
       const stops = [
-        ...(root?.querySelectorAll<HTMLElement>('[tabindex="0"]') ?? []),
+        ...(root?.querySelectorAll<HTMLElement>(
+          '.list-frame, paint-button[tabindex="0"]',
+        ) ?? []),
       ];
       getNextStop(stops, root?.activeElement, event.shiftKey ? -1 : 1)?.focus();
     } else if (target.classList.contains('list-frame')) {
