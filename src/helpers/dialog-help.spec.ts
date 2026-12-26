@@ -383,6 +383,12 @@ describe('the question mark', () => {
     table(`
       idle | press left help-button | held
       held | release left help-button | question
+      idle | press left close-button | close-held
+      close-held | key Escape | close-held swallow
+      close-held | key Enter | close-held swallow
+      close-held | release left close-button | idle
+      close-held | release left face | idle
+      close-held | press right part | close-held (not measured)
       held | release left face | idle
       question | press left part | shown show:pressed swallow
       question | press left face | idle swallow
@@ -616,8 +622,7 @@ describe('a press while the menu "What\'s This?" is open', () => {
 
 describe('holdsPress', () => {
   // The application's own: a press that the browser cancels ends as a
-  // release outside of the dialog. The question-mark button held without
-  // the question mark is the button's own.
+  // release outside of the dialog.
   test.each(
     table(`
       held-again true
@@ -625,7 +630,8 @@ describe('holdsPress', () => {
       closing true
       title-held true
       window-held true
-      held false
+      held true
+      close-held true
       idle false
       question false
       shown false
