@@ -1,4 +1,5 @@
 import type { LitElement, ReactiveController } from 'lit';
+import type { Window as DraggedWindow } from '../elements/window/window';
 import { isActiveApp, onActiveAppChange } from './active-app';
 import {
   getAltTapKeyDownStep,
@@ -321,6 +322,9 @@ export class DialogKeys implements ReactiveController {
     if (
       !isActiveApp(this.host) ||
       this.showsMessage ||
+      this.host.shadowRoot
+        ?.querySelector<DraggedWindow>('paint-window')
+        ?.endDragByKey(event) ||
       this.takesAltTapKey(event)
     ) {
       return;
