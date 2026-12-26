@@ -80,11 +80,14 @@ export abstract class ShapeTool implements Tool {
    * outline over black in black and the two filled styles with both colors
    * black, also when it is released outside of the picture. A shape without
    * width or without height draws nothing and is no step, but the picture
-   * counts as changed: File > New asks whether to save it. That is a single
-   * click, a drag along a row or a column in the three fill styles with the
-   * line widths 1 and 3, a drag with Shift whose shorter side is 0, and a
-   * drag back to the pixel of the press. Not measured: the other line
-   * widths, which do the same here.
+   * counts as changed: File > New asks whether to save it. That is a click
+   * on one pixel and a drag without width, in all three shapes, fill styles
+   * and line widths, a drag with Shift whose shorter side is 0, and a drag
+   * without height or back to the pixel of the press: for the Rectangle in
+   * every fill style and line width, for the Ellipse and the Rounded
+   * Rectangle with the outline in the line widths 1 and 3. Not measured:
+   * those two drags for the other two shapes in the other styles and
+   * widths, built here as measured for the Rectangle.
    */
   private getStep(end: Point, { history }: DrawingContext): boolean {
     const start = this.startPosition;

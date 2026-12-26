@@ -85,7 +85,13 @@ export abstract class FreehandTool implements Tool {
    * normal size and at 400 %, the Brush of every shape in black, its right
    * button in white on white, and the Eraser, both buttons, on white;
    * also a stroke released outside of the picture, which draws its part
-   * inside up to the picture's edge.
+   * inside up to the picture's edge and picks no color: the Pencil over
+   * the grey or the tool box, the Brush over the grey, the color box, the
+   * menu bar, the status bar, the tool box or outside of the window, and
+   * the Eraser over the grey, the color box, the menu bar or outside of the
+   * window. Not measured: the Pencil over the color box, the menu bar, the
+   * status bar or outside of the window, and the Eraser over the status bar
+   * or the tool box, a step here as well.
    */
   onPointerUp(): boolean {
     return true;
