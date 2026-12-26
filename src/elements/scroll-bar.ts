@@ -3,7 +3,9 @@ import {
   CSSResultGroup,
   html,
   LitElement,
+  nothing,
   PropertyValues,
+  svg,
   TemplateResult,
 } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
@@ -86,6 +88,13 @@ export class ScrollBar extends LitElement {
    * lose their thumbs, and their arrows neither scroll nor end the text.
    */
   @property({ type: Boolean, reflect: true }) frozen = false;
+  /**
+   * Whether the bar has nothing to scroll and shows it: its arrows grey
+   * and embossed, no thumb, and a press does nothing. Measured in Windows
+   * 95 Paint, on the help's Find tab: a list whose rows all fit keeps its
+   * bar in this look. The picture's bars never show it.
+   */
+  @property({ type: Boolean, reflect: true }) disabled = false;
   /**
    * How far a press of an arrow button scrolls, in that unit, where it is
    * not Paint's own rule for the picture, see getArrowStep(): one row in a
@@ -197,6 +206,19 @@ export class ScrollBar extends LitElement {
         transform: translate(1px, 1px);
       }
 
+      /*
+       * A grey arrow with a light copy one pixel right of and below it, as
+       * the measured picture of a disabled list's bar shows.
+       */
+      :host([disabled]) svg {
+        fill: var(--button-dark);
+      }
+
+      svg path.emboss {
+        fill: var(--button-light);
+        transform: translate(1px, 1px);
+      }
+
       svg {
         display: block;
         width: 16px;
@@ -281,7 +303,7 @@ export class ScrollBar extends LitElement {
   }
 
   private get thumb(): Thumb | undefined {
-    if (this.frozen) {
+    if (this.frozen || this.disabled) {
       return undefined;
     }
 
@@ -366,6 +388,7 @@ export class ScrollBar extends LitElement {
     return html`
       <div class="button ${pressed ? 'pressed' : ''}" style="${style}">
         <svg viewBox="0 0 16 16" aria-hidden="true">
+          ${this.disabled ? svg`<path class="emboss" d="${arrow}" />` : nothing}
           <path d="${arrow}" />
         </svg>
       </div>
@@ -476,7 +499,12 @@ export class ScrollBar extends LitElement {
    */
   private readonly onPointerDown = (event: PointerEvent): void => {
     event.preventDefault();
-    if (event.button !== 0 || this.pressedPart || this.frozen) {
+    if (
+      event.button !== 0 ||
+      this.pressedPart ||
+      this.frozen ||
+      this.disabled
+    ) {
       return;
     }
 
@@ -604,7 +632,7 @@ export class ScrollBar extends LitElement {
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const hasModifier =
       event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
-    if (hasModifier || this.frozen) {
+    if (hasModifier || this.frozen || this.disabled) {
       return;
     }
 

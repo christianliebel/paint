@@ -8,6 +8,7 @@ import {
   getIndexStateForKey,
   getIndexStateForText,
   type IndexRow,
+  leaveIndexRows,
   selectIndexRow,
 } from './help-index';
 
@@ -196,5 +197,15 @@ describe('the Index tab', () => {
         selected: -1,
       }),
     ).toEqual({ kind: 'none' });
+  });
+
+  // Measured (one reading): back from another tab, nothing is selected
+  // and the list shows its top; the text stays.
+  it('shows its top without a selection when chosen again', () => {
+    expect(leaveIndexRows({ text: 'zebra 19', selected: 16, top: 3 })).toEqual({
+      text: 'zebra 19',
+      selected: -1,
+      top: 0,
+    });
   });
 });

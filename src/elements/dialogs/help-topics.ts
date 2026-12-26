@@ -38,6 +38,7 @@ import {
   getIndexStateForText,
   INDEX_ROWS,
   type IndexRow,
+  leaveIndexRows,
   selectIndexRow,
 } from '../../helpers/help-index';
 import { getSortedTopics } from '../../helpers/help-content';
@@ -658,7 +659,9 @@ export class HelpTopicsDialog extends LitElement {
    *
    * Measured in Windows 95 Paint: the window grows to 443 by 443 pixels
    * once the Find tab is shown, and keeps that size until it closes, see
-   * openHelpTopics().
+   * openHelpTopics(). Back on the Index tab from another one, its list
+   * has no selection and shows its top, the edit control keeps its text,
+   * selected (one reading).
    */
   chooseTab(tab: HelpTab, focus = true): void {
     if (tab === this.session.tab) {
@@ -668,10 +671,13 @@ export class HelpTopicsDialog extends LitElement {
     if (tab === 'find') {
       this.session.findShown = true;
     }
+    if (tab === 'index') {
+      this.session.index = leaveIndexRows(this.session.index);
+    }
     storeHelpTab(tab);
     this.requestUpdate();
     if (focus) {
-      void this.focusTab();
+      void this.focusTab(tab === 'index');
     }
   }
 
@@ -680,7 +686,10 @@ export class HelpTopicsDialog extends LitElement {
    *
    * Measured in Windows 95 Paint: a click on a tab puts the focus into the
    * page's first part, never on the tab strip: the tree view, the Index
-   * tab's field with its text selected, the Find tab's field.
+   * tab's field with its text selected, the Find tab's field. Not
+   * measured: a click on the tab that is chosen already (the same here)
+   * and the right or the middle button on a tab, which moves the focus to
+   * the tab strip here.
    */
   private pressTab(event: PointerEvent, tab: HelpTab): void {
     if (event.button !== 0) {
@@ -896,6 +905,7 @@ export class HelpTopicsDialog extends LitElement {
       <div class="label" style="${inlineStyle({ left: '24px', top: '99px' })}">
         <span class="number">2</span>${renderMnemonic(
           'Click the index entry you want, and then click Display.',
+          'C',
         )}
       </div>
       ${this.renderList({
@@ -1034,6 +1044,7 @@ export class HelpTopicsDialog extends LitElement {
         top: this.session.findWordsTop,
         visible: FIND_ROWS,
         page: FIND_PAGE,
+        keepBar: true,
         onScroll: (top) => {
           this.session.findWordsTop = top;
           this.requestUpdate();
@@ -1057,6 +1068,7 @@ export class HelpTopicsDialog extends LitElement {
         top: this.session.findTop,
         visible: FIND_ROWS,
         page: FIND_PAGE,
+        keepBar: true,
         onScroll: (top) => {
           this.session.findTop = top;
           this.requestUpdate();
@@ -1096,7 +1108,9 @@ export class HelpTopicsDialog extends LitElement {
    *
    * Measured in Windows 95 Paint: a list box keeps its selection navy
    * without the focus. Not measured: an empty list box, which shows no
-   * scroll bar here.
+   * scroll bar here, but in the Find tab, see renderScrollBar(). Known
+   * difference: the middle button on a row does nothing in the original,
+   * here a row takes a press of any button, as the tree view's rows do.
    */
   private renderList(list: {
     className: string;
@@ -1114,6 +1128,10 @@ export class HelpTopicsDialog extends LitElement {
     onActivate?: () => void;
     onScroll?: (top: number) => void;
     page?: number;
+    /**
+     * Whether the scroll bar shows also when every row fits.
+     */
+    keepBar?: boolean;
   }): TemplateResult {
     const shown = list.rows.slice(list.top, list.top + list.visible);
     const isFocused = (row: number) =>
@@ -1156,6 +1174,7 @@ export class HelpTopicsDialog extends LitElement {
         list.rows.length,
         list.onScroll,
         list.page,
+        list.keepBar,
       )}
     </div>`;
   }
@@ -1166,7 +1185,11 @@ export class HelpTopicsDialog extends LitElement {
    * Measured in Windows 95 Paint: an arrow button scrolls one row, a press
    * in the track one row less than the list shows (16 of 17 in the Index
    * list, 14 of 15 in the tree view), see FIND_PAGE for the Find tab's
-   * lists. Held, both repeat.
+   * lists. Held, an arrow button repeats, and so does a press in the
+   * track of the Find tab's list of words. The Find tab's lists keep
+   * their bar when every row fits, and when they hold no row, in its
+   * disabled look: grey embossed arrows, no thumb. Not measured: a held
+   * press in the track of the Index list (it repeats here).
    */
   private renderScrollBar(
     top: number,
@@ -1174,8 +1197,9 @@ export class HelpTopicsDialog extends LitElement {
     count: number,
     onScroll?: (top: number) => void,
     page = visible - 1,
+    keep = false,
   ): TemplateResult {
-    if (count <= visible) {
+    if (count <= visible && !keep) {
       return html``;
     }
     return html`<paint-scroll-bar
@@ -1185,6 +1209,7 @@ export class HelpTopicsDialog extends LitElement {
       .content="${count}"
       .arrowStep="${1}"
       .pageStep="${page}"
+      ?disabled="${count <= visible}"
       @scroll-position="${(event: CustomEvent<number>) =>
         onScroll?.(Math.round(event.detail))}"
     ></paint-scroll-bar>`;
@@ -1255,9 +1280,13 @@ export class HelpTopicsDialog extends LitElement {
    * Measured in Windows 95 Paint: Esc closes the window; Ctrl+Tab and
    * Ctrl+Shift+Tab change the tab; Alt+O and Alt+L open and close the
    * selected book while the first push button reads that word; Alt+C did
-   * nothing on Contents; Alt+E clears the Find tab's field. Not measured:
-   * the other underlined letters, which act here as in the dialogs, Alt+R
-   * (Rebuild) among them.
+   * nothing on Contents. On the Index tab Alt+T goes to the edit control
+   * with its text selected, Alt+C to the list, Alt+D is Display. On the
+   * Find tab Alt+T goes to the edit control, Alt+S to the list of words,
+   * Alt+C to the list of topics, Alt+E clears the edit control, Alt+D is
+   * Display; Alt+F and Alt+M, whose push buttons are grey, and Alt+A do
+   * nothing. Alt+R (Rebuild...) opens the original's set-up of its word
+   * list, which is not built: grey here.
    */
   private onKeyDown(event: KeyboardEvent): void {
     if (this.chooser) {
@@ -1394,7 +1423,16 @@ export class HelpTopicsDialog extends LitElement {
             }
           },
       p: print.disabled ? undefined : () => this.print(),
-      ...(tab === 'index' ? { t: focus('input') } : {}),
+      ...(tab === 'index'
+        ? {
+            t: () => {
+              const field = this.shadowRoot?.querySelector('input');
+              field?.focus();
+              field?.select();
+            },
+            c: focus('.index-list'),
+          }
+        : {}),
       ...(tab === 'find'
         ? {
             t: focus('input'),
@@ -1573,7 +1611,9 @@ export class HelpTopicsDialog extends LitElement {
       @pointerdown="${(event: PointerEvent) => this.pressTab(event, tab)}"
       @mousedown="${(event: MouseEvent) => {
         // The tab strip does not take the focus from the press.
-        event.preventDefault();
+        if (event.button === 0) {
+          event.preventDefault();
+        }
       }}"
     >
       ${renderTabShape(shapeWidth, chosen ? 21 : 18)}

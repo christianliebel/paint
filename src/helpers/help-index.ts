@@ -256,3 +256,13 @@ export function getIndexDisplay(
     ? { kind: 'topic', topic: row.topics[0] }
     : { kind: 'choose', topics: row.topics };
 }
+
+/**
+ * Returns the Index tab as it shows when it is chosen again after another
+ * tab: its text kept, nothing selected, the list at its top.
+ *
+ * Measured in Windows 95 Paint (one reading): so after the Find tab.
+ */
+export function leaveIndexRows(state: IndexState): IndexState {
+  return { text: state.text, selected: -1, top: 0 };
+}
