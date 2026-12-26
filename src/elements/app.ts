@@ -23,6 +23,7 @@ import { hasUnsavedChanges } from '../helpers/handle-unsaved-changes';
 import { isDialogOpen } from '../helpers/dialog';
 import { History } from '../helpers/history';
 import { inlineStyle } from '../helpers/inline-style';
+import { isHelpKey } from '../helpers/help-keys';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
 import { registerDragDrop } from '../helpers/register-drag-drop';
@@ -40,6 +41,8 @@ import type { MenuEntry, MenuSeparator } from '../models/menu';
 import type { Point } from '../models/point';
 // The menu of a selection, which only the application shows.
 import './context-menu';
+import './help';
+import type { HelpElement } from './help';
 import type { MenuBar } from './menu-bar';
 
 const defaultHelpText = 'For Help, click Help Topics on the Help Menu.';
@@ -185,6 +188,31 @@ export class App extends LitElement {
           left: 0;
           right: 0;
           bottom: 0;
+        }
+
+        /*
+         * A topic of the help prints instead of the picture, whatever else
+         * the rules above hide or show, in the application's place on the
+         * page, which prints as it is. The application grows with the
+         * printed text, so that it prints complete, over what follows it
+         * where the page keeps it to a box; whether it runs over pages
+         * depends on the page around it.
+         */
+        :host([printing-help]) {
+          display: block !important;
+          height: auto !important;
+          overflow: visible !important;
+          z-index: 1 !important;
+          background: none !important;
+        }
+
+        :host([printing-help]) > div.layout,
+        :host([printing-help]) paint-canvas {
+          display: none !important;
+        }
+
+        :host([printing-help]) > paint-help.help {
+          display: block !important;
         }
       }
 
@@ -435,6 +463,7 @@ export class App extends LitElement {
             .drawingContext="${this.drawingContext}"
           ></paint-dialog-thumbnail>`
         : ''}
+      <paint-help class="help"></paint-help>
       <paint-context-menu
         label="Selection"
         .entries="${SELECTION_MENU_ENTRIES}"
@@ -549,6 +578,17 @@ export class App extends LitElement {
     // The keys of an application that is not active are the page's, see
     // Activity.
     if (!isActiveApp(this) || isDialogOpen(this)) {
+      return;
+    }
+
+    // Measured in Windows 95 Paint: F1 opens Help Topics, but does nothing
+    // while the button is held in the picture. In a dialog, F1 is the
+    // dialog's own, see getKeyStep().
+    if (isHelpKey(event)) {
+      event.preventDefault();
+      if (!isPointerHeld(this.drawingContext)) {
+        this.shadowRoot?.querySelector<HelpElement>('paint-help')?.showTopics();
+      }
       return;
     }
 

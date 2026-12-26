@@ -2,6 +2,7 @@ import type { MenuEntry, MenuSeparator } from '../models/menu';
 import type { Point } from '../models/point';
 import { getKeyLetter } from './key-letter';
 import { getMenuKeyResult } from './menu-keys';
+import { isHelpKey } from './help-keys';
 
 type Entries = (MenuEntry | MenuSeparator)[];
 
@@ -157,7 +158,7 @@ export type MenuBarKey = Pick<
   KeyboardEvent,
   'key' | 'code' | 'altKey' | 'ctrlKey' | 'metaKey'
 > &
-  Partial<Pick<KeyboardEvent, 'repeat'>>;
+  Partial<Pick<KeyboardEvent, 'repeat' | 'shiftKey'>>;
 
 /**
  * Returns whether an entry opens a sub menu.
@@ -792,9 +793,27 @@ export function getMenuBarKeyStep(
   if (type === 'up') {
     return { state };
   }
+  // Measured in Windows 95 Paint: F1 with the File menu open closed the
+  // menu and opened Help Topics, without help on the highlighted entry.
+  // Not measured: F1 on the active bar without a menu, the same here.
+  if (isHelpKey(key)) {
+    return { state: MENU_BAR_OFF, choose: getHelpTopicsEntry(menus) };
+  }
   return state.open
     ? getOpenKeyStep(state, menus, key, isEnabled)
     : { state: getActiveKeyStep(state, menus, key) };
+}
+
+/**
+ * Returns the entry Help > Help Topics of the menus, which F1 chooses.
+ */
+function getHelpTopicsEntry(menus: MenuEntry[]): MenuEntry | undefined {
+  return menus
+    .flatMap((menu) => menu.entries ?? [])
+    .find(
+      (entry): entry is MenuEntry =>
+        'caption' in entry && entry.caption === 'Help Topics',
+    );
 }
 
 /**

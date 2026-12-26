@@ -37,6 +37,23 @@ body {
 }
 
 /*
+ * Printing a topic of the help, the page is not kept to one screen, so
+ * that a book's topics run over as many pages as they need, on white.
+ * Not in browsers without :has() (Firefox before 121), where a book
+ * longer than a page is cut.
+ */
+@media print {
+  html:has(paint-app[printing-help]),
+  body:has(> paint-app[printing-help]) {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    background: white;
+  }
+}
+
+/*
  * The text of the application's own page: a pixel font close to the one of
  * Windows 95 (MS Sans Serif 8 points), from the package 98.css. It is drawn
  * at its own size of 11 pixels, where its strokes fall on whole pixels.

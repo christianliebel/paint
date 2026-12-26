@@ -18,9 +18,11 @@ import {
   getArrowKeyAction,
 } from '../../helpers/message-box-keys';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
+import { INFORMATION_ICON } from '../help-icons';
 import { Window } from '../window/window';
 
-export type MessageBoxIcon = 'warning' | 'question' | 'error' | null;
+export type MessageBoxIcon =
+  'warning' | 'question' | 'error' | 'information' | null;
 export type MessageBoxResult = 'ok' | 'yes' | 'no' | 'cancel';
 export type DialogLayout = 'ok' | 'yes-no' | 'yes-no-cancel';
 
@@ -84,13 +86,23 @@ export class MessageBox extends LitElement {
         align-items: center;
       }
 
-      paint-window img.icon {
+      paint-window img.icon,
+      paint-window svg.icon {
         width: 32px;
         height: 32px;
 
         margin-right: 17px;
 
         image-rendering: pixelated;
+      }
+
+      /*
+       * Measured in Windows 95 Paint, in the help's message: the information
+       * icon 11 pixels from the frame's inner edge, the text 60.
+       */
+      paint-window svg.icon {
+        margin-left: -1px;
+        margin-right: 18px;
       }
 
       paint-window .prompt {
@@ -257,6 +269,10 @@ export class MessageBox extends LitElement {
         alt=""
         src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgBAMAAACBVGfHAAAAD1BMVEUAAAD/AAD///+AAACAgICtm8JGAAAAAXRSTlMAQObYZgAAAKNJREFUeNp1UcENxCAMi0QXMExQJrgqDIDU7D/TKSRQLtX5FRsbEkKkSMz8oQd8ASi8eIJhetLlQnFlcqD8BFZoF5on8mAnULoZ6gkgV8skLbWuKjd31NPV1sejSoZBLxldVAU2IVczoIj36Yb/wivyXCrxWYmNSWxdwnCth/Glhw96C+GT1bCvoZlA9wqILebwVYobiI6bmdvDicSw7f+Qef4FegMs5RkDsM0AAAAASUVORK5CYII="
       />`;
+    }
+
+    if (this.icon === 'information') {
+      return INFORMATION_ICON;
     }
 
     return html``;
