@@ -114,15 +114,14 @@ export function getFindWordList(words: FindWords, text: string): FindWordList {
 
 /**
  * Returns the topics found, by their ids: those that hold, for every typed
- * word, one of the words it stands for; for the last typed word only those
- * of its words that are selected in the list.
+ * word, one of the words it stands for; for the last typed word, or with
+ * nothing typed, only those of its words that are selected in the list.
  *
  * Measured in Windows 95 Paint: with nothing typed every topic is found
  * (47), with "color" 19, with "color b" the same 19; all words of the list
- * are selected when it changes.
- * Not measured: which topics a selection of some words of the list finds
- * (those that hold one of them here), and a typed word that no word begins
- * with (no topic here).
+ * are selected when it changes; with some words selected, with or without
+ * a typed word, the topics that hold any of them; a typed word that no
+ * word begins with finds no topic.
  */
 export function findTopics(
   content: HelpContent,
@@ -131,9 +130,14 @@ export function findTopics(
   selectedWords: readonly string[],
 ): string[] {
   const typed = getTypedWords(text);
-  const lists = typed.map((word, index) =>
-    index === typed.length - 1 ? selectedWords : getMatchingWords(words, word),
-  );
+  const lists =
+    typed.length === 0
+      ? [selectedWords]
+      : typed.map((word, index) =>
+          index === typed.length - 1
+            ? selectedWords
+            : getMatchingWords(words, word),
+        );
   return content.topics
     .filter((topic) =>
       lists.every((list) =>
@@ -144,9 +148,58 @@ export function findTopics(
 }
 
 /**
+ * How a press chooses in the Find tab's list of words: that word only, that
+ * word added or taken away, or the rows from the focused one to it given
+ * the focused row's state.
+ */
+export type FindWordPress = 'only' | 'toggle' | 'range';
+
+/**
+ * Returns the words selected after a press on a row of the list of words,
+ * in the order of the list.
+ *
+ * Measured in Windows 95 Paint: a click and Space select only that word,
+ * a click with Ctrl and Ctrl+Space add or take it away. A click with
+ * Shift, one with Ctrl and Shift, and Shift+Down or Shift+Up give every
+ * row from the focused one (as it was before) to the target the focused
+ * row's own state: selected if it was selected, else not selected; the
+ * rows outside keep theirs. After a click or Space the focus is on that
+ * row, after a plain arrow on the row it moved to.
+ */
+export function pressFindWord(
+  words: readonly string[],
+  selected: readonly string[],
+  {
+    row,
+    focused,
+    press,
+  }: { row: number; focused: number; press: FindWordPress },
+): string[] {
+  const word = words[row];
+  const chosen = new Set(press === 'only' ? [] : selected);
+  if (press === 'range') {
+    const anchor = Math.max(focused, 0);
+    const keep = chosen.has(words[anchor]);
+    const range = words.slice(Math.min(anchor, row), Math.max(anchor, row) + 1);
+    for (const candidate of range) {
+      if (keep) {
+        chosen.add(candidate);
+      } else {
+        chosen.delete(candidate);
+      }
+    }
+  } else if (press === 'toggle' && chosen.has(word)) {
+    chosen.delete(word);
+  } else {
+    chosen.add(word);
+  }
+  return words.filter((candidate) => chosen.has(candidate));
+}
+
+/**
  * Returns the text of the field's status line for the number of topics
  * found. Measured in Windows 95 Paint: "47 Topics Found", and "1 Topics
- * Found" for one. Not measured: none, written "0 Topics Found" here.
+ * Found" for one, "0 Topics Found" for none.
  */
 export function getFoundText(count: number): string {
   return `${count} Topics Found`;

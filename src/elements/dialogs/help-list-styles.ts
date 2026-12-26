@@ -10,9 +10,11 @@ import { sunkenFrameLayers } from '../edit-control';
  * Measured in Windows 95 Paint, in Help Topics: the Index tab's list from
  * (39, 140) of the frame, 359 by 225 pixels, 17 rows of 13 pixels, the
  * entries' text 3 pixels in, second-level entries 12 more; the scroll bar 16
- * pixels wide inside the frame. The focused row has a dotted rectangle in
- * the inverted colour of the navy. Not measured: the rectangle on a row
- * that is not selected, black here as the inverted white.
+ * pixels wide inside the frame. The focused row has a dotted rectangle
+ * whose pixels alternate, black in its corner: black and white on a row
+ * that is not selected, black and ffff7f on a selected one, the navy only
+ * inside it. Topics Found's list draws it as the Index list does; it was
+ * not read there separately.
  */
 export const helpListStyles = css`
   .list-frame {
@@ -59,15 +61,28 @@ export const helpListStyles = css`
     color: var(--highlight-text);
   }
 
+  /*
+   * The dots as a pattern of 2 by 2 pixels from the row's corner, black at
+   * the corner, under a fill of the row's own colour inside the border.
+   */
   .list-frame:focus .row.focused {
-    border-color: black;
-    border-style: dotted;
+    --focus-fill: white;
+    --focus-dot: white;
     border-left-width: 1px;
     border-right-width: 1px;
     padding-left: 2px;
+    background-image:
+      linear-gradient(var(--focus-fill), var(--focus-fill)),
+      repeating-conic-gradient(var(--focus-dot) 0 25%, black 0 50%);
+    background-size:
+      auto,
+      2px 2px;
+    background-origin: padding-box, border-box;
+    background-clip: padding-box, border-box;
   }
 
   .list-frame:focus .row.focused.selected {
-    border-color: rgb(255 255 127);
+    --focus-fill: var(--highlight);
+    --focus-dot: rgb(255 255 127);
   }
 `;

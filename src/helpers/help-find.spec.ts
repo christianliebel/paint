@@ -6,6 +6,7 @@ import {
   getFindWords,
   getFoundText,
   getMatchingWords,
+  pressFindWord,
   splitWords,
 } from './help-find';
 
@@ -77,6 +78,12 @@ describe('the Find tab', () => {
   it('finds the topics that hold every typed word', () => {
     const all = getMatchingWords(words, '');
     expect(findTopics(TEST_HELP, words, '', all)).toHaveLength(6);
+    // Measured: with nothing typed, some selected words find the topics
+    // that hold any of them.
+    expect(findTopics(TEST_HELP, words, '', ['Undoes', 'Explained'])).toEqual([
+      't11',
+      't13',
+    ]);
     expect(
       findTopics(TEST_HELP, words, 'top', getMatchingWords(words, 'top')),
     ).toEqual(['t11', 't12', 't13', 't21', 't221', 'loose']);
@@ -90,7 +97,34 @@ describe('the Find tab', () => {
     ).toEqual(['t11']);
   });
 
-  // Measured: 47 and 1.
+  // Measured: a press selects only its word, with Ctrl it adds or takes
+  // away; with Shift the rows from the focused one to it take the focused
+  // row's state, selected or not, and the rows outside keep theirs.
+  it.each`
+    press       | row  | focused | expected
+    ${'only'}   | ${2} | ${0}    | ${'c'}
+    ${'toggle'} | ${2} | ${0}    | ${'a c e'}
+    ${'toggle'} | ${4} | ${0}    | ${'a'}
+    ${'range'}  | ${3} | ${0}    | ${'a b c d e'}
+    ${'range'}  | ${1} | ${4}    | ${'a b c d e'}
+    ${'range'}  | ${3} | ${1}    | ${'a e'}
+    ${'range'}  | ${4} | ${2}    | ${'a'}
+    ${'range'}  | ${0} | ${2}    | ${'e'}
+    ${'range'}  | ${2} | ${-1}   | ${'a b c e'}
+  `(
+    'chooses words by a press ($press on $row from $focused)',
+    ({ press, row, focused, expected }) => {
+      expect(
+        pressFindWord(['a', 'b', 'c', 'd', 'e'], ['e', 'a'], {
+          row,
+          focused,
+          press,
+        }).join(' '),
+      ).toBe(expected);
+    },
+  );
+
+  // Measured: 47, 1 and 0.
   it('counts the topics found', () => {
     expect(getFoundText(47)).toBe('47 Topics Found');
     expect(getFoundText(1)).toBe('1 Topics Found');

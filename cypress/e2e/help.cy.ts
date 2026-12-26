@@ -173,6 +173,32 @@ describe('Help Topics', () => {
         .should('have.attr', 'disabled');
     });
 
+    it('chooses no word with Shift+Space', () => {
+      cy.pressKeys('Ctrl+Tab');
+      cy.pressKeys('Ctrl+Tab');
+      chosenTab().should('equal', 'Find');
+      cy.pressKeys('Alt+S');
+      focusedPart().should('equal', 'find-words');
+      cy.pressKeys('Space');
+      helpTopics().find('.find-words .row.selected').should('have.length', 1);
+      const selectedText = () =>
+        helpTopics()
+          .find('.find-words .row.selected')
+          .invoke('text')
+          .invoke('trim');
+      selectedText().then((first) => {
+        cy.pressKeys('ArrowDown');
+        cy.pressKeys('Shift+Space');
+        helpTopics().then(
+          ($topics) =>
+            ($topics[0] as unknown as { updateComplete: Promise<boolean> })
+              .updateComplete,
+        );
+        helpTopics().find('.find-words .row.selected').should('have.length', 1);
+        selectedText().should('equal', first);
+      });
+    });
+
     it('tabs to the first term after Esc took a pop-up away', () => {
       cy.pressKeys('Enter');
       cy.pressKeys('ArrowDown');
