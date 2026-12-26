@@ -42,6 +42,7 @@ import {
 } from '../../helpers/help-index';
 import { getSortedTopics } from '../../helpers/help-content';
 import { takesHelpFocus } from '../../helpers/help-focus';
+import { getListKeyRow, keepRowInView } from '../../helpers/help-list-keys';
 import type { HelpSession } from '../../helpers/help-session';
 import {
   getHelpButtons,
@@ -907,6 +908,9 @@ export class HelpTopicsDialog extends LitElement {
         top: index.top,
         visible: INDEX_ROWS,
         selected: (row) => row === index.selected,
+        // Measured in Windows 95 Paint: with nothing selected, the focused
+        // list has its dotted rectangle on the first row.
+        focused: Math.max(index.selected, 0),
         onPress: (row) => this.selectIndexRow(row),
         onActivate: () => this.displayIndex(),
         onScroll: (top) => {
@@ -940,6 +944,8 @@ export class HelpTopicsDialog extends LitElement {
   private setFindText(text: string): void {
     this.session.findText = text;
     this.session.findWords = undefined;
+    this.session.findWordsTop = 0;
+    this.session.findWordFocus = 0;
     this.requestUpdate();
     this.findLater();
   }
@@ -948,9 +954,11 @@ export class HelpTopicsDialog extends LitElement {
    * Selects a word of the list, or adds it to the selection or takes it
    * away with Ctrl. Not measured: how the list of words is chosen from.
    */
-  private pressWord(word: string, toggle: boolean): void {
+  private pressWord(row: number, toggle: boolean): void {
     const all = getFindWordList(this.getWords(), this.session.findText).words;
+    const word = all[row];
     const selected = new Set(this.session.findWords ?? all);
+    this.session.findWordFocus = row;
     if (!toggle) {
       selected.clear();
       selected.add(word);
@@ -1023,12 +1031,18 @@ export class HelpTopicsDialog extends LitElement {
         rows: list.words.map((word) => ({
           text: list.continued ? `... ${word}` : word,
         })),
-        top: 0,
+        top: this.session.findWordsTop,
         visible: FIND_ROWS,
+        page: FIND_PAGE,
+        onScroll: (top) => {
+          this.session.findWordsTop = top;
+          this.requestUpdate();
+        },
         multiple: true,
         selected: (row) => selectedWords.has(list.words[row]),
+        focused: this.session.findWordFocus,
         onPress: (row, event) =>
-          this.pressWord(list.words[row], event.ctrlKey || event.metaKey),
+          this.pressWord(row, event.ctrlKey || event.metaKey),
       })}
       <div class="label" style="${inlineStyle({ left: '24px', top: '212px' })}">
         <span class="number">3</span>${renderMnemonic(
@@ -1092,15 +1106,19 @@ export class HelpTopicsDialog extends LitElement {
     visible: number;
     multiple?: boolean;
     selected: (row: number) => boolean;
+    /**
+     * The row with the dotted focus rectangle, if not the selected one.
+     */
+    focused?: number;
     onPress: (row: number, event: PointerEvent) => void;
     onActivate?: () => void;
     onScroll?: (top: number) => void;
     page?: number;
   }): TemplateResult {
     const shown = list.rows.slice(list.top, list.top + list.visible);
-    const active = shown.findIndex((_, offset) =>
-      list.selected(list.top + offset),
-    );
+    const isFocused = (row: number) =>
+      list.focused === undefined ? list.selected(row) : row === list.focused;
+    const active = shown.findIndex((_, offset) => isFocused(list.top + offset));
     return html`<div
       class="${list.className} list-frame"
       role="listbox"
@@ -1120,7 +1138,7 @@ export class HelpTopicsDialog extends LitElement {
           return html`<div
             class="row ${row.second ? 'second' : ''} ${
               selected ? 'selected' : ''
-            }"
+            } ${isFocused(index) ? 'focused' : ''}"
             id="${list.className}-${index}"
             role="option"
             aria-selected="${selected}"
@@ -1147,8 +1165,8 @@ export class HelpTopicsDialog extends LitElement {
    *
    * Measured in Windows 95 Paint: an arrow button scrolls one row, a press
    * in the track one row less than the list shows (16 of 17 in the Index
-   * list, 14 of 15 in the tree view), see FIND_PAGE for the Find tab's list
-   * of topics. Held, both repeat.
+   * list, 14 of 15 in the tree view), see FIND_PAGE for the Find tab's
+   * lists. Held, both repeat.
    */
   private renderScrollBar(
     top: number,
@@ -1274,6 +1292,84 @@ export class HelpTopicsDialog extends LitElement {
       this.onMnemonic(event);
     } else if (this.session.tab === 'index') {
       this.onIndexKey(event);
+    } else if (this.session.tab === 'find') {
+      this.onFindKey(event);
+    }
+  }
+
+  /**
+   * Moves through the Find tab's lists by the keys: in the list of words
+   * PgDn, PgUp, Home and End move only the focus rectangle, in the list of
+   * topics they and the arrows move the selection. A plain letter in
+   * either list acts as the letter of the dialog's controls with Alt.
+   *
+   * Measured in Windows 95 Paint: PgDn and PgUp move 7 rows in both lists,
+   * Home and End to the first and the last row; in the list of words the
+   * selection stays; a letter does not search but goes to its control (C
+   * to the list of topics, D displays), a letter of no control does
+   * nothing. Not measured: the arrows in both lists (nothing in the list
+   * of words here, a row in the list of topics, scrolled as for PgDn).
+   */
+  private onFindKey(event: KeyboardEvent): void {
+    const target = event.composedPath()[0] as Element;
+    const words = target.closest?.('.find-words');
+    if (!words && !target.closest?.('.find-topics')) {
+      return;
+    }
+    if (
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      getMnemonicKey(event) !== undefined
+    ) {
+      this.onMnemonic(event);
+      return;
+    }
+    if (words) {
+      this.moveWordFocus(event);
+    } else {
+      this.moveFoundTopic(event);
+    }
+  }
+
+  private moveWordFocus(event: KeyboardEvent): void {
+    const count = getFindWordList(this.getWords(), this.session.findText).words
+      .length;
+    const keys = ['PageDown', 'PageUp', 'Home', 'End'];
+    const row = keys.includes(event.key)
+      ? getListKeyRow(event.key, this.session.findWordFocus, count, FIND_PAGE)
+      : undefined;
+    if (row !== undefined) {
+      event.preventDefault();
+      this.session.findWordFocus = row;
+      this.session.findWordsTop = keepRowInView(
+        this.session.findWordsTop,
+        row,
+        FIND_ROWS,
+      );
+      this.requestUpdate();
+    }
+  }
+
+  private moveFoundTopic(event: KeyboardEvent): void {
+    const count = getSortedTopics(this.content, this.found).length;
+    const row = getListKeyRow(
+      event.key,
+      this.session.findTopic,
+      count,
+      FIND_PAGE,
+    );
+    if (row !== undefined) {
+      event.preventDefault();
+      this.session.findTopic = row;
+      // Measured in Windows 95 Paint: PgDn from the first topic lands on
+      // the bottom row, the one that is cut (the top row goes to 1, then 8).
+      this.session.findTop = keepRowInView(
+        this.session.findTop,
+        row,
+        FIND_ROWS,
+      );
+      this.requestUpdate();
     }
   }
 

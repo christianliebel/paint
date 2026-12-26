@@ -284,7 +284,9 @@ export class HelpChooser extends LitElement {
               .map((topic, offset) => {
                 const index = this.top + offset;
                 return html`<div
-                  class="row ${index === this.selected ? 'selected' : ''}"
+                  class="row ${
+                    index === this.selected ? 'selected focused' : ''
+                  }"
                   id="topic-${index}"
                   role="option"
                   aria-selected="${index === this.selected}"

@@ -37,6 +37,16 @@ export interface HelpSession {
    * The first row that shows of the Find tab's list of topics.
    */
   findTop: number;
+  /**
+   * The first row that shows of the Find tab's list of words.
+   */
+  findWordsTop: number;
+  /**
+   * The row of the Find tab's list of words that has the dotted focus
+   * rectangle, which PgDn, PgUp, Home and End move without changing the
+   * selection.
+   */
+  findWordFocus: number;
   history: readonly string[];
 }
 
@@ -56,6 +66,8 @@ export function createHelpSession(
     findText: '',
     findTopic: 0,
     findTop: 0,
+    findWordsTop: 0,
+    findWordFocus: 0,
     history: [],
   };
 }

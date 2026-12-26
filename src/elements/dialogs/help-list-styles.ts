@@ -11,7 +11,8 @@ import { sunkenFrameLayers } from '../edit-control';
  * (39, 140) of the frame, 359 by 225 pixels, 17 rows of 13 pixels, the
  * entries' text 3 pixels in, second-level entries 12 more; the scroll bar 16
  * pixels wide inside the frame. The focused row has a dotted rectangle in
- * the inverted colour of the navy.
+ * the inverted colour of the navy. Not measured: the rectangle on a row
+ * that is not selected, black here as the inverted white.
  */
 export const helpListStyles = css`
   .list-frame {
@@ -58,11 +59,15 @@ export const helpListStyles = css`
     color: var(--highlight-text);
   }
 
-  .list-frame:focus .row.selected {
-    border-color: rgb(255 255 127);
+  .list-frame:focus .row.focused {
+    border-color: black;
     border-style: dotted;
     border-left-width: 1px;
     border-right-width: 1px;
     padding-left: 2px;
+  }
+
+  .list-frame:focus .row.focused.selected {
+    border-color: rgb(255 255 127);
   }
 `;
