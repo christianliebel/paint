@@ -441,10 +441,11 @@ const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
  * (one reading, in Image > Attributes), and Shift+F10 and the context-menu
  * key open its menu "What's This?", see isMenuKey().
  *
- * F1 alone opens Paint's own Help Topics in Windows 95 (and in two of four
- * readings the help window of the focused part as well). The application
- * has no such window, so F1 is left to the browser here, which shows its
- * own help, as it does without a dialog.
+ * F1 alone opens Paint's own Help Topics in Windows 95, in front of the
+ * dialog (and about every second time the help window of the focused part
+ * as well). The application's Help Topics lies behind its dialogs, so F1
+ * opens it only without a dialog, and is left to the browser here, which
+ * shows its own help.
  *
  * Not measured: the Windows key alone on a help window (it does not take it
  * away here), Shift+F1 with the question mark (as F1 here).

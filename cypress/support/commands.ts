@@ -450,6 +450,7 @@ const KEYS: Record<string, { key: string; code: string; keyCode: number }> = {
   arrowdown: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
   pageup: { key: 'PageUp', code: 'PageUp', keyCode: 33 },
   pagedown: { key: 'PageDown', code: 'PageDown', keyCode: 34 },
+  f1: { key: 'F1', code: 'F1', keyCode: 112 },
   f4: { key: 'F4', code: 'F4', keyCode: 115 },
   // The plus and the minus of the main block (a US layout, where the plus
   // is Shift and the key of "=": write it as "Shift+Plus") and of the

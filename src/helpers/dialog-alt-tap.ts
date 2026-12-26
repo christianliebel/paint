@@ -101,8 +101,9 @@ function startsNoMode({ key, ctrlKey, shiftKey }: AltTapKey): boolean {
  * and its release does not start it again. The context-menu key, Shift+F1,
  * Ctrl+F1 and Ctrl+Tab are passed over: they do nothing, and the dialog
  * still waits. Every other key ends the mode and does what it does anyway
- * (F1, which opens Paint's Help Topics in Windows 95, a window the
- * application does not have, does here what it does without the waiting).
+ * (F1, which opens Paint's Help Topics in Windows 95, does here what it
+ * does in a dialog without the waiting, as the help of the dialogs
+ * describes).
  *
  * Measured in Windows 95 Paint, in Image > Attributes: after Alt pressed
  * and released, nothing showed, the first Esc did not close the dialog and

@@ -1,8 +1,9 @@
 /**
  * A tool window of the application that can be the active window instead
- * of Paint's own: the thumbnail and the Fonts window.
+ * of Paint's own: the thumbnail, the Fonts window and a window of the
+ * help.
  */
-export type ToolWindow = 'thumbnail' | 'fonts';
+export type ToolWindow = 'thumbnail' | 'fonts' | 'help';
 
 /**
  * Returns whether Paint's own window is the active one, given how many

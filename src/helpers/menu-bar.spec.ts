@@ -839,3 +839,22 @@ describe('a finger on the bar', () => {
     );
   });
 });
+
+describe('F1 on the menu bar', () => {
+  // Measured: F1 with the File menu open closed the menu and opened Help
+  // Topics. Not measured: F1 on the active bar without a menu.
+  test('closes the bar and chooses Help Topics', () => {
+    expect(keys(open(FILE, 0), 'F1')).toEqual({
+      state: MENU_BAR_OFF,
+      chosen: 'Help Topics',
+    });
+    expect(keys({ ...MENU_BAR_OFF, item: EDIT }, 'F1')).toEqual({
+      state: MENU_BAR_OFF,
+      chosen: 'Help Topics',
+    });
+  });
+
+  test('leaves F1 to the application while the bar is not active', () => {
+    expect(keys(MENU_BAR_OFF, 'F1').chosen).toBeUndefined();
+  });
+});

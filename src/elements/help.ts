@@ -1,0 +1,608 @@
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  nothing,
+  TemplateResult,
+} from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
+import {
+  HELP_CONTENT,
+  type HelpContent,
+  type HelpTopic,
+} from '../data/help-topics';
+import { setToolWindowActive } from '../helpers/active-window';
+import { listenToPresses } from '../helpers/app-presses';
+import { getWindowRoom } from '../helpers/app-room';
+import { showDialog } from '../helpers/dialog';
+import { findHelpTopic, getTopicLines } from '../helpers/help-content';
+import { createHelpSession, type HelpSession } from '../helpers/help-session';
+import type { TopicRequest } from '../helpers/help-topic';
+import {
+  addToHistory,
+  fromScreen,
+  getTopicWindowHeight,
+  goBack,
+  HELP_TOPICS_PLACE,
+  keepHelpWindowInRoom,
+  TOPIC_WINDOW,
+  TOPICS_FOUND_SIZE,
+} from '../helpers/help-windows';
+import { getFocusedElement } from '../helpers/get-focused-element';
+import { getOwnApp } from '../helpers/own-app';
+import type { Point } from '../models/point';
+import type { Box } from '../models/selection';
+import type {
+  HelpTopicsDialog,
+  HelpTopicsRequest,
+} from './dialogs/help-topics';
+import type { HelpTopicWindow } from './dialogs/help-topic';
+import './dialogs/help-chooser';
+import './dialogs/help-topic';
+import './dialogs/help-topics';
+
+/**
+ * The attribute that the application has while it prints a topic of the
+ * help instead of the picture, see the application's styles for print.
+ */
+export const PRINTING_HELP = 'printing-help';
+
+/**
+ * The help of an application: Help Topics and the topic window, and what
+ * they keep while the help runs, see HelpSession. Help > Help Topics and
+ * F1 open it, see showTopics().
+ *
+ * The help of Windows 95 is a program of its own, with windows of its own
+ * on the screen, beside Paint's. Here its windows belong to the
+ * application, as its thumbnail does, and that is how they behave:
+ * - They lie over the application where they were placed on Windows 95's
+ *   screen, Paint maximized, see fromScreen(), and are kept inside the
+ *   application's room; their title moves them.
+ * - They leave the application usable. Measured in Windows 95 Paint: a
+ *   click on Paint brings Paint to the front, and Help Topics then lies
+ *   behind Paint's maximized window, still open; Help > Help Topics brings
+ *   it back at once, at the same place, as it was. The topic window stays
+ *   in front of Paint (Keep Help on Top > Default) and only becomes
+ *   inactive. Here a window "behind" the application is hidden: without a
+ *   task bar and without Alt+Tab, Help > Help Topics, F1 and the next topic
+ *   shown are the ways back, the same as Windows 95 offers within Paint.
+ *   Minimizing the topic window hides it in the same way.
+ * - Paint's title bar is inactive while a window of the help is active,
+ *   see isPaintActive(), and the keys go to the help: none of the
+ *   application's shortcuts and menus act on them, see isFromHelp().
+ * - Measured in Windows 95 Paint: closing Paint closed the help too; the
+ *   application closes with its page here, and so does its help.
+ *
+ * Not built: the task bar button of the topic window and Alt+Tab, which a
+ * page does not have; the topic window in front of the application's
+ * dialogs (measured: with Default, it lay over Paint's question whether to
+ * save the changes), where it lies behind them here, as the thumbnail does.
+ */
+@customElement('paint-help')
+export class HelpElement extends LitElement {
+  @property({ attribute: false }) content: HelpContent = HELP_CONTENT;
+
+  @state() private session?: HelpSession;
+  /**
+   * Whether Help Topics shows, and whether it lies behind the application.
+   */
+  @state() private topicsOpen = false;
+  @state() private topicsBehind = false;
+  /**
+   * The topic of the topic window while it is open, and whether it lies
+   * behind the application or is minimized.
+   */
+  @state() private topic?: string;
+  @state() private topicBehind = false;
+  @state() private textHeight = 0;
+  @state() private maximized?: Point;
+  /**
+   * The help window that is active, if one is.
+   */
+  @state() private active?: 'topics' | 'topic';
+  /**
+   * The topics that the topic window's Related Topics offer, while Topics
+   * Found shows for them.
+   */
+  @state() private related?: string[];
+  /**
+   * The topics that are printed, while they are.
+   */
+  @state() private printing?: readonly string[];
+  /**
+   * Whether the message that a word is not in the index shows.
+   */
+  @state() private sayingNotFound = false;
+
+  @query('paint-dialog-help-topics')
+  private readonly topicsWindow?: HelpTopicsDialog;
+  @query('paint-dialog-help-topic')
+  private readonly topicWindow?: HelpTopicWindow;
+
+  /**
+   * Where Help Topics and the topic window were left in this session.
+   */
+  private topicsPlace?: Point;
+  private topicPlace?: Point;
+
+  static get styles(): CSSResultGroup {
+    return css`
+      [hidden] {
+        display: none;
+      }
+
+      .print-only {
+        display: none;
+      }
+
+      @media print {
+        paint-dialog-help-topics,
+        paint-dialog-help-chooser {
+          display: none;
+        }
+
+        paint-dialog-help-topic,
+        paint-dialog-help-topic[hidden],
+        .print-only {
+          display: block;
+        }
+      }
+    `;
+  }
+
+  private stopListening?: () => void;
+  private readonly afterPrint = (): void => this.endPrinting();
+
+  constructor() {
+    super();
+    // The keys typed in a window of the help are the help's: they go no
+    // further, to the application's shortcuts and to the picture.
+    this.addEventListener('keydown', (event) => {
+      if (event.key === 'F1') {
+        event.preventDefault();
+      }
+      event.stopPropagation();
+    });
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    this.stopListening = listenToPresses(this, (event, inApp) =>
+      this.onPressElsewhere(event, inApp),
+    );
+    globalThis.addEventListener('afterprint', this.afterPrint);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.stopListening?.();
+    globalThis.removeEventListener('afterprint', this.afterPrint);
+    setToolWindowActive('help', false);
+  }
+
+  private setActive(active: 'topics' | 'topic' | undefined): void {
+    this.active = active;
+    setToolWindowActive('help', !!active);
+  }
+
+  private getSession(): HelpSession {
+    this.session ??= createHelpSession(this.content);
+    return this.session;
+  }
+
+  /**
+   * Ends the help when its last window closes, see HelpSession.
+   */
+  private endIfClosed(): void {
+    if (!this.topicsOpen && this.topic === undefined) {
+      this.session = undefined;
+      this.topicsPlace = undefined;
+      this.topicPlace = undefined;
+      this.maximized = undefined;
+      this.related = undefined;
+      this.setActive(undefined);
+    }
+  }
+
+  /**
+   * Returns whether a window of the help shows.
+   */
+  isOpen(): boolean {
+    return this.topicsOpen || this.topic !== undefined;
+  }
+
+  /**
+   * Opens Help Topics in front, for Help > Help Topics and F1.
+   *
+   * Measured in Windows 95 Paint: Help Topics opens on the tab it showed
+   * last; while it is open behind Paint, Help > Help Topics brings the same
+   * window to the front at once. F1 while a topic window is open closes the
+   * topic window and opens Help Topics on the last tab with its last
+   * selection. Not measured: Help > Help Topics while a topic window is
+   * open, which does what F1 does here.
+   */
+  showTopics(): void {
+    this.getSession();
+    if (this.topic !== undefined) {
+      this.topicPlace = this.topicWindow?.getPlace();
+      this.topic = undefined;
+      this.maximized = undefined;
+    }
+    this.openTopics();
+  }
+
+  private openTopics(): void {
+    this.topicsOpen = true;
+    this.topicsBehind = false;
+    this.related = undefined;
+    this.setActive('topics');
+    void this.updateComplete.then(() => this.topicsWindow?.focusTab());
+  }
+
+  private closeTopics(): void {
+    this.topicsPlace = this.topicsWindow?.getPlace();
+    this.topicsOpen = false;
+    if (this.topic !== undefined && !this.topicBehind) {
+      this.setActive('topic');
+      void this.topicWindow?.takeFocus();
+    }
+    this.endIfClosed();
+  }
+
+  /**
+   * Shows a topic in the topic window, which opens for it or shows it in
+   * place of the topic before, and closes Help Topics.
+   *
+   * Measured in Windows 95 Paint: Help Topics closes and the topic window
+   * opens; the next topic replaces the text in the same window, which is
+   * fitted to it.
+   */
+  private display(topic: string, remember = true): void {
+    const session = this.getSession();
+    if (remember) {
+      session.history = addToHistory(session.history, topic);
+    }
+    if (this.topicsOpen) {
+      this.topicsPlace = this.topicsWindow?.getPlace();
+      this.topicsOpen = false;
+    }
+    this.topic = topic;
+    this.topicBehind = false;
+    this.related = undefined;
+    this.setActive('topic');
+    void this.updateComplete.then(() => this.topicWindow?.takeFocus());
+  }
+
+  private closeTopic(): void {
+    this.topic = undefined;
+    this.topicPlace = undefined;
+    this.maximized = undefined;
+    this.related = undefined;
+    if (this.topicsOpen && !this.topicsBehind) {
+      this.setActive('topics');
+    }
+    this.endIfClosed();
+  }
+
+  private onTopicsRequest(request: HelpTopicsRequest): void {
+    switch (request.kind) {
+      case 'close':
+        this.closeTopics();
+        break;
+      case 'display':
+        this.display(request.topic);
+        break;
+      case 'print':
+        this.print(request.topics);
+        break;
+      case 'not-found':
+        void this.sayNotFound();
+        break;
+    }
+  }
+
+  /**
+   * Measured in Windows 95 Paint: a message box "Windows Help" with the
+   * information icon and OK, 500 by 119 pixels, its text on one line, says
+   * that the typed word is not in the index; Help Topics' title is grey
+   * while it shows. Not measured: where it lies (at (153, 249), about the
+   * screen's middle, centred on Paint's window here); it keeps the
+   * application from being used while it shows, as Paint's own messages
+   * do.
+   */
+  private async sayNotFound(): Promise<void> {
+    this.sayingNotFound = true;
+    await showDialog(this, 'paint-dialog-message-box', {
+      title: 'Windows Help',
+      prompt:
+        'The word you have typed is not in the Index. Type another word or select one from the list.',
+      icon: 'information',
+      layout: 'ok',
+      width: 500,
+    });
+    this.sayingNotFound = false;
+    void this.topicsWindow?.focusTab();
+  }
+
+  private onTopicRequest(request: TopicRequest): void {
+    const session = this.getSession();
+    switch (request.kind) {
+      case 'close':
+        this.closeTopic();
+        break;
+      case 'back': {
+        const history = goBack(session.history);
+        if (history) {
+          session.history = history;
+          this.display(history[history.length - 1], false);
+        }
+        break;
+      }
+      case 'topics':
+        // Measured in Windows 95 Paint: the topic window stays open behind
+        // Help Topics, which shows the last tab and row.
+        this.openTopics();
+        break;
+      case 'related':
+        this.related = [
+          ...(findHelpTopic(this.content, this.topic ?? '')?.related ?? []),
+        ];
+        break;
+      case 'copy':
+        void this.copy();
+        break;
+      case 'print':
+        this.print(this.topic === undefined ? [] : [this.topic]);
+        break;
+      case 'minimize':
+        this.topicBehind = true;
+        this.setActive(undefined);
+        break;
+      case 'maximize':
+        this.toggleMaximized();
+        break;
+      case 'text-height':
+        this.textHeight = request.height;
+        break;
+    }
+  }
+
+  /**
+   * Maximizes the topic window to the application's room, or gives it its
+   * place back. The application's own: not measured.
+   */
+  private toggleMaximized(): void {
+    if (this.maximized) {
+      this.topicPlace = this.maximized;
+      this.maximized = undefined;
+    } else {
+      this.maximized = this.topicWindow?.getPlace() ?? this.getTopicPlace();
+    }
+  }
+
+  /**
+   * Copies the topic's text, as Options > Copy does. Not measured: what
+   * the help copies (nothing was pasted in the readings); here the plain
+   * text of the topic, see getTopicLines().
+   */
+  private async copy(): Promise<void> {
+    const topic = findHelpTopic(this.content, this.topic ?? '');
+    if (topic) {
+      try {
+        await navigator.clipboard?.writeText(getTopicLines(topic).join('\n'));
+      } catch {
+        // The browser refused: nothing is copied.
+      }
+    }
+  }
+
+  /**
+   * Prints topics with the browser's printing, the application showing
+   * only them meanwhile. The application's own: the measuring machine had
+   * no printer, and the application prints through the browser.
+   */
+  private print(topics: readonly string[]): void {
+    const app = getOwnApp(this);
+    if (!app || topics.length === 0) {
+      return;
+    }
+    this.printing = topics;
+    void this.updateComplete.then(() => {
+      app.toggleAttribute(PRINTING_HELP, true);
+      globalThis.print();
+    });
+  }
+
+  private endPrinting(): void {
+    getOwnApp(this)?.toggleAttribute(PRINTING_HELP, false);
+    this.printing = undefined;
+  }
+
+  /**
+   * Takes the help windows away from the front when the application is
+   * pressed, see HelpElement.
+   */
+  private onPressElsewhere(event: PointerEvent, inApp: boolean): void {
+    const path = event.composedPath();
+    if (path.includes(this)) {
+      return;
+    }
+    if (this.isOpen() && this.active) {
+      this.setActive(undefined);
+      // The keys are Paint's again, as its window is the active one. The
+      // focus is looked for in the help's own root: the document does not
+      // see it where the application lies in a closed shadow root.
+      const focused = this.shadowRoot && getFocusedElement(this.shadowRoot);
+      if (focused instanceof HTMLElement) {
+        focused.blur();
+      }
+    }
+    if (!inApp || path.some(isMenu)) {
+      return;
+    }
+    if (this.topicsOpen) {
+      this.topicsBehind = true;
+    }
+  }
+
+  private onWindowPress(window: 'topics' | 'topic'): void {
+    this.setActive(window);
+  }
+
+  private getRoom(): Box {
+    return getWindowRoom(this);
+  }
+
+  private getTopicsPlace(): Point {
+    if (this.topicsPlace) {
+      return this.topicsPlace;
+    }
+    const room = this.getRoom();
+    const place = fromScreen(HELP_TOPICS_PLACE);
+    return keepHelpWindowInRoom(
+      { x: room.x + place.x, y: room.y + place.y, width: 434, height: 428 },
+      room,
+    );
+  }
+
+  private getTopicPlace(): Point {
+    if (this.topicPlace) {
+      return this.topicPlace;
+    }
+    const room = this.getRoom();
+    const place = fromScreen(TOPIC_WINDOW.place);
+    return keepHelpWindowInRoom(
+      {
+        x: room.x + place.x,
+        y: room.y + place.y,
+        width: TOPIC_WINDOW.width,
+        height: 0,
+      },
+      room,
+    );
+  }
+
+  private getTopicBox(): Box {
+    const room = this.getRoom();
+    if (this.maximized) {
+      return room;
+    }
+    const place = this.getTopicPlace();
+    return {
+      ...place,
+      width: TOPIC_WINDOW.width,
+      height: getTopicWindowHeight(
+        this.textHeight,
+        room.y + room.height - place.y,
+      ),
+    };
+  }
+
+  render(): TemplateResult {
+    const { session } = this;
+    if (!session) {
+      return html``;
+    }
+    const topic =
+      this.topic === undefined
+        ? undefined
+        : findHelpTopic(this.content, this.topic);
+    const box = this.getTopicBox();
+    return html`${
+      this.topic === undefined
+        ? nothing
+        : html`<paint-dialog-help-topic
+            ?hidden="${this.topicBehind}"
+            .topic="${topic}"
+            ?canGoBack="${session.history.length > 1}"
+            ?active="${this.active === 'topic'}"
+            ?maximized="${!!this.maximized}"
+            .box="${box}"
+            .printed="${this.getPrinted()}"
+            .room="${this.getRoom()}"
+            @pointerdown="${() => this.onWindowPress('topic')}"
+            @help-topic="${(event: CustomEvent<TopicRequest>) =>
+              this.onTopicRequest(event.detail)}"
+          ></paint-dialog-help-topic>`
+    }
+    ${
+      this.topicsOpen
+        ? html`<paint-dialog-help-topics
+            ?hidden="${this.topicsBehind}"
+            .session="${session}"
+            .content="${this.content}"
+            .place="${this.getTopicsPlace()}"
+            ?active="${this.active === 'topics' && !this.sayingNotFound}"
+            @pointerdown="${() => this.onWindowPress('topics')}"
+            @help-topics="${(event: CustomEvent<HelpTopicsRequest>) =>
+              this.onTopicsRequest(event.detail)}"
+          ></paint-dialog-help-topics>`
+        : nothing
+    }
+    ${this.related ? this.renderRelated(box) : nothing} ${this.renderPrinted()}`;
+  }
+
+  /**
+   * Topics Found for the topic window's Related Topics.
+   *
+   * Measured in Windows 95 Paint: it lay at (506, 188), pushed to the
+   * screen's right edge, and showed also for one topic (one reading). Not
+   * measured: where it would lie without the edge; 129 rows below the topic
+   * window's top here, as read, and kept inside the room.
+   */
+  private renderRelated(box: Box): TemplateResult {
+    const room = this.getRoom();
+    const place = keepHelpWindowInRoom(
+      { x: box.x + box.width, y: box.y + 129, ...TOPICS_FOUND_SIZE },
+      room,
+    );
+    return html`<paint-dialog-help-chooser
+      .topics="${(this.related ?? [])
+        .map((id) => findHelpTopic(this.content, id))
+        .filter((found) => !!found)}"
+      .place="${place}"
+      @help-choose="${(event: CustomEvent<string | undefined>) => {
+        this.related = undefined;
+        if (event.detail) {
+          this.display(event.detail);
+        } else {
+          void this.topicWindow?.takeFocus();
+        }
+      }}"
+    ></paint-dialog-help-chooser>`;
+  }
+
+  /**
+   * The topic window prints the topics: a hidden one of its own while no
+   * topic window is open.
+   */
+  private renderPrinted(): TemplateResult {
+    if (!this.printing || this.topic !== undefined) {
+      return html``;
+    }
+    return html`<paint-dialog-help-topic
+      class="print-only"
+      .printed="${this.getPrinted()}"
+    ></paint-dialog-help-topic>`;
+  }
+
+  private getPrinted(): HelpTopic[] {
+    return (this.printing ?? []).flatMap((id) => {
+      const topic = findHelpTopic(this.content, id);
+      return topic ? [topic] : [];
+    });
+  }
+}
+
+/**
+ * Returns whether an element of a press's path is a menu, which the help
+ * windows lie below: a press on it does not take them away.
+ */
+function isMenu(target: EventTarget): boolean {
+  return (
+    target instanceof Element &&
+    (target.localName === 'paint-menu' ||
+      target.localName === 'paint-context-menu')
+  );
+}

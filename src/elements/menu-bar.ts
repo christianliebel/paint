@@ -36,6 +36,7 @@ import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry } from '../models/menu';
 import { isContextMenuOpen } from './context-menu';
 import type { Menu, MenuPointerDetail } from './menu';
+import { isFromHelp } from '../helpers/help-keys';
 
 /**
  * Returns whether a key's target is a field that takes typed text.
@@ -555,7 +556,8 @@ export class MenuBar extends LitElement {
       isDialogOpen(this) ||
       isContextMenuOpen() ||
       isPointerHeld(this.drawingContext) ||
-      event.isComposing
+      event.isComposing ||
+      isFromHelp(event)
     ) {
       return false;
     }
