@@ -274,6 +274,7 @@ export interface DrawingContext {
         viewSize?: Size;
         endText?: () => void;
         holdsTextBox?: boolean;
+        holdsTypedText?: boolean;
         releaseTextBox?: () => void;
         endedTextBoxDrag?: boolean;
         forgetTool?: () => void;
