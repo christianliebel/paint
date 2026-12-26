@@ -66,9 +66,14 @@ export class Window extends LitElement {
    */
   sizer?: WindowSizer;
   mousePosition: PointerPosition | null = null;
+  /**
+   * The pointer that holds the title, see onPointerDown(): another finger
+   * on the page does not move the window.
+   */
+  private dragPointerId?: number;
 
-  pointerUpListener: (pointerPosition: PointerPosition) => void;
-  pointerMoveListener: (pointerPosition: PointerPosition) => void;
+  pointerUpListener: (event: PointerEvent) => void;
+  pointerMoveListener: (event: PointerEvent) => void;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -113,6 +118,11 @@ export class Window extends LitElement {
         box-sizing: border-box;
         padding: 1px 2px;
         margin-bottom: 1px;
+        /*
+         * A finger on the title moves the window in every direction: the
+         * browser does not take its moves to scroll or zoom the page.
+         */
+        touch-action: none;
       }
 
       :host([inactive]) div.title-bar {
@@ -202,6 +212,8 @@ export class Window extends LitElement {
     this.pointerUpListener = this.onPointerUp.bind(this);
     document.addEventListener('pointermove', this.pointerMoveListener);
     document.addEventListener('pointerup', this.pointerUpListener);
+    // A drag that the browser takes over ends as at a release.
+    document.addEventListener('pointercancel', this.pointerUpListener);
     // Heard before the owner of the window, which may keep presses of the
     // right button from the title bar.
     this.addEventListener('pointerdown', (event) => this.onTitlePress(event), {
@@ -308,6 +320,7 @@ export class Window extends LitElement {
 
     document.removeEventListener('pointermove', this.pointerMoveListener);
     document.removeEventListener('pointerup', this.pointerUpListener);
+    document.removeEventListener('pointercancel', this.pointerUpListener);
   }
 
   /**
@@ -319,6 +332,7 @@ export class Window extends LitElement {
   onPointerDown(event: PointerEvent): void {
     if (event.button === 0) {
       this.mousePosition = { clientX: event.clientX, clientY: event.clientY };
+      this.dragPointerId = event.pointerId;
     }
   }
 
@@ -397,8 +411,12 @@ export class Window extends LitElement {
    * is taken to stop at the edge of the application's part of the view, see
    * stopAtPageEdge() and getAppRoom(), as at the screen's edge in Windows 95.
    */
-  onPointerMove({ clientX, clientY }: PointerPosition): void {
-    if (this.mousePosition) {
+  onPointerMove({
+    clientX,
+    clientY,
+    pointerId,
+  }: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerId'>): void {
+    if (this.mousePosition && pointerId === this.dragPointerId) {
       ({ x: clientX, y: clientY } = stopAtPageEdge(
         { x: clientX, y: clientY },
         getAppRoom(this),
@@ -412,8 +430,11 @@ export class Window extends LitElement {
     }
   }
 
-  onPointerUp(): void {
-    this.mousePosition = null;
+  onPointerUp({ pointerId }: Pick<PointerEvent, 'pointerId'>): void {
+    if (pointerId === this.dragPointerId) {
+      this.mousePosition = null;
+      this.dragPointerId = undefined;
+    }
   }
 
   moveWindow(): void {
