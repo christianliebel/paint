@@ -105,7 +105,14 @@ describe('the Contents tab', () => {
     expect(
       run('plus', 'minus').map((step) => `${step.open}|${step.button}`),
     ).toEqual(['0|Open', '|Open']);
-    expect(run('star')[0].open).toBe('0');
+    // Measured: star opens a closed book and does nothing on an open one.
+    expect(run('star', 'star').map((step) => step.open)).toEqual(['0', '0']);
+    // Measured: + and - on a topic do nothing.
+    expect(
+      run('Enter', 'ArrowDown', 'plus', 'minus').map((step) => step.open),
+    ).toEqual(['0', '0', '0', '0']);
+    // Not even the books inside an open book.
+    expect(run('ArrowDown', 'plus', 'star')[2].open).toBe('1');
     // Measured: plus on an open book and minus on a closed one change
     // nothing.
     expect(
@@ -113,6 +120,16 @@ describe('the Contents tab', () => {
     ).toEqual(['0', '0', '', '']);
     // Measured: Left on a closed book at the top level does nothing.
     expect(run('ArrowLeft')[0]).toMatchObject({ open: '', selected: '0' });
+  });
+
+  // Measured: Backspace on a topic goes to its book, which stays open; on a
+  // book at the top level it does nothing.
+  it('goes to the book of a topic with Backspace', () => {
+    expect(
+      run('Backspace', 'ArrowRight', 'ArrowRight', 'Backspace').map(
+        ({ open, selected }) => `${open}|${selected}`,
+      ),
+    ).toEqual(['|0', '0|0', '0|0.0', '0|0']);
   });
 
   it('stays on an open book without entries with Right (not measured)', () => {
@@ -183,6 +200,21 @@ describe('the Contents tab', () => {
         { letter: 'x' },
       ).map((step) => step.selected),
     ).toEqual(['0', '0.0', '0.1', '1', '1']);
+  });
+
+  // Measured: letters typed together are searched from the row the first
+  // of them went to, that row included.
+  it('searches letters typed together from the selected row on', () => {
+    expect(
+      run(
+        'Enter',
+        { letter: 'bo' },
+        { letter: 'to' },
+        { letter: 'to' },
+        { letter: 'tt' },
+        { letter: 'tx' },
+      ).map((step) => step.selected),
+    ).toEqual(['0', '0', '0.0', '0.0', '0.1', '0.1']);
   });
 
   // Measured: a click only selects; a double click opens a closed book,

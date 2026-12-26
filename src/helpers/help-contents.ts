@@ -54,7 +54,8 @@ export interface ContentsState {
 
 /**
  * What can be done to the tree view: keys, the push button's Alt+letter
- * (`open`, `close`), a click on a row and a double click on it.
+ * (`open`, `close`), letters typed (one, or several typed together), a
+ * click on a row and a double click on it.
  */
 export type ContentsCommand =
   | 'ArrowUp'
@@ -65,6 +66,7 @@ export type ContentsCommand =
   | 'PageDown'
   | 'ArrowRight'
   | 'ArrowLeft'
+  | 'Backspace'
   | 'plus'
   | 'minus'
   | 'star'
@@ -332,11 +334,17 @@ function toggleOrDisplay(
  * Measured in Windows 95 Paint (each reading twice): Right on a closed
  * book opens it and the selection stays, on an open book it goes to its
  * first topic; Left on a topic goes to its book, on an open book it closes
- * it; + and - of the keypad open and close the selected book, * opens it
- * (one level, in a help whose books hold no books); Enter on a book opens
- * or closes it and on a topic shows it, as a double click on the picture
- * or the caption does; a click there only selects the row; Space does
- * nothing. A letter goes to the next row that begins with it.
+ * it; Backspace on a topic goes to its book, on a book at the top level
+ * it does nothing; + and - of the keypad open and close the selected
+ * book, * opens a closed one (one level, in a help whose books hold no
+ * books) and does nothing on an open one; Enter on a book opens or closes
+ * it and on a topic shows it, as a double click on the picture or the
+ * caption does; a click there, or left of the picture, only selects the
+ * row (a double click left of it opens the book), a click right of the
+ * caption or below the last row does nothing; Space does nothing. A
+ * letter goes to the next row that begins with it, letters typed together
+ * as getTypedRow() says. At the first opening the first book is selected
+ * and every book is closed.
  *
  * The caption of the first push button follows the selection, not the
  * book's state: Right on a closed book opens it but the button still reads
@@ -349,12 +357,12 @@ function toggleOrDisplay(
  *
  * Measured as well: Home and End select the first and the last row, PgDn
  * and PgUp move by 14 rows, one less than the tree shows, and stop at the
- * ends; + on an open book, - on a closed one and Left on a closed book at
- * the top level do nothing.
- * Not measured: Left on a closed book inside another (to the book it lies
- * in here), * on a book with books inside (opens them all here), Right on
- * an open book without entries (stays on it here), and a click beside
- * the caption (selects the row here as well).
+ * ends; + on an open book, - on a closed one, + and - on a topic, and
+ * Left on a closed book at the top level do nothing.
+ * Not measured, as the original has no such book: Left and Backspace on a
+ * book inside another (to the book it lies in here, Left closing it first
+ * when it is open), * on a book with books inside (opens them all here),
+ * and Right on an open book without entries (stays on it here).
  */
 export function getContentsStep(
   content: HelpContent,
@@ -394,7 +402,7 @@ export function getContentsStep(
     };
   }
   if (typeof command === 'object') {
-    const next = getEntryByLetter(
+    const next = getTypedRow(
       rows.map((candidate) => candidate.caption),
       index,
       command.letter,
@@ -409,6 +417,39 @@ export function getContentsStep(
         };
   }
   return getBookStep(content, state, rows, index, command) ?? { state };
+}
+
+/**
+ * Returns the row that typed letters select in the tree view, or nothing:
+ * a single letter, or the same letter typed again, goes to the next row
+ * beginning with it, wrapping; letters typed together are searched from
+ * the selected row on, that row included, as the first of them has moved
+ * the selection already.
+ *
+ * Measured in Windows 95 Paint (one reading each): "co" typed together
+ * from a row beginning with "Co" stays on it, "wo" from one beginning with
+ * "Wo" goes to the next; the same letter typed again goes to the next
+ * row beginning with it, as here; two different letters join when typed
+ * up to about 0.8 seconds apart. Known difference: here letters join for
+ * as long as in Topics Found, see TYPED_SEARCH_PAUSE (1.5 seconds).
+ */
+function getTypedRow(
+  captions: readonly string[],
+  index: number,
+  text: string,
+): number | undefined {
+  const letter = text.charAt(0);
+  if ([...text].every((typed) => typed === letter)) {
+    return getEntryByLetter(captions, index, letter);
+  }
+  const wanted = text.toLocaleLowerCase();
+  for (let step = 0; step < captions.length; step++) {
+    const row = (index + step) % captions.length;
+    if (captions[row].toLocaleLowerCase().startsWith(wanted)) {
+      return row;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -465,6 +506,20 @@ function closeBook(
 }
 
 /**
+ * Returns the row of the book that the given row lies in, if any.
+ */
+function getParentRow(
+  rows: ContentsRow[],
+  index: number,
+): ContentsRow | undefined {
+  const { level } = rows[index];
+  return rows
+    .slice(0, index)
+    .reverse()
+    .find((candidate) => candidate.level < level);
+}
+
+/**
  * Returns what the keys that open, close and step into books do, see
  * getContentsStep(), or nothing for a key that does nothing here.
  */
@@ -484,15 +539,12 @@ function getBookStep(
       return book?.open
         ? selectRow(content, state, rows[index + 1], row.level)
         : book && openBooks(content, state, book, [book.id]);
-    case 'ArrowLeft': {
-      const parent = rows
-        .slice(0, index)
-        .reverse()
-        .find((candidate) => candidate.level < row.level);
+    case 'ArrowLeft':
       return book?.open
         ? closeBook(content, state, book)
-        : selectRow(content, state, parent);
-    }
+        : selectRow(content, state, getParentRow(rows, index));
+    case 'Backspace':
+      return selectRow(content, state, getParentRow(rows, index));
     default:
       return book && getToggleStep(content, state, book, command);
   }
@@ -512,10 +564,12 @@ function getToggleStep(
     case 'plus':
       return book.open ? undefined : openBooks(content, state, book, [book.id]);
     case 'star':
-      return openBooks(content, state, book, [
-        book.id,
-        ...getInnerBooks(content, book.id),
-      ]);
+      return book.open
+        ? undefined
+        : openBooks(content, state, book, [
+            book.id,
+            ...getInnerBooks(content, book.id),
+          ]);
     case 'minus':
       return book.open ? closeBook(content, state, book) : undefined;
     case 'open':
