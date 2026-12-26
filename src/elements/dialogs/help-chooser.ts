@@ -12,6 +12,13 @@ import type { HelpTopic } from '../../data/help-topics';
 import { getMnemonicKey, setDefaultButton } from '../../helpers/dialog-keys';
 import { getNextStop } from '../../helpers/get-next-stop';
 import { takesHelpFocus } from '../../helpers/help-focus';
+import {
+  addTypedLetter,
+  findTypedRow,
+  getListKeyRow,
+  keepRowInView,
+  type TypedSearch,
+} from '../../helpers/help-list-keys';
 import { TOPICS_FOUND_SIZE } from '../../helpers/help-windows';
 import { inlineStyle } from '../../helpers/inline-style';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
@@ -28,6 +35,14 @@ import '../scroll-bar';
 const TOPICS_FOUND_ROWS = 10;
 
 /**
+ * How far PgDn and PgUp move in Topics Found, and a press in its scroll
+ * bar's track. Measured in Windows 95 Paint for the keys: nine rows (from
+ * the first row to the tenth, then to the last one; from the 16th back to
+ * the seventh). Not measured: the track, which scrolls as far here.
+ */
+const TOPICS_FOUND_PAGE = 9;
+
+/**
  * Topics Found: the topics of an index keyword that has several, to choose
  * one of them. It closes with a "help-choose" event, whose detail is the
  * chosen topic's id, or nothing for Cancel.
@@ -39,12 +54,15 @@ const TOPICS_FOUND_ROWS = 10;
  * buttons Display (the default one, D underlined) and Cancel, 23 rows high
  * from 201, at 125 and 206. Tab goes from the list to Display and Cancel;
  * the list keeps its navy selection without the focus; Esc goes back to
- * the Index tab as it was. Down and Up move the selection by a row and
- * stop at the ends; a double click on a row shows its topic. With more
- * than ten topics the list has a vertical scroll bar, whose arrow buttons
- * scroll a row.
- * Not measured: how far a press in that scroll bar's track scrolls (one
- * row less than the list shows here, as in the Index list).
+ * the Index tab as it was. Down and Up move the selection by a row, PgDn
+ * and PgUp by nine, Home and End to the first and the last topic, a
+ * letter to the next topic beginning with it (see findTypedRow()), all
+ * stopping at the ends; a double click on a row shows its topic. With
+ * more than ten topics the list has a vertical scroll bar, whose arrow
+ * buttons scroll a row and whose thumb is as long as the track times ten
+ * by the number of topics.
+ * Not measured: how far a press in that scroll bar's track scrolls, see
+ * TOPICS_FOUND_PAGE.
  */
 @customElement('paint-dialog-help-chooser')
 export class HelpChooser extends LitElement {
@@ -52,6 +70,7 @@ export class HelpChooser extends LitElement {
   @property({ attribute: false }) place: Point = { x: 0, y: 0 };
   @state() private selected = 0;
   @state() private top = 0;
+  private search?: TypedSearch;
 
   static get styles(): CSSResultGroup {
     return [
@@ -171,17 +190,38 @@ export class HelpChooser extends LitElement {
         ...(root?.querySelectorAll<HTMLElement>('[tabindex="0"]') ?? []),
       ];
       getNextStop(stops, root?.activeElement, event.shiftKey ? -1 : 1)?.focus();
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      this.selected = Math.min(
-        Math.max(this.selected + step, 0),
-        this.topics.length - 1,
-      );
-      this.top = Math.min(
-        Math.max(this.top, this.selected - TOPICS_FOUND_ROWS + 1),
+    } else if (target.classList.contains('list-frame')) {
+      this.onListKey(event);
+    }
+  }
+
+  /**
+   * Moves the selection by the keys in the list: a row, a page of nine, to
+   * the first or the last topic, or to the next one that begins with the
+   * letters typed, scrolling no further than needed.
+   */
+  private onListKey(event: KeyboardEvent): void {
+    const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
+    let row = getListKeyRow(
+      event.key,
+      this.selected,
+      this.topics.length,
+      TOPICS_FOUND_PAGE,
+    );
+    if (row === undefined && plain && event.key.length === 1) {
+      this.search = addTypedLetter(this.search, event.key, event.timeStamp);
+      row = findTypedRow(
+        this.topics.map((topic) => topic.title),
         this.selected,
+        this.search.text,
       );
+    } else if (row === undefined) {
+      return;
+    }
+    event.preventDefault();
+    if (row !== undefined) {
+      this.selected = row;
+      this.top = keepRowInView(this.top, row, TOPICS_FOUND_ROWS);
     }
   }
 
@@ -195,7 +235,7 @@ export class HelpChooser extends LitElement {
       .visible="${TOPICS_FOUND_ROWS}"
       .content="${this.topics.length}"
       .arrowStep="${1}"
-      .pageStep="${TOPICS_FOUND_ROWS - 1}"
+      .pageStep="${TOPICS_FOUND_PAGE}"
       @scroll-position="${(event: CustomEvent<number>) =>
         (this.top = Math.round(event.detail))}"
     ></paint-scroll-bar>`;
