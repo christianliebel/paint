@@ -7,6 +7,7 @@ import { TEST_HELP } from '../testing/help-content';
 import {
   compareHelpText,
   findHelpTopic,
+  getCopiedPopupText,
   getCopiedText,
   getPlainText,
   getSortedTopics,
@@ -75,6 +76,14 @@ describe('help content', () => {
       'Another topic\r\n\r\nColor and colour.\r\n\r\n' +
         '\tFirst\r\n\r\n\tSecond\r\n\r\nCtrl+Z\tUndoes.\r\n\r\n',
     );
+  });
+
+  // Measured: a pop-up's paragraphs one under the other, an empty line at
+  // the end.
+  it('gives the text that Copy writes for a pop-up', () => {
+    expect(
+      getCopiedPopupText({ term: 'term', popup: ['First part.', 'Second.'] }),
+    ).toBe('First part.\r\nSecond.\r\n\r\n');
   });
 
   it('writes the steps of a procedure as measured', () => {

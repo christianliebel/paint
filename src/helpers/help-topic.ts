@@ -5,7 +5,8 @@ import { keepHelpWindowInRoom } from './help-windows';
 
 /**
  * What the topic window asks its owner for: to close, to go back, to show
- * Help Topics or the related topics, to copy or print the topic, to be
+ * Help Topics or the related topics, to copy or print the topic (or copy
+ * the given text, a pop-up's), to be
  * minimized or maximized, and the height of its text, which its height
  * follows.
  */
@@ -14,7 +15,7 @@ export type TopicRequest =
   | { kind: 'back' }
   | { kind: 'topics' }
   | { kind: 'related' }
-  | { kind: 'copy' }
+  | { kind: 'copy'; text?: string }
   | { kind: 'print' }
   | { kind: 'minimize' }
   | { kind: 'maximize' }
@@ -49,7 +50,8 @@ export type TopicKey =
  * the focused hotspot; Down and Up scroll a line, PgDn and PgUp a page,
  * Home to the start and End to the end, see getTopicScroll(); Backspace
  * and C do nothing; Ctrl+C and Ctrl+Ins copy the topic, see
- * getCopiedText().
+ * getCopiedText(), or, while a pop-up shows, the pop-up's own text, see
+ * getCopiedPopupText(), and the pop-up stays.
  */
 export function getTopicKey(
   key: string,
