@@ -19,6 +19,15 @@ export const FIND_DELAY = 450;
 export const FIND_ROWS = 7;
 
 /**
+ * How far a press in the track of the Find tab's list of topics scrolls.
+ *
+ * Measured in Windows 95 Paint: 7 rows, where the list showed 6 whole rows
+ * and a cut one; the Index list and the tree view scroll one row less than
+ * they show (16 of 17, 14 of 15), which this list does not follow.
+ */
+export const FIND_PAGE = 7;
+
+/**
  * The words of the help, each with the topics it is found in.
  */
 export type FindWords = ReadonlyMap<string, ReadonlySet<string>>;

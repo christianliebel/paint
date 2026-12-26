@@ -29,6 +29,10 @@ export interface HelpSession {
    * The topic selected in the Find tab's list of topics, by its index.
    */
   findTopic: number;
+  /**
+   * The first row that shows of the Find tab's list of topics.
+   */
+  findTop: number;
   history: readonly string[];
 }
 
@@ -50,6 +54,7 @@ export function createHelpSession(
     index: { ...FIRST_INDEX_STATE },
     findText: '',
     findTopic: 0,
+    findTop: 0,
     history: [],
   };
 }

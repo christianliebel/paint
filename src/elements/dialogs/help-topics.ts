@@ -23,6 +23,7 @@ import {
 } from '../../helpers/help-contents';
 import {
   FIND_DELAY,
+  FIND_PAGE,
   FIND_ROWS,
   findTopics,
   getFindWordList,
@@ -907,6 +908,7 @@ export class HelpTopicsDialog extends LitElement {
     this.findTimer = setTimeout(() => {
       this.found = this.findNow();
       this.session.findTopic = 0;
+      this.session.findTop = 0;
     }, FIND_DELAY);
   }
 
@@ -935,6 +937,7 @@ export class HelpTopicsDialog extends LitElement {
     this.session.findWords = all.filter((candidate) => selected.has(candidate));
     this.found = this.findNow();
     this.session.findTopic = 0;
+    this.session.findTop = 0;
   }
 
   private renderFind(): TemplateResult {
@@ -1012,8 +1015,13 @@ export class HelpTopicsDialog extends LitElement {
         className: 'find-topics',
         label: 'Topics',
         rows: topics.map((topic) => ({ text: topic.title })),
-        top: 0,
+        top: this.session.findTop,
         visible: FIND_ROWS,
+        page: FIND_PAGE,
+        onScroll: (top) => {
+          this.session.findTop = top;
+          this.requestUpdate();
+        },
         selected: (row) => row === findTopic,
         onPress: (row) => {
           this.session.findTopic = row;
@@ -1062,6 +1070,7 @@ export class HelpTopicsDialog extends LitElement {
     onPress: (row: number, event: PointerEvent) => void;
     onActivate?: () => void;
     onScroll?: (top: number) => void;
+    page?: number;
   }): TemplateResult {
     const shown = list.rows.slice(list.top, list.top + list.visible);
     const active = shown.findIndex((_, offset) =>
@@ -1103,28 +1112,36 @@ export class HelpTopicsDialog extends LitElement {
         list.visible,
         list.rows.length,
         list.onScroll,
+        list.page,
       )}
     </div>`;
   }
 
+  /**
+   * Draws the scroll bar of a list, if it holds more rows than it shows.
+   *
+   * Measured in Windows 95 Paint: an arrow button scrolls one row, a press
+   * in the track one row less than the list shows (16 of 17 in the Index
+   * list, 14 of 15 in the tree view), see FIND_PAGE for the Find tab's list
+   * of topics. Held, both repeat.
+   */
   private renderScrollBar(
     top: number,
     visible: number,
     count: number,
     onScroll?: (top: number) => void,
+    page = visible - 1,
   ): TemplateResult {
     if (count <= visible) {
       return html``;
     }
-    // Not measured: the arrow buttons of the help's scroll bars, which
-    // scroll a list box by one row here, as list boxes do; a press in the
-    // track scrolls by Paint's rule for the picture.
     return html`<paint-scroll-bar
       orientation="vertical"
       .position="${top}"
       .visible="${visible}"
       .content="${count}"
       .arrowStep="${1}"
+      .pageStep="${page}"
       @scroll-position="${(event: CustomEvent<number>) =>
         onScroll?.(Math.round(event.detail))}"
     ></paint-scroll-bar>`;

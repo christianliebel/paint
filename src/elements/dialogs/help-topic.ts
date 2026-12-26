@@ -27,6 +27,7 @@ import { swallowClickOf } from '../../helpers/swallow-click';
 import {
   getPopupBox,
   getTopicKey,
+  getTopicScroll,
   type TopicRequest,
 } from '../../helpers/help-topic';
 import { IDENTITY_FRAME } from '../../helpers/app-room';
@@ -558,10 +559,8 @@ export class HelpTopicWindow extends LitElement {
 
   private scrollText(top: number): void {
     const visible = this.text?.clientHeight ?? 0;
-    this.textTop = Math.max(
-      0,
-      Math.min(top, Math.max(0, this.textHeight - visible)),
-    );
+    const { max } = getTopicScroll(this.textHeight, visible);
+    this.textTop = Math.max(0, Math.min(top, max));
   }
 
   // ---------------------------------------------------------------- keys
@@ -590,7 +589,7 @@ export class HelpTopicWindow extends LitElement {
     const target = event.composedPath()[0] as HTMLElement;
     const key = getTopicKey(event.key, getMnemonicKey(event));
     const visible = this.text?.clientHeight ?? 0;
-    const line = LINE_HEIGHT;
+    const { line, page, max } = getTopicScroll(this.textHeight, visible);
     const actions: Record<NonNullable<typeof key>, () => void> = {
       close: () => this.request({ kind: 'close' }),
       back: () => this.canGoBack && this.request({ kind: 'back' }),
@@ -601,10 +600,10 @@ export class HelpTopicWindow extends LitElement {
       activate: () => target.click?.(),
       'line-down': () => this.scrollText(this.textTop + line),
       'line-up': () => this.scrollText(this.textTop - line),
-      'page-down': () => this.scrollText(this.textTop + visible),
-      'page-up': () => this.scrollText(this.textTop - visible),
+      'page-down': () => this.scrollText(this.textTop + page),
+      'page-up': () => this.scrollText(this.textTop - page),
       start: () => this.scrollText(0),
-      end: () => this.scrollText(this.textHeight),
+      end: () => this.scrollText(max),
     };
     if (key === 'next' && event.shiftKey) {
       event.preventDefault();
@@ -862,6 +861,7 @@ export class HelpTopicWindow extends LitElement {
   render(): TemplateResult {
     const { topic, box } = this;
     const visible = Math.max(0, box.height - 52);
+    const scroll = getTopicScroll(this.textHeight, visible);
     const place = this.getPlace();
     return html`<paint-window
         modeless
@@ -931,14 +931,14 @@ export class HelpTopicWindow extends LitElement {
               </div>
             </div>
             ${
-              // Not measured: how far the arrow buttons scroll the text;
-              // by Paint's rule for the picture here.
               this.textHeight > visible
                 ? html`<paint-scroll-bar
                     orientation="vertical"
                     .position="${this.textTop}"
                     .visible="${visible}"
-                    .content="${this.textHeight}"
+                    .content="${scroll.max + visible}"
+                    .arrowStep="${scroll.line}"
+                    .pageStep="${scroll.page}"
                     @scroll-position="${(event: CustomEvent<number>) =>
                       this.scrollText(event.detail)}"
                   ></paint-scroll-bar>`
