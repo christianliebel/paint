@@ -19,11 +19,13 @@ export const FIND_DELAY = 450;
 export const FIND_ROWS = 7;
 
 /**
- * How far a press in the track of the Find tab's list of topics scrolls.
+ * How far PgDn, PgUp and a press in the scroll bar's track move in the
+ * Find tab's two lists: as many rows as the list shows.
  *
- * Measured in Windows 95 Paint: 7 rows, where the list showed 6 whole rows
- * and a cut one; the Index list and the tree view scroll one row less than
- * they show (16 of 17, 14 of 15), which this list does not follow.
+ * Measured in Windows 95 Paint: 7 rows in both, where the list of words
+ * shows 7 whole rows and the list of topics 6 whole rows and a cut one;
+ * the Index list and the tree view scroll one row less than they show (16
+ * of 17, 14 of 15), which these lists do not follow.
  */
 export const FIND_PAGE = 7;
 

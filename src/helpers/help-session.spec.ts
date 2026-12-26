@@ -23,6 +23,8 @@ describe('a help session', () => {
       findText: '',
       findTopic: 0,
       findTop: 0,
+      findWordsTop: 0,
+      findWordFocus: 0,
       history: [],
     });
   });
