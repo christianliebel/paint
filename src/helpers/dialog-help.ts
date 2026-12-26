@@ -252,10 +252,24 @@ export type HelpInput =
       key: string;
       shiftKey: boolean;
       ctrlKey?: boolean;
+      altKey?: boolean;
+      metaKey?: boolean;
       /**
        * Whether the focus is in a field that can be typed into.
        */
       inField?: boolean;
+      /**
+       * Whether the focus is on a push button or an option button.
+       */
+      onButton?: boolean;
+      /**
+       * Whether the focus is on a list of cells, the colours of Edit Colors.
+       */
+      inCells?: boolean;
+      /**
+       * Whether the key is part of what an input method composes.
+       */
+      isComposing?: boolean;
     };
 
 /**
@@ -423,23 +437,191 @@ function getQuestionPressStep(
   return { state: 'idle', swallow: true };
 }
 
+type KeyInput = Extract<HelpInput, { type: 'key' }>;
+
 /**
- * The keys that do not take a help window away.
+ * Returns whether a key is left to the field that has the focus while the
+ * pointer has the question mark: a key that the field handles itself.
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes with the focus in
+ * Width and its text selected: a letter, a digit and the space bar were
+ * typed into the field, Backspace and Delete deleted its text, the left
+ * arrow moved the caret, Ctrl+C copied the text and Ctrl+V pasted, and
+ * Shift+F10 opened the field's own menu; the question mark stayed each
+ * time. The same with a
+ * letter in the Horizontal field of Stretch and Skew. The rule that these
+ * readings show is that the field gets what it handles itself, so every
+ * key a field handles is left to it here, though these were not read one
+ * by one: every character typed (punctuation marks too, with AltGr too, and
+ * what a dead key or an input method composes), the arrows, Home and End
+ * (with Shift or Ctrl as well), Ctrl with A, C, V, X, Y and Z, and Shift
+ * or Ctrl with Insert. The Command key stands for Ctrl, as the browser copies
+ * and pastes with it. Alt with a key is the dialog's, and so are the keys
+ * not named here.
  */
-const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
+function reachesField({
+  key,
+  shiftKey,
+  ctrlKey,
+  altKey,
+  metaKey,
+  isComposing,
+}: KeyInput): boolean {
+  if (isComposing || key === 'Dead' || key === 'Process') {
+    return true;
+  }
+  const typed = key.length === 1;
+  if (altKey) {
+    // AltGr, which the browser reports as Ctrl and Alt together.
+    return typed && !!ctrlKey && !metaKey;
+  }
+  if (ctrlKey || metaKey) {
+    return FIELD_CTRL_KEYS.has(typed ? key.toLowerCase() : key);
+  }
+  return (
+    typed ||
+    FIELD_KEYS.has(key) ||
+    (shiftKey && (key === 'F10' || key === 'Insert'))
+  );
+}
+
+const FIELD_KEYS = new Set([
+  'Backspace',
+  'Delete',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+]);
+
+const FIELD_CTRL_KEYS = new Set([
+  'a',
+  'c',
+  'v',
+  'x',
+  'y',
+  'z',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'Insert',
+]);
+
+/**
+ * The keys that a list of cells gets with the question mark, see
+ * getQuestionKeyStep().
+ */
+const CELL_KEYS = new Set([
+  ' ',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+]);
+
+/**
+ * Returns what a key does while the pointer has the question mark.
+ *
+ * Measured in Windows 95 Paint, in the four dialogs and in Options > Edit
+ * Colors: the keys reach the part that has the focus, but not the keys of
+ * the dialog. So a field gets the keys it handles itself and the question
+ * mark stays, see reachesField(). Tab, Shift+Tab, Enter, Alt with a letter
+ * and the arrows between option buttons do nothing (the focus stayed,
+ * Inches was not chosen, OK did not act), and so does a letter on an
+ * option button. The space bar on an option button (Pels, and the first
+ * option button of Stretch and Skew, Flip and Rotate and Custom Zoom) or a
+ * push button (OK) ends the question mark at the press, and its release
+ * acts as it does without it: OK closed the dialog. With the focus on OK or
+ * on an option button, the arrows, Home, End, Page Up, Page Down, F2, a
+ * letter that is no mnemonic, a digit, Backspace, Delete, Shift alone, Alt
+ * alone and F10 do nothing and the question mark stays. The colour cells
+ * of Edit Colors get the arrows and the space bar as a field gets its keys:
+ * the choice moves (at the edge nothing happens), the space bar chooses
+ * the cell that has the focus, and the question mark stays. Esc ends the
+ * question mark and leaves the dialog open; F1 and Shift+F1 show the help
+ * window of the part that has the focus at once, and F1 opens no help of
+ * Paint then.
+ *
+ * Measured as well: x, Tab and Enter on the colour cells do nothing.
+ *
+ * Not measured: Home, End, Page Up and Page Down on the colour cells
+ * (nothing here); the context-menu key; Shift+F10 on a part that is no
+ * field; the keys not named, which do nothing here.
+ */
+function getQuestionKeyStep(input: KeyInput): HelpStep {
+  const { key, inField, onButton, inCells, altKey, ctrlKey, metaKey } = input;
+  const plain = !altKey && !ctrlKey && !metaKey;
+  if (key === 'F1') {
+    return { state: 'shown', show: 'focused', swallow: true };
+  }
+  if (key === 'Escape') {
+    return { state: 'idle', swallow: true };
+  }
+  if (inField && reachesField(input)) {
+    return { state: 'question', swallow: false };
+  }
+  if (inCells && plain && CELL_KEYS.has(key)) {
+    return { state: 'question', swallow: false };
+  }
+  if (onButton && plain && key === ' ') {
+    return { state: 'idle', swallow: false };
+  }
+  return { state: 'question', swallow: true };
+}
+
+/**
+ * The keys that do not take a help window away and are left to the page.
+ */
+const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Meta']);
+
+/**
+ * Returns whether a key leaves a help window where it is and does nothing.
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes and Tab in Stretch
+ * and Skew as well: Tab, Alt+I, F1, Shift+F10 and Ctrl pressed and released
+ * left the help window, and the dialog was as before once Esc had taken it
+ * away: the focus had not moved, Inches was not chosen, no help of Paint
+ * opened. So did Shift and Alt pressed and released alone, and after Alt
+ * the second Esc closed the dialog: Alt left no waiting, so it is kept from
+ * the dialog here; Shift and Ctrl alone, see MODIFIER_KEYS, do nothing in a
+ * dialog anyway. That Alt with any other letter does what Alt+I does is
+ * inferred from Alt+I, not read.
+ */
+function keepsHelpWindow({
+  key,
+  shiftKey,
+  ctrlKey,
+  altKey,
+}: KeyInput): boolean {
+  if (key === 'Alt') {
+    return true;
+  }
+  if (altKey) {
+    return /^\p{L}$/u.test(key);
+  }
+  if (ctrlKey) {
+    return false;
+  }
+  return (
+    (!shiftKey && (key === 'Tab' || key === 'F1')) ||
+    (shiftKey && key === 'F10')
+  );
+}
 
 /**
  * Returns what a key does to the help of a dialog.
  *
- * Measured in Windows 95 Paint: a letter and Esc take a help window away,
- * and neither acts on the dialog besides; Ctrl, Shift and Alt alone,
- * pressed and released, do not. With the
- * question mark, Esc ends it and leaves the dialog open, F1 shows the help
- * window of the part that has the focus, every other key that was tried
- * (Tab, Alt+I, the space bar, a letter) does nothing. Without it, Shift+F1
- * shows the help window of the part that has the focus, and so does Ctrl+F1
- * (one reading, in Image > Attributes), and Shift+F10 and the context-menu
- * key open its menu "What's This?", see isMenuKey().
+ * Measured in Windows 95 Paint: a letter, a digit, Backspace, Down, the
+ * space bar, Enter, Esc and Shift+F1 take a help window away, and none of
+ * them acts on the dialog besides (Enter did not press OK, Shift+F1 showed
+ * no other help window); the keys of keepsHelpWindow() leave it. With the
+ * question mark, see getQuestionKeyStep(). Without it, Shift+F1 shows the
+ * help window of the part that has the focus, and so does Ctrl+F1 (one
+ * reading, in Image > Attributes), and Shift+F10 and the context-menu key
+ * open its menu "What's This?", see isMenuKey().
  *
  * F1 alone opens Paint's own Help Topics in Windows 95, in front of the
  * dialog (and about every second time the help window of the focused part
@@ -448,22 +630,21 @@ const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
  * shows its own help.
  *
  * Not measured: the Windows key alone on a help window (it does not take it
- * away here), Shift+F1 with the question mark (as F1 here).
+ * away here, and is not kept from the page), the other keys on a help
+ * window, which take it away here.
  */
-function getKeyStep(
-  state: HelpState,
-  { key, shiftKey, ctrlKey, inField }: Extract<HelpInput, { type: 'key' }>,
-): HelpStep {
+function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
+  const { key, shiftKey, ctrlKey, inField } = input;
   if (state === 'shown') {
-    return MODIFIER_KEYS.has(key)
-      ? { state, swallow: false }
+    if (MODIFIER_KEYS.has(key)) {
+      return { state, swallow: false };
+    }
+    return keepsHelpWindow(input)
+      ? { state, swallow: true }
       : { state: 'idle', hide: true, swallow: true };
   }
   if (state === 'question') {
-    if (key === 'F1') {
-      return { state: 'shown', show: 'focused', swallow: true };
-    }
-    return { state: key === 'Escape' ? 'idle' : 'question', swallow: true };
+    return getQuestionKeyStep(input);
   }
   if (key === 'F1' && (shiftKey || !!ctrlKey)) {
     return { state: 'shown', show: 'focused', swallow: true };
