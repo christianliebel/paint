@@ -63,6 +63,14 @@ export function blockNextClick(
 }
 
 /**
+ * Keeps the browser's next click from the page, not one that a page sends
+ * by script, see blockNextClick().
+ */
+export function blockBrowserClick(): void {
+  blockNextClick(window, setTimeout, (click) => click.isTrusted);
+}
+
+/**
  * Keeps the click that follows the lift of the given finger from the page,
  * see blockNextClick() (called as block), for a finger that held a button
  * that went away meanwhile, as when Esc closes its dialog: the browser

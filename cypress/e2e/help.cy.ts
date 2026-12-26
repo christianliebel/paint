@@ -310,5 +310,48 @@ describe('Help Topics', () => {
         expect(active?.textContent?.trim()).to.equal('one');
       });
     });
+
+    it('shows a button of the topic window pushed under a finger', () => {
+      cy.pressKeys('Enter');
+      cy.pressKeys('ArrowDown');
+      cy.pressKeys('Enter');
+      const finger = (type: string, dy = 0) =>
+        topicWindow()
+          .find('.bar button')
+          .first()
+          .then(($button) => {
+            const { left, top } = $button[0].getBoundingClientRect();
+            $button[0].dispatchEvent(
+              new PointerEvent(type, {
+                bubbles: true,
+                composed: true,
+                pointerId: 7,
+                pointerType: 'touch',
+                clientX: left + 10,
+                clientY: top + 8 + dy,
+              }),
+            );
+          });
+      finger('pointerdown');
+      topicWindow().find('.bar button[data-touch="in"]').should('exist');
+      finger('pointermove', 60);
+      topicWindow().find('.bar button[data-touch="out"]').should('exist');
+      finger('pointerup', 60);
+      topicWindow().find('.bar button[data-touch]').should('not.exist');
+      // The help draws itself after the lift: wait for that first.
+      cy.paintApp()
+        .find('paint-help')
+        .then(
+          ($help) =>
+            ($help[0] as unknown as { updateComplete: Promise<boolean> })
+              .updateComplete,
+        );
+      const shownTopics = () =>
+        cy.paintApp().find('paint-dialog-help-topics:not([hidden])');
+      shownTopics().should('not.exist');
+      finger('pointerdown');
+      finger('pointerup');
+      shownTopics().should('exist');
+    });
   });
 });
