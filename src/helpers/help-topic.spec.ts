@@ -55,8 +55,8 @@ describe('the topic window', () => {
     expect(getTopicScroll(528 + 15, 256, 15).max).toBe(400);
   });
 
-  // Not measured: a text that fits into its view.
-  it('does not scroll a text that fits (not measured)', () => {
+  // Measured: a text that fits into its view does not scroll.
+  it('does not scroll a text that fits', () => {
     expect(getTopicScroll(256, 256).max).toBe(0);
     expect(getTopicScroll(100, 0).page).toBe(15);
   });

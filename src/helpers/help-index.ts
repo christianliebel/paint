@@ -157,10 +157,11 @@ export function getIndexStateForText(
  * Measured in Windows 95 Paint: PgDn and PgUp move the selection by 16
  * rows and scroll the list no further than needed; with nothing selected
  * they start from the first row, which has the focus (PgDn selects the
- * 17th); Home and End in the list select the first and the last entry.
- * Not measured: Up and Down (one row here; with nothing selected they
- * select the first row here), and Home and End in the field, which belong
- * to its caret.
+ * 17th); Home and End in the list select the first and the last entry,
+ * in the field they only move its caret; Up and Down move the selection
+ * by a row, and the first Down with nothing selected selects the first
+ * row, in the field and in the list.
+ * Not measured: Up with nothing selected (the first row here as well).
  */
 export function getIndexStateForKey(
   rows: readonly IndexRow[],
