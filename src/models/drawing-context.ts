@@ -9,6 +9,18 @@ import type { TextContext } from './text-context';
 import type { ToolDefinition } from './tool-definition';
 
 /**
+ * Counts the saves of one picture: how many have been started, how many of
+ * them have not ended yet, and the number of the latest one that has ended,
+ * counted from 1. A save tells by them whether another save of the picture
+ * overlapped it or ended before it, see savePicture().
+ */
+export interface DocumentSaves {
+  started: number;
+  inFlight: number;
+  finished: number;
+}
+
+/**
  * The drawing context is the central state of the application.
  */
 export interface DrawingContext {
@@ -204,6 +216,16 @@ export interface DrawingContext {
      * Determines if the document has unsaved changes.
      */
     dirty: boolean;
+    /**
+     * How many times the picture has been marked changed: raised by every
+     * write of true to dirty. A save compares it from before reading the
+     * picture with after writing the file.
+     */
+    readonly changes?: number;
+    /**
+     * The saves of the picture, see DocumentSaves.
+     */
+    saves?: DocumentSaves;
     /**
      * Determines if the application is closing on the user's request. The
      * user has been asked about unsaved changes then, so the browser must not

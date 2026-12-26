@@ -1,5 +1,11 @@
 import { fileSave } from 'browser-fs-access';
+import { createDocument } from '../../data/document';
+import {
+  handleUnsavedChanges,
+  hasUnsavedChanges,
+} from '../../helpers/handle-unsaved-changes';
 import type { History } from '../../helpers/history';
+import { showMessageBox } from '../../helpers/message-box';
 import { toBlob } from '../../helpers/to-blob';
 import type { DrawingContext } from '../../models/drawing-context';
 import { SaveAction } from './save';
@@ -7,9 +13,11 @@ import { SaveAsAction } from './save-as';
 
 jest.mock('browser-fs-access', () => ({ fileSave: jest.fn() }));
 jest.mock('../../helpers/to-blob', () => ({ toBlob: jest.fn() }));
+jest.mock('../../helpers/message-box', () => ({ showMessageBox: jest.fn() }));
 
 const fileSaveMock = jest.mocked(fileSave);
 const toBlobMock = jest.mocked(toBlob);
+const showMessageBoxMock = jest.mocked(showMessageBox);
 
 // Measured in Windows 95: File > Save closes an open polygon first, so the
 // saved picture contains it.
@@ -61,5 +69,365 @@ describe.each([
 
     expect(calls.slice(0, 2)).toEqual(['finish', 'commit']);
     expect(calls.slice(-2)).toEqual(['read the picture', 'save']);
+  });
+});
+
+describe('the changed flag after saving', () => {
+  const savedHandle = { name: 'saved.png' } as FileSystemFileHandle;
+  let drawingContext: DrawingContext;
+
+  function createContext(handle?: FileSystemFileHandle): DrawingContext {
+    const document = createDocument();
+    Object.assign(document, { title: 'image.png', handle });
+    document.dirty = true;
+    return {
+      canvas: {},
+      document,
+      history: { commit: jest.fn() } as unknown as History,
+      element: null,
+      tool: {},
+    } as unknown as DrawingContext;
+  }
+
+  /**
+   * Returns a promise and the function that resolves it.
+   */
+  function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+    let resolve: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((done) => (resolve = done));
+    return { promise, resolve };
+  }
+
+  beforeEach(() => {
+    drawingContext = createContext();
+    toBlobMock.mockReset();
+    toBlobMock.mockResolvedValue(new Blob());
+    fileSaveMock.mockReset();
+    fileSaveMock.mockResolvedValue(savedHandle);
+    showMessageBoxMock.mockReset();
+  });
+
+  // Measured in Windows 95: after File > Save of a titled picture, File >
+  // New asks nothing.
+  test('is cleared by Save to the file of the picture', async () => {
+    drawingContext = createContext({ name: 'image.png' } as never);
+
+    await new SaveAction().execute(drawingContext);
+
+    expect(fileSaveMock).toHaveBeenCalledWith(
+      expect.any(Blob),
+      undefined,
+      drawingContext.document.handle,
+    );
+    expect(drawingContext.document.dirty).toBe(false);
+    expect(drawingContext.document.title).toBe('image.png');
+  });
+
+  // Measured in Windows 95: File > Save of an untitled picture opens Save
+  // As, and after it File > New asks nothing.
+  test.each([
+    ['SaveAction without a file', () => new SaveAction()],
+    ['SaveAsAction', () => new SaveAsAction()],
+  ])('is cleared by %s', async (_name, createAction) => {
+    await createAction().execute(drawingContext);
+
+    expect(drawingContext.document.dirty).toBe(false);
+    expect(drawingContext.document.handle).toBe(savedHandle);
+    expect(drawingContext.document.title).toBe('saved.png');
+  });
+
+  test('is cleared by a download, which counts as saved', async () => {
+    fileSaveMock.mockResolvedValue(null);
+
+    await new SaveAsAction().execute(drawingContext);
+
+    expect(drawingContext.document.dirty).toBe(false);
+    expect(drawingContext.document.title).toBe('image.png');
+  });
+
+  test.each([
+    ['a cancelled file dialog', new DOMException('Aborted', 'AbortError')],
+    ['a file that cannot be written', new Error('Disk full')],
+  ])('stays as it was after %s', async (_name, error) => {
+    fileSaveMock.mockRejectedValue(error);
+
+    await expect(new SaveAction().execute(drawingContext)).rejects.toBe(error);
+    expect(drawingContext.document.dirty).toBe(true);
+
+    drawingContext.document.dirty = false;
+    await expect(new SaveAction().execute(drawingContext)).rejects.toBe(error);
+    expect(drawingContext.document.dirty).toBe(false);
+  });
+
+  test('stays set by a change while the file is written', async () => {
+    fileSaveMock.mockImplementation(async () => {
+      drawingContext.document.dirty = true;
+      return savedHandle;
+    });
+
+    await new SaveAsAction().execute(drawingContext);
+
+    expect(drawingContext.document.dirty).toBe(true);
+    expect(drawingContext.document.title).toBe('saved.png');
+  });
+
+  // The picture is read when toBlob() is called, not when it resolves.
+  test('stays set by a change while the picture is read', async () => {
+    toBlobMock.mockImplementation(async () => {
+      drawingContext.document.dirty = true;
+      return new Blob();
+    });
+
+    await new SaveAsAction().execute(drawingContext);
+
+    expect(drawingContext.document.dirty).toBe(true);
+  });
+
+  // File > New sets the flag of the new picture back while the file of the
+  // picture before is still being written.
+  test('stays set by a change of a new picture while the file is written', async () => {
+    fileSaveMock.mockImplementation(async () => {
+      drawingContext.document.dirty = false;
+      drawingContext.document.dirty = true;
+      return savedHandle;
+    });
+
+    await new SaveAction().execute(drawingContext);
+
+    expect(drawingContext.document.dirty).toBe(true);
+  });
+
+  describe('with saves that overlap', () => {
+    /**
+     * Returns the handle of a file that the File System Access API knows by
+     * its name.
+     */
+    function fileHandle(name: string): FileSystemFileHandle {
+      return {
+        name,
+        isSameEntry: async (other: FileSystemFileHandle) => other.name === name,
+      } as FileSystemFileHandle;
+    }
+
+    const x = fileHandle('x.png');
+    const y = fileHandle('y.png');
+    let picture: string;
+    let writes: { resolve: (value: FileSystemFileHandle) => void }[];
+
+    /**
+     * Starts File > Save of the picture as it is now; its write ends when
+     * the test resolves it.
+     */
+    function save(): Promise<void> {
+      return new SaveAction().execute(drawingContext);
+    }
+
+    function saveAs(): Promise<void> {
+      return new SaveAsAction().execute(drawingContext);
+    }
+
+    /**
+     * Changes the picture, as a stroke does.
+     */
+    function draw(): void {
+      picture += '+';
+      drawingContext.document.dirty = true;
+    }
+
+    function tick(): Promise<void> {
+      return new Promise((resolve) => setTimeout(resolve));
+    }
+
+    /**
+     * Ends the write of the save that was started as the given one, into
+     * the given file: the one that the file dialog of a Save As returns.
+     */
+    async function end(index: number, file = x): Promise<void> {
+      await tick();
+      writes[index].resolve(file);
+      await tick();
+    }
+
+    beforeEach(() => {
+      drawingContext = createContext(x);
+      picture = 'first';
+      writes = [];
+      toBlobMock.mockImplementation(async () => picture as unknown as Blob);
+      fileSaveMock.mockImplementation(() => {
+        const write = deferred<FileSystemFileHandle>();
+        writes.push(write);
+        return write.promise;
+      });
+    });
+
+    // Another picture in the canvas and no file for the document, as after
+    // File > New, while the second save is still writing.
+    test('writes each picture as it was when its save was chosen', async () => {
+      void save();
+      picture = 'second';
+      drawingContext.document.dirty = true;
+      void save();
+      picture = 'new';
+      drawingContext.document.handle = undefined;
+      await end(0);
+      await end(1);
+
+      expect(fileSaveMock.mock.calls).toEqual([
+        ['first', undefined, x],
+        ['second', undefined, x],
+      ]);
+    });
+
+    test('clears the flag only by a save that ran alone', async () => {
+      void save();
+      void save();
+      await end(0);
+      await end(1);
+      expect(drawingContext.document.dirty).toBe(true);
+
+      void save();
+      await end(2);
+      expect(drawingContext.document.dirty).toBe(false);
+    });
+
+    // The first write never ends: the saves after it end and the question's
+    // Yes goes on, but the picture keeps counting as changed.
+    test('does not wait for a save whose write never ends', async () => {
+      void save();
+      const second = save();
+      await end(1);
+      await second;
+      expect(drawingContext.document.dirty).toBe(true);
+
+      showMessageBoxMock.mockResolvedValue('yes');
+      const answered = handleUnsavedChanges(drawingContext);
+      await end(2);
+      await answered;
+      expect(fileSaveMock).toHaveBeenCalledTimes(3);
+    });
+
+    test.each([
+      ['in the order they began', [0, 1, 2]],
+      ['the last one first', [2, 0, 1]],
+      ['the first one last', [1, 2, 0]],
+    ])(
+      'leaves the flag set by three saves, ended %s',
+      async (_order, order) => {
+        for (let i = 0; i < 3; i++) {
+          void save();
+        }
+        const dirty: boolean[] = [];
+        for (const index of order) {
+          await end(index);
+          dirty.push(drawingContext.document.dirty);
+        }
+
+        expect(dirty).toEqual([true, true, true]);
+      },
+    );
+
+    // The Save that ends last wrote x.png, which Save As has made another
+    // file than the document's: y.png lacks the stroke.
+    test('keeps the flag of a Save to the file before a Save As', async () => {
+      void saveAs();
+      draw();
+      void save();
+      await end(0, y);
+      expect(drawingContext.document.handle).toBe(y);
+      await end(1);
+
+      expect(drawingContext.document.dirty).toBe(true);
+    });
+
+    test.each([
+      ['Save As, Save, Save', [saveAs, save, save]],
+      ['Save, Save As, Save', [save, saveAs, save]],
+    ])(
+      'keeps the flag after %s with strokes between',
+      async (_name, actions) => {
+        for (const action of actions) {
+          draw();
+          void action();
+        }
+        for (let i = 0; i < 3; i++) {
+          await end(i, actions[i] === saveAs ? y : x);
+        }
+
+        expect(drawingContext.document.dirty).toBe(true);
+      },
+    );
+
+    // The later save has put its picture into the file, and the earlier one
+    // has overwritten it with the older picture.
+    test('marks the picture changed when an earlier save ends last', async () => {
+      drawingContext.document.dirty = false;
+      void save();
+      void save();
+      await end(1);
+      expect(drawingContext.document.dirty).toBe(false);
+
+      await end(0);
+      expect(drawingContext.document.dirty).toBe(true);
+    });
+  });
+
+  test('writes after a save that has failed', async () => {
+    drawingContext = createContext({ name: 'image.png' } as never);
+    const error = new Error('Disk full');
+    fileSaveMock
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(savedHandle);
+
+    await expect(new SaveAction().execute(drawingContext)).rejects.toBe(error);
+    await new SaveAction().execute(drawingContext);
+    expect(fileSaveMock).toHaveBeenCalledTimes(2);
+    expect(drawingContext.document.dirty).toBe(false);
+  });
+
+  // The drawing context is replaced by a copy while the file is written.
+  test('is cleared in the drawing context of now', async () => {
+    drawingContext = createContext({ name: 'image.png' } as never);
+    const current = createContext();
+    drawingContext.element = { drawingContext: current } as never;
+
+    await new SaveAction().execute(drawingContext);
+
+    expect(current.document.dirty).toBe(false);
+  });
+
+  // Measured in Windows 95: Yes to "Save changes to untitled?" saves, and
+  // Paint goes on with the new picture without asking again.
+  test('is cleared by Yes to the question to save', async () => {
+    showMessageBoxMock.mockResolvedValue('yes');
+
+    await handleUnsavedChanges(drawingContext);
+    await handleUnsavedChanges(drawingContext);
+
+    expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
+    expect(fileSaveMock).toHaveBeenCalledTimes(1);
+    expect(hasUnsavedChanges(drawingContext)).toBe(false);
+  });
+
+  // The question goes away with the error, and the picture still counts as
+  // changed.
+  test('stays set after Yes and a cancelled Save As', async () => {
+    showMessageBoxMock.mockResolvedValue('yes');
+    fileSaveMock.mockRejectedValue(new DOMException('Aborted', 'AbortError'));
+
+    await expect(handleUnsavedChanges(drawingContext)).rejects.toThrow();
+    expect(hasUnsavedChanges(drawingContext)).toBe(true);
+  });
+});
+
+describe('createDocument', () => {
+  // Undo and Repeat do not write the flag, so they do not count.
+  test('counts every time the picture is marked changed', () => {
+    const document = createDocument();
+    expect([document.dirty, document.changes]).toEqual([false, 0]);
+
+    document.dirty = true;
+    document.dirty = true;
+    document.dirty = false;
+    expect([document.dirty, document.changes]).toEqual([false, 2]);
   });
 });
