@@ -55,14 +55,16 @@ const TOPICS_FOUND_PAGE = 9;
  * from 201, at 125 and 206. Tab goes from the list to Display and Cancel;
  * the list keeps its navy selection without the focus; Esc goes back to
  * the Index tab as it was. Down and Up move the selection by a row, PgDn
- * and PgUp by nine, Home and End to the first and the last topic, a
- * letter to the next topic beginning with it (see findTypedRow()), all
- * stopping at the ends; a double click on a row shows its topic. With
- * more than ten topics the list has a vertical scroll bar, whose arrow
- * buttons scroll a row and whose thumb is as long as the track times ten
- * by the number of topics.
- * Not measured: how far a press in that scroll bar's track scrolls, see
- * TOPICS_FOUND_PAGE.
+ * and PgUp by nine, Home and End to the first and the last topic, all
+ * stopping at the ends; a letter to the first topic beginning with it,
+ * the same letter again to the next one (see findTypedRow()); a double
+ * click on a row shows its topic. With more than ten topics the list has
+ * a vertical scroll bar, whose arrow buttons scroll a row and repeat when
+ * held, whose thumb scrolls the list while it is dragged and is as long
+ * as the track times ten by the number of topics.
+ * Not measured, as no keyword of the original has enough topics: how far
+ * a press in the track scrolls, see TOPICS_FOUND_PAGE, and whether a
+ * press held there repeats (it does here).
  */
 @customElement('paint-dialog-help-chooser')
 export class HelpChooser extends LitElement {

@@ -688,10 +688,12 @@ export class HelpTopicWindow extends LitElement {
   /**
    * Moves the focus to the next hotspot, or the one before.
    *
-   * Measured in Windows 95 Paint: after Esc has taken a pop-up away, Tab
-   * goes to the first hotspot again. Not measured: the same after a click
-   * took it away (so here as well), and Shift+Tab then (to the last
-   * hotspot here).
+   * Measured in Windows 95 Paint: after Esc or a click has taken a pop-up
+   * away, Tab goes to the first hotspot again (3 of 3 after a click);
+   * after Esc, Shift+Tab goes to the last stop, the button of Related
+   * Topics if there is one; with no pop-up shown before, Shift+Tab goes to
+   * the last hotspot first. Not measured: Shift+Tab after a click took the
+   * pop-up away (to the last stop here as well).
    */
   private focusHotspot(step: 1 | -1): void {
     const root = this.shadowRoot;
@@ -710,7 +712,8 @@ export class HelpTopicWindow extends LitElement {
    *
    * Measured in Windows 95 Paint: a click on a term, or Tab to it and
    * Enter, shows it at the same place; a click on another term while it
-   * shows only takes it away.
+   * shows only takes it away, and a double click on a term leaves no
+   * pop-up.
    */
   private showPopup(term: HelpTerm, element: HTMLElement): void {
     const measure = this.getMeasure();

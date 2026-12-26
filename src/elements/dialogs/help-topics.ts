@@ -1258,10 +1258,10 @@ export class HelpTopicsDialog extends LitElement {
    * in the track one row less than the list shows (16 of 17 in the Index
    * list, 14 of 15 in the tree view), see FIND_PAGE for the Find tab's
    * lists. Held, an arrow button repeats, and so does a press in the
-   * track of the Find tab's list of words. The Find tab's lists keep
-   * their bar when every row fits, and when they hold no row, in its
-   * disabled look: grey embossed arrows, no thumb. Not measured: a held
-   * press in the track of the Index list (it repeats here).
+   * track of the Find tab's list of words and of the Index list (16 rows a
+   * step, stopping when the thumb reaches the pointer). The Find tab's
+   * lists keep their bar when every row fits, and when they hold no row,
+   * in its disabled look: grey embossed arrows, no thumb.
    */
   private renderScrollBar(
     top: number,

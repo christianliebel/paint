@@ -47,8 +47,8 @@ export function fromScreen({ x, y }: Point): Point {
  * Measured in Windows 95 Paint: its frame at (200, 50) at the first
  * opening of a help session (F1, Help > Help Topics, four sessions),
  * wherever Paint's window lies; once dragged elsewhere, it opens at that
- * place in the next session (4 of 4). Not measured: whether that place
- * lasts past a new start of Paint (here it lasts as long as the page).
+ * place in the next session (4 of 4), also after Paint was started again
+ * (2 of 2), see getStoredHelpTopicsPlace().
  */
 export const HELP_TOPICS_PLACE: Readonly<Point> = { x: 200, y: 50 };
 
