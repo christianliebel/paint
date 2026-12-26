@@ -368,13 +368,12 @@ describe('the question mark', () => {
   // ("button"), and in Options > Edit Colors with the focus on the basic
   // or the custom colours ("cells"): the keys reach the focused part but not
   // the dialog's keys. The lines with no word after the key's modifier are
-  // the first readings, with the focus taken as on no such part. The lines marked "rule" follow the rule
-  // that these readings show, the field gets the keys it handles itself;
-  // the key itself was not read. The lines marked "nothing seen" show no
-  // change in Windows 95, which may not hear the middle button at all. With
-  // a help window, shown by Shift+F1 on
-  // Width (Tab in Stretch and Skew too): a key takes it away and does
-  // nothing else, or leaves it and does nothing.
+  // the first readings, with the focus taken as on no such part. The lines
+  // marked "rule" follow the rule that these readings show, the field
+  // gets the keys it handles itself; the key itself was not read. With a
+  // help window, shown by Shift+F1 on Width (Tab in Stretch and Skew too):
+  // a key takes it away and does nothing else, or leaves it and does
+  // nothing.
   // With the question mark the press of the left button acts on a part and
   // the release on the close button; the press of the right button does
   // nothing. F1 alone opens Paint's Help Topics in Windows 95; in a dialog
@@ -427,23 +426,28 @@ describe('the question mark', () => {
       question | press right title-bar | question swallow
       question | release right title-bar from-title | idle titleMenu swallow
       question | release right title-bar | question swallow (not measured)
-      shown | press middle part | shown keepFocus (nothing seen)
-      shown | press middle field | shown keepFocus (nothing seen)
-      shown | press middle face | shown keepFocus (nothing seen)
-      shown | press middle title-bar | shown keepFocus (nothing seen)
-      shown | release middle part | shown (nothing seen)
-      question | press middle part | question keepFocus (nothing seen)
-      question | press middle field | question keepFocus (nothing seen)
-      question | press middle face | question keepFocus (nothing seen)
-      question | press middle title-bar | question keepFocus (nothing seen)
-      question | press middle help-button | question keepFocus (nothing seen)
-      question | press middle close-button | question keepFocus (nothing seen)
-      question | release middle part | question (nothing seen)
-      idle | press middle part | idle keepFocus (nothing seen)
-      idle | press middle field | idle keepFocus (nothing seen)
-      idle | press middle close-button | idle keepFocus (nothing seen)
-      idle | press middle title-bar | idle keepFocus (nothing seen)
-      idle | release middle part | idle (nothing seen)
+      shown | press middle part | idle hide keepFocus
+      shown | press middle field | idle hide keepFocus
+      shown | press middle face | idle hide keepFocus
+      shown | press middle title-bar | idle hide keepFocus
+      shown | press middle close-button | idle hide keepFocus
+      shown | press middle help-button | idle hide keepFocus
+      shown | press middle help-window | shown keepFocus
+      shown | release middle help-window | shown
+      question | press middle part | question keepFocus
+      question | press middle field | question keepFocus
+      question | press middle face | question keepFocus
+      question | press middle title-bar | question keepFocus
+      question | press middle help-button | question keepFocus
+      question | press middle close-button | question keepFocus
+      question | release middle part | question
+      idle | press middle part | idle keepFocus
+      idle | press middle field | idle keepFocus
+      idle | press middle face | idle keepFocus
+      idle | press middle help-button | idle keepFocus
+      idle | press middle close-button | idle keepFocus
+      idle | press middle title-bar | idle keepFocus
+      idle | release middle part | idle
       idle | press middle outside | idle (not measured)
       question | release right face from-title | question swallow (rule)
       question | key Escape | idle swallow
@@ -594,7 +598,7 @@ describe('the question mark', () => {
     `).map((row) =>
       row
         .join(' ')
-        .replace(/ \((not measured|rule|nothing seen)\)$/, '')
+        .replace(/ \((not measured|rule)\)$/, '')
         .split(' | '),
     ),
   )('%s: %s gives %s', (state, input, step) => {
