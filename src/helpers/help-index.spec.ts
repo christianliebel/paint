@@ -112,19 +112,52 @@ describe('the Index tab', () => {
     },
   );
 
-  // Measured: PgDn moves the selection by 16 rows and writes the entry,
-  // a second-level one as "entry, subentry", into the field.
+  // Measured: PgDn moves the selection by 16 rows, from the first row
+  // when nothing is selected, and writes the entry, a second-level one as
+  // "entry, subentry", into the field.
   it('moves the selection with the keys and writes it into the field', () => {
-    let state = getIndexStateForKey(measured, FIRST_INDEX_STATE, 'PageDown');
-    expect(state).toEqual({ text: 'acorn', selected: 0, top: 0 });
-    state = getIndexStateForKey(measured, state!, 'PageDown');
-    expect(state).toEqual({ text: 'zebra 19', selected: 16, top: 0 });
-    state = getIndexStateForKey(measured, state!, 'ArrowDown');
-    expect(state).toEqual({ text: 'zebra 20', selected: 17, top: 1 });
-    state = getIndexStateForKey(measured, state!, 'PageUp');
-    expect(state).toEqual({ text: 'barley field', selected: 1, top: 1 });
-    expect(getIndexStateForKey(measured, state!, 'Home')).toBeUndefined();
+    let state = FIRST_INDEX_STATE;
+    const keys = ['PageDown', 'PageUp', 'PageDown', 'ArrowDown', 'PageUp'];
+    const seen = keys.map((key) => {
+      state = getIndexStateForKey(measured, state, key) ?? state;
+      return `${state.selected}/${state.top} ${state.text}`;
+    });
+    expect(seen).toEqual([
+      '16/0 zebra 19',
+      '0/0 acorn',
+      '16/0 zebra 19',
+      '17/1 zebra 20',
+      '1/1 barley field',
+    ]);
+    expect(getIndexStateForKey(measured, state, 'Home')).toBeUndefined();
     expect(selectIndexRow(rows, FIRST_INDEX_STATE, 2).text).toBe('beta, one');
+  });
+
+  // Measured (2 of 2, in the field and in the list): Down with nothing
+  // selected selects the first row.
+  it('selects the first row with Down from nothing selected', () => {
+    expect(
+      getIndexStateForKey(measured, FIRST_INDEX_STATE, 'ArrowDown'),
+    ).toEqual({ text: 'acorn', selected: 0, top: 0 });
+  });
+
+  // Measured: Home and End in the list select the first and the last
+  // entry; in the field they belong to the caret.
+  it('goes to the first or the last entry with Home and End in the list', () => {
+    const last = measured.length - 1;
+    expect(
+      getIndexStateForKey(measured, FIRST_INDEX_STATE, 'End', true)?.selected,
+    ).toBe(last);
+    expect(
+      getIndexStateForKey(measured, FIRST_INDEX_STATE, 'End', true)?.top,
+    ).toBe(last - 16);
+    const end = getIndexStateForKey(measured, FIRST_INDEX_STATE, 'End', true)!;
+    expect(getIndexStateForKey(measured, end, 'Home', true)).toEqual({
+      text: 'acorn',
+      selected: 0,
+      top: 0,
+    });
+    expect(getIndexStateForKey(measured, end, 'End')).toBeUndefined();
   });
 
   // Measured: a keyword of one topic shows it, one of two opens Topics

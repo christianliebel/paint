@@ -832,10 +832,12 @@ export class HelpTopicsDialog extends LitElement {
   }
 
   private onIndexKey(event: KeyboardEvent): void {
+    const target = event.composedPath()[0] as Element;
     const next = getIndexStateForKey(
       this.getIndexRows(),
       this.session.index,
       event.key,
+      !!target.closest?.('.index-list'),
     );
     if (next) {
       event.preventDefault();
