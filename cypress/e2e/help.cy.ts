@@ -8,9 +8,9 @@ const chosenTab = () =>
     .invoke('trim');
 
 /**
- * Help content made up for these tests: one book of twenty topics, the
- * first eleven sharing the keyword "shared", the first with two pop-up
- * terms.
+ * Help content made up for these tests: one book of twenty topics, each
+ * with a keyword of its own, the first eleven also sharing the keyword
+ * "shared", the first with two pop-up terms.
  */
 const CONTENT = {
   books: [
@@ -24,7 +24,10 @@ const CONTENT = {
   topics: Array.from({ length: 20 }, (_, index) => ({
     id: `t${index}`,
     title: `Topic ${String(index).padStart(2, '0')}`,
-    keywords: index < 11 ? [{ entry: 'shared' }] : [],
+    keywords: [
+      { entry: `key ${String(index).padStart(2, '0')}` },
+      ...(index < 11 ? [{ entry: 'shared' }] : []),
+    ],
     body: [
       {
         kind: 'paragraph',
@@ -249,6 +252,68 @@ describe('Help Topics', () => {
       helpTopics()
         .find('.find-topics paint-scroll-bar')
         .should('not.have.attr', 'disabled');
+    });
+
+    // The application's own: Windows 95 has no wheel.
+    it('scrolls the Index list by three rows a notch of the wheel', () => {
+      cy.pressKeys('Ctrl+Tab');
+      const rowText = (selector: string) =>
+        helpTopics().find(selector).invoke('text').invoke('trim');
+      helpTopics().find('.index-list .row').eq(1).click();
+      rowText('.index-list .row.selected').should('equal', 'key 01');
+      helpTopics().find('.index-list').trigger('wheel', {
+        eventConstructor: 'WheelEvent',
+        deltaY: 100,
+        deltaMode: 0,
+      });
+      rowText('.index-list .row:first-child').should('equal', 'key 03');
+      helpTopics().find('.index-list .row.selected').should('not.exist');
+      helpTopics().find('.index-list').trigger('wheel', {
+        eventConstructor: 'WheelEvent',
+        deltaY: -100,
+        deltaMode: 0,
+      });
+      rowText('.index-list .row:first-child').should('equal', 'key 00');
+      rowText('.index-list .row.selected').should('equal', 'key 01');
+    });
+
+    it('adds up small turns of the wheel in each list on its own', () => {
+      cy.pressKeys('Ctrl+Tab');
+      const rowText = (selector: string) =>
+        helpTopics().find(selector).invoke('text').invoke('trim');
+      const turn = (deltaY: number, deltaX = 0, list = '.index-list') =>
+        helpTopics()
+          .find(list)
+          .then(($list) => {
+            const event = new WheelEvent('wheel', {
+              deltaX,
+              deltaY,
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            });
+            $list[0].dispatchEvent(event);
+            return event.defaultPrevented;
+          });
+      turn(20).should('equal', true);
+      rowText('.index-list .row:first-child').should('equal', 'key 00');
+      turn(20);
+      rowText('.index-list .row:first-child').should('equal', 'key 01');
+      turn(0, 50).should('equal', false);
+      turn(-50);
+      rowText('.index-list .row:first-child').should('equal', 'key 00');
+      turn(20);
+      cy.pressKeys('Ctrl+Tab');
+      turn(20, 0, '.find-topics');
+      // The list draws itself after the event: wait for that first.
+      helpTopics().then(
+        ($topics) =>
+          ($topics[0] as unknown as { updateComplete: Promise<boolean> })
+            .updateComplete,
+      );
+      rowText('.find-topics .row:first-child').should('equal', 'Topic 00');
+      turn(20, 0, '.find-topics');
+      rowText('.find-topics .row:first-child').should('equal', 'Topic 01');
     });
 
     it('keeps a disabled scroll bar on a Find list whose rows fit', () => {

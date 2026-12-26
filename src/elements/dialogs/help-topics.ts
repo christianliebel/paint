@@ -51,6 +51,7 @@ import {
   keepRowInView,
   type TypedSearch,
 } from '../../helpers/help-list-keys';
+import { scrollByWheel } from '../../helpers/help-wheel';
 import type { HelpSession } from '../../helpers/help-session';
 import {
   getHelpButtons,
@@ -193,6 +194,11 @@ export class HelpTopicsDialog extends LitElement {
    * The letters typed together in the tree view, see getContentsStep().
    */
   private treeSearch?: TypedSearch;
+  /**
+   * What the wheel has not scrolled yet in each list, by its part name,
+   * see scrollByWheel().
+   */
+  private readonly wheelLeft = new Map<string, number>();
   /**
    * The part of the window that had the focus last, see restoreFocus().
    */
@@ -841,6 +847,18 @@ export class HelpTopicsDialog extends LitElement {
           active < 0 ? undefined : `tree-${contents.top + active}`,
         )}"
         @keydown="${this.onTreeKey}"
+        @wheel="${(event: WheelEvent) =>
+          this.onListWheel(
+            event,
+            'tree',
+            contents.top,
+            CONTENTS_ROWS,
+            rows.length,
+            (top) => {
+              this.session.contents = { ...this.session.contents, top };
+              this.requestUpdate();
+            },
+          )}"
       >
         <div class="list-inside">
           ${shown.map((row, offset) =>
@@ -1236,6 +1254,15 @@ export class HelpTopicsDialog extends LitElement {
       tabindex="0"
       data-stop
       data-part="${list.className}"
+      @wheel="${(event: WheelEvent) =>
+        this.onListWheel(
+          event,
+          list.className,
+          list.top,
+          list.visible,
+          list.rows.length,
+          list.onScroll,
+        )}"
     >
       <div class="list-inside">
         ${shown.map((row, offset) => {
@@ -1265,6 +1292,28 @@ export class HelpTopicsDialog extends LitElement {
         list.keepBar,
       )}
     </div>`;
+  }
+
+  /**
+   * Scrolls a list by the wheel over it, see scrollByWheel(): an addition
+   * of the application's own, as Windows 95 has no wheel. The focus and
+   * the selection stay; each list keeps what is left over of its own.
+   */
+  private onListWheel(
+    event: WheelEvent,
+    part: string,
+    top: number,
+    visible: number,
+    count: number,
+    onScroll?: (top: number) => void,
+  ): void {
+    if (onScroll) {
+      const left = this.wheelLeft.get(part) ?? 0;
+      this.wheelLeft.set(
+        part,
+        scrollByWheel(event, { top, visible, count, left }, onScroll),
+      );
+    }
   }
 
   /**
