@@ -323,7 +323,8 @@ describe('the question mark', () => {
    * field), "key a - composing" (in a field, while an input method
    * composes), "key Space - button" (the space bar on a push button or an
    * option button), "key Space - cells" (on the colour cells of Edit
-   * Colors).
+   * Colors), "release right title-bar from-title" (pressed on the title
+   * bar as well).
    */
   const toInput = ([type, a, b, c]: string[]): HelpInput =>
     type === 'key'
@@ -339,7 +340,12 @@ describe('the question mark', () => {
           inCells: c === 'cells',
           isComposing: c === 'composing',
         }
-      : ({ type, button: a, target: b } as HelpInput);
+      : ({
+          type,
+          button: a,
+          target: b,
+          fromTitle: c === 'from-title',
+        } as HelpInput);
 
   /**
    * Reads a step: the state, then "show:<what>", "menu", "close" and
@@ -363,7 +369,9 @@ describe('the question mark', () => {
   // the dialog's keys. The lines with no word after the key's modifier are
   // the first readings, with the focus taken as on no such part. The lines marked "rule" follow the rule
   // that these readings show, the field gets the keys it handles itself;
-  // the key itself was not read. With a help window, shown by Shift+F1 on
+  // the key itself was not read. The lines marked "nothing seen" show no
+  // change in Windows 95, which may not hear the middle button at all. With
+  // a help window, shown by Shift+F1 on
   // Width (Tab in Stretch and Skew too): a key takes it away and does
   // nothing else, or leaves it and does nothing.
   // The press of the left button acts with the question mark, not its
@@ -382,13 +390,36 @@ describe('the question mark', () => {
       question | press left close-button | idle close swallow
       question | release right part | question menu swallow
       question | release right face | question swallow
-      question | press right title-bar | idle titleMenu swallow
+      question | press right title-bar | question swallow
+      question | release right title-bar from-title | idle titleMenu swallow
+      question | release right title-bar | question swallow (not measured)
+      shown | press middle part | shown keepFocus (nothing seen)
+      shown | press middle field | shown keepFocus (nothing seen)
+      shown | press middle face | shown keepFocus (nothing seen)
+      shown | press middle title-bar | shown keepFocus (nothing seen)
+      shown | release middle part | shown (nothing seen)
+      question | press middle part | question keepFocus (nothing seen)
+      question | press middle field | question keepFocus (nothing seen)
+      question | press middle face | question keepFocus (nothing seen)
+      question | press middle title-bar | question keepFocus (nothing seen)
+      question | press middle help-button | question keepFocus (nothing seen)
+      question | press middle close-button | question keepFocus (nothing seen)
+      question | release middle part | question (nothing seen)
+      idle | press middle part | idle keepFocus (nothing seen)
+      idle | press middle field | idle keepFocus (nothing seen)
+      idle | press middle close-button | idle keepFocus (nothing seen)
+      idle | press middle title-bar | idle keepFocus (nothing seen)
+      idle | release middle part | idle (nothing seen)
+      idle | press middle outside | idle (not measured)
+      question | release right face from-title | question swallow (rule)
       question | key Escape | idle swallow
       question | key Tab | question swallow
       question | key h | question swallow
       question | key F1 | shown show:focused swallow
       idle | release right part | idle menu swallow
       idle | release right face | idle
+      idle | release right title-bar | idle (rule)
+      idle | release right title-bar from-title | idle (rule)
       idle | key F1 shift | shown show:focused swallow
       idle | key F1 ctrl | shown show:focused swallow
       idle | key x | idle
@@ -529,7 +560,7 @@ describe('the question mark', () => {
     `).map((row) =>
       row
         .join(' ')
-        .replace(/ \((not measured|rule)\)$/, '')
+        .replace(/ \((not measured|rule|nothing seen)\)$/, '')
         .split(' | '),
     ),
   )('%s: %s gives %s', (state, input, step) => {

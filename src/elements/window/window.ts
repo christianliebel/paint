@@ -384,11 +384,14 @@ export class Window extends LitElement {
   }
 
   /**
-   * Counts as a press of the right button on the title, for the help of a
-   * dialog, which catches the press itself, see getHelpStep().
+   * Opens the menu of the title bar at a point, as a press and release of
+   * the right button on the title do, for the help of a dialog, which
+   * catches the press and the release itself, see getHelpStep().
    */
-  holdTitleMenu(): void {
-    getTitleMenu(this)?.pressTitle(this);
+  openTitleMenuAt(point: Point): void {
+    const menu = getTitleMenu(this);
+    menu?.pressTitle(this);
+    menu?.releaseTitle(this, point);
   }
 
   /**
