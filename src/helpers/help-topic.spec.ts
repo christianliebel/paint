@@ -64,22 +64,51 @@ describe('the topic window', () => {
   // Measured: "copy" (ink from x 602 to 627, underline row 162) gave a
   // pop-up with its shadow from 478 to 745, its top at 162. Centred on the
   // ink, the pop-up lies 3 pixels further right here: which box of the
-  // term the help centres on is not known.
-  it('centres a pop-up on its term, below it', () => {
-    const room = { x: 0, y: 0, width: 800, height: 600 };
-    expect(
-      getPopupBox(
-        { x: 602, y: 148, width: 26, height: 14 },
-        { width: 262, height: 99 },
-        room,
-      ),
-    ).toEqual({ x: 481, y: 162, width: 262, height: 99 });
-    expect(
-      getPopupBox(
-        { x: 760, y: 560, width: 30, height: 14 },
-        { width: 262, height: 99 },
-        room,
-      ),
-    ).toEqual({ x: 532, y: 495, width: 262, height: 99 });
-  });
+  // term the help centres on is not known. At the left edge the frame
+  // starts at x 2, the width kept; a term near the top still has its
+  // pop-up below it; one that fits stays centred.
+  it.each`
+    left   | top    | width | height | x      | y
+    ${602} | ${148} | ${26} | ${99}  | ${481} | ${162}
+    ${760} | ${560} | ${30} | ${99}  | ${530} | ${457}
+    ${102} | ${80}  | ${26} | ${99}  | ${2}   | ${94}
+    ${141} | ${80}  | ${32} | ${99}  | ${23}  | ${94}
+  `(
+    'places a pop-up for a term at ($left, $top)',
+    ({ left, top, width, height, x, y }) => {
+      const room = { x: 0, y: 0, width: 800, height: 600 };
+      expect(
+        getPopupBox(
+          { x: left, y: top, width, height: 14 },
+          { width: 262, height },
+          room,
+        ),
+      ).toEqual({ x, y, width: 262, height });
+    },
+  );
+
+  // Measured: at the right edge the frame ends at 791, the shadow at 797;
+  // at the bottom (underline 417, frame 175 high, shadow to 597) it stays
+  // below, two rows lower it moves up by 2, three rows lower it goes above,
+  // the shadow ending 3 rows above the ink, whose top is 10 rows above the
+  // underline: 13 rows above the underline.
+  it.each`
+    underline | x      | y
+    ${417}    | ${524} | ${417}
+    ${419}    | ${524} | ${417}
+    ${420}    | ${524} | ${227}
+    ${447}    | ${524} | ${254}
+  `(
+    'keeps a pop-up off the edges (underline $underline)',
+    ({ underline, x, y }) => {
+      const room = { x: 0, y: 0, width: 800, height: 600 };
+      expect(
+        getPopupBox(
+          { x: 673, y: underline - 14, width: 34, height: 14 },
+          { width: 268, height: 175 },
+          room,
+        ),
+      ).toEqual({ x, y, width: 268, height: 175 });
+    },
+  );
 });
