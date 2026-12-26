@@ -96,3 +96,18 @@ paint-app {
   font-family: 'Paint Sans Serif', sans-serif;
   font-size: 11px;
 }
+
+/*
+ * Printed, the page shows the picture alone, without its grey and without
+ * the room it keeps for the edges of a phone's screen.
+ */
+@media print {
+  html,
+  body {
+    background: none;
+  }
+
+  body {
+    padding: 0;
+  }
+}

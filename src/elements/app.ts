@@ -176,18 +176,21 @@ export class App extends LitElement {
         }
       }
 
+      /*
+       * Printed, the application shows nothing but the picture, in its own
+       * box, without a background: no bar, window or menu, also none that
+       * a rule of its own shows on the screen. A page that embeds it prints
+       * its own content around it as it is.
+       */
       @media print {
-        * {
-          display: none;
+        :host {
+          background: none;
         }
 
-        paint-canvas {
-          display: block;
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
+        :host > :not(div.layout),
+        div.layout > :not(div.work-area),
+        div.work-area > :not(paint-canvas) {
+          display: none !important;
         }
 
         /*
