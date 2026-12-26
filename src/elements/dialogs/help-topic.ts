@@ -570,10 +570,10 @@ export class HelpTopicWindow extends LitElement {
    * hotspot (pop-up terms, Related Topics) in reading order and wrap, the
    * focused one inverted; Enter acts on it as a click does; Esc takes a
    * pop-up away, else closes the window; B goes back, T opens Help Topics,
-   * O opens the Options menu, all without Alt; Backspace and C do nothing;
-   * PgDn scrolls a page; any key takes a pop-up away and does nothing else.
-   * Not measured: the arrows, PgUp, Home and End (a line or a page here,
-   * or the start or the end), and the letters with Alt (as without here).
+   * O opens the Options menu, all without Alt, and with Alt as well;
+   * Backspace and C do nothing; the arrows, PgDn, PgUp, Home and End scroll
+   * the text, see getTopicScroll(); any key takes a pop-up away and does
+   * nothing else.
    */
   private onKeyDown(event: KeyboardEvent): void {
     if (this.menuPosition) {
@@ -587,7 +587,7 @@ export class HelpTopicWindow extends LitElement {
       return;
     }
     const target = event.composedPath()[0] as HTMLElement;
-    const key = getTopicKey(event.key, getMnemonicKey(event));
+    const key = getTopicKey(event.key, getMnemonicKey(event), event.ctrlKey);
     const visible = this.text?.clientHeight ?? 0;
     const { line, page, max } = getTopicScroll(this.textHeight, visible);
     const actions: Record<NonNullable<typeof key>, () => void> = {
@@ -604,6 +604,7 @@ export class HelpTopicWindow extends LitElement {
       'page-up': () => this.scrollText(this.textTop - page),
       start: () => this.scrollText(0),
       end: () => this.scrollText(max),
+      copy: () => this.request({ kind: 'copy' }),
     };
     if (key === 'next' && event.shiftKey) {
       event.preventDefault();
@@ -745,7 +746,8 @@ export class HelpTopicWindow extends LitElement {
       { caption: 'Annotate...', mnemonic: 'A', helpText: '' },
       {
         caption: 'Copy',
-        mnemonic: 'C',
+        // Measured in Windows 95 Paint: the o is underlined.
+        mnemonic: 'o',
         helpText: '',
         instance: { execute: () => this.request({ kind: 'copy' }) },
       },

@@ -3,6 +3,7 @@ import { TEST_HELP } from '../testing/help-content';
 import {
   compareHelpText,
   findHelpTopic,
+  getCopiedText,
   getPlainText,
   getSortedTopics,
   getTopicLines,
@@ -47,6 +48,26 @@ describe('help content', () => {
       'Second',
       'Ctrl+Z\tUndoes.',
     ]);
+  });
+
+  // Measured on one topic: the title, an empty line, numbered steps as
+  // number, tab and text, bullets as tab and text, CR LF after every line.
+  // Not measured: the empty lines between blocks, the single step, the
+  // note and the keys.
+  it('gives the text that Copy writes', () => {
+    expect(getCopiedText(TEST_HELP.topics[0])).toBe(
+      'To do the first thing\r\n\r\n' +
+        '1\tPress the first button.\r\n\tA detail.\r\n' +
+        '2\tDrag the pointer\r\n\r\n' +
+        'Tip\r\n\tA tip.\r\n',
+    );
+    expect(getCopiedText(TEST_HELP.topics[1])).toBe(
+      'Topic 1.2\r\n\r\n\tDo it once.\r\n',
+    );
+    expect(getCopiedText(TEST_HELP.topics[2])).toBe(
+      'Another topic\r\n\r\nColor and colour.\r\n\r\n' +
+        '\tFirst\r\n\tSecond\r\n\r\nCtrl+Z\tUndoes.\r\n',
+    );
   });
 
   it('gives the explanations of the pop-up terms', () => {

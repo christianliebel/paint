@@ -36,7 +36,8 @@ export type TopicKey =
   | 'page-down'
   | 'page-up'
   | 'start'
-  | 'end';
+  | 'end'
+  | 'copy';
 
 /**
  * Returns what a key does in the topic window, given the key and the
@@ -45,13 +46,18 @@ export type TopicKey =
  * Measured in Windows 95 Paint: Esc closes the window (a pop-up first); B
  * goes back, T opens Help Topics, O opens the Options menu, without Alt;
  * Tab goes to the next hotspot (Shift+Tab to the one before); Enter acts on
- * the focused hotspot; PgDn scrolls a page; Backspace and C do nothing.
- * Not measured: PgUp, the arrows, Home and End.
+ * the focused hotspot; Down and Up scroll a line, PgDn and PgUp a page,
+ * Home to the start and End to the end, see getTopicScroll(); Backspace
+ * and C do nothing; Ctrl+C copies the topic, see getCopiedText().
  */
 export function getTopicKey(
   key: string,
   letter: string | undefined,
+  ctrl = false,
 ): TopicKey | undefined {
+  if (ctrl && letter === 'c') {
+    return 'copy';
+  }
   const keys: Partial<Record<string, TopicKey>> = {
     Escape: 'close',
     Tab: 'next',
