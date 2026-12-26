@@ -7,6 +7,53 @@ const chosenTab = () =>
     .invoke('text')
     .invoke('trim');
 
+/**
+ * Help content made up for these tests: one book of twenty topics, the
+ * first eleven sharing the keyword "shared", the first with two pop-up
+ * terms.
+ */
+const CONTENT = {
+  books: [
+    {
+      title: 'Book 1',
+      entries: Array.from({ length: 20 }, (_, index) => ({
+        topic: `t${index}`,
+      })),
+    },
+  ],
+  topics: Array.from({ length: 20 }, (_, index) => ({
+    id: `t${index}`,
+    title: `Topic ${String(index).padStart(2, '0')}`,
+    keywords: index < 11 ? [{ entry: 'shared' }] : [],
+    body: [
+      {
+        kind: 'paragraph',
+        text:
+          index === 0
+            ? [
+                'See ',
+                { term: 'one', popup: ['First.'] },
+                ' and ',
+                { term: 'two', popup: ['Second.'] },
+                '.',
+              ]
+            : `Text ${index}.`,
+      },
+    ],
+  })),
+};
+
+const helpTopics = () => cy.paintApp().find('paint-dialog-help-topics');
+
+const topicWindow = () =>
+  cy.paintApp().find('paint-dialog-help-topic:not(.print-only)');
+
+const focusedPart = () =>
+  helpTopics().then(($topics) => {
+    const active = $topics[0].shadowRoot?.activeElement;
+    return active?.getAttribute('data-part') ?? active?.localName;
+  });
+
 describe('Help Topics', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -42,5 +89,106 @@ describe('Help Topics', () => {
       .find('paint-dialog-help-topics')
       .should('not.have.attr', 'hidden');
     chosenTab().should('equal', 'Contents');
+  });
+
+  describe('with content', () => {
+    beforeEach(() => {
+      cy.paintApp()
+        .find('paint-help')
+        .then(($help) => {
+          ($help[0] as HTMLElement & { content: unknown }).content = CONTENT;
+        });
+      cy.pressKeys('F1');
+      cy.dialog(HELP_TOPICS);
+    });
+
+    it('puts the focus into the page of a clicked tab', () => {
+      helpTopics().find('[role="tab"]').contains('Index').click();
+      chosenTab().should('equal', 'Index');
+      focusedPart().should('equal', 'input');
+      helpTopics().find('[role="tab"]').contains('Contents').click();
+      focusedPart().should('equal', 'tree');
+    });
+
+    it('offers eleven topics in ten rows with a scroll bar', () => {
+      cy.pressKeys('Ctrl+Tab');
+      helpTopics()
+        .find('input')
+        .then(($input) => {
+          const input = $input[0] as HTMLInputElement;
+          input.value = 'shared';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      cy.pressKeys('Enter');
+      helpTopics()
+        .find('paint-dialog-help-chooser')
+        .find('.row')
+        .should('have.length', 10);
+      helpTopics()
+        .find('paint-dialog-help-chooser')
+        .find('paint-scroll-bar')
+        .should('exist');
+      cy.pressKeys('Tab');
+      helpTopics()
+        .find('paint-dialog-help-chooser')
+        .should(($chooser) => {
+          const active = $chooser[0].shadowRoot?.activeElement;
+          expect(active?.textContent?.trim()).to.equal('Display');
+        });
+    });
+
+    it('moves seven rows with PgDn in the list of topics found', () => {
+      cy.pressKeys('Ctrl+Tab');
+      cy.pressKeys('Ctrl+Tab');
+      chosenTab().should('equal', 'Find');
+      helpTopics().find('.find-topics .row').should('have.length', 7);
+      cy.pressKeys('Alt+C');
+      focusedPart().should('equal', 'find-topics');
+      const rowText = (selector: string) =>
+        helpTopics().find(selector).invoke('text').invoke('trim');
+      cy.pressKeys('PageDown');
+      rowText('.find-topics .row.selected').should('equal', 'Topic 07');
+      rowText('.find-topics .row:first-child').should('equal', 'Topic 01');
+      cy.pressKeys('PageDown');
+      rowText('.find-topics .row.selected').should('equal', 'Topic 14');
+      rowText('.find-topics .row:first-child').should('equal', 'Topic 08');
+      helpTopics()
+        .find('.find-topics paint-scroll-bar')
+        .should('not.have.attr', 'disabled');
+    });
+
+    it('keeps a disabled scroll bar on a Find list whose rows fit', () => {
+      cy.pressKeys('Ctrl+Tab');
+      cy.pressKeys('Ctrl+Tab');
+      helpTopics()
+        .find('input')
+        .then(($input) => {
+          const input = $input[0] as HTMLInputElement;
+          input.value = 'zz';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      helpTopics().find('.find-words .row').should('have.length', 0);
+      helpTopics()
+        .find('.find-words paint-scroll-bar')
+        .should('have.attr', 'disabled');
+    });
+
+    it('tabs to the first term after Esc took a pop-up away', () => {
+      cy.pressKeys('Enter');
+      cy.pressKeys('ArrowDown');
+      cy.pressKeys('Enter');
+      topicWindow().find('.term').should('have.length', 2);
+      // On the first term: without the rule, Tab would go on to the second.
+      cy.pressKeys('Tab');
+      cy.pressKeys('Enter');
+      topicWindow().find('.popup').should('exist');
+      cy.pressKeys('Escape');
+      topicWindow().find('.popup').should('not.exist');
+      cy.pressKeys('Tab');
+      topicWindow().should(($topic) => {
+        const active = $topic[0].shadowRoot?.activeElement;
+        expect(active?.textContent?.trim()).to.equal('one');
+      });
+    });
   });
 });
