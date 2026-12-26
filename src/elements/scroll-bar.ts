@@ -92,6 +92,11 @@ export class ScrollBar extends LitElement {
    * list box.
    */
   @property({ attribute: false }) arrowStep?: number;
+  /**
+   * How far a press in the track scrolls, in that unit, where it is not
+   * Paint's own rule for the picture, see getPageStep().
+   */
+  @property({ attribute: false }) pageStep?: number;
 
   /**
    * The length of the bar, in pixels of the screen.
@@ -512,7 +517,7 @@ export class ScrollBar extends LitElement {
     const isArrow = pressedPart === 'start' || pressedPart === 'end';
     const distance = isArrow
       ? (this.arrowStep ?? getArrowStep(this.metrics))
-      : getPageStep(this.metrics);
+      : (this.pageStep ?? getPageStep(this.metrics));
     const isBackwards =
       pressedPart === 'start' || pressedPart === 'track-before';
     this.requestPosition(this.position + (isBackwards ? -distance : distance));

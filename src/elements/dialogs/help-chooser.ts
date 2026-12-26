@@ -19,6 +19,13 @@ import type { Point } from '../../models/point';
 import type { Window } from '../window/window';
 import { helpListStyles } from './help-list-styles';
 import '../button';
+import '../scroll-bar';
+
+/**
+ * How many rows the list of Topics Found shows. Measured in Windows 95
+ * Paint: 10.
+ */
+const TOPICS_FOUND_ROWS = 10;
 
 /**
  * Topics Found: the topics of an index keyword that has several, to choose
@@ -32,15 +39,19 @@ import '../button';
  * buttons Display (the default one, D underlined) and Cancel, 23 rows high
  * from 201, at 125 and 206. Tab goes from the list to Display and Cancel;
  * the list keeps its navy selection without the focus; Esc goes back to
- * the Index tab as it was.
- * Not measured: the arrows in the list (one row each here) and a double
- * click on a row (it shows the topic here).
+ * the Index tab as it was. Down and Up move the selection by a row and
+ * stop at the ends; a double click on a row shows its topic. With more
+ * than ten topics the list has a vertical scroll bar, whose arrow buttons
+ * scroll a row.
+ * Not measured: how far a press in that scroll bar's track scrolls (one
+ * row less than the list shows here, as in the Index list).
  */
 @customElement('paint-dialog-help-chooser')
 export class HelpChooser extends LitElement {
   @property({ attribute: false }) topics: readonly HelpTopic[] = [];
   @property({ attribute: false }) place: Point = { x: 0, y: 0 };
   @state() private selected = 0;
+  @state() private top = 0;
 
   static get styles(): CSSResultGroup {
     return [
@@ -167,7 +178,27 @@ export class HelpChooser extends LitElement {
         Math.max(this.selected + step, 0),
         this.topics.length - 1,
       );
+      this.top = Math.min(
+        Math.max(this.top, this.selected - TOPICS_FOUND_ROWS + 1),
+        this.selected,
+      );
     }
+  }
+
+  private renderScrollBar(): TemplateResult {
+    if (this.topics.length <= TOPICS_FOUND_ROWS) {
+      return html``;
+    }
+    return html`<paint-scroll-bar
+      orientation="vertical"
+      .position="${this.top}"
+      .visible="${TOPICS_FOUND_ROWS}"
+      .content="${this.topics.length}"
+      .arrowStep="${1}"
+      .pageStep="${TOPICS_FOUND_ROWS - 1}"
+      @scroll-position="${(event: CustomEvent<number>) =>
+        (this.top = Math.round(event.detail))}"
+    ></paint-scroll-bar>`;
   }
 
   render(): TemplateResult {
@@ -208,9 +239,11 @@ export class HelpChooser extends LitElement {
           tabindex="0"
         >
           <div class="list-inside">
-            ${this.topics.map(
-              (topic, index) =>
-                html`<div
+            ${this.topics
+              .slice(this.top, this.top + TOPICS_FOUND_ROWS)
+              .map((topic, offset) => {
+                const index = this.top + offset;
+                return html`<div
                   class="row ${index === this.selected ? 'selected' : ''}"
                   id="topic-${index}"
                   role="option"
@@ -219,9 +252,10 @@ export class HelpChooser extends LitElement {
                   @dblclick="${() => this.display()}"
                 >
                   ${topic.title}
-                </div>`,
-            )}
+                </div>`;
+              })}
           </div>
+          ${this.renderScrollBar()}
         </div>
         <paint-button
           style="${inlineStyle({ left: '122px' })}"

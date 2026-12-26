@@ -22,6 +22,7 @@ describe('a help session', () => {
       index: { text: '', selected: -1, top: 0 },
       findText: '',
       findTopic: 0,
+      findTop: 0,
       history: [],
     });
   });

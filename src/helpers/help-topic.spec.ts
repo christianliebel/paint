@@ -1,4 +1,4 @@
-import { getPopupBox, getTopicKey } from './help-topic';
+import { getPopupBox, getTopicKey, getTopicScroll } from './help-topic';
 
 describe('the topic window', () => {
   // Measured: Esc, B, T, O, Tab, Enter and PgDn act; Backspace and C not.
@@ -27,6 +27,23 @@ describe('the topic window', () => {
     ${'End'}       | ${'end'}
   `('does $does for $key (not measured)', ({ key, does }) => {
     expect(getTopicKey(key, undefined)).toBe(does);
+  });
+
+  // Measured in a view of 256 pixels: a line of 15, a page of 241, and the
+  // text's end half a view down at the end.
+  it('scrolls the text by lines and pages, to half a view past its end', () => {
+    expect(getTopicScroll(1000, 256)).toEqual({
+      line: 15,
+      page: 241,
+      max: 872,
+    });
+    expect(getTopicScroll(257, 256).max).toBe(129);
+  });
+
+  // Not measured: a text that fits into its view.
+  it('does not scroll a text that fits (not measured)', () => {
+    expect(getTopicScroll(256, 256).max).toBe(0);
+    expect(getTopicScroll(100, 0).page).toBe(15);
   });
 
   // Measured: "copy" (ink from x 602 to 627, underline row 162) gave a
