@@ -847,9 +847,12 @@ export class TextArea extends LitElement implements TextEditing {
   /**
    * Draws the text into the picture. The argument tells whether a press in
    * the picture next to the box ends it, rather than a tool, a command or
-   * a new picture.
+   * a new picture. For a box without a text that a press ends, the release
+   * of that press decides, see Canvas.textEnd: returns whether it is a step
+   * then (true) or may only mark the picture as changed (false), and
+   * nothing for every other box.
    */
-  commitTextBox(byPress = false): void {
+  commitTextBox(byPress = false): boolean | undefined {
     if (
       this.editingActive &&
       !this.drawingContext.text.active &&
@@ -865,27 +868,32 @@ export class TextArea extends LitElement implements TextEditing {
       }
       this.textarea.value = '';
       this.endTextBox();
-      // The text is a step of its own: Undo takes it back, and a drag that
-      // is cancelled afterwards leaves it in the picture. Measured in
-      // Windows 95 Paint: a text in the box is a step and marks the picture
-      // as changed when a press next to the box, a tool or a command ends
-      // it, such as File > New, a change of the zoom or Image > Attributes,
-      // also a text that changes no pixel, in black over black or in white
-      // over white, transparent or opaque. Ended by a press next to the box,
-      // a text typed and deleted again, or partly taken back by the field's
-      // own Undo, is a step as well, also with another font, size or style
-      // chosen meanwhile, and a box in which nothing was typed, also with
-      // such a change, is no step, but the picture counts as changed:
-      // File > New asks whether to save it. Ended by choosing a tool, by
-      // Esc, by File > New or by another command, a box without a text is
-      // no step, and the picture does not count as changed.
-      if (hasText || (byPress && this.hasHeldText)) {
+      // The text is a step of its own: Undo takes it back, and here a drag
+      // that is cancelled afterwards leaves it in the picture, see
+      // Canvas.textEnd. Measured in Windows 95 Paint: a text in the box is a
+      // step and marks the picture as changed when a press next to the box,
+      // a tool or a command ends it, such as File > New, a change of the
+      // zoom or Image > Attributes, also a text that changes no pixel, in
+      // black over black or in white over white, transparent or opaque.
+      // Ended by a press next to the box, a text typed and deleted again,
+      // or partly taken back by the field's own Undo, is a step as well,
+      // also with another font, size or style chosen meanwhile, and a box in
+      // which nothing was typed, also with such a change, is no step, but
+      // the picture counts as changed: File > New asks whether to save it.
+      // Both happen with the release of the press, the left button's or the
+      // right one's, and neither if the press is cancelled. Ended by
+      // choosing a tool, by Esc, by File > New or by another command, a box
+      // without a text is no step, and the picture does not count as
+      // changed.
+      const hasHeldText = this.hasHeldText;
+      this.hasHeldText = false;
+      if (hasText) {
         this.drawingContext.history?.commit();
       } else if (byPress) {
-        this.drawingContext.history?.markChanged();
+        return hasHeldText;
       }
-      this.hasHeldText = false;
     }
+    return undefined;
   }
 
   /**

@@ -94,6 +94,11 @@ import type { ScrollBar } from './scroll-bar';
 import type { TextArea } from './text-area';
 import { MIN_GRID_MAGNIFICATION } from '../data/magnifier-sizes';
 import { userTextStyles } from './user-text-styles';
+import {
+  getTextEndAnswer,
+  getTextEndRecord,
+  type TextEnd,
+} from '../helpers/text-end';
 
 @customElement('paint-canvas')
 export class Canvas extends LitElement {
@@ -115,11 +120,13 @@ export class Canvas extends LitElement {
 
   /**
    * Whether a mouse button is held in the picture: a tool or a handle of the
-   * picture is being dragged, or a drag was cancelled and the button has not
-   * been released yet.
+   * picture is being dragged, a drag was cancelled and the button has not
+   * been released yet, or a press has ended a box for a text, see textEnd.
    */
   get isPointerHeld(): boolean {
-    return this.pointerDown || this.cancelled || !!this.pictureDrag;
+    return (
+      this.pointerDown || this.cancelled || !!this.pictureDrag || !!this.textEnd
+    );
   }
 
   /**
@@ -196,6 +203,31 @@ export class Canvas extends LitElement {
    * while the button is still held.
    */
   private textBoxEnded = false;
+  /**
+   * The press next to an open box for a text that has ended the box, until
+   * it is released or cancelled, see followTextEnd(): for a box without a
+   * text, its release is a step or marks the picture as changed, as
+   * TextArea.commitTextBox() and getTextEndRecord() say; a text in the box
+   * is a step at the press already. Meanwhile the pointer counts as held in
+   * the picture, and the shortcuts of the menus do nothing, then or later.
+   * Measured in Windows 95 Paint with the left button for Ctrl+N, Ctrl+Z,
+   * F4, Ctrl+I and Del, also Ctrl+A with a text in the box, and with the
+   * right button for Ctrl+N, also Ctrl+Z without a text in the box. A second
+   * finger that turns the press into a pan cancels it, as the other button
+   * does: the application's own rule for touch input. If the history has
+   * moved meanwhile, the release changes nothing.
+   *
+   * Windows 95 Paint ends the box only at the release: until then its frame
+   * and its text show, the other button or Esc throws the text away, with
+   * no step and without marking the picture as changed, and a press that
+   * is dragged opens a new box of the dragged size at the release. Here the
+   * box goes at the press, its text is a step then and stays when the press
+   * is cancelled, and a drag opens no new box. Not measured: Ctrl+A with
+   * a box without a text, Ctrl+Z with a text and the right button held,
+   * and F4, Ctrl+I and Del with the right button held, which do nothing
+   * here as well.
+   */
+  private textEnd?: TextEnd;
   /**
    * Whether what the tool was doing has been cancelled and a button is still
    * held since then.
@@ -1232,11 +1264,15 @@ export class Canvas extends LitElement {
    * The listeners on the document, which a canvas on the page has and one
    * taken off it has not, see togglePageListeners().
    */
-  private readonly pointerMoveListener = (event: PointerEvent): void =>
-    this.throttledPointerMove(event);
+  private readonly pointerMoveListener = (event: PointerEvent): void => {
+    if (!this.followTextEnd(event)) {
+      this.throttledPointerMove(event);
+    }
+  };
   private readonly pointerUpListener = (event: PointerEvent): void =>
     this.onPointerUp(event);
   private readonly pointerCancelListener = (event: PointerEvent): void => {
+    this.followTextEnd(event);
     if (!this.releaseTouchPan(event)) {
       this.onTextBoxPointerCancel(event);
     }
@@ -1510,6 +1546,16 @@ export class Canvas extends LitElement {
       return;
     }
 
+    // A press of the pointer whose release has not arrived.
+    const { buttons, clientX, clientY, pointerId } = event;
+    this.followTextEnd({
+      type: 'pointerdown',
+      buttons,
+      clientX,
+      clientY,
+      pointerId,
+    });
+
     // While a handle of the picture is held, a press of another pointer, a
     // second finger for example, begins nothing: the releases that follow
     // belong to the handle. The middle button begins nothing either, see
@@ -1541,7 +1587,11 @@ export class Canvas extends LitElement {
     if (this.drawingContext.text.active && !holdsTextBox) {
       this.endCancel();
       this.setLastPointerPosition(event);
-      this.endText(true);
+      const isStep = this.endText(true);
+      const { button, pointerId } = event;
+      const step = this.drawingContext.history?.currentStep;
+      const at = this.getCoordinates(event);
+      this.textEnd = { pointerId, button, isStep, at, step };
       event.preventDefault();
       return;
     }
@@ -1570,13 +1620,47 @@ export class Canvas extends LitElement {
   /**
    * Ends a text that is being typed: it becomes part of the picture, and a
    * step of its own. The argument tells whether a press in the picture next
-   * to the box ends it, see TextArea.commitTextBox().
+   * to the box ends it, and returns what TextArea.commitTextBox() returns.
    */
-  endText(byPress = false): void {
+  endText(byPress = false): boolean | undefined {
     this.drawingContext.text.active = false;
     evaluateTextToolbarVisibility(this.drawingContext);
-    this.textArea?.commitTextBox(byPress);
+    const isStep = this.textArea?.commitTextBox(byPress);
     updateContext(this);
+    return isStep;
+  }
+
+  /**
+   * Takes a pointer event for the press that has ended a box for a text,
+   * see textEnd and getTextEndAnswer(), and returns whether it has
+   * cancelled that press: then the event is not a move.
+   */
+  private followTextEnd(
+    event: Pick<
+      PointerEvent,
+      'type' | 'pointerId' | 'buttons' | 'clientX' | 'clientY'
+    >,
+  ): boolean {
+    const end = this.textEnd;
+    const answer = end ? getTextEndAnswer(end, event) : 'keep';
+    if (!end || answer === 'keep') {
+      return false;
+    }
+
+    this.textEnd = undefined;
+    const { history } = this.drawingContext;
+    const isSameStep = !!history && history.currentStep === end.step;
+    if (answer === 'settle' && isSameStep) {
+      const record = getTextEndRecord(end, this.getCoordinates(event));
+      if (record === 'step') {
+        history.commit();
+      } else if (record === 'change') {
+        history.markChanged();
+      }
+    } else if (answer === 'cancel') {
+      blockNextContextMenu();
+    }
+    return answer === 'cancel';
   }
 
   onPointerMove(position: PointerPosition): void {
@@ -1618,6 +1702,7 @@ export class Canvas extends LitElement {
     }
 
     if (!this.pointerDown) {
+      this.followTextEnd(event);
       if (this.cancelled) {
         this.setLastPointerPosition(event);
         this.endCancel();
@@ -1682,6 +1767,12 @@ export class Canvas extends LitElement {
    * way for the other button than for Esc, see cancelDrag().
    */
   cancel(cause: DragCancelCause = 'escape'): void {
+    // The press that has ended a box for a text is cancelled, see textEnd.
+    if (this.textEnd) {
+      this.textEnd = undefined;
+      return;
+    }
+
     if (this.pictureDrag) {
       this.cancelPictureDrag();
       return;
@@ -1923,6 +2014,9 @@ export class Canvas extends LitElement {
       magnifierSize,
     );
     this.touches = step.state;
+    if (step.cancel) {
+      this.textEnd = undefined;
+    }
     if (step.cancel && isHeld) {
       const keepsDrag = this.tool?.keepsDragOnOtherButton?.();
       this.cancel(keepsDrag ? 'escape' : 'other-button');
