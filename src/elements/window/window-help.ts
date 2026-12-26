@@ -19,6 +19,7 @@ import {
   type HelpStep,
   type HelpTarget,
   getOpenMenuKeyStep,
+  holdsPress,
   joinBoxes,
   keepsFocusFromMenu,
 } from '../../helpers/dialog-help';
@@ -198,12 +199,13 @@ export class WindowHelp extends LitElement {
 
   render(): TemplateResult {
     const question = this.helpState === 'question';
+    const catches = this.catchesMouse;
     // Measured in Windows 95 Paint: over the menu "What's This?" and while
     // it is open, the pointer is the arrow.
     const pointer = this.menuPosition ? undefined : this.pointer;
     const catcherClass = pointer ? 'catcher over-window' : 'catcher';
     return html`${
-        question
+        catches
           ? html`<div
               class="${catcherClass}"
               @pointerdown="${this.onCatcherDown}"
@@ -446,12 +448,36 @@ export class WindowHelp extends LitElement {
     return isWaitingAfterAlt(this.getDialogRoot()?.host);
   }
 
+  /**
+   * Whether the layer catches the mouse itself: with the question mark, and
+   * while the left button is held after a press with it on a part that does
+   * not show help, see getHelpStep().
+   */
+  get catchesMouse(): boolean {
+    return CATCHING_STATES.has(this.helpState);
+  }
+
+  /**
+   * Ends a press that the help holds, see holdsPress(), whose pointer the
+   * browser has cancelled, as a finger that moves the page does: as a
+   * release outside of the dialog. The application's own, as Windows 95
+   * cancels no press.
+   */
+  cancelPress(): void {
+    if (holdsPress(this.helpState)) {
+      this.handle({ type: 'release', button: 'left', target: 'outside' });
+    }
+  }
+
   private setHelpState(helpState: HelpState, point?: Point): void {
     this.helpState = helpState;
-    const button = this.window?.shadowRoot?.querySelector(
-      'paint-window-title-bar-button[help]',
-    );
-    button?.toggleAttribute('pressed', helpState === 'question');
+    const own = this.window?.shadowRoot;
+    own
+      ?.querySelector('paint-window-title-bar-button[help]')
+      ?.toggleAttribute('pressed', PUSHED_HELP_STATES.has(helpState));
+    own
+      ?.querySelector('paint-window-title-bar-button[close]')
+      ?.toggleAttribute('pressed', helpState === 'closing');
     this.movePointer(point);
   }
 
@@ -583,6 +609,30 @@ export class WindowHelp extends LitElement {
     }
   }
 }
+
+/**
+ * The states in which the layer catches the mouse, see catchesMouse.
+ */
+const CATCHING_STATES = new Set<HelpState>([
+  'question',
+  'held-again',
+  'held-ending',
+  'closing',
+  'title-held',
+]);
+
+/**
+ * The states in which the question-mark button shows pushed. Measured in
+ * Windows 95 Paint: it stays pushed while it is held again with the
+ * question mark, after Esc too, and the pointer is the arrow meanwhile; a
+ * press on the close button with the question mark pushes that one and
+ * leaves the question-mark button at rest.
+ */
+const PUSHED_HELP_STATES = new Set<HelpState>([
+  'question',
+  'held-again',
+  'held-ending',
+]);
 
 const pointOf = ({ clientX, clientY }: MouseEvent): Point => ({
   x: clientX,
@@ -837,7 +887,7 @@ const onLayerButton = (
   // the waiting and does what it does anyway, see DialogKeys.
   if (
     !button ||
-    layer.state === 'question' ||
+    layer.catchesMouse ||
     (layer.isDialogWaiting() && keepsWaiting(event))
   ) {
     return;
@@ -877,6 +927,11 @@ const onLayerButton = (
 
 addEventListener('pointerdown', (event) => onButton(event, 'press'), true);
 addEventListener('pointerup', (event) => onButton(event, 'release'), true);
+addEventListener(
+  'pointercancel',
+  (event) => layersFor(event).forEach((layer) => layer.cancelPress()),
+  true,
+);
 addEventListener(
   'pointermove',
   (event) => {
