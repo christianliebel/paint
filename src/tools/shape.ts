@@ -79,7 +79,8 @@ export abstract class ShapeTool implements Tool {
    * Measured in Windows 95 Paint, with the Rectangle, the Ellipse and the
    * Rounded Rectangle: a drag is a step also when it changes no pixel, an
    * outline over black in black and the two filled styles with both colors
-   * black. A single click draws nothing and is no step. Not measured: a
+   * black. A single click draws nothing and is no step, but the picture
+   * counts as changed: File > New asks whether to save it. Not measured: a
    * drag that leaves the shape no width or no height, also with Shift,
    * which is a step here if it has changed the picture; a drag back to the
    * pixel of the press, which does what a click does here. See
@@ -92,6 +93,7 @@ export abstract class ShapeTool implements Tool {
   ): boolean | undefined {
     const start = this.startPosition;
     if (pointer.x === start.x && pointer.y === start.y) {
+      drawingContext.document.dirty = true;
       return false;
     }
     return end.x !== start.x && end.y !== start.y

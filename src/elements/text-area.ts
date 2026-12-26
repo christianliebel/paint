@@ -864,12 +864,14 @@ export class TextArea extends LitElement implements TextEditing {
       // is cancelled afterwards leaves it in the picture. Measured in
       // Windows 95 Paint, with the transparent option: a text typed and
       // deleted again is a step that changes no pixel, and so is a text in
-      // black over black. A box in which nothing was typed is no step.
+      // black over black. A box in which nothing was typed is no step, but
+      // the picture counts as changed: File > New asks whether to save it.
       // Not measured: the opaque option, which does the same here; a box
       // ended otherwise than by a press next to it, as by another tool.
       if (hasText || this.hasHeldText) {
         this.drawingContext.history?.commit();
       } else {
+        this.drawingContext.document.dirty = true;
         this.drawingContext.history?.commitIfChanged();
       }
       this.hasHeldText = false;

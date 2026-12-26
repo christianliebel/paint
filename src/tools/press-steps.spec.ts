@@ -260,12 +260,16 @@ describe('a press that changes no pixel', () => {
 describe('a press on a new picture', () => {
   // Measured in Windows 95 Paint, every scene twice with the same result:
   // File > New, nothing drawn, the press, the Edit menu, then Ctrl+N: does
-  // it ask whether to save the picture?
+  // it ask whether to save the picture? A single click of a box shape is
+  // no step, but the picture counts as changed.
   test.each([
     'Pencil 2,10: Undo enabled; changed',
     'Pencil right 2,10: Undo enabled; changed',
     'Eraser 2,10: Undo enabled; changed',
     'Fill right 2,10: Undo enabled; changed',
+    'Rectangle 2,10: Undo grey; changed',
+    'Ellipse 2,10: Undo grey; changed',
+    'RoundedRectangle 2,10: Undo grey; changed',
     'Pick 10,5: Undo grey; not changed',
   ])('%s', (row) => {
     const [action] = row.split(': ');
