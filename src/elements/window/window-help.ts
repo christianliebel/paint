@@ -651,6 +651,18 @@ const middleOf = ({ x, y, width, height }: Box): Point => ({
 let lastPointer: Point | undefined;
 
 /**
+ * The pointer whose left button is held on a control whose release acts:
+ * a push button, an option button or a check box, see onButton().
+ */
+let heldPointer: number | undefined;
+
+const isControl = (target: EventTarget): boolean =>
+  target instanceof Element &&
+  (target.tagName === 'PAINT-BUTTON' ||
+    (target instanceof HTMLInputElement &&
+      (target.type === 'radio' || target.type === 'checkbox')));
+
+/**
  * Returns whether the help leaves a key to the dialog: the keys of a
  * message in front of the dialog are its own, and so are those of a dialog
  * that waits after Alt, see getAltTapKeyDownStep(). Measured in Windows 95
@@ -764,10 +776,19 @@ export function attachHelp(window: Window): void {
  * Returns whether the help of a window has the keys: while the pointer has
  * the question mark, a help window shows or its menu "What's This?" is
  * open. The menu of the title bar does not open then, see getHelpStep().
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes: nor does it while
+ * the left button is held on OK; the release then presses it. Not
+ * measured: the other controls whose release acts, which are treated
+ * alike. Measured as well: with the title held, Alt+Space opened no menu;
+ * here the menu of the title bar still opens then, a known difference.
  */
 function isHelpBusy(window: Window): boolean {
   const layer = layers.find((candidate) => candidate.window === window);
-  return !!layer && (layer.state !== 'idle' || layer.isMenuOpen);
+  return (
+    !!layer &&
+    (layer.state !== 'idle' || layer.isMenuOpen || heldPointer !== undefined)
+  );
 }
 
 setHelpBusyCheck(isHelpBusy);
@@ -822,6 +843,17 @@ addEventListener(
       event.preventDefault();
       event.stopImmediatePropagation();
     }
+    // Measured in Windows 95 Paint, in Image > Attributes: Shift+F1 while
+    // the left button is held on OK shows OK's help window, and the release
+    // then does nothing. Not measured: the other controls whose release
+    // acts, which are treated alike. Measured as well: with the title held,
+    // Shift+F1 showed the help window at the release, and with the window
+    // moved at the key, the window put back; here it shows at once where
+    // the window is, and the press ends as usual at its release, a known
+    // difference.
+    if (step.show && heldPointer !== undefined) {
+      watchRestOfPress(heldPointer);
+    }
   },
   true,
 );
@@ -835,6 +867,15 @@ const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
   if (type === 'press' && restOfPress?.pointerId === event.pointerId) {
     restOfPress.stop();
     restOfPress = undefined;
+  }
+  if (type === 'press') {
+    if (event.button === 0) {
+      heldPointer = event.composedPath().some(isControl)
+        ? event.pointerId
+        : undefined;
+    }
+  } else if (event.pointerId === heldPointer) {
+    heldPointer = undefined;
   }
   for (const layer of layersFor(event)) {
     onLayerButton(layer, event, type);
@@ -929,13 +970,22 @@ addEventListener('pointerdown', (event) => onButton(event, 'press'), true);
 addEventListener('pointerup', (event) => onButton(event, 'release'), true);
 addEventListener(
   'pointercancel',
-  (event) => layersFor(event).forEach((layer) => layer.cancelPress()),
+  (event) => {
+    if (event.pointerId === heldPointer) {
+      heldPointer = undefined;
+    }
+    layersFor(event).forEach((layer) => layer.cancelPress());
+  },
   true,
 );
 addEventListener(
   'pointermove',
   (event) => {
     lastPointer = pointOf(event);
+    // A release that the page did not hear, outside of the browser.
+    if (event.pointerId === heldPointer && !(event.buttons & 1)) {
+      heldPointer = undefined;
+    }
   },
   { capture: true, passive: true },
 );
