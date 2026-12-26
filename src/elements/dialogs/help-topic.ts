@@ -324,8 +324,21 @@ export class HelpTopicWindow extends LitElement {
         bottom: 5px;
       }
 
+      /*
+       * Known difference: in the original, the square of a bullet inside a
+       * step lies 1 pixel and its text 3 pixels further left than here.
+       */
       ul.inner {
         margin-top: 3px;
+      }
+
+      /*
+       * Measured in Windows 95 Paint: a step's second paragraph starts at
+       * the step text's left, its baseline 18 rows below the step's last
+       * baseline, as here.
+       */
+      p.more {
+        margin: 3px 0 0;
       }
 
       table.keys {
@@ -803,6 +816,10 @@ export class HelpTopicWindow extends LitElement {
             (step) =>
               html`<li>
                 ${this.renderText(step.text)}
+                ${(step.more ?? []).map(
+                  (paragraph) =>
+                    html`<p class="more">${this.renderText(paragraph)}</p>`,
+                )}
                 ${
                   step.bullets?.length
                     ? html`<ul class="inner">

@@ -21,6 +21,8 @@ describe('the topic window', () => {
   it('copies with Ctrl+C', () => {
     expect(getTopicKey('c', 'c', true)).toBe('copy');
     expect(getTopicKey('c', 'c', false)).toBeUndefined();
+    expect(getTopicKey('Insert', undefined, true)).toBe('copy');
+    expect(getTopicKey('Insert', undefined, false)).toBeUndefined();
   });
 
   // Measured: PgUp, the arrows, Home and End scroll the text.
