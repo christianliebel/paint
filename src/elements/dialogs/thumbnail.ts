@@ -162,6 +162,11 @@ export class ThumbnailDialog extends LitElement {
         left: 0;
         /* Below the menus, which open over it. */
         z-index: calc(var(--z-index-menu) - 1);
+        /*
+         * A finger moves the window by its title and sizes it by its frame
+         * in every direction, see onPointerDown(): nothing in it scrolls.
+         */
+        touch-action: none;
       }
 
       /*

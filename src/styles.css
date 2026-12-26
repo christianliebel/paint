@@ -15,6 +15,13 @@ html {
   display: flex;
   background-color: #808080;
   overflow: auto;
+  /*
+   * The page is not pulled beyond its upper and lower edges, nor reloaded,
+   * by a finger that moves where nothing of the application follows it, or
+   * by the wheel or a trackpad. Sideways the browser may still go back and
+   * forward.
+   */
+  overscroll-behavior-y: none;
 }
 
 body {
