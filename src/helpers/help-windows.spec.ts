@@ -3,6 +3,7 @@ import {
   addToHistory,
   fromScreen,
   getHelpButtons,
+  getHelpTopicsPlace,
   getHelpTopicsSize,
   getNextTab,
   getStoredHelpTab,
@@ -112,5 +113,27 @@ describe('the help windows', () => {
     history = goBack(history)!;
     expect(history).toEqual(['rectangle']);
     expect(goBack(history)).toBeUndefined();
+  });
+
+  // Measured: Help Topics opens where it was dragged to; kept in the room.
+  it('opens Help Topics where it was left, kept in the room', () => {
+    const size = { width: 434, height: 428 };
+    const large = { x: 0, y: 0, width: 1400, height: 813 };
+    const small = { x: 10, y: 20, width: 700, height: 500 };
+    expect(getHelpTopicsPlace(undefined, large, size)).toEqual({
+      x: 200,
+      y: 32,
+    });
+    expect(getHelpTopicsPlace({ x: 900, y: 300 }, large, size)).toEqual({
+      x: 900,
+      y: 300,
+    });
+    expect(getHelpTopicsPlace({ x: 900, y: 300 }, small, size)).toEqual({
+      x: 276,
+      y: 92,
+    });
+    expect(
+      getHelpTopicsPlace({ x: 900, y: 300 }, { ...small, width: 400 }, size),
+    ).toEqual({ x: 10, y: 92 });
   });
 });

@@ -44,10 +44,23 @@ export function fromScreen({ x, y }: Point): Point {
 /**
  * Where Help Topics opens, on Windows 95's screen.
  *
- * Measured in Windows 95 Paint: its frame at (200, 50) at each first
- * opening of a help session (F1, Help > Help Topics, four sessions).
+ * Measured in Windows 95 Paint: its frame at (200, 50) at the first
+ * opening of a help session (F1, Help > Help Topics, four sessions),
+ * wherever Paint's window lies; once dragged elsewhere, it opens at that
+ * place in the next session (4 of 4). Not measured: whether that place
+ * lasts past a new start of Paint (here it lasts as long as the page).
  */
 export const HELP_TOPICS_PLACE: Readonly<Point> = { x: 200, y: 50 };
+
+/**
+ * Where the message that a word is not in the Index lies, on Windows 95's
+ * screen.
+ *
+ * Measured in Windows 95 Paint: its frame of 500 by 119 pixels at (153,
+ * 249), wherever Paint's window and Help Topics lay: neither centred on
+ * the screen nor on a window.
+ */
+export const NOT_FOUND_PLACE: Readonly<Point> = { x: 153, y: 249 };
 
 /**
  * Returns the size of Help Topics' frame.
@@ -208,6 +221,22 @@ export function keepHelpWindowInRoom(box: Box, room: Box): Point {
     x: Math.max(room.x, Math.min(box.x, room.x + room.width - box.width)),
     y: Math.max(room.y, Math.min(box.y, room.y + room.height - box.height)),
   };
+}
+
+/**
+ * Returns where Help Topics opens: where it was left, else at its own
+ * place, see HELP_TOPICS_PLACE, kept inside the room either way, see
+ * keepHelpWindowInRoom(), so that a place left in a larger room does not
+ * lie outside a smaller one.
+ */
+export function getHelpTopicsPlace(
+  left: Point | undefined,
+  room: Box,
+  size: Size,
+): Point {
+  const own = fromScreen(HELP_TOPICS_PLACE);
+  const place = left ?? { x: room.x + own.x, y: room.y + own.y };
+  return keepHelpWindowInRoom({ ...place, ...size }, room);
 }
 
 /**

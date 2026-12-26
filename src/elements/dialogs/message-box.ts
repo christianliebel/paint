@@ -8,7 +8,7 @@ import {
 } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
-import { centreOnApp } from '../../helpers/dialog-place';
+import { centreOnApp, placeInRoom } from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { getHeldButton } from '../../helpers/dialog-keys';
 import { getFocusedElement } from '../../helpers/get-focused-element';
@@ -18,6 +18,7 @@ import {
   getArrowKeyAction,
 } from '../../helpers/message-box-keys';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
+import type { Point } from '../../models/point';
 import { INFORMATION_ICON } from '../help-icons';
 import { Window } from '../window/window';
 
@@ -52,6 +53,11 @@ export class MessageBox extends LitElement {
    * screen.
    */
   @property({ attribute: false }) over?: Element;
+  /**
+   * A fixed place of the box in its application's room, in place of
+   * centring it, see placeInRoom().
+   */
+  @property({ attribute: false }) place?: Point;
 
   @query('paint-window') window?: Window;
 
@@ -206,7 +212,11 @@ export class MessageBox extends LitElement {
     // button can take the focus only then. The first button is the one that
     // Enter presses.
     requestAnimationFrame(() => {
-      centreOnApp(this, this.window, this.over);
+      if (this.place) {
+        placeInRoom(this, this.window, this.place);
+      } else {
+        centreOnApp(this, this.window, this.over);
+      }
       this.shadowRoot?.querySelector<HTMLElement>('paint-button')?.focus();
     });
   }
