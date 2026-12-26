@@ -509,28 +509,42 @@ export class Canvas extends LitElement {
         mix-blend-mode: difference;
       }
 
+      /*
+       * Printed, the picture lies at the upper left of the area, in its own
+       * size and never larger than the area, whatever the zoom and wherever
+       * the area is scrolled to. A box that is still selected or a text that
+       * is still open, which lie on the second canvas, print with it at
+       * their places. Nothing else of the area prints.
+       */
       @media print {
         :host,
         * {
           border: 0 !important;
         }
 
-        div.tool-cursor-anchor,
-        div.selection-frame,
-        div.picture-outline,
-        paint-scroll-bar,
-        div.scroll-bar-corner {
-          display: none;
+        :host {
+          position: relative;
         }
 
-        canvas.main {
-          position: fixed;
+        :not(div.frame, div.scroll-container, div.document, canvas) {
+          display: none !important;
+        }
+
+        /* The canvases are placed on the area, not on its scrolled part. */
+        div.scroll-container {
+          container-type: normal;
+        }
+
+        canvas.main,
+        canvas.preview {
+          position: absolute;
           top: 0;
           left: 0;
           width: auto;
           height: auto;
           max-width: 100%;
           max-height: 100%;
+          transform: none !important;
         }
       }
     `;
