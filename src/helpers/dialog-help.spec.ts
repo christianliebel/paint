@@ -10,6 +10,7 @@ import {
   type HelpInput,
   type HelpState,
   type HelpStep,
+  holdsPress,
   isMenuKey,
   joinBoxes,
   keepsFocusFromMenu,
@@ -374,9 +375,10 @@ describe('the question mark', () => {
   // a help window, shown by Shift+F1 on
   // Width (Tab in Stretch and Skew too): a key takes it away and does
   // nothing else, or leaves it and does nothing.
-  // The press of the left button acts with the question mark, not its
-  // release; the press of the right button does nothing; F1 alone opens
-  // Paint's own help, which the application does not have.
+  // With the question mark the press of the left button acts on a part and
+  // the release on the close button; the press of the right button does
+  // nothing. F1 alone opens Paint's Help Topics in Windows 95; in a dialog
+  // the application knowingly leaves it to the browser, see getKeyStep().
   test.each(
     table(`
       idle | press left help-button | held
@@ -384,10 +386,36 @@ describe('the question mark', () => {
       held | release left face | idle
       question | press left part | shown show:pressed swallow
       question | press left face | idle swallow
-      question | press left title-bar | idle swallow
+      question | press left title-bar | title-held swallow
       question | press left outside | idle swallow
-      question | press left help-button | question swallow
-      question | press left close-button | idle close swallow
+      question | press left help-button | held-again swallow
+      question | press left close-button | closing swallow
+      held-again | release left help-button | question swallow
+      held-again | key Escape | held-ending swallow
+      held-ending | release left help-button | idle swallow
+      closing | key Escape | closing swallow
+      closing | release left close-button | idle close swallow
+      title-held | key Escape | title-held swallow
+      title-held | release left title-bar | idle swallow
+      shown | press left help-window | window-held swallow
+      window-held | release left help-window | idle hide swallow
+      window-held | key Escape | idle hide swallow
+      window-held | key Enter | idle hide swallow
+      held-again | release left face | question swallow (not measured)
+      closing | release left face | idle swallow (not measured)
+      held-again | key Tab | held-again swallow (not measured)
+      held-ending | key Escape | held-ending swallow (not measured)
+      closing | key Enter | closing swallow (not measured)
+      title-held | key x | title-held (not measured)
+      title-held | key F1 shift | shown show:focused swallow (not measured)
+      window-held | key Tab | window-held swallow
+      window-held | key F1 | window-held swallow
+      window-held | key x | idle hide swallow
+      window-held | key Space | idle hide swallow
+      window-held | key Shift | window-held (not measured)
+      closing | press right part | closing swallow (not measured)
+      held-again | release right help-button | held-again swallow (not measured)
+      window-held | press middle part | window-held keepFocus (not measured)
       question | release right part | question menu swallow
       question | release right face | question swallow
       question | press right title-bar | question swallow
@@ -442,7 +470,9 @@ describe('the question mark', () => {
       question | press left field | shown show:pressed swallow
       question | release left part | question swallow (not measured)
       question | press right part | question swallow
-      idle | key F1 | idle (not measured)
+      idle | key F1 | idle
+      held | key x | held
+      held | key Escape | held
       held | press right face | held (not measured)
       held | press left face | held (not measured)
       held | release right part | held (not measured)
@@ -538,7 +568,6 @@ describe('the question mark', () => {
       question | key c alt field | question swallow (rule)
       question | key PageDown - field | question swallow (rule)
       question | key F10 - field | question swallow (rule)
-      shown | key x | idle hide swallow
       shown | key 5 | idle hide swallow
       shown | key Backspace | idle hide swallow
       shown | key ArrowDown | idle hide swallow
@@ -556,7 +585,6 @@ describe('the question mark', () => {
       shown | key Tab ctrl | idle hide swallow (not measured)
       shown | key F1 ctrl | idle hide swallow (not measured)
       shown | key F10 | idle hide swallow (not measured)
-      shown | press left help-window | idle hide swallow
     `).map((row) =>
       row
         .join(' ')
@@ -583,6 +611,27 @@ describe('a press while the menu "What\'s This?" is open', () => {
     [{ type: 'press', button: 'right', target: 'face' }, false],
   ])('%j keeps the focus: %s', (input, keeps) => {
     expect(keepsFocusFromMenu(input)).toBe(keeps);
+  });
+});
+
+describe('holdsPress', () => {
+  // The application's own: a press that the browser cancels ends as a
+  // release outside of the dialog. The question-mark button held without
+  // the question mark is the button's own.
+  test.each(
+    table(`
+      held-again true
+      held-ending true
+      closing true
+      title-held true
+      window-held true
+      held false
+      idle false
+      question false
+      shown false
+    `),
+  )('%s: %s', (state, holds) => {
+    expect(holdsPress(state as HelpState)).toBe(holds === 'true');
   });
 });
 

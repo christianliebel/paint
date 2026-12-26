@@ -218,9 +218,34 @@ export function placeHelpWindow(
 /**
  * What the help of a dialog does at the moment: nothing, the question-mark
  * button is held, the pointer has the question mark, or a help window
- * shows.
+ * shows; and, with the left mouse button held after a press with the
+ * question mark or on a help window, see HELD_STATES: the question-mark
+ * button pressed again (`held-again`), and after Esc (`held-ending`), the
+ * close button (`closing`), the title bar (`title-held`), the help window
+ * (`window-held`).
  */
-export type HelpState = 'idle' | 'held' | 'question' | 'shown';
+export type HelpState =
+  | 'idle'
+  | 'held'
+  | 'question'
+  | 'shown'
+  | 'held-again'
+  | 'held-ending'
+  | 'closing'
+  | 'title-held'
+  | 'window-held';
+
+/**
+ * The states in which the left mouse button is held, see getHeldStep().
+ */
+const HELD_STATES = new Set<HelpState>([
+  'held',
+  'held-again',
+  'held-ending',
+  'closing',
+  'title-held',
+  'window-held',
+]);
 
 /**
  * Where a press or a release of a mouse button lies: on a button of the
@@ -328,11 +353,15 @@ const isPart = (target: HelpTarget): boolean =>
  *   pointer has the question mark over the dialog and the button stays
  *   pushed; released elsewhere, nothing happens.
  * - With the question mark, a press on a part with help shows its help
- *   window and does not act on the part. A press on the dialog's face, its
- *   title bar or outside of the dialog ends it, nothing else; one on the
- *   button again keeps it, one on the close button closes the dialog. The
- *   right button on a part, a field for text too, opens its menu "What's
- *   This?" and keeps the question mark; on the face it does nothing.
+ *   window and does not act on the part, and its release does nothing. A
+ *   press on the dialog's face, its title bar or outside of the dialog ends
+ *   it, nothing else. A press on the button again keeps the button pushed
+ *   and the question mark, and so does its release. A press on the close
+ *   button ends the question mark and pushes the close button, and its
+ *   release there closes the dialog. While the button is held the pointer
+ *   is the arrow, see getHeldStep(). The right button on a part, a field
+ *   for text too, opens its menu "What's This?" and keeps the question
+ *   mark; on the face it does nothing.
  * - Without the question mark, the right button released on a part opens
  *   its menu, but on a field that can be typed into the field's own menu
  *   opens (a disabled field is a part as any other); while it is held on a
@@ -340,10 +369,11 @@ const isPart = (target: HelpTarget): boolean =>
  *   text while the button was held on Pels).
  * - A press of either button takes a help window away and acts as it would
  *   without it; but a press of the left button on the help window itself
- *   takes it away and does nothing more, wherever the window lies: over the
- *   face, over Height's field (which got no focus, an x typed afterwards
- *   went into Width) and over an option button of Stretch and Skew
- *   (not chosen), and over Paint's picture off the dialog (no dot drawn).
+ *   does nothing more, wherever the window lies: over the face, over
+ *   Height's field (which got no focus, an x typed afterwards went into
+ *   Width) and over an option button of Stretch and Skew (not chosen), and
+ *   over Paint's picture off the dialog (no dot drawn). The window stays
+ *   while the button is held and goes at its release.
  * - With the question mark, the right button pressed on the title bar
  *   changes nothing (the question-mark button stays pushed, the pointer
  *   keeps the question mark); its release there ends the question mark and
@@ -354,11 +384,9 @@ const isPart = (target: HelpTarget): boolean =>
  *   the focus stays where it is and nothing is pressed or chosen. Whether
  *   Windows 95 hears the middle button at all could not be shown.
  *
- * Not measured: whether a press or the release of the left button acts
- * with the question mark (the press here), the right button on the buttons
- * of the title bar or outside of the dialog (nothing here), and released on
- * the title bar with the question mark after a press elsewhere (nothing
- * here, as the menu of the title bar opens only for a press there too).
+ * Not measured: the right button released on the title bar with the
+ * question mark after a press elsewhere (nothing here, as the menu of the
+ * title bar opens only for a press there too).
  */
 export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   if (input.type === 'key') {
@@ -372,8 +400,8 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   if (state === 'shown') {
     return getShownStep(input);
   }
-  if (state === 'held') {
-    return getHeldStep(input);
+  if (HELD_STATES.has(state)) {
+    return getHeldStep(state, input);
   }
   if (button === 'right') {
     return getRightButtonStep(state, input);
@@ -386,6 +414,15 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   }
 
   return getQuestionPressStep(type, target);
+}
+
+/**
+ * Returns whether the left button is held after a press with the question
+ * mark or on a help window, which the help keeps from the dialog, see
+ * getHeldStep().
+ */
+export function holdsPress(state: HelpState): boolean {
+  return HELD_STATES.has(state) && state !== 'held';
 }
 
 /**
@@ -416,22 +453,55 @@ function getShownStep(input: ButtonInput): HelpStep {
     return { state: 'shown', swallow: false };
   }
   return input.target === 'help-window'
-    ? { state: 'idle', hide: true, swallow: true }
+    ? { state: 'window-held', swallow: true }
     : { ...getHelpStep('idle', input), hide: true };
 }
 
 /**
- * Follows a button while the question-mark button is held, see
- * getHelpStep().
+ * Follows a button while the left button is held in one of HELD_STATES,
+ * see getHelpStep(): what its release does. The question-mark button held
+ * without the question mark is the button's own, the others are kept from
+ * the dialog.
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes: the question-mark
+ * button pressed again with the question mark and released keeps the
+ * question mark, after Esc its release ends it. The close button pressed
+ * with the question mark closes the dialog at its release on it (as Cancel
+ * does, as without the question mark: the size typed was not taken;
+ * nothing under it acted, with Close over a tool, a colour and the
+ * picture). The release after a press on the
+ * title bar does nothing. The help window held goes at the release.
+ *
+ * Not measured: the release of the question-mark button pressed again
+ * elsewhere (the question mark stays here), and that of the close button
+ * elsewhere (no close here, as without the question mark); other buttons
+ * while one is held (nothing here).
  */
-function getHeldStep({ type, button, target }: ButtonInput): HelpStep {
+function getHeldStep(
+  state: HelpState,
+  { type, button, target }: ButtonInput,
+): HelpStep {
+  const own = state === 'held';
   if (type !== 'release' || button !== 'left') {
-    return { state: 'held', swallow: false };
+    return { state, swallow: !own };
   }
-  return {
-    state: target === 'help-button' ? 'question' : 'idle',
-    swallow: false,
-  };
+  switch (state) {
+    case 'held':
+      return {
+        state: target === 'help-button' ? 'question' : 'idle',
+        swallow: false,
+      };
+    case 'held-again':
+      return { state: 'question', swallow: true };
+    case 'closing':
+      return target === 'close-button'
+        ? { state: 'idle', close: true, swallow: true }
+        : { state: 'idle', swallow: true };
+    case 'window-held':
+      return { state: 'idle', hide: true, swallow: true };
+    default:
+      return { state: 'idle', swallow: true };
+  }
 }
 
 /**
@@ -478,17 +548,28 @@ function getQuestionPressStep(
   type: 'press' | 'release',
   target: HelpTarget,
 ): HelpStep {
-  if (type === 'release' || target === 'help-button') {
+  if (type === 'release') {
     return { state: 'question', swallow: true };
   }
-  if (target === 'close-button') {
-    return { state: 'idle', close: true, swallow: true };
+  const held = QUESTION_PRESSES[target];
+  if (held) {
+    return { state: held, swallow: true };
   }
   if (isPart(target)) {
     return { state: 'shown', show: 'pressed', swallow: true };
   }
   return { state: 'idle', swallow: true };
 }
+
+/**
+ * The parts whose press with the question mark holds the left button in a
+ * state of its own, see getHeldStep().
+ */
+const QUESTION_PRESSES: Partial<Record<HelpTarget, HelpState>> = {
+  'help-button': 'held-again',
+  'close-button': 'closing',
+  'title-bar': 'title-held',
+};
 
 type KeyInput = Extract<HelpInput, { type: 'key' }>;
 
@@ -682,13 +763,22 @@ function keepsHelpWindow({
  * opens it only without a dialog, and is left to the browser here, which
  * shows its own help.
  *
- * Not measured: the Windows key alone on a help window (it does not take it
- * away here, and is not kept from the page), the other keys on a help
- * window, which take it away here.
+ * With the left button held, measured in Image > Attributes: on the help
+ * window, Esc and Enter take it away as without the button (OK was not
+ * pressed), and the release then does nothing. On the question-mark button
+ * pressed again with the question mark, Esc does nothing at once and the
+ * question mark ends at the release; on the close button pressed with the
+ * question mark, and on the title bar pressed with it, Esc does nothing,
+ * and the dialog stays open.
+ *
+ * Not measured: with the left button held, the keys other than Esc and
+ * Enter on the help window (as without the button here), on the
+ * question-mark button and on the close button (nothing here), and on the
+ * title bar (as without the question mark here).
  */
 function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
   const { key, shiftKey, ctrlKey, inField } = input;
-  if (state === 'shown') {
+  if (state === 'shown' || state === 'window-held') {
     if (MODIFIER_KEYS.has(key)) {
       return { state, swallow: false };
     }
@@ -699,6 +789,10 @@ function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
   if (state === 'question') {
     return getQuestionKeyStep(input);
   }
+  const held = getHeldKeyStep(state, key);
+  if (held) {
+    return held;
+  }
   if (key === 'F1' && (shiftKey || !!ctrlKey)) {
     return { state: 'shown', show: 'focused', swallow: true };
   }
@@ -706,6 +800,23 @@ function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
     return { state, menu: 'focused', swallow: true };
   }
   return { state, swallow: false };
+}
+
+/**
+ * Returns what a key does while the left button is held after a press with
+ * the question mark, see getKeyStep(), or nothing for a key that acts as
+ * without the button.
+ */
+function getHeldKeyStep(state: HelpState, key: string): HelpStep | undefined {
+  if (state === 'held-again' && key === 'Escape') {
+    return { state: 'held-ending', swallow: true };
+  }
+  if (state === 'title-held') {
+    return key === 'Escape' ? { state, swallow: true } : undefined;
+  }
+  return HELD_STATES.has(state) && state !== 'held'
+    ? { state, swallow: true }
+    : undefined;
 }
 
 /**
