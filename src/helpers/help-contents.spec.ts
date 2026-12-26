@@ -106,11 +106,13 @@ describe('the Contents tab', () => {
       run('plus', 'minus').map((step) => `${step.open}|${step.button}`),
     ).toEqual(['0|Open', '|Open']);
     expect(run('star')[0].open).toBe('0');
-    // Not measured: plus on an open book and minus on a closed one change
-    // nothing here.
+    // Measured: plus on an open book and minus on a closed one change
+    // nothing.
     expect(
       run('plus', 'plus', 'minus', 'minus').map((step) => step.open),
     ).toEqual(['0', '0', '', '']);
+    // Measured: Left on a closed book at the top level does nothing.
+    expect(run('ArrowLeft')[0]).toMatchObject({ open: '', selected: '0' });
   });
 
   it('stays on an open book without entries with Right (not measured)', () => {
@@ -197,6 +199,8 @@ describe('the Contents tab', () => {
     ).toEqual(['1|Open|', '1|Close|', '1.0|Display|t21', '1.0|Display|']);
   });
 
+  // Measured: PgDn and PgUp move by 14 rows and stop at the ends, Home
+  // and End go to the first and the last row.
   it('keeps the selection in view', () => {
     const many = {
       books: Array.from({ length: 20 }, (_, index) => ({

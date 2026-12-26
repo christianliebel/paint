@@ -347,14 +347,15 @@ function toggleOrDisplay(
  * after Enter opened a book until something else is done; else of books
  * (after Alt+O as well).
  *
- * Measured as well: End selects the last row.
- * Not measured: Home, PgUp and PgDn (a page here is one row less than the
- * tree shows, as in the lists of the Fonts window), Left on a closed
- * book (to the book it lies in, if any), * on a book with books inside
- * (opens them all here), + on an open book and - on a closed one (do
- * nothing here), Right on an open book without entries (stays on it
- * here), a double click on an open book (closes it here, as Enter does),
- * and a click on a row (selects it).
+ * Measured as well: Home and End select the first and the last row, PgDn
+ * and PgUp move by 14 rows, one less than the tree shows, and stop at the
+ * ends; + on an open book, - on a closed one and Left on a closed book at
+ * the top level do nothing.
+ * Not measured: Left on a closed book inside another (to the book it lies
+ * in here), * on a book with books inside (opens them all here), Right on
+ * an open book without entries (stays on it here), a double click on an
+ * open book (closes it here, as Enter does), and a click on a row (selects
+ * it).
  */
 export function getContentsStep(
   content: HelpContent,

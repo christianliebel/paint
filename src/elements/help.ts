@@ -71,7 +71,8 @@ export const PRINTING_HELP = 'printing-help';
  *   inactive. Here a window "behind" the application is hidden: without a
  *   task bar and without Alt+Tab, Help > Help Topics, F1 and the next topic
  *   shown are the ways back, the same as Windows 95 offers within Paint.
- *   Minimizing the topic window hides it in the same way.
+ *   Minimizing the topic window hides it in the same way (measured: only
+ *   its button on the task bar is left).
  * - Paint's title bar is inactive while a window of the help is active,
  *   see isPaintActive(), and the keys go to the help: none of the
  *   application's shortcuts and menus act on them, see isFromHelp().
@@ -223,8 +224,7 @@ export class HelpElement extends LitElement {
    * last; while it is open behind Paint, Help > Help Topics brings the same
    * window to the front at once. F1 while a topic window is open closes the
    * topic window and opens Help Topics on the last tab with its last
-   * selection. Not measured: Help > Help Topics while a topic window is
-   * open, which does what F1 does here.
+   * selection, and so does Help > Help Topics.
    */
   showTopics(): void {
     this.getSession();
@@ -313,10 +313,13 @@ export class HelpElement extends LitElement {
    * Measured in Windows 95 Paint: a message box "Windows Help" with the
    * information icon and OK, 500 by 119 pixels, its text on one line, says
    * that the typed word is not in the index; Help Topics' title is grey
-   * while it shows. Not measured: where it lies (at (153, 249), about the
-   * screen's middle, centred on Paint's window here); it keeps the
-   * application from being used while it shows, as Paint's own messages
-   * do.
+   * and it takes no clicks while it shows, but Paint stays usable (a click
+   * on the tool box works and brings Paint to the front). Not built: here
+   * the box keeps the whole application from being used, as Paint's own
+   * messages do. It lay at (153, 249) wherever Help Topics stood, Paint
+   * maximized each time: centred on Paint's window here, which those
+   * readings cannot tell from a fixed place; not measured with Paint not
+   * maximized.
    */
   private async sayNotFound(): Promise<void> {
     this.sayingNotFound = true;
@@ -378,7 +381,11 @@ export class HelpElement extends LitElement {
 
   /**
    * Maximizes the topic window to the application's room, or gives it its
-   * place back. The application's own: not measured.
+   * place back.
+   *
+   * Measured in Windows 95 Paint: maximized, the window fills the screen's
+   * work area and its text wraps anew; restored, it has its place and size
+   * from before. The application's room stands for the work area here.
    */
   private toggleMaximized(): void {
     if (this.maximized) {

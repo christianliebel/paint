@@ -681,9 +681,9 @@ export class HelpTopicWindow extends LitElement {
    * Takes a pop-up away with a press anywhere. Inside the help's windows
    * the press does nothing else.
    *
-   * Measured in Windows 95 Paint: a click anywhere takes the pop-up away.
-   * Not measured: whether a press on Paint meanwhile also does what it does
-   * otherwise; it does here.
+   * Measured in Windows 95 Paint: a click anywhere takes the pop-up away;
+   * on Paint it also does what it does otherwise (the pencil draws a dot),
+   * inside the help it does nothing else.
    */
   private onPress(event: PointerEvent): void {
     this.stopSwallowingClick?.();

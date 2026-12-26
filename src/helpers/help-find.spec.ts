@@ -90,7 +90,9 @@ describe('the Find tab', () => {
     ).toEqual(['t11']);
   });
 
+  // Measured: 47 and 1.
   it('counts the topics found', () => {
     expect(getFoundText(47)).toBe('47 Topics Found');
+    expect(getFoundText(1)).toBe('1 Topics Found');
   });
 });
