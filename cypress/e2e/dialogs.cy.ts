@@ -193,8 +193,8 @@ describe('Dialogs', () => {
   });
 
   // A finger's release goes to where it pressed, the question-mark button,
-  // also after Esc has made the help catch the mouse; a press that misses
-  // the help meanwhile does not end it.
+  // also after Esc has made the help catch the mouse. A press of another
+  // pointer meanwhile ends the held press, see the next test.
   it('ends the question mark of a finger lifted after Esc', () => {
     cy.menu('Image', 'Attributes...');
     cy.dialog('Attributes')
@@ -206,12 +206,74 @@ describe('Dialogs', () => {
         sendPointer(button, 'pointerdown', x, y, finger);
         cy.pressKeys('Escape');
         helpState().should('equal', 'held-ending');
-        cy.then(() => sendPointer(button, 'pointerdown', x, y));
-        helpState().should('equal', 'held-ending');
         cy.then(() => sendPointer(button, 'pointerup', x, y, finger));
-        cy.then(() => sendPointer(button, 'pointerup', x, y));
       });
     helpState().should('equal', 'idle');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // The application's own, for touch: a press of another finger ends a
+  // press held on the question-mark button or on the close button as a
+  // release outside of the dialog, so the lift of the first one, while
+  // the other still holds, does nothing.
+  it('lets a tap of another finger end a held press', () => {
+    cy.menu('Image', 'Attributes...');
+    const first = { pointerId: 7, pointerType: 'touch' };
+    const second = { pointerId: 8, pointerType: 'touch' };
+    for (const button of ['help', 'close']) {
+      cy.dialog('Attributes').then(($window) => {
+        const window = $window[0];
+        const held = window.shadowRoot?.querySelector(
+          `paint-window-title-bar-button[${button}]`,
+        ) as HTMLElement;
+        const [x, y] = middleOf(held);
+        const face = window.getBoundingClientRect();
+        const [faceX, faceY] = [face.left + 8, face.bottom - 6];
+        sendPointer(held, 'pointerdown', x, y, first);
+        sendPointer(window, 'pointerdown', faceX, faceY, second);
+        sendPointer(held, 'pointerup', x, y, first);
+        sendPointer(window, 'pointerup', faceX, faceY, second);
+      });
+      helpState().should('equal', 'idle');
+      cy.paintApp().find('paint-dialog-attributes').should('exist');
+    }
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // The click that the browser sends after a tap with the question mark
+  // would go to what lies under the help once it has gone: it is kept
+  // from the page. Only the browser's click is kept, which a test cannot
+  // send, so the watch for it is looked for.
+  it('watches for the click after a tap with the question mark', () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes')
+      .find('paint-window-title-bar-button[help]')
+      .then(($button) => {
+        const [x, y] = middleOf($button[0]);
+        sendPointer($button[0], 'pointerdown', x, y);
+        sendPointer($button[0], 'pointerup', x, y);
+      });
+    helpState().should('equal', 'question');
+    cy.window().then((page) => cy.spy(page, 'addEventListener').as('listen'));
+    cy.dialog('Attributes')
+      .find('paint-button')
+      .first()
+      .then(($ok) => {
+        const [x, y] = middleOf($ok[0]);
+        const finger = { pointerId: 9, pointerType: 'touch' };
+        cy.paintApp()
+          .find('paint-window-help')
+          .find('div.catcher')
+          .then(($catcher) => {
+            sendPointer($catcher[0], 'pointerdown', x, y, finger);
+            cy.get('@listen').invoke('resetHistory');
+            cy.then(() => sendPointer($catcher[0], 'pointerup', x, y, finger));
+          });
+      });
+    cy.get('@listen').should('have.been.calledWith', 'click');
+    cy.pressKeys('Escape');
     cy.pressKeys('Escape');
     cy.paintApp().find('paint-dialog-attributes').should('not.exist');
   });
