@@ -74,9 +74,30 @@ describe('handleUnsavedChanges', () => {
     expect(hasUnsavedChanges(drawingContext)).toBe(true);
   });
 
+  // The browser closes a tab without drawing the text into the picture.
+  test.each([
+    ['typed text', true, true],
+    ['no typed text', false, false],
+  ])(
+    'has unsaved changes with an open box for a text holding %s: %s',
+    (_text, holdsTypedText, expected) => {
+      drawingContext.document.dirty = false;
+      drawingContext.element = { holdsTypedText } as never;
+
+      expect(hasUnsavedChanges(drawingContext)).toBe(expected);
+    },
+  );
+
   // File > Exit has asked the user already when it closes the window.
   test('has nothing left to ask about while the application closes', () => {
     drawingContext.document.closing = true;
+
+    expect(hasUnsavedChanges(drawingContext)).toBe(false);
+  });
+
+  test('has nothing left to ask about typed text while the application closes', () => {
+    drawingContext.document.closing = true;
+    drawingContext.element = { holdsTypedText: true } as never;
 
     expect(hasUnsavedChanges(drawingContext)).toBe(false);
   });

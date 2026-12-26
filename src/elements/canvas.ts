@@ -130,6 +130,14 @@ export class Canvas extends LitElement {
   }
 
   /**
+   * Whether an open box for a text holds typed text, which is not part of
+   * the picture yet.
+   */
+  get holdsTypedText(): boolean {
+    return this.drawingContext.text.active && !!this.textArea?.textarea?.value;
+  }
+
+  /**
    * Whether Enter has ended the drag of the frame of an open box for a text
    * while the button is still held, see releaseTextBox().
    */

@@ -14,10 +14,19 @@ import { showMessageBox } from './message-box';
  *
  * A selected box that has been moved does count, although it is not part of
  * the picture yet: with a saved picture and such a box, Paint asks.
+ *
+ * So does an open box that holds typed text: in Windows 95 Paint, Alt+F4
+ * draws the text into the picture before it asks. The browser closes a tab
+ * without giving the text that chance, so the text counts as it is. Not
+ * measured: Alt+F4 with typed text on a saved picture; the text is a step
+ * once it is drawn, and every step marks the picture changed.
  */
 export function hasUnsavedChanges(drawingContext: DrawingContext): boolean {
-  const { document, selection } = drawingContext;
-  return !document.closing && (document.dirty || !!selection?.pixels);
+  const { document, element, selection } = drawingContext;
+  return (
+    !document.closing &&
+    (document.dirty || !!selection?.pixels || !!element?.holdsTypedText)
+  );
 }
 
 export async function handleUnsavedChanges(
