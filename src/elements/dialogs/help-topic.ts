@@ -54,6 +54,12 @@ import '../scroll-bar';
 const LINE_HEIGHT = 15;
 
 /**
+ * The space below the text's last line, or below Related Topics, in
+ * pixels; see the style of the text's body.
+ */
+const TEXT_BELOW = 15;
+
+/**
  * A pop-up that shows: its term's explanation and where it lies.
  */
 interface Popup {
@@ -139,9 +145,12 @@ export class HelpTopicWindow extends LitElement {
   @query('.body') private readonly body?: HTMLElement;
   @query('.options') private readonly optionsButton?: HTMLElement;
 
-  private readonly resizeObserver = new ResizeObserver(() =>
-    this.measureText(),
-  );
+  // The text is measured anew when it changes, and its scroll position is
+  // kept in the range, see updated().
+  private readonly resizeObserver = new ResizeObserver(() => {
+    this.measureText();
+    this.scrollText(this.textTop);
+  });
   private static canvas?: CanvasRenderingContext2D | null;
 
   static get styles(): CSSResultGroup {
@@ -257,7 +266,7 @@ export class HelpTopicWindow extends LitElement {
        * below it.
        */
       .body {
-        padding: 8px 10px 15px 16px;
+        padding: 8px 10px ${TEXT_BELOW}px 16px;
       }
 
       .body > :last-child > li:last-child,
@@ -496,7 +505,7 @@ export class HelpTopicWindow extends LitElement {
     this.stopListening = listenToPresses(this, (event) => this.onPress(event));
     // Put back into the page, the window follows its text again.
     if (this.hasUpdated && this.body) {
-      this.resizeObserver.observe(this.body);
+      this.observeText();
     }
   }
 
@@ -513,11 +522,27 @@ export class HelpTopicWindow extends LitElement {
 
   private readonly measureLater = (): void => this.measureText();
 
-  protected firstUpdated(changed: PropertyValues): void {
-    super.firstUpdated(changed);
+  private observeText(): void {
     if (this.body) {
       this.resizeObserver.observe(this.body);
     }
+  }
+
+  /**
+   * Keeps the text's scroll position in its range when the view changes
+   * its size, as when the window is maximized, once the view has its new
+   * size.
+   */
+  protected updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (changed.has('box') || changed.has('maximized')) {
+      requestAnimationFrame(() => this.scrollText(this.textTop));
+    }
+  }
+
+  protected firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    this.observeText();
     // Before the window draws itself for the first time, at its place.
     const window = this.getWindow();
     if (window) {
@@ -587,7 +612,7 @@ export class HelpTopicWindow extends LitElement {
 
   private scrollText(top: number): void {
     const visible = this.text?.clientHeight ?? 0;
-    const { max } = getTopicScroll(this.textHeight, visible);
+    const { max } = getTopicScroll(this.textHeight, visible, TEXT_BELOW);
     this.textTop = Math.max(0, Math.min(top, max));
   }
 
@@ -617,7 +642,11 @@ export class HelpTopicWindow extends LitElement {
     const target = event.composedPath()[0] as HTMLElement;
     const key = getTopicKey(event.key, getMnemonicKey(event), event.ctrlKey);
     const visible = this.text?.clientHeight ?? 0;
-    const { line, page, max } = getTopicScroll(this.textHeight, visible);
+    const { line, page, max } = getTopicScroll(
+      this.textHeight,
+      visible,
+      TEXT_BELOW,
+    );
     const actions: Record<NonNullable<typeof key>, () => void> = {
       close: () => this.request({ kind: 'close' }),
       back: () => this.canGoBack && this.request({ kind: 'back' }),
@@ -955,7 +984,7 @@ export class HelpTopicWindow extends LitElement {
   render(): TemplateResult {
     const { topic, box } = this;
     const visible = Math.max(0, box.height - 52);
-    const scroll = getTopicScroll(this.textHeight, visible);
+    const scroll = getTopicScroll(this.textHeight, visible, TEXT_BELOW);
     const place = this.getPlace();
     return html`<paint-window
         modeless
