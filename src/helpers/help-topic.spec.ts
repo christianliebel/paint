@@ -48,6 +48,13 @@ describe('the topic window', () => {
     expect(getTopicScroll(257, 256).max).toBe(129);
   });
 
+  // Measured: 528 pixels of text, down to Related Topics, scroll 300 in a
+  // view of 456 and 400 in one of 256.
+  it('leaves the space below the last line out of the range', () => {
+    expect(getTopicScroll(528 + 15, 456, 15).max).toBe(300);
+    expect(getTopicScroll(528 + 15, 256, 15).max).toBe(400);
+  });
+
   // Not measured: a text that fits into its view.
   it('does not scroll a text that fits (not measured)', () => {
     expect(getTopicScroll(256, 256).max).toBe(0);

@@ -110,23 +110,28 @@ export function getPopupBox(term: Box, size: Size, room: Box): Box {
 /**
  * How far the topic window's text scrolls: `line` for an arrow button and
  * Up or Down, `page` for a press in the track and PgDn or PgUp, and `max`,
- * the furthest it goes (End goes there).
+ * the furthest it goes (End goes there). The text's height is that of its
+ * whole body, with the space `below` its last line, or below Related
+ * Topics, which the end of the range leaves out.
  *
  * Measured in Windows 95 Paint: a line is 15 pixels, a page the height of
  * the text's view less a line (241 of 256 pixels); the text scrolls until
- * its end stands half a view down, and End, PgDn and the track all stop
- * there. Not measured: a view of an odd height (half of it rounded down
- * here), and a text that fits into its view, which has no scroll bar and
- * does not scroll here.
+ * its end, the text's height from the view's top down to Related Topics,
+ * stands half a view down (528 pixels of text scrolled 300 in a view of
+ * 456, 400 in one of 256), and End, PgDn and the track all stop there.
+ * Not measured: a view of an odd height (half of it rounded down here),
+ * and a text that fits into its view, which has no scroll bar and does
+ * not scroll here.
  */
 export function getTopicScroll(
   textHeight: number,
   view: number,
+  below = 0,
 ): { line: number; page: number; max: number } {
   const line = 15;
   return {
     line,
     page: Math.max(line, view - line),
-    max: textHeight > view ? textHeight - Math.floor(view / 2) : 0,
+    max: textHeight > view ? textHeight - below - Math.floor(view / 2) : 0,
   };
 }
