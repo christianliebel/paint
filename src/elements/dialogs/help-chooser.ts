@@ -1,0 +1,241 @@
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  PropertyValues,
+  TemplateResult,
+} from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
+import type { HelpTopic } from '../../data/help-topics';
+import { getMnemonicKey, setDefaultButton } from '../../helpers/dialog-keys';
+import { getNextStop } from '../../helpers/get-next-stop';
+import { takesHelpFocus } from '../../helpers/help-focus';
+import { TOPICS_FOUND_SIZE } from '../../helpers/help-windows';
+import { inlineStyle } from '../../helpers/inline-style';
+import { renderMnemonic } from '../../helpers/render-mnemonic';
+import type { Point } from '../../models/point';
+import type { Window } from '../window/window';
+import { helpListStyles } from './help-list-styles';
+import '../button';
+
+/**
+ * Topics Found: the topics of an index keyword that has several, to choose
+ * one of them. It closes with a "help-choose" event, whose detail is the
+ * chosen topic's id, or nothing for Cancel.
+ *
+ * Measured in Windows 95 Paint: 294 by 238 pixels, titled "Topics Found"
+ * with a question-mark button and a close button; a line of text, a list
+ * from (14, 55) of its frame, 267 by 135 pixels, of rows of 13 pixels with
+ * the topics in alphabetical order and the first one selected; the push
+ * buttons Display (the default one, D underlined) and Cancel, 23 rows high
+ * from 201, at 125 and 206. Tab goes from the list to Display and Cancel;
+ * the list keeps its navy selection without the focus; Esc goes back to
+ * the Index tab as it was.
+ * Not measured: the arrows in the list (one row each here) and a double
+ * click on a row (it shows the topic here).
+ */
+@customElement('paint-dialog-help-chooser')
+export class HelpChooser extends LitElement {
+  @property({ attribute: false }) topics: readonly HelpTopic[] = [];
+  @property({ attribute: false }) place: Point = { x: 0, y: 0 };
+  @state() private selected = 0;
+
+  static get styles(): CSSResultGroup {
+    return [
+      helpListStyles,
+      css`
+        paint-window {
+          position: absolute;
+          top: 0;
+          left: 0;
+          box-sizing: border-box;
+          z-index: calc(var(--z-index-menu) - 1);
+        }
+
+        .content {
+          position: relative;
+          line-height: 13px;
+        }
+
+        .content > * {
+          position: absolute;
+        }
+
+        .line {
+          left: 11px;
+          top: 9px;
+          white-space: nowrap;
+        }
+
+        .list-frame {
+          left: 11px;
+          top: 33px;
+          width: 267px;
+          height: 135px;
+        }
+
+        /* A wider text is cut at the edges, whatever the font. */
+        paint-button {
+          white-space: nowrap;
+          overflow: hidden;
+          top: 179px;
+          width: 75px;
+          height: 23px;
+        }
+
+        span.mnemonic {
+          text-decoration: underline;
+        }
+      `,
+    ];
+  }
+
+  protected firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    const window = this.shadowRoot?.querySelector<Window>('paint-window');
+    if (window) {
+      // Before the window draws itself for the first time, at its place.
+      window.position = { ...this.place };
+      // The list shows once the window has drawn its slot.
+      void window.updateComplete.then(() =>
+        this.shadowRoot?.querySelector<HTMLElement>('.list-frame')?.focus(),
+      );
+    }
+  }
+
+  protected updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.markDefaultButton();
+  }
+
+  private markDefaultButton(): void {
+    if (this.shadowRoot) {
+      setDefaultButton(this.shadowRoot);
+    }
+  }
+
+  private close(topic?: string): void {
+    this.dispatchEvent(
+      new CustomEvent<string | undefined>('help-choose', { detail: topic }),
+    );
+  }
+
+  private display(): void {
+    this.close(this.topics[this.selected]?.id);
+  }
+
+  /**
+   * Keeps the keys with the window when a press on it lands on no part
+   * that takes the focus, see takesHelpFocus(): the list gets it.
+   */
+  private onWindowMouseDown(event: MouseEvent): void {
+    const window = event.currentTarget as Window;
+    if (!takesHelpFocus(event.composedPath() as HTMLElement[], window)) {
+      event.preventDefault();
+      const root = this.shadowRoot;
+      if (!root?.activeElement) {
+        root?.querySelector<HTMLElement>('.list-frame')?.focus();
+      }
+    }
+  }
+
+  private onKeyDown(event: KeyboardEvent): void {
+    const target = event.composedPath()[0] as Element;
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.close();
+    } else if (
+      (event.key === 'Enter' && target.localName !== 'paint-button') ||
+      (event.altKey && getMnemonicKey(event) === 'd')
+    ) {
+      event.preventDefault();
+      this.display();
+    } else if (event.key === 'Tab') {
+      event.preventDefault();
+      const root = this.shadowRoot;
+      const stops = [
+        ...(root?.querySelectorAll<HTMLElement>('[tabindex="0"]') ?? []),
+      ];
+      getNextStop(stops, root?.activeElement, event.shiftKey ? -1 : 1)?.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      this.selected = Math.min(
+        Math.max(this.selected + step, 0),
+        this.topics.length - 1,
+      );
+    }
+  }
+
+  render(): TemplateResult {
+    const { width, height } = TOPICS_FOUND_SIZE;
+    const place =
+      this.shadowRoot?.querySelector<Window>('paint-window')?.position ??
+      this.place;
+    return html`<paint-window
+      modeless
+      help
+      close
+      caption="Topics Found"
+      style="${inlineStyle({
+        transform: `translate(${place.x}px, ${place.y}px)`,
+        width: `${width}px`,
+        height: `${height}px`,
+      })}"
+      @close="${() => this.close()}"
+      @keydown="${this.onKeyDown}"
+      @mousedown="${this.onWindowMouseDown}"
+      @focusin="${this.markDefaultButton}"
+    >
+      <div
+        class="content"
+        style="${inlineStyle({
+          width: `${width - 6}px`,
+          height: `${height - 25}px`,
+        })}"
+      >
+        <div class="line">Click a topic, then click Display.</div>
+        <div
+          class="list-frame"
+          role="listbox"
+          aria-label="Topics Found"
+          aria-activedescendant="${ifDefined(
+            this.topics[this.selected] ? `topic-${this.selected}` : undefined,
+          )}"
+          tabindex="0"
+        >
+          <div class="list-inside">
+            ${this.topics.map(
+              (topic, index) =>
+                html`<div
+                  class="row ${index === this.selected ? 'selected' : ''}"
+                  id="topic-${index}"
+                  role="option"
+                  aria-selected="${index === this.selected}"
+                  @pointerdown="${() => (this.selected = index)}"
+                  @dblclick="${() => this.display()}"
+                >
+                  ${topic.title}
+                </div>`,
+            )}
+          </div>
+        </div>
+        <paint-button
+          style="${inlineStyle({ left: '122px' })}"
+          tabindex="0"
+          @click="${() => this.display()}"
+          >${renderMnemonic('Display', 'D')}</paint-button
+        >
+        <paint-button
+          style="${inlineStyle({ left: '203px' })}"
+          tabindex="0"
+          @click="${() => this.close()}"
+          >Cancel</paint-button
+        >
+      </div>
+    </paint-window>`;
+  }
+}

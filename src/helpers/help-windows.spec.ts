@@ -1,0 +1,116 @@
+import { createStorage, createThrowingStorage } from '../testing/storage';
+import {
+  addToHistory,
+  fromScreen,
+  getHelpButtons,
+  getHelpTopicsSize,
+  getNextTab,
+  getStoredHelpTab,
+  getTopicWindowHeight,
+  goBack,
+  HELP_TAB_KEY,
+  keepHelpWindowInRoom,
+  storeHelpTab,
+} from './help-windows';
+
+describe('the help windows', () => {
+  // Measured: Ctrl+Tab and Ctrl+Shift+Tab do not wrap.
+  it.each`
+    tab           | back     | next
+    ${'contents'} | ${false} | ${'index'}
+    ${'index'}    | ${false} | ${'find'}
+    ${'find'}     | ${false} | ${undefined}
+    ${'find'}     | ${true}  | ${'index'}
+    ${'contents'} | ${true}  | ${undefined}
+  `('goes from $tab to $next', ({ tab, back, next }) => {
+    expect(getNextTab(tab, back)).toBe(next);
+  });
+
+  // Measured: Help Topics at (200, 50) on the screen, Paint maximized.
+  it('places the windows by the screen of Windows 95', () => {
+    expect(fromScreen({ x: 200, y: 50 })).toEqual({ x: 200, y: 32 });
+  });
+
+  // Measured: 434 by 428, and 443 by 443 once Find has been shown.
+  it('grows Help Topics once the Find tab was shown', () => {
+    expect(getHelpTopicsSize(false)).toEqual({ width: 434, height: 428 });
+    expect(getHelpTopicsSize(true)).toEqual({ width: 443, height: 443 });
+  });
+
+  // Measured: Open (O), Close (l), Display (D), Print... (P); grey Print...
+  // on Index and Find.
+  it.each`
+    tab           | button       | selected | first        | mnemonic | firstGrey | printGrey
+    ${'contents'} | ${'Open'}    | ${true}  | ${'Open'}    | ${'O'}   | ${false}  | ${false}
+    ${'contents'} | ${'Close'}   | ${true}  | ${'Close'}   | ${'l'}   | ${false}  | ${false}
+    ${'contents'} | ${'Display'} | ${true}  | ${'Display'} | ${'D'}   | ${false}  | ${false}
+    ${'contents'} | ${'Open'}    | ${false} | ${'Open'}    | ${'O'}   | ${true}   | ${true}
+    ${'index'}    | ${'Open'}    | ${false} | ${'Display'} | ${'D'}   | ${false}  | ${true}
+    ${'find'}     | ${'Close'}   | ${true}  | ${'Display'} | ${'D'}   | ${false}  | ${true}
+    ${'find'}     | ${'Close'}   | ${false} | ${'Display'} | ${'D'}   | ${true}   | ${true}
+  `(
+    'shows $first on $tab ($selected)',
+    ({ tab, button, selected, first, mnemonic, firstGrey, printGrey }) => {
+      const [one, print] = getHelpButtons(tab, button, selected);
+      expect(one).toEqual({ caption: first, mnemonic, disabled: firstGrey });
+      expect(print).toEqual({
+        caption: 'Print...',
+        mnemonic: 'P',
+        disabled: printGrey,
+      });
+    },
+  );
+
+  // Measured: the last tab is remembered across sessions.
+  it('remembers the last tab', () => {
+    const storage = createStorage();
+    expect(getStoredHelpTab(storage)).toBe('contents');
+    storeHelpTab('find', storage);
+    expect(storage.getItem(HELP_TAB_KEY)).toBe('find');
+    expect(getStoredHelpTab(storage)).toBe('find');
+    storage.setItem(HELP_TAB_KEY, 'other');
+    expect(getStoredHelpTab(storage)).toBe('contents');
+    expect(getStoredHelpTab(null)).toBe('contents');
+  });
+
+  it('keeps going without a storage that works', () => {
+    const broken = createThrowingStorage();
+    expect(getStoredHelpTab(broken)).toBe('contents');
+    expect(() => storeHelpTab('index', broken)).not.toThrow();
+  });
+
+  // Measured: 46 rows above the text and 6 below; 315 high for a text of
+  // 263 rows; at most 508.
+  it('fits the topic window to its text', () => {
+    expect(getTopicWindowHeight(263)).toBe(315);
+    expect(getTopicWindowHeight(93)).toBe(145);
+    expect(getTopicWindowHeight(600)).toBe(508);
+    expect(getTopicWindowHeight(263, 300)).toBe(300);
+    expect(getTopicWindowHeight(0)).toBe(52);
+    // Not measured: a room lower than the window's frame and bar.
+    expect(getTopicWindowHeight(263, 30)).toBe(52);
+  });
+
+  // Measured: Topics Found pushed to the screen's right edge.
+  it('keeps a window inside the room', () => {
+    const room = { x: 0, y: 0, width: 800, height: 582 };
+    expect(
+      keepHelpWindowInRoom({ x: 537, y: 170, width: 294, height: 238 }, room),
+    ).toEqual({ x: 506, y: 170 });
+    expect(
+      keepHelpWindowInRoom({ x: 10, y: 400, width: 900, height: 238 }, room),
+    ).toEqual({ x: 0, y: 344 });
+  });
+
+  // Measured: rectangle, ellipse, straight line, then Back grey.
+  it('goes back through the topics shown, without a way forward', () => {
+    let history = addToHistory([], 'rectangle');
+    expect(goBack(history)).toBeUndefined();
+    history = addToHistory(addToHistory(history, 'ellipse'), 'line');
+    history = goBack(history)!;
+    expect(history).toEqual(['rectangle', 'ellipse']);
+    history = goBack(history)!;
+    expect(history).toEqual(['rectangle']);
+    expect(goBack(history)).toBeUndefined();
+  });
+});

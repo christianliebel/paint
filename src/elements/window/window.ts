@@ -46,6 +46,14 @@ export class Window extends LitElement {
    * Shows the title bar of a window that does not have the focus.
    */
   @property({ type: Boolean, reflect: true }) inactive = false;
+  /**
+   * Shows the minimize and the maximize button, and the restore button
+   * instead of the maximize button while the window is maximized. They
+   * tell the window's owner with a "minimize" and a "maximize" event.
+   */
+  @property({ type: Boolean }) minimize = false;
+  @property({ type: Boolean }) maximize = false;
+  @property({ type: Boolean }) maximized = false;
 
   position: Point = { x: 100, y: 50 };
   /**
@@ -156,6 +164,21 @@ export class Window extends LitElement {
         min-width: 0;
       }
 
+      /*
+       * A window of its own that can be resized, not a tool window.
+       * Measured in Windows 95, on the topic window of Paint's help: its
+       * frame is 4 pixels wide, one more silver row and column inside than
+       * that of a dialog.
+       */
+      :host([sizable]:not([tool])) .wrapper {
+        padding: 2px;
+      }
+
+      /* The window's small icon, before its title. */
+      ::slotted([slot='icon']) {
+        margin-right: 2px;
+      }
+
       :host([tool][sizable]) span.title {
         min-width: 0;
         overflow: hidden;
@@ -205,7 +228,21 @@ export class Window extends LitElement {
           @pointerdown="${this.onPointerDown}"
           @contextmenu="${(event: Event) => event.preventDefault()}"
         >
+          <slot name="icon"></slot>
           <span class="title">${this.caption}</span>
+          ${this.minimize
+            ? html`<paint-window-title-bar-button
+                minimize
+                @click="${() => this.dispatchEvent(new CustomEvent('minimize'))}"
+              ></paint-window-title-bar-button>`
+            : ''}
+          ${this.maximize
+            ? html`<paint-window-title-bar-button
+                ?maximize="${!this.maximized}"
+                ?restore="${this.maximized}"
+                @click="${() => this.dispatchEvent(new CustomEvent('maximize'))}"
+              ></paint-window-title-bar-button>`
+            : ''}
           ${this.help
             ? html`<paint-window-title-bar-button
                 help
@@ -232,21 +269,29 @@ export class Window extends LitElement {
    * front of everything else until it is closed, with the caption as its
    * name. The window of a toolbar is none, and a window that says itself
    * what it is, like that of a message box, keeps that.
+   *
+   * A window with the attribute "modeless" is a dialog that leaves the
+   * application usable, as the windows of the help: it is not modal, its
+   * question-mark button shows but has no help of its own, and Alt+Space
+   * does not open the menu of its title bar from the application.
    */
   connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasAttribute('help')) {
+    const modeless = this.hasAttribute('modeless');
+    if (this.hasAttribute('help') && !modeless) {
       attachHelp(this);
     }
     if (this.hasAttribute('tool')) {
       return;
     }
 
-    setDialogWindowShown(this, true);
+    if (!modeless) {
+      setDialogWindowShown(this, true);
+    }
     if (!this.hasAttribute('role')) {
       this.setAttribute('role', 'dialog');
     }
-    this.setAttribute('aria-modal', 'true');
+    this.setAttribute('aria-modal', String(!modeless));
   }
 
   protected updated(changedProperties: PropertyValues): void {

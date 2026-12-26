@@ -1,0 +1,532 @@
+import type {
+  HelpBook,
+  HelpContent,
+  HelpContentsTopic,
+} from '../data/help-topics';
+import { findHelpTopic } from './help-content';
+import { getEntryByLetter } from './list-keys';
+
+/**
+ * How many rows the tree view of the Contents tab shows at once.
+ *
+ * Measured in Windows 95 Paint: rows of 18 pixels, exactly 15 inside the
+ * tree view's white box of 271 rows of pixels; with more rows a vertical
+ * scroll bar appears at its right.
+ */
+export const CONTENTS_ROWS = 15;
+
+/**
+ * A row of the tree view: a book or a topic, with its depth (1 for the
+ * books of the first level) and its id, the place of its entry in the
+ * books ("0", "0.2", ...).
+ */
+export interface ContentsRow {
+  id: string;
+  level: number;
+  caption: string;
+  /**
+   * The topic of a topic's row, nothing for a book.
+   */
+  topic?: string;
+  /**
+   * Whether a book shows its entries.
+   */
+  open: boolean;
+}
+
+/**
+ * The caption of the push button that shows the selected entry.
+ */
+export type ContentsButton = 'Open' | 'Close' | 'Display';
+
+/**
+ * What the Contents tab shows: the books that are open, the selected row,
+ * the caption of the first push button, whether the line above the tree
+ * view speaks of topics (else of books), and the first row that shows.
+ */
+export interface ContentsState {
+  expanded: ReadonlySet<string>;
+  selected?: string;
+  button: ContentsButton;
+  topicLine: boolean;
+  top: number;
+}
+
+/**
+ * What can be done to the tree view: keys, the push button's Alt+letter
+ * (`open`, `close`), a click on a row and a double click on it.
+ */
+export type ContentsCommand =
+  | 'ArrowUp'
+  | 'ArrowDown'
+  | 'Home'
+  | 'End'
+  | 'PageUp'
+  | 'PageDown'
+  | 'ArrowRight'
+  | 'ArrowLeft'
+  | 'plus'
+  | 'minus'
+  | 'star'
+  | 'Enter'
+  | 'open'
+  | 'close'
+  | { letter: string }
+  | { click: string }
+  | { doubleClick: string };
+
+/**
+ * What a command did: the new state, and the topic to show, if it shows
+ * one.
+ */
+export interface ContentsStep {
+  state: ContentsState;
+  display?: string;
+}
+
+function isBook(entry: HelpBook | HelpContentsTopic): entry is HelpBook {
+  return 'entries' in entry;
+}
+
+/**
+ * Returns the rows that the tree view shows: every book of the first
+ * level, and the entries of each book that is open, below it.
+ */
+export function getContentsRows(
+  content: HelpContent,
+  expanded: ReadonlySet<string>,
+): ContentsRow[] {
+  const rows: ContentsRow[] = [];
+  const add = (
+    entries: readonly (HelpBook | HelpContentsTopic)[],
+    prefix: string,
+    level: number,
+  ): void => {
+    entries.forEach((entry, index) => {
+      const id = prefix ? `${prefix}.${index}` : `${index}`;
+      if (isBook(entry)) {
+        const open = expanded.has(id);
+        rows.push({ id, level, caption: entry.title, open });
+        if (open) {
+          add(entry.entries, id, level + 1);
+        }
+      } else {
+        rows.push({
+          id,
+          level,
+          caption:
+            entry.caption ??
+            findHelpTopic(content, entry.topic)?.title ??
+            entry.topic,
+          topic: entry.topic,
+          open: false,
+        });
+      }
+    });
+  };
+  add(content.books, '', 1);
+  return rows;
+}
+
+/**
+ * Returns the ids of a book's own books and of theirs.
+ */
+function getInnerBooks(content: HelpContent, id: string): string[] {
+  let entries: readonly (HelpBook | HelpContentsTopic)[] = content.books;
+  let book: HelpBook | undefined;
+  for (const index of id.split('.').map(Number)) {
+    const entry = entries[index];
+    book = entry && isBook(entry) ? entry : undefined;
+    entries = book?.entries ?? [];
+  }
+  return entries.flatMap((entry, index) =>
+    isBook(entry)
+      ? [`${id}.${index}`, ...getInnerBooks(content, `${id}.${index}`)]
+      : [],
+  );
+}
+
+/**
+ * Returns the topics of a book and of the books inside it, in their order:
+ * what Print... prints for a selected book.
+ */
+export function getBookTopics(content: HelpContent, id: string): string[] {
+  const parts = id.split('.');
+  const parents = parts.map((_, index) => parts.slice(0, index + 1).join('.'));
+  const expanded = new Set([...parents, ...getInnerBooks(content, id)]);
+  return getContentsRows(content, expanded)
+    .filter((row) => row.id.startsWith(`${id}.`))
+    .flatMap((row) => (row.topic ? [row.topic] : []));
+}
+
+/**
+ * Returns the caption of the first push button for a row: Display for a
+ * topic, Close for an open book, Open for a closed one.
+ */
+function getButton(row: ContentsRow | undefined): ContentsButton {
+  if (row?.topic) {
+    return 'Display';
+  }
+  return row?.open ? 'Close' : 'Open';
+}
+
+/**
+ * Returns what the Contents tab shows when the help starts.
+ *
+ * Measured in Windows 95 Paint: at the first opening in a session every
+ * book is closed and the first one is selected, the button reads "Open".
+ * Not measured: a help without books, which selects nothing here.
+ */
+export function getFirstContentsState(content: HelpContent): ContentsState {
+  const rows = getContentsRows(content, new Set());
+  return {
+    expanded: new Set(),
+    selected: rows[0]?.id,
+    button: getButton(rows[0]),
+    topicLine: !!rows[0]?.topic,
+    top: 0,
+  };
+}
+
+/**
+ * Returns the first row to show so that the given row shows, scrolling no
+ * further than needed.
+ */
+function keepShown(index: number, top: number, count: number): number {
+  const last = Math.max(0, count - CONTENTS_ROWS);
+  if (index < top) {
+    return index;
+  }
+  if (index >= top + CONTENTS_ROWS) {
+    return Math.min(index - CONTENTS_ROWS + 1, last);
+  }
+  return Math.min(top, last);
+}
+
+/**
+ * Returns the first row to show after a book was opened: its last entry
+ * shows if it can, but the book itself stays in view.
+ *
+ * Measured in Windows 95 Paint: Enter on the sixth row opened a book of
+ * eight topics, and the list scrolled so that the last of them was the
+ * bottom row (the book on the sixth row from the top).
+ */
+function showOpened(
+  rows: ContentsRow[],
+  bookIndex: number,
+  top: number,
+): number {
+  const level = rows[bookIndex].level;
+  let lastChild = bookIndex;
+  while (rows[lastChild + 1] && rows[lastChild + 1].level > level) {
+    lastChild++;
+  }
+  const wanted = keepShown(lastChild, top, rows.length);
+  return Math.min(wanted, bookIndex);
+}
+
+/**
+ * Applies a change of the open books and the selection and returns the
+ * new state, with the button's caption kept unless `button` says how.
+ */
+function settle(
+  content: HelpContent,
+  state: ContentsState,
+  change: {
+    expanded?: ReadonlySet<string>;
+    selected?: string;
+    button?: 'row' | ContentsButton;
+    topicLine?: boolean;
+    opened?: string;
+  },
+): ContentsState {
+  const expanded = change.expanded ?? state.expanded;
+  const selected = change.selected ?? state.selected;
+  const rows = getContentsRows(content, expanded);
+  const index = Math.max(
+    0,
+    rows.findIndex((row) => row.id === selected),
+  );
+  let button = state.button;
+  if (change.button === 'row') {
+    button = getButton(rows[index]);
+  } else if (change.button) {
+    button = change.button;
+  }
+  const opened = change.opened
+    ? rows.findIndex((row) => row.id === change.opened)
+    : -1;
+  const top =
+    opened >= 0
+      ? showOpened(rows, opened, state.top)
+      : keepShown(index, state.top, rows.length);
+  return {
+    expanded,
+    selected: rows[index]?.id,
+    button,
+    topicLine: change.topicLine ?? !!rows[index]?.topic,
+    top,
+  };
+}
+
+function withBook(
+  expanded: ReadonlySet<string>,
+  ids: readonly string[],
+  open: boolean,
+): ReadonlySet<string> {
+  const next = new Set(expanded);
+  ids.forEach((id) => (open ? next.add(id) : next.delete(id)));
+  return next;
+}
+
+/**
+ * Returns the row that a key that moves the selection selects, by its
+ * index, or undefined for another key.
+ */
+function getMovedIndex(
+  command: ContentsCommand,
+  index: number,
+  count: number,
+): number | undefined {
+  const page = CONTENTS_ROWS - 1;
+  const steps: Partial<Record<string, number>> = {
+    ArrowUp: index - 1,
+    ArrowDown: index + 1,
+    Home: 0,
+    End: count - 1,
+    PageUp: index - page,
+    PageDown: index + page,
+  };
+  const step = typeof command === 'string' ? steps[command] : undefined;
+  return step === undefined
+    ? undefined
+    : Math.min(Math.max(step, 0), count - 1);
+}
+
+/**
+ * Opens or closes the selected book with Enter or a double click, or shows
+ * the selected topic.
+ */
+function toggleOrDisplay(
+  content: HelpContent,
+  state: ContentsState,
+  row: ContentsRow,
+): ContentsStep {
+  if (row.topic) {
+    return { state, display: row.topic };
+  }
+  const open = !row.open;
+  return {
+    state: settle(content, state, {
+      expanded: withBook(state.expanded, [row.id], open),
+      button: open ? 'Close' : 'Open',
+      topicLine: open,
+      opened: open ? row.id : undefined,
+    }),
+  };
+}
+
+/**
+ * Returns what a command does to the Contents tab.
+ *
+ * Measured in Windows 95 Paint (each reading twice): Right on a closed
+ * book opens it and the selection stays, on an open book it goes to its
+ * first topic; Left on a topic goes to its book, on an open book it closes
+ * it; + and - of the keypad open and close the selected book, * opens it
+ * (one level, in a help whose books hold no books); Enter on a book opens
+ * or closes it and on a topic shows it, as a double click does (a double
+ * click on a book opened it). A letter goes to the next row that begins
+ * with it.
+ *
+ * The caption of the first push button follows the selection, not the
+ * book's state: Right on a closed book opens it but the button still reads
+ * "Open"; Left or - on the open book closes it and the button keeps
+ * "Close". Enter, Alt+O and Alt+L set it anew. Alt+O opens and Alt+L
+ * closes the selected book, but only while the button shows that word.
+ * The line above the tree speaks of topics while a topic is selected, and
+ * after Enter opened a book until something else is done; else of books
+ * (after Alt+O as well).
+ *
+ * Measured as well: End selects the last row.
+ * Not measured: Home, PgUp and PgDn (a page here is one row less than the
+ * tree shows, as in the lists of the Fonts window), Left on a closed
+ * book (to the book it lies in, if any), * on a book with books inside
+ * (opens them all here), + on an open book and - on a closed one (do
+ * nothing here), Right on an open book without entries (stays on it
+ * here), a double click on an open book (closes it here, as Enter does),
+ * and a click on a row (selects it).
+ */
+export function getContentsStep(
+  content: HelpContent,
+  state: ContentsState,
+  command: ContentsCommand,
+): ContentsStep {
+  const rows = getContentsRows(content, state.expanded);
+  if (rows.length === 0) {
+    return { state };
+  }
+  if (typeof command === 'object' && !('letter' in command)) {
+    const target = 'click' in command ? command.click : command.doubleClick;
+    const clicked = rows.find((candidate) => candidate.id === target);
+    if (!clicked) {
+      return { state };
+    }
+    const selectedState = settle(content, state, {
+      selected: clicked.id,
+      button: 'row',
+    });
+    return 'click' in command
+      ? { state: selectedState }
+      : toggleOrDisplay(content, selectedState, clicked);
+  }
+
+  const index = Math.max(
+    0,
+    rows.findIndex((row) => row.id === state.selected),
+  );
+  const moved = getMovedIndex(command, index, rows.length);
+  if (moved !== undefined) {
+    return {
+      state: settle(content, state, {
+        selected: rows[moved].id,
+        button: 'row',
+      }),
+    };
+  }
+  if (typeof command === 'object') {
+    const next = getEntryByLetter(
+      rows.map((candidate) => candidate.caption),
+      index,
+      command.letter,
+    );
+    return next === undefined
+      ? { state }
+      : {
+          state: settle(content, state, {
+            selected: rows[next].id,
+            button: 'row',
+          }),
+        };
+  }
+  return getBookStep(content, state, rows, index, command) ?? { state };
+}
+
+/**
+ * Returns the step that selects a row, or nothing without one or for a row
+ * that does not lie deeper than the given level: the first row in an open
+ * book for the right arrow, the book around a row for the left arrow.
+ */
+function selectRow(
+  content: HelpContent,
+  state: ContentsState,
+  row: ContentsRow | undefined,
+  above = 0,
+): ContentsStep | undefined {
+  return row && row.level > above
+    ? { state: settle(content, state, { selected: row.id, button: 'row' }) }
+    : undefined;
+}
+
+/**
+ * Returns the step that opens books and selects the given row's id as the
+ * one that was opened, see settle().
+ */
+function openBooks(
+  content: HelpContent,
+  state: ContentsState,
+  row: ContentsRow,
+  ids: string[],
+  button?: ContentsButton,
+): ContentsStep {
+  return {
+    state: settle(content, state, {
+      expanded: withBook(state.expanded, ids, true),
+      button,
+      opened: row.id,
+    }),
+  };
+}
+
+/**
+ * Returns the step that closes the given row's book.
+ */
+function closeBook(
+  content: HelpContent,
+  state: ContentsState,
+  row: ContentsRow,
+  button?: ContentsButton,
+): ContentsStep {
+  return {
+    state: settle(content, state, {
+      expanded: withBook(state.expanded, [row.id], false),
+      button,
+    }),
+  };
+}
+
+/**
+ * Returns what the keys that open, close and step into books do, see
+ * getContentsStep(), or nothing for a key that does nothing here.
+ */
+function getBookStep(
+  content: HelpContent,
+  state: ContentsState,
+  rows: ContentsRow[],
+  index: number,
+  command: ContentsCommand,
+): ContentsStep | undefined {
+  const row = rows[index];
+  const book = row.topic ? undefined : row;
+  switch (command) {
+    case 'Enter':
+      return toggleOrDisplay(content, state, row);
+    case 'ArrowRight':
+      return book?.open
+        ? selectRow(content, state, rows[index + 1], row.level)
+        : book && openBooks(content, state, book, [book.id]);
+    case 'ArrowLeft': {
+      const parent = rows
+        .slice(0, index)
+        .reverse()
+        .find((candidate) => candidate.level < row.level);
+      return book?.open
+        ? closeBook(content, state, book)
+        : selectRow(content, state, parent);
+    }
+    default:
+      return book && getToggleStep(content, state, book, command);
+  }
+}
+
+/**
+ * Returns what the keys that only open or close a book do: plus, minus,
+ * star and the underlined letters of Open and Close, or nothing.
+ */
+function getToggleStep(
+  content: HelpContent,
+  state: ContentsState,
+  book: ContentsRow,
+  command: ContentsCommand,
+): ContentsStep | undefined {
+  switch (command) {
+    case 'plus':
+      return book.open ? undefined : openBooks(content, state, book, [book.id]);
+    case 'star':
+      return openBooks(content, state, book, [
+        book.id,
+        ...getInnerBooks(content, book.id),
+      ]);
+    case 'minus':
+      return book.open ? closeBook(content, state, book) : undefined;
+    case 'open':
+      return state.button === 'Open'
+        ? openBooks(content, state, book, [book.id], 'Close')
+        : undefined;
+    case 'close':
+      return state.button === 'Close'
+        ? closeBook(content, state, book, 'Open')
+        : undefined;
+    default:
+      return undefined;
+  }
+}

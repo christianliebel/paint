@@ -1,0 +1,144 @@
+import { HELP_CONTENT } from '../data/help-topics';
+import { TEST_HELP } from '../testing/help-content';
+import {
+  FIRST_INDEX_STATE,
+  getIndexDisplay,
+  getIndexRows,
+  getIndexRowText,
+  getIndexStateForKey,
+  getIndexStateForText,
+  type IndexRow,
+  selectIndexRow,
+} from './help-index';
+
+const rows = getIndexRows(TEST_HELP);
+
+/**
+ * Made-up rows, sorted, with entries that share their first letters as the
+ * measured list did, and enough of them to scroll.
+ */
+const measured: IndexRow[] = [
+  'acorn',
+  'barley field',
+  'candle',
+  'cider',
+  'comet tail',
+  'comets',
+  'cotton',
+  ...Array.from({ length: 30 }, (_, index) => `zebra ${index + 10}`),
+].map((entry) => ({ entry, topics: [entry] }));
+
+describe('the Index tab', () => {
+  it('has no rows without content', () => {
+    expect(getIndexRows(HELP_CONTENT)).toEqual([]);
+    expect(getIndexStateForText([], 'abc')).toEqual({
+      text: 'abc',
+      selected: -1,
+      top: 0,
+    });
+    expect(
+      getIndexStateForKey([], FIRST_INDEX_STATE, 'ArrowDown'),
+    ).toBeUndefined();
+    expect(getIndexDisplay([], { text: 'abc', selected: -1 })).toEqual({
+      kind: 'not-found',
+    });
+  });
+
+  it('lists the keywords sorted, second-level entries below their entry', () => {
+    expect(
+      rows.map((row) => `${getIndexRowText(row)}: ${row.topics.join(' ')}`),
+    ).toEqual([
+      'alpha: t11 t12 loose',
+      'beta: loose',
+      'beta, one: t11',
+      'beta, two: t12',
+      'delta: t21',
+      'gamma: t13',
+    ]);
+  });
+
+  // Measured: at the first opening the field is empty, nothing selected.
+  it('starts empty, with nothing selected', () => {
+    expect(FIRST_INDEX_STATE).toEqual({ text: '', selected: -1, top: 0 });
+  });
+
+  // Measured: one, two and three letters selected the first entry that
+  // begins with them, the same in capitals, each scrolled to the list's
+  // second row; the empty field the first entry at the top; a text that no
+  // entry begins with the last entry sorted before it.
+  it.each`
+    text         | selected | top
+    ${'c'}       | ${2}     | ${1}
+    ${'co'}      | ${4}     | ${3}
+    ${'com'}     | ${4}     | ${3}
+    ${'COM'}     | ${4}     | ${3}
+    ${''}        | ${0}     | ${0}
+    ${'comz'}    | ${5}     | ${4}
+    ${'a'}       | ${0}     | ${0}
+    ${'zebra 3'} | ${27}    | ${20}
+  `('selects $selected for "$text"', ({ text, selected, top }) => {
+    expect(getIndexStateForText(measured, text)).toEqual({
+      text,
+      selected,
+      top,
+    });
+  });
+
+  // Not measured: a text sorted before every entry.
+  it('selects the first entry for a text sorted before all', () => {
+    expect(getIndexStateForText(measured, '0').selected).toBe(0);
+  });
+
+  // Measured: PgDn moves the selection by 16 rows and writes the entry,
+  // a second-level one as "entry, subentry", into the field.
+  it('moves the selection with the keys and writes it into the field', () => {
+    let state = getIndexStateForKey(measured, FIRST_INDEX_STATE, 'PageDown');
+    expect(state).toEqual({ text: 'acorn', selected: 0, top: 0 });
+    state = getIndexStateForKey(measured, state!, 'PageDown');
+    expect(state).toEqual({ text: 'zebra 19', selected: 16, top: 0 });
+    state = getIndexStateForKey(measured, state!, 'ArrowDown');
+    expect(state).toEqual({ text: 'zebra 20', selected: 17, top: 1 });
+    state = getIndexStateForKey(measured, state!, 'PageUp');
+    expect(state).toEqual({ text: 'barley field', selected: 1, top: 1 });
+    expect(getIndexStateForKey(measured, state!, 'Home')).toBeUndefined();
+    expect(selectIndexRow(rows, FIRST_INDEX_STATE, 2).text).toBe('beta, one');
+  });
+
+  // Measured: a keyword of one topic shows it, one of two opens Topics
+  // Found, a text that is no entry brings the message. Not measured: a text
+  // that begins the selected entry, which shows that entry here.
+  it('displays one topic, offers several, or says the word is not there', () => {
+    expect(getIndexDisplay(rows, { text: 'delta', selected: -1 })).toEqual({
+      kind: 'topic',
+      topic: 't21',
+    });
+    expect(getIndexDisplay(rows, { text: ' ALPHA ', selected: -1 })).toEqual({
+      kind: 'choose',
+      topics: ['t11', 't12', 'loose'],
+    });
+    expect(getIndexDisplay(rows, { text: 'beta, two', selected: -1 })).toEqual({
+      kind: 'topic',
+      topic: 't12',
+    });
+    expect(getIndexDisplay(rows, { text: 'alphabet', selected: -1 })).toEqual({
+      kind: 'not-found',
+    });
+    expect(getIndexDisplay(rows, { text: '', selected: -1 })).toEqual({
+      kind: 'none',
+    });
+    const delta = getIndexStateForText(rows, 'del');
+    expect(getIndexDisplay(rows, delta)).toEqual({
+      kind: 'topic',
+      topic: 't21',
+    });
+    expect(getIndexDisplay(rows, { ...delta, text: 'dex' })).toEqual({
+      kind: 'not-found',
+    });
+    expect(
+      getIndexDisplay([{ entry: 'heading', topics: [] }], {
+        text: 'heading',
+        selected: -1,
+      }),
+    ).toEqual({ kind: 'none' });
+  });
+});

@@ -86,6 +86,12 @@ export class ScrollBar extends LitElement {
    * lose their thumbs, and their arrows neither scroll nor end the text.
    */
   @property({ type: Boolean, reflect: true }) frozen = false;
+  /**
+   * How far a press of an arrow button scrolls, in that unit, where it is
+   * not Paint's own rule for the picture, see getArrowStep(): one row in a
+   * list box.
+   */
+  @property({ attribute: false }) arrowStep?: number;
 
   /**
    * The length of the bar, in pixels of the screen.
@@ -505,7 +511,7 @@ export class ScrollBar extends LitElement {
 
     const isArrow = pressedPart === 'start' || pressedPart === 'end';
     const distance = isArrow
-      ? getArrowStep(this.metrics)
+      ? (this.arrowStep ?? getArrowStep(this.metrics))
       : getPageStep(this.metrics);
     const isBackwards =
       pressedPart === 'start' || pressedPart === 'track-before';
