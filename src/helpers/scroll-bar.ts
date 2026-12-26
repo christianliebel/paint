@@ -210,8 +210,8 @@ export function getPageStep(metrics: ScrollMetrics): number {
 /**
  * The units a wheel event counts its distance in, see WheelEvent.deltaMode.
  */
-const WHEEL_LINES = 1;
-const WHEEL_PAGES = 2;
+export const WHEEL_LINES = 1;
+export const WHEEL_PAGES = 2;
 
 /**
  * How far a wheel that counts in lines scrolls per line, in pixels of the

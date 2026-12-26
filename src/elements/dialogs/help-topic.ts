@@ -22,6 +22,7 @@ import {
 import { getMnemonicKey } from '../../helpers/dialog-keys';
 import { getNextStop } from '../../helpers/get-next-stop';
 import { getCopiedPopupText } from '../../helpers/help-content';
+import { scrollByWheel } from '../../helpers/help-wheel';
 import { listenToPresses } from '../../helpers/app-presses';
 import { takesHelpFocus } from '../../helpers/help-focus';
 import { swallowClickOf } from '../../helpers/swallow-click';
@@ -635,6 +636,36 @@ export class HelpTopicWindow extends LitElement {
     this.textTop = Math.max(0, Math.min(top, max));
   }
 
+  /**
+   * What the wheel has not scrolled yet, see scrollByWheel().
+   */
+  private wheelLeft = 0;
+
+  /**
+   * Scrolls the text by the wheel over it, three lines a notch, see
+   * scrollByWheel(): an addition of the application's own, as Windows 95
+   * has no wheel. The focus stays; while a pop-up shows, the wheel does
+   * nothing here, so that the pop-up stays at its term.
+   */
+  private readonly onWheel = (event: WheelEvent): void => {
+    if (this.popup) {
+      return;
+    }
+    const visible = this.text?.clientHeight ?? 0;
+    const { line, max } = getTopicScroll(this.textHeight, visible, TEXT_BELOW);
+    this.wheelLeft = scrollByWheel(
+      event,
+      {
+        top: this.textTop,
+        visible,
+        count: max + visible,
+        left: this.wheelLeft,
+        step: line,
+      },
+      (top) => this.scrollText(top),
+    );
+  };
+
   // ---------------------------------------------------------------- keys
 
   /**
@@ -1166,6 +1197,7 @@ export class HelpTopicWindow extends LitElement {
               role="document"
               aria-label="${topic?.title ?? 'Paint Help'}"
               @contextmenu="${this.onContextMenu}"
+              @wheel="${this.onWheel}"
             >
               <div
                 class="body"

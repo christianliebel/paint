@@ -19,6 +19,7 @@ import {
   keepRowInView,
   type TypedSearch,
 } from '../../helpers/help-list-keys';
+import { scrollByWheel } from '../../helpers/help-wheel';
 import { TOPICS_FOUND_SIZE } from '../../helpers/help-windows';
 import { inlineStyle } from '../../helpers/inline-style';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
@@ -72,6 +73,10 @@ export class HelpChooser extends LitElement {
   @property({ attribute: false }) place: Point = { x: 0, y: 0 };
   @state() private selected = 0;
   @state() private top = 0;
+  /**
+   * What the wheel has not scrolled yet, see scrollByWheel().
+   */
+  private wheelLeft = 0;
   private search?: TypedSearch;
 
   static get styles(): CSSResultGroup {
@@ -231,6 +236,24 @@ export class HelpChooser extends LitElement {
     }
   }
 
+  /**
+   * Scrolls the list by the wheel over it, see scrollByWheel(): an
+   * addition of the application's own, as Windows 95 has no wheel. The
+   * focus and the selection stay.
+   */
+  private readonly onWheel = (event: WheelEvent): void => {
+    this.wheelLeft = scrollByWheel(
+      event,
+      {
+        top: this.top,
+        visible: TOPICS_FOUND_ROWS,
+        count: this.topics.length,
+        left: this.wheelLeft,
+      },
+      (top) => (this.top = top),
+    );
+  };
+
   private renderScrollBar(): TemplateResult {
     if (this.topics.length <= TOPICS_FOUND_ROWS) {
       return html``;
@@ -283,6 +306,7 @@ export class HelpChooser extends LitElement {
             this.topics[this.selected] ? `topic-${this.selected}` : undefined,
           )}"
           tabindex="0"
+          @wheel="${this.onWheel}"
         >
           <div class="list-inside">
             ${this.topics
