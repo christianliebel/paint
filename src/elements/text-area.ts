@@ -867,23 +867,22 @@ export class TextArea extends LitElement implements TextEditing {
       this.endTextBox();
       // The text is a step of its own: Undo takes it back, and a drag that
       // is cancelled afterwards leaves it in the picture. Measured in
-      // Windows 95 Paint, for a box ended by a press next to it: a text in
-      // black over black is a step that changes no pixel, and so is a text
-      // typed and deleted again, or partly taken back by the field's own
-      // Undo. A box in which nothing was typed, transparent or opaque, also
-      // with Bold chosen meanwhile, is no step, but the picture counts as
-      // changed: File > New asks whether to save it. Ended by choosing a
-      // tool, by Esc or by File > New, an empty box is no step, and the
-      // picture does not count as changed; so is a text typed and deleted
-      // again, ended by choosing a tool. Not measured: such a text ended by
-      // Esc or by File > New, and a text that changes no pixel ended by a
-      // tool, which are a step here only if they have changed the picture.
-      if (byPress && (hasText || this.hasHeldText)) {
+      // Windows 95 Paint: a text in the box is a step and marks the picture
+      // as changed when a press next to the box, a tool or a command ends
+      // it, such as File > New, a change of the zoom or Image > Attributes,
+      // also a text that changes no pixel, in black over black or in white
+      // over white, transparent or opaque. Ended by a press next to the box,
+      // a text typed and deleted again, or partly taken back by the field's
+      // own Undo, is a step as well, also with another font, size or style
+      // chosen meanwhile, and a box in which nothing was typed, also with
+      // such a change, is no step, but the picture counts as changed:
+      // File > New asks whether to save it. Ended by choosing a tool, by
+      // Esc, by File > New or by another command, a box without a text is
+      // no step, and the picture does not count as changed.
+      if (hasText || (byPress && this.hasHeldText)) {
         this.drawingContext.history?.commit();
       } else if (byPress) {
         this.drawingContext.history?.markChanged();
-      } else {
-        this.drawingContext.history?.commitIfChanged();
       }
       this.hasHeldText = false;
     }
