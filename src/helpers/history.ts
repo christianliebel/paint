@@ -15,6 +15,30 @@ function toPixels({ data }: ImageData): Uint32Array {
   return new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
 }
 
+/**
+ * Returns whether the entry holds the given pixels of the other entry: the
+ * same size, and every pixel the same.
+ */
+function isSamePicture(
+  { height, width, imageData }: CanvasHistoryEntry,
+  other: CanvasHistoryEntry,
+  otherImageData: ImageData,
+): boolean {
+  if (other.height !== height || other.width !== width) {
+    return false;
+  }
+
+  // Whole pixels are compared, four bytes at a time.
+  const pixels = toPixels(imageData);
+  const otherPixels = toPixels(otherImageData);
+  for (let index = 0; index < pixels.length; index++) {
+    if (pixels[index] !== otherPixels[index]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export class History {
   private readonly stack: CanvasHistoryEntry[] = [];
   private stackPointer = -1;
@@ -122,11 +146,17 @@ export class History {
 
   /**
    * Records the picture as a step that Undo can take back, whether or not
-   * the picture has changed: a tool or a command decides what a step is. In
-   * Windows 95 Paint, a curve that draws nothing is one.
+   * the picture has changed: a tool or a command decides what a step is.
+   * Measured in Windows 95 Paint: Paint does not compare pixels, and every
+   * completed press of a drawing tool in the picture is a step, also one
+   * that changes no pixel, see Canvas.onPointerUp().
+   *
+   * A step that leaves the picture as the last step has it holds the same
+   * pixels as that step, not a copy of its own.
    */
   commit(): void {
-    this.push(this.readEntry());
+    const entry = this.readEntry();
+    this.push(entry && this.shareUnchanged(entry));
     this.updateElement();
   }
 
@@ -222,6 +252,24 @@ export class History {
     this.updateElement();
   }
 
+  /**
+   * Returns the last step in place of the given entry if both hold the same
+   * picture, so that the pixels are kept once. Not if that step keeps the
+   * pixels of leavePixels(): a step recorded now does not keep them, and the
+   * steps that do are told apart by their pixels.
+   */
+  private shareUnchanged(entry: CanvasHistoryEntry): CanvasHistoryEntry {
+    const current = this.stack[this.stackPointer];
+    if (
+      !current ||
+      this.leftPixels?.steps.has(current.imageData) ||
+      !isSamePicture(entry, current, current.imageData)
+    ) {
+      return entry;
+    }
+    return { ...current };
+  }
+
   private readEntry(): CanvasHistoryEntry | undefined {
     const { canvas, context } = this.drawingContext;
     const width = canvas?.width ?? 0;
@@ -250,40 +298,20 @@ export class History {
    * Whether the picture of the given entry is the one of the step that the
    * history is at.
    */
-  private isCurrentEntry({
-    height,
-    width,
-    imageData,
-  }: CanvasHistoryEntry): boolean {
+  private isCurrentEntry(entry: CanvasHistoryEntry): boolean {
     if (this.stackPointer < 0) {
       return false;
     }
 
+    // With pixels left that the step does not hold, the picture that shows
+    // for the step is what counts: a release that leaves it as it is
+    // records no step, see commitIfChanged().
     const current = this.stack[this.stackPointer];
-    if (current.height !== height || current.width !== width) {
-      return false;
-    }
-
-    // Whole pixels are compared, four bytes at a time. With pixels left
-    // that the step does not hold, the picture that shows for the step is
-    // what counts: a release that leaves it as it is records no step, see
-    // commitIfChanged(). Measured in Windows 95 Paint, not built: every
-    // press of a drawing tool is a step there, also one that changes no
-    // pixel (the Pencil on black, the Brush in black, Fill with the colour
-    // that is there, the Eraser on white), with the sides of a polygon left
-    // or without; here a release that changes nothing records no step.
     const { leftPixels } = this;
     const shown = leftPixels?.steps.has(current.imageData)
       ? leftPixels.shown
       : undefined;
-    const pixels = toPixels(imageData);
-    const currentPixels = toPixels(shown ?? current.imageData);
-    for (let index = 0; index < pixels.length; index++) {
-      if (pixels[index] !== currentPixels[index]) {
-        return false;
-      }
-    }
-    return true;
+    return isSamePicture(entry, current, shown ?? current.imageData);
   }
 
   private restoreEntry(): void {

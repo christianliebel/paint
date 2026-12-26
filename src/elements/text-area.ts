@@ -127,6 +127,11 @@ interface TextBefore {
 export class TextArea extends LitElement implements TextEditing {
   editingActive = false;
 
+  /**
+   * Whether the box has held a text since it was made, see commitTextBox().
+   */
+  private hasHeldText = false;
+
   @property() drawingContext = DRAWING_CONTEXT;
 
   @query('textarea') textarea?: HTMLTextAreaElement;
@@ -307,6 +312,7 @@ export class TextArea extends LitElement implements TextEditing {
     }
     textarea.addEventListener('input', (event) => {
       this.growTextBox(event as InputEvent);
+      this.hasHeldText ||= textarea.value !== '';
       requestAnimationFrame(() => (textarea.scrollTop = 0));
       this.drawPreview();
     });
@@ -608,6 +614,7 @@ export class TextArea extends LitElement implements TextEditing {
    * Lets the box begin without a text, and without anything for Undo.
    */
   private forgetText(): void {
+    this.hasHeldText = false;
     this.textTaken = {
       value: '',
       selectionStart: 0,
@@ -847,14 +854,25 @@ export class TextArea extends LitElement implements TextEditing {
     ) {
       this.editingActive = false;
       clearContext(this.drawingContext.previewContext);
-      if (this.textarea.value !== '') {
+      const hasText = this.textarea.value !== '';
+      if (hasText) {
         this.drawTextBox(this.drawingContext.context);
       }
       this.textarea.value = '';
       this.endTextBox();
       // The text is a step of its own: Undo takes it back, and a drag that
-      // is cancelled afterwards leaves it in the picture.
-      this.drawingContext.history?.commitIfChanged();
+      // is cancelled afterwards leaves it in the picture. Measured in
+      // Windows 95 Paint, with the transparent option: a text typed and
+      // deleted again is a step that changes no pixel, and so is a text in
+      // black over black. A box in which nothing was typed is no step.
+      // Not measured: the opaque option, which does the same here; a box
+      // ended otherwise than by a press next to it, as by another tool.
+      if (hasText || this.hasHeldText) {
+        this.drawingContext.history?.commit();
+      } else {
+        this.drawingContext.history?.commitIfChanged();
+      }
+      this.hasHeldText = false;
     }
   }
 
