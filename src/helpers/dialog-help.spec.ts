@@ -489,13 +489,15 @@ describe('the question mark', () => {
       idle | release left help-button | idle (not measured)
       shown | release left part | shown (not measured)
       shown | key Meta | shown (not measured)
-      question | key ContextMenu | question swallow (not measured)
+      question | key ContextMenu | question menu:focused swallow (rule)
       shown | key Tab shift | idle hide swallow (not measured)
       shown | release left help-window | shown (not measured)
       idle | press left help-window | idle (not measured)
       question | press left help-window | idle swallow (not measured)
       question | key ContextMenu - field | question swallow (not measured)
-      question | key F10 shift | question swallow (not measured)
+      question | key F10 shift | question menu:focused swallow
+      question | key F10 shift button | question menu:focused swallow
+      question | key F10 shift cells | question swallow (not measured)
       question | key Enter - composing | question (rule)
       question | key ArrowDown - field | question (rule)
       question | key ArrowRight ctrl field | question (rule)

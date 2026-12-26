@@ -721,10 +721,14 @@ const CELL_KEYS = new Set([
  * Paint then.
  *
  * Measured as well: x, Tab, Enter, Page Up and Page Down on the colour
- * cells do nothing.
+ * cells do nothing. Shift+F10 on a push button (OK, Default) or an option
+ * button (Pels) opens the menu "What's This?" at the pointer, as without
+ * the question mark, and the question-mark button stays pushed; Esc then
+ * closes the menu and ends the question mark.
  *
- * Not measured: the context-menu key; the keys not named, which do nothing
- * here.
+ * Not measured: the context-menu key, which does what Shift+F10 does here
+ * as it does without the question mark; Shift+F10 on the colour cells
+ * (nothing here); the keys not named, which do nothing here.
  */
 function getQuestionKeyStep(input: KeyInput): HelpStep {
   const { key, inField, onButton, inCells, altKey, ctrlKey, metaKey } = input;
@@ -740,6 +744,9 @@ function getQuestionKeyStep(input: KeyInput): HelpStep {
   }
   if (inCells && plain && CELL_KEYS.has(key)) {
     return { state: 'question', swallow: false };
+  }
+  if (isMenuKey(key, input.shiftKey) && !inField && !inCells) {
+    return { state: 'question', menu: 'focused', swallow: true };
   }
   if (onButton && plain && key === ' ') {
     return { state: 'idle', swallow: false };
@@ -878,8 +885,6 @@ function getHeldKeyStep(state: HelpState, key: string): HelpStep | undefined {
  * part, at that part's place. The first Esc closed the menu, the second
  * the dialog. With the focus in Width, both opened the field's own menu at
  * the caret instead: the browser's menu of the field is left to come here.
- * The application has no help for Options > Edit Colors, so nothing opens
- * there.
  */
 export function isMenuKey(key: string, shiftKey: boolean): boolean {
   return key === 'ContextMenu' || (key === 'F10' && shiftKey);
