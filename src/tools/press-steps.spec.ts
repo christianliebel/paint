@@ -194,6 +194,31 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+/**
+ * Runs the press of a row after the marks A, B and C and Ctrl+Z, and
+ * compares what follows with the row.
+ */
+function expectAfterMarks(row: string): void {
+  const [action] = row.split(': ');
+  const scene = new Scene(['A', 'B', 'C']);
+  scene.run('Ctrl+Z');
+
+  scene.act(action);
+
+  const result = [scene.describe()];
+  result.push(
+    `Repeat ${new RedoAction().canExecute(scene.drawingContext) ? 'enabled' : 'grey'}`,
+  );
+  const undos = [1, 2, 3].map(() =>
+    scene.run('Ctrl+Z') ? `Ctrl+Z = ${scene.describe()}` : 'Ctrl+Z = grey',
+  );
+  const { dirty } = scene.drawingContext.document;
+  const flag = dirty ? 'changed' : 'not changed';
+  expect(`${action}: ${result.join('; ')}; ${undos.join(', ')}; ${flag}`).toBe(
+    row,
+  );
+}
+
 describe('a press that changes no pixel', () => {
   // Measured in Windows 95 Paint, every scene twice with the same result:
   // marks A, B and C drawn over the black area, Ctrl+Z (C undone, Repeat
@@ -240,6 +265,9 @@ describe('a press that changes no pixel', () => {
     // draws nothing at all.
     'Rectangle 2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'Pick 10,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; not changed',
+  ])('%s', expectAfterMarks);
+
+  test.each([
     // A press released outside of the picture is a step as well, also
     // when it changes no pixel: along black to the right and below.
     'Pencil 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
@@ -256,6 +284,9 @@ describe('a press that changes no pixel', () => {
     'Rectangle solid black 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
     'Ellipse 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
     'RoundedRectangle 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+  ])('%s', expectAfterMarks);
+
+  test.each([
     // A box shape without width or without height draws nothing and is no
     // step, as a single click.
     'Rectangle 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
@@ -275,26 +306,7 @@ describe('a press that changes no pixel', () => {
     'RoundedRectangle filled wide 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'RoundedRectangle shift 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'RoundedRectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
-  ])('%s', (row) => {
-    const [action] = row.split(': ');
-    const scene = new Scene(['A', 'B', 'C']);
-    scene.run('Ctrl+Z');
-
-    scene.act(action);
-
-    const result = [scene.describe()];
-    result.push(
-      `Repeat ${new RedoAction().canExecute(scene.drawingContext) ? 'enabled' : 'grey'}`,
-    );
-    const undos = [1, 2, 3].map(() =>
-      scene.run('Ctrl+Z') ? `Ctrl+Z = ${scene.describe()}` : 'Ctrl+Z = grey',
-    );
-    const { dirty } = scene.drawingContext.document;
-    const flag = dirty ? 'changed' : 'not changed';
-    expect(
-      `${action}: ${result.join('; ')}; ${undos.join(', ')}; ${flag}`,
-    ).toBe(row);
-  });
+  ])('%s', expectAfterMarks);
 });
 
 describe('a press on a new picture', () => {
