@@ -481,8 +481,15 @@ describe('the question mark', () => {
       question | release left part | question swallow (not measured)
       question | press right part | question swallow
       idle | key F1 | idle
-      held | key x | held
-      held | key Escape | held
+      held | key x - field | held
+      held | key Space - field | held
+      held | key F1 shift | shown show:focused swallow
+      held | key Escape | held-ending swallow
+      held | key Enter | held swallow
+      held | key Tab | held swallow
+      held | key i alt | held swallow (not measured)
+      held | key x | held swallow (rule)
+      held-ending | release left help-button | idle swallow
       held | press right face | held (not measured)
       held | press left face | held (not measured)
       held | release right part | held (not measured)

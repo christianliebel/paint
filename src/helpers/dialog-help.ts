@@ -812,17 +812,35 @@ function keepsHelpWindow({
  * shows its own help.
  *
  * With the left button held, measured in Image > Attributes: on the help
- * window, Esc and Enter take it away as without the button (OK was not
- * pressed), and the release then does nothing. On the question-mark button
- * pressed again with the question mark, Esc does nothing at once and the
- * question mark ends at the release; on the close button pressed with the
- * question mark, and on the title bar pressed with it, Esc does nothing,
- * and the dialog stays open.
+ * window, Esc, Enter, the space bar and x take it away as without the
+ * button (OK was not pressed, nothing was typed), and the release then
+ * does nothing; Tab and F1 leave it, and the release takes it away. On the
+ * question-mark button pressed again with the question mark, Esc does
+ * nothing at once and the question mark ends at the release; on the close
+ * button pressed with the question mark, and on the title bar pressed with
+ * it, Esc does nothing, and the dialog stays open.
  *
- * Not measured: with the left button held, the keys other than Esc and
- * Enter on the help window (as without the button here), on the
- * question-mark button and on the close button (nothing here), and on the
- * title bar (as without the question mark here).
+ * On the question-mark button held without the question mark, measured the
+ * same way, a key does nothing at once and is kept until the release,
+ * which brings the question mark, and then acts by its rules, see
+ * getQuestionKeyStep(): after Esc the release brought no question mark,
+ * Enter and Tab did nothing, x and the space bar were typed into Width,
+ * Shift+F1 showed the help window of Width. Here as well, after Esc the
+ * release brings no question mark, and Enter, Tab and the other keys do
+ * nothing; but a key that a field takes reaches it at once, and Shift+F1
+ * shows the help window at once.
+ *
+ * On the close button held, with the question mark and without it, a key
+ * does nothing at once and is kept until the release: after the close it
+ * acted on Paint's main window (Alt+I opened its Image menu, F1 its Help
+ * Topics, Alt+F4 closed Paint). Here the keys do nothing.
+ *
+ * Not measured: with the left button held, the other keys on the help
+ * window (as without the button here); the keys other than Esc on the
+ * question-mark button pressed again with the question mark (nothing
+ * here, though held without it the button keeps them for its release);
+ * and the keys on the title bar pressed with the question mark (as
+ * without it here).
  */
 function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
   const { key, shiftKey, ctrlKey, inField } = input;
@@ -837,7 +855,7 @@ function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
   if (state === 'question') {
     return getQuestionKeyStep(input);
   }
-  const held = getHeldKeyStep(state, key);
+  const held = getHeldKeyStep(state, input);
   if (held) {
     return held;
   }
@@ -855,20 +873,29 @@ function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
  * the question mark, see getKeyStep(), or nothing for a key that acts as
  * without the button.
  */
-function getHeldKeyStep(state: HelpState, key: string): HelpStep | undefined {
-  if (state === 'held-again' && key === 'Escape') {
+function getHeldKeyStep(
+  state: HelpState,
+  input: KeyInput,
+): HelpStep | undefined {
+  const { key, shiftKey, ctrlKey, inField } = input;
+  if ((state === 'held' || state === 'held-again') && key === 'Escape') {
     return { state: 'held-ending', swallow: true };
   }
   if (state === 'title-held') {
     return key === 'Escape' ? { state, swallow: true } : undefined;
   }
-  // Measured: Esc and Enter do nothing while the close button is held, with
-  // the question mark and without it. Not measured: the other keys while a
-  // button of the title bar or a help window is held, kept from the dialog
-  // here.
-  return HELD_STATES.has(state) && state !== 'held'
-    ? { state, swallow: true }
-    : undefined;
+  if (state === 'held') {
+    const passes =
+      (inField && reachesField(input)) ||
+      (key === 'F1' && (shiftKey || !!ctrlKey));
+    return passes ? undefined : { state, swallow: true };
+  }
+  // Measured: while the close button is held, with the question mark and
+  // without it, a key does nothing at once; it acts on Paint's main window
+  // after the close, which is not built: here it does nothing, see
+  // getKeyStep(). Not measured: the keys other than Esc while the
+  // question-mark button is pressed again, kept from the dialog here.
+  return HELD_STATES.has(state) ? { state, swallow: true } : undefined;
 }
 
 /**

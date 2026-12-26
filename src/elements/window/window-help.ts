@@ -543,7 +543,11 @@ export class WindowHelp extends LitElement {
     }
   }
 
-  private onCatcherUp(event: PointerEvent): void {
+  /**
+   * Follows a release on the layer that catches the mouse, and the release
+   * of a press that began before it did, see onLayerButton().
+   */
+  onCatcherUp(event: PointerEvent): void {
     if (event.button === 0 || event.button === 2) {
       this.handle(
         {
@@ -918,19 +922,34 @@ function isInApp(event: PointerEvent, layer: WindowHelp): boolean {
   return false;
 }
 
+/**
+ * Follows a release that the layer which catches the mouse did not get: a
+ * finger's release goes where it pressed, to the question-mark button held
+ * before Esc brought the layer up. The application's own, for touch: the
+ * pointer is not asked, so the release of another finger that pressed
+ * before the layer came up ends the held press as well.
+ */
+function onUncaughtRelease(layer: WindowHelp, event: PointerEvent): void {
+  if (holdsPress(layer.state) && !event.composedPath().includes(layer)) {
+    layer.onCatcherUp(event);
+  }
+}
+
 const onLayerButton = (
   layer: WindowHelp,
   event: PointerEvent,
   type: 'press' | 'release',
 ): void => {
   const button = buttonOf(event);
+  if (layer.catchesMouse) {
+    if (type === 'release') {
+      onUncaughtRelease(layer, event);
+    }
+    return;
+  }
   // A dialog that waits after Alt hears only the left button, which ends
   // the waiting and does what it does anyway, see DialogKeys.
-  if (
-    !button ||
-    layer.catchesMouse ||
-    (layer.isDialogWaiting() && keepsWaiting(event))
-  ) {
+  if (!button || (layer.isDialogWaiting() && keepsWaiting(event))) {
     return;
   }
 

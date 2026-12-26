@@ -146,6 +146,42 @@ describe('Dialogs', () => {
     });
   });
 
+  // A finger's release goes to where it pressed, the question-mark button,
+  // also after Esc has made the help catch the mouse.
+  it('ends the question mark of a finger lifted after Esc', () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes')
+      .find('paint-window-title-bar-button[help]')
+      .then(($button) => {
+        const button = $button[0];
+        const { left, top, width, height } = button.getBoundingClientRect();
+        const send = (type: string, buttons: number): void => {
+          button.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: 7,
+              pointerType: 'touch',
+              isPrimary: true,
+              button: 0,
+              buttons,
+              clientX: left + width / 2,
+              clientY: top + height / 2,
+              bubbles: true,
+              composed: true,
+              cancelable: true,
+            }),
+          );
+        };
+        send('pointerdown', 1);
+        cy.pressKeys('Escape');
+        cy.then(() => send('pointerup', 0));
+      });
+    cy.paintApp()
+      .find('paint-window-help')
+      .should(($layer) => expect($layer[0]).to.have.property('state', 'idle'));
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
   it('closes About Paint with Esc', () => {
     cy.menu('Help', 'About Paint');
     cy.dialog('About Paint');
