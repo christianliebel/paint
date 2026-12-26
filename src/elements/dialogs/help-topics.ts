@@ -865,8 +865,21 @@ export class HelpTopicsDialog extends LitElement {
     this.requestUpdate();
   }
 
+  /**
+   * Acts on the Index tab's entry.
+   *
+   * Measured in Windows 95 Paint: after a text that only began the
+   * selected entry has shown its topic, Help Topics opens again with the
+   * whole entry in the edit control, selected.
+   */
   private displayIndex(): void {
-    const display = getIndexDisplay(this.getIndexRows(), this.session.index);
+    const rows = this.getIndexRows();
+    const { index } = this.session;
+    const display = getIndexDisplay(rows, index);
+    const acts = display.kind === 'topic' || display.kind === 'choose';
+    if (acts && index.selected >= 0) {
+      this.session.index = selectIndexRow(rows, index, index.selected);
+    }
     switch (display.kind) {
       case 'topic':
         this.request({ kind: 'display', topic: display.topic });

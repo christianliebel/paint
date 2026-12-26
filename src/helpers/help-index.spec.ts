@@ -162,8 +162,8 @@ describe('the Index tab', () => {
   });
 
   // Measured: a keyword of one topic shows it, one of two opens Topics
-  // Found, a text that is no entry brings the message. Not measured: a text
-  // that begins the selected entry, which shows that entry here.
+  // Found, a text that is no entry brings the message, an empty field does
+  // nothing, a text that begins the selected entry acts on that entry.
   it('displays one topic, offers several, or says the word is not there', () => {
     expect(getIndexDisplay(rows, { text: 'delta', selected: -1 })).toEqual({
       kind: 'topic',
@@ -197,6 +197,31 @@ describe('the Index tab', () => {
         selected: -1,
       }),
     ).toEqual({ kind: 'none' });
+  });
+
+  // Measured: an entry with second-level entries only offers the topics of
+  // all of them.
+  it('offers the topics of all second-level entries of a heading', () => {
+    const heading: IndexRow[] = [
+      { entry: 'heading', topics: [] },
+      { entry: 'heading', subentry: 'one', topics: ['t1', 't2'] },
+      { entry: 'heading', subentry: 'two', topics: ['t2', 't3'] },
+      { entry: 'next', topics: ['t4'] },
+    ];
+    expect(getIndexDisplay(heading, { text: 'heading', selected: 0 })).toEqual({
+      kind: 'choose',
+      topics: ['t1', 't2', 't3'],
+    });
+    const two: IndexRow[] = [
+      { entry: 'first', topics: [] },
+      { entry: 'first', subentry: 'one', topics: ['t1'] },
+      { entry: 'second', topics: [] },
+      { entry: 'second', subentry: 'one', topics: ['t2'] },
+    ];
+    expect(getIndexDisplay(two, { text: 'first', selected: 0 })).toEqual({
+      kind: 'topic',
+      topic: 't1',
+    });
   });
 
   // Measured (one reading): back from another tab, nothing is selected
