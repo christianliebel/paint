@@ -38,17 +38,30 @@ const row = (key: DialogHelpKey, name: string, picture: string): HelpPart[] =>
   );
 
 /**
+ * A field of Options > Edit Colors and its caption, which shows the
+ * field's help window at the caption's own place.
+ */
+const field = (key: DialogHelpKey, name: string): HelpPart[] => [
+  part(key, `input[name="${name}"]`),
+  part(key, `span.field-label[data-field="${name}"]`),
+];
+
+/**
  * The parts of the dialogs that have a help window, by the dialogs' element
  * names, in the order they are looked for under the pointer: a group box
  * comes after the parts inside it.
  *
  * Measured in Windows 95 Paint, part by part: a text beside a field shows
  * the field's help window, and so do the pictures and units of Stretch and
- * Skew; parts that cannot be used have help too; the groups of Attributes,
- * Stretch and Skew and Flip and Rotate show one text that is the same in
- * every dialog, and so do OK and Cancel. In Custom Zoom the group and its
- * five option buttons show one window, each at its own place, and the
- * current zoom and its caption another. The face of a dialog has none.
+ * Skew; parts that cannot be used have help too, except the grey Define
+ * Custom Colors >> button of Edit Colors, which does not take presses
+ * here; the groups of Attributes, Stretch and Skew and Flip and Rotate
+ * show one text that is the same in every dialog, and so do OK and Cancel.
+ * In Custom Zoom the group and its five option buttons show one window,
+ * each at its own place, and the current zoom and its caption another. In Edit Colors a group of cells
+ * shows one window for all its cells and its caption, each at its own
+ * place; so does a field with its caption, and the sample with both words
+ * of its caption. The face of a dialog has none.
  */
 export const DIALOG_HELP_PARTS: Readonly<Record<string, readonly HelpPart[]>> =
   {
@@ -110,5 +123,26 @@ export const DIALOG_HELP_PARTS: Readonly<Record<string, readonly HelpPart[]>> =
       part('custom-zoom-zoom-to', 'fieldset'),
       button('common-ok', 1),
       button('common-cancel', 2),
+    ],
+    'paint-dialog-edit-colors': [
+      part('edit-colors-basic', '.cells.basic'),
+      part('edit-colors-basic', '.label.basic'),
+      part('edit-colors-custom', '.cells.custom'),
+      part('edit-colors-custom', '.label.custom'),
+      part('edit-colors-define', 'paint-button.define'),
+      part('common-ok', 'paint-button.ok'),
+      part('common-cancel', 'paint-button.cancel'),
+      part('edit-colors-matrix', '.matrix-frame'),
+      part('edit-colors-luminosity', '.bar-frame'),
+      part('edit-colors-sample', '.sample'),
+      part('edit-colors-sample', '.sample-label > .color'),
+      part('edit-colors-sample', '.sample-label > .solid'),
+      ...field('edit-colors-hue', 'h'),
+      ...field('edit-colors-sat', 's'),
+      ...field('edit-colors-lum', 'l'),
+      ...field('edit-colors-red', 'r'),
+      ...field('edit-colors-green', 'g'),
+      ...field('edit-colors-blue', 'b'),
+      part('edit-colors-add', 'paint-button.add'),
     ],
   };
