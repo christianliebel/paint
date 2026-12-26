@@ -31,11 +31,14 @@ export function followsReleaseWithClick(pointerType: string): boolean {
  *
  * Only the click of this release is kept away: the next press, the next key
  * or the time running out (see CLICK_FOLLOWS_WITHIN) end the watch, so that
- * no later click is lost.
+ * no later click is lost. A click that is not the browser's (see
+ * isBrowserClick), like one a page sends by script, passes and leaves the
+ * watch on.
  */
 export function blockNextClick(
   page: Page = window,
   setTimer: (callback: () => void, ms: number) => unknown = setTimeout,
+  isBrowserClick: (event: Event) => boolean = () => true,
 ): void {
   // The events are heard on their way down, before anything below the page
   // can hear them.
@@ -46,6 +49,9 @@ export function blockNextClick(
     page.removeEventListener('keydown', stop, options);
   };
   const block = (event: Event): void => {
+    if (!isBrowserClick(event)) {
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     stop();
@@ -54,4 +60,45 @@ export function blockNextClick(
   page.addEventListener('pointerdown', stop, options);
   page.addEventListener('keydown', stop, options);
   setTimer(stop, CLICK_FOLLOWS_WITHIN);
+}
+
+/**
+ * Keeps the click that follows the lift of the given finger from the page,
+ * see blockNextClick() (called as block), for a finger that held a button
+ * that went away meanwhile, as when Esc closes its dialog: the browser
+ * sends that click when the finger is lifted, however late, to whatever
+ * lies there then. Nothing happens without a finger (pointerId undefined).
+ *
+ * The application's own, seen in Chrome. The watch waits for the lift as
+ * long as it takes. It ends at the lift, when the browser takes the finger
+ * over (no click follows then), or at the next press of any pointer, so
+ * that a lift that never comes leaves nothing behind.
+ */
+export function blockClickOfLift(
+  pointerId: number | undefined,
+  block: () => void,
+  page: Page = window,
+): void {
+  if (pointerId === undefined) {
+    return;
+  }
+  // Heard on their way down, as in blockNextClick().
+  const options = { capture: true };
+  const stop = (): void => {
+    page.removeEventListener('pointerup', end, options);
+    page.removeEventListener('pointercancel', end, options);
+    page.removeEventListener('pointerdown', stop, options);
+  };
+  const end = (event: Event): void => {
+    if ((event as PointerEvent).pointerId !== pointerId) {
+      return;
+    }
+    stop();
+    if (event.type === 'pointerup') {
+      block();
+    }
+  };
+  page.addEventListener('pointerup', end, options);
+  page.addEventListener('pointercancel', end, options);
+  page.addEventListener('pointerdown', stop, options);
 }

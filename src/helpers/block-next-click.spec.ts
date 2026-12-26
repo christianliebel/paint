@@ -1,4 +1,5 @@
 import {
+  blockClickOfLift,
   blockNextClick,
   CLICK_FOLLOWS_WITHIN,
   followsReleaseWithClick,
@@ -46,6 +47,21 @@ describe('blockNextClick', () => {
   // that lies below the menu that has just closed.
   test('keeps the click away that follows the release', () => {
     block();
+    expect(send(page, 'click')).toBe(true);
+    expect(send(page, 'click')).toBe(false);
+  });
+
+  // The application's own: a push button that a finger pressed keeps away
+  // only the browser's click, not one that a page sends by script.
+  test('lets a click from a script through, and goes on', () => {
+    const scriptClick = new Event('click', { cancelable: true });
+    blockNextClick(
+      page as Window,
+      (callback) => timers.push(callback),
+      (event) => event !== scriptClick,
+    );
+    page.dispatchEvent(scriptClick);
+    expect(scriptClick.defaultPrevented).toBe(false);
     expect(send(page, 'click')).toBe(true);
     expect(send(page, 'click')).toBe(false);
   });
@@ -122,5 +138,56 @@ describe('blockNextClick', () => {
     page.addEventListener('click', () => heard.push('later'));
     send(page, 'click');
     expect(heard).toEqual([]);
+  });
+});
+
+describe('blockClickOfLift', () => {
+  let page: EventTarget;
+  let blocks: number;
+  const pointer = (type: string, pointerId: number): Event =>
+    Object.assign(new Event(type), { pointerId });
+  const watch = (pointerId: number | undefined): void =>
+    blockClickOfLift(pointerId, () => blocks++, page as Window);
+
+  beforeEach(() => {
+    page = new EventTarget();
+    blocks = 0;
+  });
+
+  // The application's own, seen in the browser: the click of a finger whose
+  // button went away comes at its lift, however late.
+  test('keeps the click of the lift away, once', () => {
+    watch(3);
+    page.dispatchEvent(pointer('pointerup', 3));
+    expect(blocks).toBe(1);
+    page.dispatchEvent(pointer('pointerup', 3));
+    expect(blocks).toBe(1);
+  });
+
+  test('waits for the lift of that finger only', () => {
+    watch(3);
+    page.dispatchEvent(pointer('pointerup', 4));
+    page.dispatchEvent(pointer('pointercancel', 4));
+    expect(blocks).toBe(0);
+    page.dispatchEvent(pointer('pointerup', 3));
+    expect(blocks).toBe(1);
+  });
+
+  test.each(['pointercancel', 'pointerdown'])(
+    'ends at %s without keeping anything away',
+    (type) => {
+      watch(3);
+      page.dispatchEvent(pointer(type, type === 'pointerdown' ? 4 : 3));
+      page.dispatchEvent(pointer('pointerup', 3));
+      expect(blocks).toBe(0);
+    },
+  );
+
+  test('does nothing without a finger', () => {
+    const listen = jest.spyOn(page, 'addEventListener');
+    watch(undefined);
+    page.dispatchEvent(pointer('pointerup', 0));
+    expect(listen).not.toHaveBeenCalled();
+    expect(blocks).toBe(0);
   });
 });
