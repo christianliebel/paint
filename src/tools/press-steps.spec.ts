@@ -1,0 +1,282 @@
+import { History } from '../helpers/history';
+import { RedoAction } from '../menus/edit/redo';
+import { UndoAction } from '../menus/edit/undo';
+import type { DrawingContext } from '../models/drawing-context';
+import type { Tool, ToolColor } from '../models/tool';
+import { Picture } from '../testing/picture';
+import { fillStyles } from '../testing/win95-shapes';
+import { Airbrush } from './airbrush';
+import { BrushTool } from './brush';
+import { CurveTool } from './curve';
+import { EllipseTool } from './ellipse';
+import { EraserTool } from './eraser';
+import { FillTool } from './fill';
+import { LineTool } from './line';
+import { PencilTool } from './pencil';
+import { PickTool } from './pick';
+import { PolygonTool } from './polygon';
+import { RectangleTool } from './rectangle';
+import { RoundedRectangleTool } from './rounded-rectangle';
+
+/**
+ * The picture of the scenes: a black area of 16 by 10 pixels on white, as
+ * the black area of the scenes in Windows 95 Paint, up to the right edge,
+ * and a black pixel of its own below it. The marks A, B and C go into the
+ * first row.
+ */
+const area = [
+  ...Array<string>(3).fill('.'.repeat(24)),
+  ...Array<string>(10).fill(`${'.'.repeat(8)}${'#'.repeat(16)}`),
+  `${'.'.repeat(22)}#.`,
+  '.'.repeat(24),
+];
+const marks: Record<string, number> = { A: 0, B: 2, C: 4 };
+
+const tools: Record<string, new (now: () => number) => Tool> = {
+  Pencil: PencilTool,
+  Brush: BrushTool,
+  Eraser: EraserTool,
+  Airbrush,
+  Fill: FillTool,
+  Line: LineTool,
+  Curve: CurveTool,
+  Polygon: PolygonTool,
+  Rectangle: RectangleTool,
+  Ellipse: EllipseTool,
+  RoundedRectangle: RoundedRectangleTool,
+  Pick: PickTool,
+};
+
+/**
+ * A picture with the black area as its first step, which cannot be undone,
+ * and with the given marks drawn after it as steps of their own.
+ */
+class Scene {
+  readonly picture = new Picture(area);
+  readonly drawingContext = {
+    canvas: this.picture,
+    context: this.picture,
+    previewCanvas: {},
+    previewContext: new Picture(area.map((row) => row.replace(/./g, ' '))),
+    element: { dispatchEvent: () => true },
+    tool: { instance: undefined as Tool | undefined },
+    fillStyle: fillStyles.outline,
+    lineWidth: 1,
+    magnifierSize: 1,
+    shiftKey: false,
+    blackAndWhite: false,
+    text: { active: false },
+    document: { dirty: false },
+    colors: { primary: '#000000', secondary: '#ffffff' },
+    pencilSize: 1,
+    brush: { type: 'circle', size: 4 },
+    eraserSize: 4,
+    airbrushSize: 9,
+    previewColor: null,
+    selection: null,
+  } as unknown as DrawingContext;
+  /**
+   * The time for the Polygon tool: two presses at the same time are a
+   * double click.
+   */
+  time = 0;
+
+  constructor(drawn: string[]) {
+    const history = new History(this.drawingContext);
+    this.drawingContext.history = history;
+    history.commit();
+    for (const name of drawn) {
+      this.picture.fillStyle = '#000000';
+      this.picture.fillRect(marks[name], 0, 1, 1);
+      history.commit();
+    }
+    this.drawingContext.document.dirty = false;
+  }
+
+  /**
+   * Runs Undo or Repeat while its entry in the Edit menu is enabled, and
+   * returns whether it was.
+   */
+  run(command: string): boolean {
+    const action = command === 'Ctrl+Z' ? new UndoAction() : new RedoAction();
+    const isEnabled = action.canExecute(this.drawingContext);
+    if (isEnabled) {
+      action.execute(this.drawingContext);
+    }
+    return isEnabled;
+  }
+
+  /**
+   * Returns the marks the picture shows, "-" for none, with "+changed" if
+   * any other pixel is not as in the black area.
+   */
+  describe(): string {
+    const rows = this.picture.rows;
+    const shown = Object.keys(marks).filter(
+      (name) => rows[0][marks[name]] === '#',
+    );
+    const withoutMarks = [rows[0].replace(/#/g, '.'), ...rows.slice(1)];
+    const isChanged = withoutMarks.some((row, y) => row !== area[y]);
+    return `${shown.join('') || '-'}${isChanged ? ' +changed' : ''}`;
+  }
+
+  /**
+   * Runs the presses of a row, one after the other: "<tool> [right]
+   * [shift] <x>,<y>[-<x>,<y>]", where "right" presses the right button,
+   * and "later" lets a second pass before the next press.
+   */
+  act(action: string): void {
+    for (const part of action.split(' then ')) {
+      if (part === 'later') {
+        this.time += 1000;
+      } else {
+        this.press(part);
+      }
+    }
+  }
+
+  /**
+   * Presses, moves and releases as the canvas does, and records the step as
+   * the canvas does: if the tool says so, or if the picture has changed.
+   */
+  private press(action: string): void {
+    const words = action.split(' ');
+    const [from, to = from] = (words.pop() ?? '')
+      .split('-')
+      .map((point) => point.split(',').map(Number) as [number, number]);
+    const { drawingContext } = this;
+    drawingContext.shiftKey = words.includes('shift');
+    const Kind = tools[words[0]];
+    const { instance } = drawingContext.tool;
+    const tool =
+      instance instanceof Kind ? instance : new Kind(() => this.time);
+    drawingContext.tool.instance = tool;
+    const isRight = words.includes('right');
+    const color: ToolColor = {
+      stroke: isRight
+        ? { key: 'secondary', value: '#ffffff' }
+        : { key: 'primary', value: '#000000' },
+      fill: {
+        key: 'secondary',
+        value: words.includes('black') ? '#000000' : '#ffffff',
+      },
+    };
+    if (words.includes('filled')) {
+      drawingContext.fillStyle = fillStyles.filled;
+    } else if (words.includes('solid')) {
+      drawingContext.fillStyle = fillStyles.solid;
+    }
+    tool.onPointerDown?.(...from, drawingContext, color);
+    tool.onPointerMove?.(...to, drawingContext, color);
+    if (words.includes('held')) {
+      jest.advanceTimersByTime(1000);
+    }
+    const answer = tool.onPointerUp?.(...to, drawingContext, color);
+    if (answer) {
+      drawingContext.history?.commit();
+    } else if (answer !== false) {
+      drawingContext.history?.commitIfChanged();
+    }
+  }
+}
+
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('a press that changes no pixel', () => {
+  // Measured in Windows 95 Paint, every scene twice with the same result:
+  // marks A, B and C drawn over the black area, Ctrl+Z (C undone, Repeat
+  // enabled), then the press; what shows and the Edit menu after it, then
+  // Ctrl+Z three times. "Ctrl+Z = AB" after a press that shows AB is the
+  // step that changes nothing. Paint compares no pixels: every completed
+  // press of a drawing tool in the picture is a step.
+  test.each([
+    'Pencil 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Pencil right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Pencil 10,5-15,9: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    // The control: a stroke on the white.
+    'Pencil 1,14-6,14: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Brush 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Brush 10,5-15,9: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Brush right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Eraser 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Eraser 2,10-4,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Eraser right 2,10-4,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Airbrush 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Airbrush held 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Fill 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Fill 22,13: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Fill right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Line 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    // The control: a click on the white draws one pixel.
+    'Line 2,10: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Line 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Line shift 9,4-18,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Curve 9,4-18,4 then Curve 13,9 then Curve 11,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Polygon 9,4-18,4 then later then Polygon 18,11 then later then Polygon 9,11 then Polygon 9,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Rectangle 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Rectangle filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Rectangle solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Ellipse 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Ellipse filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Ellipse solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'RoundedRectangle 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'RoundedRectangle filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'RoundedRectangle solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    // No step: a single click of a box shape draws nothing, and Pick Color
+    // draws nothing at all.
+    'Rectangle 2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Pick 10,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    // Not measured: a press released outside of the picture, which is a
+    // step only if it has changed the picture.
+    'Pencil 10,5-30,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Fill 10,5-30,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Line 10,5-30,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle 9,4-30,11: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle 9,4-30,14: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+  ])('%s', (row) => {
+    const [action] = row.split(': ');
+    const scene = new Scene(['A', 'B', 'C']);
+    scene.run('Ctrl+Z');
+
+    scene.act(action);
+
+    const result = [scene.describe()];
+    result.push(
+      `Repeat ${new RedoAction().canExecute(scene.drawingContext) ? 'enabled' : 'grey'}`,
+    );
+    const undos = [1, 2, 3].map(() =>
+      scene.run('Ctrl+Z') ? `Ctrl+Z = ${scene.describe()}` : 'Ctrl+Z = grey',
+    );
+    expect(`${action}: ${result.join('; ')}; ${undos.join(', ')}`).toBe(row);
+  });
+});
+
+describe('a press on a new picture', () => {
+  // Measured in Windows 95 Paint, every scene twice with the same result:
+  // File > New, nothing drawn, the press, the Edit menu, then Ctrl+N: does
+  // it ask whether to save the picture?
+  test.each([
+    'Pencil 2,10: Undo enabled; changed',
+    'Pencil right 2,10: Undo enabled; changed',
+    'Eraser 2,10: Undo enabled; changed',
+    'Fill right 2,10: Undo enabled; changed',
+    'Pick 10,5: Undo grey; not changed',
+  ])('%s', (row) => {
+    const [action] = row.split(': ');
+    const scene = new Scene([]);
+
+    scene.act(action);
+
+    const undo = new UndoAction().canExecute(scene.drawingContext);
+    const { dirty } = scene.drawingContext.document;
+    expect(
+      `${action}: Undo ${undo ? 'enabled' : 'grey'}; ${dirty ? 'changed' : 'not changed'}`,
+    ).toBe(row);
+  });
+});

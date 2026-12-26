@@ -1,3 +1,4 @@
+import { getPressStep } from '../helpers/press-step';
 import { fillBlocks } from '../helpers/fill-line';
 import type { StrokeLock } from '../helpers/stroke-lock';
 import { followStrokeLock, getStrokeLock } from '../helpers/stroke-lock';
@@ -77,6 +78,21 @@ export abstract class FreehandTool implements Tool {
       this.lock = undefined;
     }
     this.draw(drawingContext);
+  }
+
+  /**
+   * Ends the stroke as a step. Measured in Windows 95 Paint: also a stroke
+   * that changes no pixel is one, such as the Pencil on black in black, at
+   * normal size and at 400 %, the Brush of every shape in black, its right
+   * button in white on white, and the Eraser, both buttons, on white. See
+   * getPressStep().
+   */
+  onPointerUp(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): true | undefined {
+    return getPressStep(x, y, drawingContext);
   }
 
   /**

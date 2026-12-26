@@ -40,6 +40,53 @@ describe('History', () => {
     expect(picture.rows).toEqual(['br']);
   });
 
+  test('records a step that changes no pixel', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+    history.commit();
+    history.commit();
+
+    history.undo();
+    expect(picture.rows).toEqual(['br']);
+    history.undo();
+    expect(picture.rows).toEqual(['rr']);
+    expect(history.canUndo()).toBe(false);
+  });
+
+  test('keeps the pixels of a step that changes none once', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+    history.commit();
+    history.commit();
+    const putImageData = jest.spyOn(picture, 'putImageData');
+
+    history.undo();
+    history.redo();
+
+    const [[before], [after]] = putImageData.mock.calls;
+    expect(after).toBe(before);
+  });
+
+  test('keeps the pixels of a step that changes none once after Undo', () => {
+    const { picture, history } = createHistory();
+    paint(picture, '#0000ff');
+    history.commit();
+    paint(picture, '#00ff00');
+    history.commit();
+    history.undo();
+    history.undo();
+    history.commit();
+    const putImageData = jest.spyOn(picture, 'putImageData');
+
+    history.undo();
+    history.redo();
+
+    expect(picture.rows).toEqual(['rr']);
+    expect(history.canRedo()).toBe(false);
+    const [[before], [after]] = putImageData.mock.calls;
+    expect(after).toBe(before);
+  });
+
   describe('with pixels left in the picture', () => {
     /**
      * Returns a picture whose first pixel was painted blue as a step after
@@ -172,6 +219,17 @@ describe('History', () => {
 
       expect(picture.rows).toEqual(['brr#']);
       expect(history.commitIfChanged()).toBe(false);
+    });
+
+    test('records a step without them that changes no pixel while hidden', () => {
+      const { picture, history } = createLeft();
+
+      history.hideLeftPixels();
+      history.commit();
+      history.undo();
+      expect(picture.rows).toEqual(['brr#']);
+      history.redo();
+      expect(picture.rows).toEqual(['brrr']);
     });
 
     test('records no step for a picture as it shows after hiding them', () => {

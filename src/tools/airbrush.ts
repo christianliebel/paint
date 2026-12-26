@@ -1,3 +1,4 @@
+import { getPressStep } from '../helpers/press-step';
 import { getCurrentContext } from '../helpers/current-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -101,7 +102,21 @@ export class Airbrush implements Tool {
     }
   }
 
-  onPointerUp(): void {
+  /**
+   * Stops spraying. Measured in Windows 95 Paint: the spray is a step also
+   * when it changes no pixel, a click and a press held for a second, black
+   * on black. See getPressStep().
+   */
+  onPointerUp(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): true | undefined {
+    this.stop();
+    return getPressStep(x, y, drawingContext);
+  }
+
+  private stop(): void {
     if (typeof this.intervalHandle !== 'undefined') {
       clearInterval(this.intervalHandle);
       this.intervalHandle = this.currentPosition = undefined;
@@ -114,7 +129,7 @@ export class Airbrush implements Tool {
    * back, and Undo goes on to take back the last step.
    */
   onCancel(): boolean {
-    this.onPointerUp();
+    this.stop();
     return false;
   }
 }

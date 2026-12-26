@@ -1,3 +1,4 @@
+import { getPressStep } from '../helpers/press-step';
 import { colorToRgb } from '../helpers/color-to-rgb';
 import { getPixelColor } from '../helpers/black-and-white';
 import { floodFill, floodFillWith } from '../helpers/flood-fill';
@@ -29,5 +30,18 @@ export class FillTool implements Tool {
       }
       context.putImageData(imageData, 0, 0);
     }
+  }
+
+  /**
+   * Measured in Windows 95 Paint: the filling is a step also when it changes
+   * no pixel, on an area of black with black, on a single black pixel, and
+   * with the right button in white on white. See getPressStep().
+   */
+  onPointerUp(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+  ): true | undefined {
+    return getPressStep(x, y, drawingContext);
   }
 }

@@ -1637,11 +1637,13 @@ export class Canvas extends LitElement {
     this.textBoxHeld = false;
     this.updateCursor();
 
-    // A tool that needs several clicks for one shape, like the Polygon tool,
-    // says so if a release has not changed the picture. Such a release must
-    // not use up one of the few steps that can be undone. If it says that it
-    // has finished a shape, that is a step whatever the picture looks like.
-    // All other tools get a step if the picture is not as it was.
+    // The tool says whether the release ends a step. Measured in Windows 95
+    // Paint: every completed press of a drawing tool that began in the
+    // picture is a step, whatever it changes, as is a finished shape of
+    // several clicks; Paint compares no pixels. A release in the middle of
+    // a shape, like a corner of a polygon, is none, nor is one of a tool
+    // that draws nothing, like Pick Color. Tools that do not tell get a
+    // step if the picture is not as it was.
     if (hasChanged) {
       this.drawingContext.history?.commit();
     } else if (hasChanged !== false) {

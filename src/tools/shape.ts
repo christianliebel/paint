@@ -1,3 +1,4 @@
+import { getPressStep } from '../helpers/press-step';
 import { clearContext } from '../helpers/clear-context';
 import { getSquareEnd } from '../helpers/constrain-drag';
 import {
@@ -53,18 +54,49 @@ export abstract class ShapeTool implements Tool {
     dispatchAreaEvent(this.startPosition, end, element, true);
   }
 
+  /**
+   * Draws the shape and returns whether that is a step, see getStep().
+   */
   onPointerUp(
     x: number,
     y: number,
     drawingContext: DrawingContext,
     color: ToolColor,
-  ): void {
+  ): boolean | undefined {
     const { canvas, context, element } = drawingContext;
+    const end = this.getEnd(x, y, drawingContext);
     if (canvas && context) {
-      const end = this.getEnd(x, y, drawingContext);
       this.draw(end, drawingContext, color, context);
     }
     dispatchAreaEndEvent(element);
+    return this.getStep({ x, y }, end, drawingContext);
+  }
+
+  /**
+   * Returns whether the shape is a step, for a pointer released at the
+   * given point and the shape that ends at the other one.
+   *
+   * Measured in Windows 95 Paint, with the Rectangle, the Ellipse and the
+   * Rounded Rectangle: a drag is a step also when it changes no pixel, an
+   * outline over black in black and the two filled styles with both colors
+   * black. A single click draws nothing and is no step. Not measured: a
+   * drag that leaves the shape no width or no height, also with Shift,
+   * which is a step here if it has changed the picture; a drag back to the
+   * pixel of the press, which does what a click does here. See
+   * getPressStep() for a drag released outside of the picture.
+   */
+  private getStep(
+    pointer: Point,
+    end: Point,
+    drawingContext: DrawingContext,
+  ): boolean | undefined {
+    const start = this.startPosition;
+    if (pointer.x === start.x && pointer.y === start.y) {
+      return false;
+    }
+    return end.x !== start.x && end.y !== start.y
+      ? getPressStep(pointer.x, pointer.y, drawingContext)
+      : undefined;
   }
 
   /**

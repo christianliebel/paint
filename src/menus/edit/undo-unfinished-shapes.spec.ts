@@ -469,10 +469,8 @@ describe('the sides of a polygon left by Undo', () => {
   // red, as in the scenes of the Fill tool; the marks and the sides are
   // black.
   test.each([
-    // Measured in Windows 95 Paint, not built: every press of a drawing
-    // tool is a step there, also one that changes no pixel, in any picture:
-    // here, a release that leaves the picture as it shows records none.
-    'Pencil 5,3: AB sides; Repeat enabled; Ctrl+Z = A sides, Ctrl+Z = - sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = ABC sides',
+    // A press of a drawing tool is a step also when it changes no pixel.
+    'Pencil 5,3: AB sides; Repeat grey; Ctrl+Z = AB sides, Ctrl+Z = A sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = AB sides',
     'Pencil 5,4: AB sides +1#; Repeat grey; Ctrl+Z = AB sides, Ctrl+Z = A sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = AB sides +1#',
     'Pencil 5,1-5,5: AB sides +4#; Repeat grey; Ctrl+Z = AB sides, Ctrl+Z = A sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = AB sides +4#',
     'Fill red 5,3: AB red sides; Repeat grey; Ctrl+Z = AB sides, Ctrl+Z = A sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = AB red sides',
@@ -495,9 +493,8 @@ describe('the sides of a polygon left by Undo', () => {
     'Select 0,2-4,3 then Esc then Clear Image: -; Repeat grey; Ctrl+Z = AB some sides, Ctrl+Z = A some sides, Ctrl+Z = - some sides, F4 = A some sides, F4 = AB some sides, F4 = -',
     'Select All then Clear Image: AB sides; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = -, F4 = A, F4 = AB, F4 = ABC',
     'Brush 5,6: AB sides +1#; Repeat grey; Ctrl+Z = AB sides, Ctrl+Z = A sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = AB sides +1#',
-    // Not built, as for the Pencil: the erase that changes nothing is a
-    // step in Windows 95 Paint.
-    'Eraser 5,6: AB sides; Repeat enabled; Ctrl+Z = A sides, Ctrl+Z = - sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = ABC sides',
+    // As for the Pencil: the erase that changes nothing is a step.
+    'Eraser 5,6: AB sides; Repeat grey; Ctrl+Z = AB sides, Ctrl+Z = A sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = AB sides',
     'Curve 4,6-7,6: AB; Repeat enabled; Ctrl+Z = A sides, Ctrl+Z = - sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = ABC sides',
     'Curve 4,6: AB; Repeat enabled; Ctrl+Z = A sides, Ctrl+Z = - sides, Ctrl+Z = - sides, F4 = A sides, F4 = AB sides, F4 = ABC sides',
     // Whatever drops an unfinished curve brings the sides back at once,

@@ -53,8 +53,9 @@ export interface Tool {
     screenPosition?: Point,
   ): void;
   /**
-   * Returns false if the release has left the picture as it was, so that it
-   * is not recorded as a step that can be undone. The last argument is
+   * Returns whether the release ends a step that can be undone: true for
+   * one whatever the picture shows, false for none. Without an answer, the
+   * release is a step if the picture has changed. The last argument is
    * where the pointer is on the screen, as for a press.
    */
   onPointerUp?(

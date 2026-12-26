@@ -165,7 +165,13 @@ export class Picture {
     }
   }
 
+  /**
+   * Paints a pixel. As on a canvas, one outside of the picture is left out.
+   */
   private setPixel(x: number, y: number, color: string): void {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) {
+      return;
+    }
     const { r, g, b } = colorToRgb(color);
     this.data.set([r, g, b, 255], 4 * (y * this.width + x));
   }
