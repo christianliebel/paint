@@ -46,8 +46,14 @@ type Button = ReturnType<typeof createButton>;
 function createDialog(letter = jest.fn(), extra?: Partial<DialogKeyOptions>) {
   const ok = createButton();
   const cancelButton = createButton();
+  // The window of the dialog, whose title is not moved.
+  const paintWindow = {
+    endDragByKey: jest.fn<boolean, [KeyboardEvent]>(() => false),
+  };
   const root = Object.assign(new EventTarget(), {
     activeElement: null as Button | null,
+    querySelector: (selector: string) =>
+      selector === 'paint-window' ? paintWindow : null,
     querySelectorAll: (selector: string) =>
       selector === 'paint-button' ? [ok, cancelButton] : [],
   });
@@ -63,7 +69,7 @@ function createDialog(letter = jest.fn(), extra?: Partial<DialogKeyOptions>) {
     mnemonic: (event) => (event.key === 'i' ? letter : undefined),
     ...extra,
   });
-  return { ok, cancelButton, root, cancel, keys, host };
+  return { ok, cancelButton, root, cancel, keys, host, paintWindow };
 }
 
 function isDefault(button: Button): boolean {
@@ -201,6 +207,38 @@ describe('DialogKeys', () => {
     sendKey('keydown', 'Escape');
 
     expect(cancel).toHaveBeenCalledTimes(2);
+  });
+
+  // Measured in Windows 95 Paint: Esc while the title is held and moved
+  // puts the window back, and the dialog stays open.
+  test('leaves a key that ends the move of its window to the window', () => {
+    const { cancel, keys, paintWindow } = createDialog();
+    paintWindow.endDragByKey.mockReturnValue(true);
+
+    keys.hostConnected();
+    sendKey('keydown', 'Escape');
+    keys.hostDisconnected();
+
+    expect(paintWindow.endDragByKey).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  test('leaves Esc to the window before the waiting after Alt', () => {
+    const { cancel, keys, paintWindow } = createDialog();
+    paintWindow.endDragByKey.mockImplementation(
+      (event: KeyboardEvent) => event.key === 'Escape',
+    );
+
+    keys.hostConnected();
+    sendKey('keydown', 'Alt');
+    sendKey('keyup', 'Alt');
+    sendKey('keydown', 'Escape');
+    keys.hostDisconnected();
+
+    expect(paintWindow.endDragByKey).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'Escape' }),
+    );
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   // Another application of the page, or the page itself, was used last.

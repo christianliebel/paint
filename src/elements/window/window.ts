@@ -343,6 +343,31 @@ export class Window extends LitElement {
   }
 
   /**
+   * Ends the move of the window by its title with a key, for the keys of
+   * its dialog, and returns whether the key did that.
+   *
+   * Measured in Windows 95 Paint, in Image > Attributes and in Image >
+   * Stretch and Skew: Esc while the title is held and moved puts the window
+   * back where it lay, and the dialog stays open; the release of the button
+   * then does nothing. Not measured: Esc while the title is held but not
+   * moved (here the window stays where it is and the dialog stays open),
+   * and the other keys while the title is held, which act as without it
+   * here.
+   */
+  endDragByKey(event: KeyboardEvent): boolean {
+    if (event.key !== 'Escape' || !this.mousePosition || !this.pressPlace) {
+      return false;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    this.mousePosition = null;
+    this.position = { ...this.pressPlace };
+    this.pressPlace = null;
+    this.moveWindow();
+    return true;
+  }
+
+  /**
    * Returns whether an event happened on the title bar, its buttons left
    * out.
    */
