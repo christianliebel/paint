@@ -47,8 +47,10 @@ export class LineTool implements Tool {
    * Draws the line. Measured in Windows 95 Paint: it is a step also when it
    * changes no pixel, a click and a drag in black over black, with Shift
    * held or not, and also when the button is released outside of the
-   * picture: the part of the line inside the picture is drawn, up to the
-   * end outside.
+   * picture, over the grey or the color box: the part of the line inside
+   * the picture is drawn, up to the end outside, and no color is picked.
+   * Not measured: the menu bar, the status bar, the tool box and outside of
+   * the window, a step here as well.
    */
   onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
     const { previewContext, context, canvas, element, lineWidth } =

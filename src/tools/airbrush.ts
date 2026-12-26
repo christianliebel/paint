@@ -104,7 +104,8 @@ export class Airbrush implements Tool {
   /**
    * Stops spraying. Measured in Windows 95 Paint: the spray is a step also
    * when it changes no pixel, a click and a press held for a second, black
-   * on black, also when the button is released outside of the picture.
+   * on black, also when the button is released outside of the picture,
+   * over the grey or outside of the window.
    */
   onPointerUp(): boolean {
     this.stop();
