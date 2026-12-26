@@ -1,0 +1,993 @@
+import {
+  css,
+  CSSResultGroup,
+  html,
+  LitElement,
+  nothing,
+  PropertyValues,
+  TemplateResult,
+} from 'lit';
+import { customElement, property, query, state } from 'lit/decorators.js';
+import type {
+  HelpBlock,
+  HelpTerm,
+  HelpText,
+  HelpTopic,
+} from '../../data/help-topics';
+import {
+  breakHelpText,
+  getHelpWindowSize,
+  HELP_SHADOW,
+} from '../../helpers/dialog-help';
+import { getMnemonicKey } from '../../helpers/dialog-keys';
+import { getNextStop } from '../../helpers/get-next-stop';
+import { listenToPresses } from '../../helpers/app-presses';
+import { takesHelpFocus } from '../../helpers/help-focus';
+import { swallowClickOf } from '../../helpers/swallow-click';
+import {
+  getPopupBox,
+  getTopicKey,
+  type TopicRequest,
+} from '../../helpers/help-topic';
+import { IDENTITY_FRAME } from '../../helpers/app-room';
+import { inlineStyle } from '../../helpers/inline-style';
+import { getOwnApp } from '../../helpers/own-app';
+import { getWindowFrame, toWindowFrameBox } from '../../helpers/window-frame';
+import { renderMnemonic } from '../../helpers/render-mnemonic';
+import type { MenuEntry, MenuSeparator } from '../../models/menu';
+import type { Point } from '../../models/point';
+import type { Box } from '../../models/selection';
+import { HELP_ICON } from '../help-icons';
+import type { Window } from '../window/window';
+import '../context-menu';
+import '../scroll-bar';
+
+/**
+ * How far apart the lines of the text lie, in pixels.
+ *
+ * Measured in Windows 95 Paint: 15 with Options > Font > Normal, the
+ * font the help starts with (Small 12, Large 18, see getOptionsEntries()).
+ */
+const LINE_HEIGHT = 15;
+
+/**
+ * A pop-up that shows: its term's explanation and where it lies.
+ */
+interface Popup {
+  lines: string[][];
+  box: Box;
+}
+
+/**
+ * The topic window of the help: the text of a topic, with the push buttons
+ * Help Topics, Back and Options above it. What it asks its owner for comes
+ * as a "help-topic" event, see TopicRequest.
+ *
+ * Measured in Windows 95 Paint: titled "Paint Help" with the help's small
+ * icon, a minimize, a maximize and a close button and a frame that can be
+ * sized; the three push buttons of 65 by 21 pixels touch each other in a
+ * bar from (6, 25) of the frame, its bottom line black across the window;
+ * the text below on light yellow (255, 255, 226) from 46 rows below the
+ * frame's top to 6 rows above its bottom, see TOPIC_WINDOW. The title of
+ * the topic is bold, in the size of the text, its capitals 10 pixels below
+ * the text's top, 16 pixels from its left; the headings of the blocks
+ * (Tip, Notes, ...) are bold too. Numbered steps have their number 17
+ * pixels in and their text 29 pixels in, wrapped lines too; a single step
+ * has a black triangle of 4 by 8 pixels instead of its number; bullets are
+ * black squares of 3 by 3 pixels 16 pixels in, their text 29 pixels in.
+ * Pop-up terms are green (0, 128, 0) with an underline 2 pixels below
+ * the baseline, 2 pixels on and 2 off. Below the text a black line, and a
+ * raised square button of 12 by 12 pixels with "Related Topics" beside it,
+ * for a topic that has related topics. The title scrolls with the text.
+ *
+ * Not built: Options > Annotate... (a note of one's own for each topic),
+ * Font and Keep Help on Top (see getOptionsEntries()) and Use System
+ * Colors (the colours of Windows instead of the topic's), which are grey
+ * here; the inline pictures of the tools in the text; a
+ * frame that can be dragged to size the window (its look is there). The
+ * help of Windows 95 is a program of its own; this window belongs to the
+ * application instead, see HelpElement.
+ */
+@customElement('paint-dialog-help-topic')
+export class HelpTopicWindow extends LitElement {
+  @property({ attribute: false }) topic?: HelpTopic;
+  @property({ type: Boolean }) canGoBack = false;
+  @property({ type: Boolean }) active = false;
+  @property({ type: Boolean }) maximized = false;
+  /**
+   * The topics that are printed, while they are: they show alone on paper.
+   */
+  @property({ attribute: false }) printed: readonly HelpTopic[] = [];
+  /**
+   * Where the window lies and how large it is, in pixels of the frame
+   * that the windows of the application are placed in.
+   */
+  @property({ attribute: false }) box: Box = {
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  };
+  /**
+   * The room that the window and its pop-ups are kept in, in those pixels.
+   */
+  @property({ attribute: false }) room: Box = {
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  };
+
+  @state() private textTop = 0;
+  @state() private textHeight = 0;
+  @state() private popup?: Popup;
+  @state() private menuPosition?: Point;
+
+  @query('.text') private readonly text?: HTMLElement;
+  @query('.body') private readonly body?: HTMLElement;
+  @query('.options') private readonly optionsButton?: HTMLElement;
+
+  private readonly resizeObserver = new ResizeObserver(() =>
+    this.measureText(),
+  );
+  private static canvas?: CanvasRenderingContext2D | null;
+
+  static get styles(): CSSResultGroup {
+    return css`
+      [slot='icon'] {
+        display: flex;
+      }
+
+      paint-window {
+        position: absolute;
+        top: 0;
+        left: 0;
+        box-sizing: border-box;
+        /* Below the menus, which open over it, as the thumbnail. */
+        z-index: calc(var(--z-index-menu) - 1);
+      }
+
+      /*
+       * Measured in Windows 95 Paint: inside the frame a sunken edge, grey
+       * and black above and left, the light edge colour and white below
+       * and right.
+       */
+      .client {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        box-shadow:
+          inset -1px -1px var(--button-light),
+          inset 1px 1px var(--button-dark),
+          inset -2px -2px var(--button-face-light),
+          inset 2px 2px var(--button-darker);
+        padding: 2px;
+      }
+
+      /*
+       * The bar's black bottom line is the last row of its push buttons.
+       */
+      .bar {
+        display: flex;
+        height: 20px;
+        flex: none;
+        border-bottom: 1px solid var(--button-darker);
+        background-color: var(--button-face);
+      }
+
+      /* A wider text is cut at the edges, whatever the font. */
+      .bar button {
+        box-sizing: border-box;
+        width: 65px;
+        height: 21px;
+        white-space: nowrap;
+        overflow: hidden;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        font: inherit;
+        color: var(--button-text);
+        background-color: var(--button-face);
+        box-shadow:
+          inset -1px -1px var(--button-darker),
+          inset 1px 1px var(--button-light),
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
+      }
+
+      .bar button:active:hover {
+        box-shadow:
+          inset 1px 1px var(--button-darker),
+          inset -1px -1px var(--button-light),
+          inset 2px 2px var(--button-dark);
+        padding: 2px 0 0 2px;
+      }
+
+      .bar button:focus {
+        outline: none;
+      }
+
+      .bar button:disabled {
+        color: var(--disabled-text);
+        text-shadow: 1px 1px var(--disabled-text-backdrop);
+      }
+
+      span.mnemonic {
+        text-decoration: underline;
+      }
+
+      .area {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        background-color: rgb(255 255 226);
+        color: black;
+      }
+
+      .text {
+        line-height: ${LINE_HEIGHT}px;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        cursor: text;
+      }
+
+      .text:focus {
+        outline: none;
+      }
+
+      /*
+       * Measured in Windows 95 Paint: the text ends 19 rows below the last
+       * line's baseline, whatever the last block is (11 topics), 18 below
+       * the caption of Related Topics. The space is the body's padding
+       * under the last line: the last block keeps no space of its own
+       * below it.
+       */
+      .body {
+        padding: 8px 10px 15px 16px;
+      }
+
+      .body > :last-child > li:last-child,
+      .body > :last-child > li:last-child > ul:last-child > li:last-child {
+        margin-bottom: 0;
+      }
+
+      .body > table:last-child tr:last-child td {
+        padding-bottom: 0;
+      }
+
+      .body > * {
+        margin: 0;
+      }
+
+      .title,
+      .heading {
+        font-weight: bold;
+      }
+
+      .title {
+        margin-bottom: 7px;
+      }
+
+      .heading {
+        margin-top: 8px;
+        margin-bottom: 5px;
+      }
+
+      p,
+      li {
+        margin: 0 0 3px;
+      }
+
+      ol,
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        position: relative;
+        padding-left: 13px;
+      }
+
+      li::before {
+        position: absolute;
+        left: 0;
+      }
+
+      ol.steps > li {
+        counter-increment: step;
+      }
+
+      ol.steps > li::before {
+        content: counter(step);
+        left: 1px;
+      }
+
+      ol.single > li::before {
+        content: '';
+        bottom: 4px;
+        border: 4px solid transparent;
+        border-left: 4px solid black;
+        border-right-width: 0;
+      }
+
+      ul > li::before,
+      ul.inner > li::before {
+        content: '';
+        width: 3px;
+        height: 3px;
+        background-color: black;
+        bottom: 5px;
+      }
+
+      ul.inner {
+        margin-top: 3px;
+      }
+
+      table.keys {
+        border-collapse: collapse;
+      }
+
+      table.keys td {
+        padding: 0 12px 3px 0;
+        vertical-align: top;
+      }
+
+      /*
+       * The underline is drawn as dashes of 2 pixels with gaps of 2, from
+       * the term's first pixel, on the last row of its box: 2 rows below
+       * the baseline in the application's font.
+       */
+      .term {
+        color: rgb(0 128 0);
+        cursor: pointer;
+        background: linear-gradient(to right, currentColor 2px, transparent 0)
+          left bottom / 4px 1px repeat-x;
+      }
+
+      .term:focus,
+      .related:focus {
+        outline: none;
+        background-color: rgb(0 0 29);
+        color: rgb(255 127 255);
+      }
+
+      /*
+       * Measured in Windows 95 Paint: the line 15 rows below the last
+       * line's baseline, from one column left of the text to 10 columns
+       * from the text's right edge; the button's top 5 rows below the line,
+       * the caption's baseline on the button's last row.
+       */
+      .rule {
+        margin: 10px 0 0 -1px;
+        border-top: 1px solid black;
+        padding: 4px 0 0 1px;
+        display: flex;
+        align-items: flex-start;
+        gap: 4px;
+      }
+
+      .rule span {
+        position: relative;
+        top: 1px;
+      }
+
+      .related {
+        box-sizing: border-box;
+        width: 12px;
+        height: 12px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background-color: var(--button-face);
+        box-shadow:
+          inset -1px -1px var(--button-darker),
+          inset 1px 1px var(--button-light),
+          inset -2px -2px var(--button-dark),
+          inset 2px 2px var(--button-face-light);
+      }
+
+      paint-scroll-bar {
+        width: 16px;
+        flex: none;
+      }
+
+      .printed {
+        display: none;
+      }
+
+      /*
+       * Each printed topic of a book begins a page where the page around
+       * the application lets the text run over pages, as the application's
+       * own page does. Not measured: the measuring machine had no printer.
+       */
+      @media print {
+        paint-window,
+        .popup,
+        .popup-shadow,
+        paint-context-menu {
+          display: none;
+        }
+
+        .printed {
+          display: block;
+          line-height: 15px;
+          color: black;
+          background-color: white;
+        }
+
+        .printed .body + .body {
+          break-before: page;
+        }
+      }
+
+      /*
+       * Measured in Windows 95 Paint: a pop-up looks as the help windows of
+       * the dialogs, but light yellow (255, 255, 226) inside; its lines lie
+       * 15 pixels apart, 5 more between paragraphs.
+       */
+      .popup,
+      .popup-shadow {
+        position: absolute;
+        top: 0;
+        left: 0;
+        box-sizing: border-box;
+        z-index: calc(var(--z-index-menu) - 1);
+      }
+
+      .popup {
+        border: 1px solid black;
+        box-shadow: inset 0 0 0 1px rgb(192 192 192);
+        background-color: rgb(255 255 226);
+        color: black;
+        padding: 7px 0 0 18px;
+        line-height: 15px;
+        white-space: nowrap;
+      }
+
+      .popup p {
+        margin: 0 0 5px;
+        white-space: pre;
+      }
+
+      .popup-shadow {
+        background-image: conic-gradient(
+          transparent 0 25%,
+          black 0 50%,
+          transparent 0 75%,
+          black 0
+        );
+        background-size: 2px 2px;
+      }
+    `;
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    document.fonts?.addEventListener('loadingdone', this.measureLater);
+    this.stopListening = listenToPresses(this, (event) => this.onPress(event));
+    // Put back into the page, the window follows its text again.
+    if (this.hasUpdated && this.body) {
+      this.resizeObserver.observe(this.body);
+    }
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.resizeObserver.disconnect();
+    document.fonts?.removeEventListener('loadingdone', this.measureLater);
+    this.stopListening?.();
+    this.stopSwallowingClick?.();
+  }
+
+  private stopListening?: () => void;
+  private stopSwallowingClick?: () => void;
+
+  private readonly measureLater = (): void => this.measureText();
+
+  protected firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    if (this.body) {
+      this.resizeObserver.observe(this.body);
+    }
+    // Before the window draws itself for the first time, at its place.
+    const window = this.getWindow();
+    if (window) {
+      window.position = { x: this.box.x, y: this.box.y };
+    }
+  }
+
+  /**
+   * Returns where the window lies now: it moves itself when its title is
+   * dragged.
+   */
+  getPlace(): Point {
+    const { x, y } = this.box;
+    return { ...(this.getWindow()?.position ?? { x, y }) };
+  }
+
+  private getWindow(): Window | null | undefined {
+    return this.shadowRoot?.querySelector<Window>('paint-window');
+  }
+
+  protected willUpdate(changed: PropertyValues): void {
+    const previous = changed.get('box') as Box | undefined;
+    const { x, y } = this.box;
+    const window = this.getWindow();
+    if (
+      window &&
+      changed.has('box') &&
+      (previous?.x !== x || previous?.y !== y)
+    ) {
+      window.position = { x, y };
+    }
+    if (changed.has('topic')) {
+      this.textTop = 0;
+      this.popup = undefined;
+    }
+  }
+
+  /**
+   * Gives the window's text the focus, for its keys.
+   */
+  async takeFocus(): Promise<void> {
+    await this.updateComplete;
+    // The text shows once the window has drawn its slot.
+    await this.getWindow()?.updateComplete;
+    this.text?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Tells the owner how high the text is, which the window's height
+   * follows, see getTopicWindowHeight().
+   */
+  private measureText(): void {
+    const height = Math.ceil(this.body?.scrollHeight ?? 0);
+    if (height !== this.textHeight) {
+      this.textHeight = height;
+      this.request({ kind: 'text-height', height });
+    }
+  }
+
+  private request(detail: TopicRequest): void {
+    this.dispatchEvent(new CustomEvent<TopicRequest>('help-topic', { detail }));
+  }
+
+  private scrollText(top: number): void {
+    const visible = this.text?.clientHeight ?? 0;
+    this.textTop = Math.max(
+      0,
+      Math.min(top, Math.max(0, this.textHeight - visible)),
+    );
+  }
+
+  // ---------------------------------------------------------------- keys
+
+  /**
+   * Measured in Windows 95 Paint: Tab and Shift+Tab go from hotspot to
+   * hotspot (pop-up terms, Related Topics) in reading order and wrap, the
+   * focused one inverted; Enter acts on it as a click does; Esc takes a
+   * pop-up away, else closes the window; B goes back, T opens Help Topics,
+   * O opens the Options menu, all without Alt; Backspace and C do nothing;
+   * PgDn scrolls a page; any key takes a pop-up away and does nothing else.
+   * Not measured: the arrows, PgUp, Home and End (a line or a page here,
+   * or the start or the end), and the letters with Alt (as without here).
+   */
+  private onKeyDown(event: KeyboardEvent): void {
+    if (this.menuPosition) {
+      return;
+    }
+    if (this.popup) {
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+        event.preventDefault();
+        this.popup = undefined;
+      }
+      return;
+    }
+    const target = event.composedPath()[0] as HTMLElement;
+    const key = getTopicKey(event.key, getMnemonicKey(event));
+    const visible = this.text?.clientHeight ?? 0;
+    const line = LINE_HEIGHT;
+    const actions: Record<NonNullable<typeof key>, () => void> = {
+      close: () => this.request({ kind: 'close' }),
+      back: () => this.canGoBack && this.request({ kind: 'back' }),
+      topics: () => this.request({ kind: 'topics' }),
+      options: () => this.openOptions(),
+      next: () => this.focusHotspot(1),
+      previous: () => this.focusHotspot(-1),
+      activate: () => target.click?.(),
+      'line-down': () => this.scrollText(this.textTop + line),
+      'line-up': () => this.scrollText(this.textTop - line),
+      'page-down': () => this.scrollText(this.textTop + visible),
+      'page-up': () => this.scrollText(this.textTop - visible),
+      start: () => this.scrollText(0),
+      end: () => this.scrollText(this.textHeight),
+    };
+    if (key === 'next' && event.shiftKey) {
+      event.preventDefault();
+      this.focusHotspot(-1);
+      return;
+    }
+    if (key) {
+      event.preventDefault();
+      actions[key]();
+    }
+  }
+
+  private focusHotspot(step: 1 | -1): void {
+    const root = this.shadowRoot;
+    const hotspots = [
+      ...(root?.querySelectorAll<HTMLElement>('.term, .related') ?? []),
+    ];
+    getNextStop(hotspots, root?.activeElement, step)?.focus();
+  }
+
+  // ----------------------------------------------------------- pop-ups
+
+  /**
+   * Shows the explanation of a pop-up term, see getPopupBox().
+   *
+   * Measured in Windows 95 Paint: a click on a term, or Tab to it and
+   * Enter, shows it at the same place; a click on another term while it
+   * shows only takes it away.
+   */
+  private showPopup(term: HelpTerm, element: HTMLElement): void {
+    const measure = this.getMeasure();
+    const lines = term.popup.map((paragraph) =>
+      breakHelpText(paragraph, measure),
+    );
+    const widths = lines.flat().map(measure);
+    const size = getHelpWindowSize(widths, LINE_HEIGHT);
+    size.height += 5 * Math.max(0, lines.length - 1);
+    const app = getOwnApp(this);
+    const frame = (app && getWindowFrame(app)) ?? IDENTITY_FRAME;
+    const rect = element.getBoundingClientRect();
+    this.popup = {
+      lines,
+      box: getPopupBox(
+        toWindowFrameBox(
+          {
+            x: rect.left,
+            y: rect.top,
+            width: rect.width,
+            height: rect.height,
+          },
+          frame,
+        ),
+        size,
+        this.room,
+      ),
+    };
+  }
+
+  private getMeasure(): (text: string) => number {
+    HelpTopicWindow.canvas ??= document
+      .createElement('canvas')
+      .getContext('2d');
+    const context = HelpTopicWindow.canvas;
+    const { fontStyle, fontWeight, fontSize, fontFamily } =
+      getComputedStyle(this);
+    if (!context) {
+      return (text) => text.length * Number.parseFloat(fontSize) * 0.5;
+    }
+    context.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+    return (text) => context.measureText(text).width;
+  }
+
+  /**
+   * Takes a pop-up away with a press anywhere. Inside the help's windows
+   * the press does nothing else.
+   *
+   * Measured in Windows 95 Paint: a click anywhere takes the pop-up away.
+   * Not measured: whether a press on Paint meanwhile also does what it does
+   * otherwise; it does here.
+   */
+  private onPress(event: PointerEvent): void {
+    this.stopSwallowingClick?.();
+    this.stopSwallowingClick = undefined;
+    if (!this.popup) {
+      return;
+    }
+    this.popup = undefined;
+    if (event.composedPath().includes(this)) {
+      event.preventDefault();
+      event.stopPropagation();
+      // Nor does the click of the same press, on a term or a push button.
+      this.stopSwallowingClick = swallowClickOf(
+        { clicks: this, pointers: document },
+        event.pointerId,
+      );
+    }
+  }
+
+  /**
+   * Keeps the keys with the window when a press on it lands on no part
+   * that takes the focus, see takesHelpFocus(): the text gets it, unless
+   * one of its hotspots has it.
+   */
+  private onWindowMouseDown(event: MouseEvent): void {
+    const window = event.currentTarget as Window;
+    if (!takesHelpFocus(event.composedPath() as HTMLElement[], window)) {
+      event.preventDefault();
+      if (!this.shadowRoot?.activeElement) {
+        void this.takeFocus();
+      }
+    }
+  }
+
+  // ------------------------------------------------------------- options
+
+  private openOptions(): void {
+    const button = this.optionsButton?.getBoundingClientRect();
+    if (!button) {
+      return;
+    }
+    // Measured in Windows 95 Paint: the menu's corner 5 pixels right of and
+    // below the Options button's corner, opened by click and by key.
+    this.menuPosition = { x: button.left + 5, y: button.top + 5 };
+  }
+
+  /**
+   * The entries of the Options menu; those without a command are grey.
+   *
+   * Measured in Windows 95 Paint: Font and Keep Help on Top open sub menus
+   * to the left (Small, Normal, Large; Default, On Top, Not On Top), and
+   * the menu is 136 pixels wide. Not built: the sub menus, which the menus
+   * opened at a place do not have; both entries are grey here, drawn as a
+   * grey entry, without the arrow of a sub menu (a grey entry with a sub
+   * menu was not seen). The menu is 131 pixels wide here, as its captions
+   * and columns make it.
+   */
+  private getOptionsEntries(): (MenuEntry | MenuSeparator)[] {
+    return [
+      { caption: 'Annotate...', mnemonic: 'A', helpText: '' },
+      {
+        caption: 'Copy',
+        mnemonic: 'C',
+        helpText: '',
+        instance: { execute: () => this.request({ kind: 'copy' }) },
+      },
+      {
+        caption: 'Print Topic...',
+        mnemonic: 'P',
+        helpText: '',
+        instance: { execute: () => this.request({ kind: 'print' }) },
+      },
+      { caption: 'Font', mnemonic: 'F', helpText: '' },
+      { caption: 'Keep Help on Top', mnemonic: 'K', helpText: '' },
+      { caption: 'Use System Colors', mnemonic: 'U', helpText: '' },
+    ];
+  }
+
+  /**
+   * Measured in Windows 95 Paint: the right button on the text opens the
+   * same menu as the Options button, its corner at the pointer.
+   */
+  private onContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+    this.popup = undefined;
+    this.menuPosition = { x: event.clientX, y: event.clientY };
+  }
+
+  // -------------------------------------------------------------- render
+
+  private renderText(text: HelpText): TemplateResult {
+    if (typeof text === 'string') {
+      return html`${text}`;
+    }
+    return html`${text.map((run) =>
+      typeof run === 'string'
+        ? run
+        : html`<span
+            class="term"
+            tabindex="-1"
+            role="button"
+            @click="${(event: MouseEvent) =>
+              this.showPopup(run, event.currentTarget as HTMLElement)}"
+            >${run.term}</span
+          >`,
+    )}`;
+  }
+
+  private renderBlock(block: HelpBlock): TemplateResult {
+    switch (block.kind) {
+      case 'paragraph':
+        return html`<p>${this.renderText(block.text)}</p>`;
+      case 'steps':
+        return html`<ol class="${block.steps.length > 1 ? 'steps' : 'single'}">
+          ${block.steps.map(
+            (step) =>
+              html`<li>
+                ${this.renderText(step.text)}
+                ${
+                  step.bullets?.length
+                    ? html`<ul class="inner">
+                        ${step.bullets.map(
+                          (bullet) => html`<li>${this.renderText(bullet)}</li>`,
+                        )}
+                      </ul>`
+                    : nothing
+                }
+              </li>`,
+          )}
+        </ol>`;
+      case 'bullets':
+        return html`<ul>
+          ${block.items.map((item) => html`<li>${this.renderText(item)}</li>`)}
+        </ul>`;
+      case 'note':
+        return html`<p class="heading">${block.heading}</p>
+          <ul>
+            ${block.items.map(
+              (item) => html`<li>${this.renderText(item)}</li>`,
+            )}
+          </ul>`;
+      case 'keys':
+        return html`<table class="keys">
+          ${block.rows.map(
+            (row) =>
+              html`<tr>
+                <td>${row.keys}</td>
+                <td>${this.renderText(row.action)}</td>
+              </tr>`,
+          )}
+        </table>`;
+    }
+  }
+
+  /**
+   * Renders the topic's text, also for printing it.
+   */
+  renderTopic(topic: HelpTopic): TemplateResult {
+    return html`<p class="title">${topic.heading ?? topic.title}</p>
+      ${topic.body.map((block) => this.renderBlock(block))}
+      ${
+        topic.related?.length
+          ? html`<div class="rule">
+              <button
+                class="related"
+                tabindex="-1"
+                aria-label="Related Topics"
+                @click="${() => this.request({ kind: 'related' })}"
+              ></button
+              ><span>Related Topics</span>
+            </div>`
+          : nothing
+      }`;
+  }
+
+  render(): TemplateResult {
+    const { topic, box } = this;
+    const visible = Math.max(0, box.height - 52);
+    const place = this.getPlace();
+    return html`<paint-window
+        modeless
+        sizable
+        minimize
+        maximize
+        close
+        ?maximized="${this.maximized}"
+        caption="Paint Help"
+        ?inactive="${!this.active || !!this.popup}"
+        style="${inlineStyle({
+          transform: `translate(${place.x}px, ${place.y}px)`,
+          width: `${box.width}px`,
+          height: `${box.height}px`,
+        })}"
+        @close="${() => this.request({ kind: 'close' })}"
+        @minimize="${() => this.request({ kind: 'minimize' })}"
+        @maximize="${() => this.request({ kind: 'maximize' })}"
+        @keydown="${this.onKeyDown}"
+        @mousedown="${this.onWindowMouseDown}"
+      >
+        <span slot="icon">${HELP_ICON}</span>
+        <div
+          class="client"
+          style="${inlineStyle({
+            width: `${box.width - 8}px`,
+            height: `${box.height - 27}px`,
+          })}"
+        >
+          <div class="bar">
+            <button
+              tabindex="-1"
+              @click="${() => this.request({ kind: 'topics' })}"
+            >
+              ${renderMnemonic('Help Topics', 'T')}
+            </button>
+            <button
+              tabindex="-1"
+              ?disabled="${!this.canGoBack}"
+              @click="${() => this.request({ kind: 'back' })}"
+            >
+              ${renderMnemonic('Back', 'B')}
+            </button>
+            <button
+              class="options"
+              tabindex="-1"
+              @click="${() => this.openOptions()}"
+            >
+              ${renderMnemonic('Options', 'O')}
+            </button>
+          </div>
+          <div class="area">
+            <div
+              class="text"
+              tabindex="0"
+              role="document"
+              aria-label="${topic?.title ?? 'Paint Help'}"
+              @contextmenu="${this.onContextMenu}"
+            >
+              <div
+                class="body"
+                style="${inlineStyle({
+                  transform: `translateY(${-this.textTop}px)`,
+                })}"
+              >
+                ${topic ? this.renderTopic(topic) : nothing}
+              </div>
+            </div>
+            ${
+              // Not measured: how far the arrow buttons scroll the text;
+              // by Paint's rule for the picture here.
+              this.textHeight > visible
+                ? html`<paint-scroll-bar
+                    orientation="vertical"
+                    .position="${this.textTop}"
+                    .visible="${visible}"
+                    .content="${this.textHeight}"
+                    @scroll-position="${(event: CustomEvent<number>) =>
+                      this.scrollText(event.detail)}"
+                  ></paint-scroll-bar>`
+                : nothing
+            }
+          </div>
+        </div>
+      </paint-window>
+      ${this.renderPopup()} ${this.renderPrinted()}
+      <paint-context-menu
+        label="Options"
+        .entries="${this.getOptionsEntries()}"
+        .position="${this.menuPosition}"
+        @close-context-menu="${() => (this.menuPosition = undefined)}"
+      ></paint-context-menu>`;
+  }
+
+  private renderPopup(): TemplateResult {
+    const { popup } = this;
+    if (!popup) {
+      return html``;
+    }
+    const { x, y, width, height } = popup.box;
+    const place = (left: number, top: number) => ({
+      transform: `translate(${left}px, ${top}px)`,
+      width: `${width}px`,
+      height: `${height}px`,
+    });
+    return html`<div
+        class="popup-shadow"
+        style="${inlineStyle(place(x + HELP_SHADOW, y + HELP_SHADOW))}"
+      ></div>
+      <div class="popup" role="tooltip" style="${inlineStyle(place(x, y))}">
+        ${popup.lines.map((lines) => this.renderPopupParagraph(lines))}
+      </div>`;
+  }
+
+  private renderPopupParagraph(lines: string[]): TemplateResult {
+    return html`<p>${lines.join('\n')}</p>`;
+  }
+
+  private renderPrinted(): TemplateResult {
+    if (this.printed.length === 0) {
+      return html``;
+    }
+    return html`<div class="printed">
+      ${this.printed.map(
+        (printed) => html`<div class="body">${this.renderTopic(printed)}</div>`,
+      )}
+    </div>`;
+  }
+}
