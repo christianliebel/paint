@@ -692,6 +692,8 @@ const CELL_KEYS = new Set([
   'ArrowRight',
   'ArrowUp',
   'ArrowDown',
+  'Home',
+  'End',
 ]);
 
 /**
@@ -710,18 +712,19 @@ const CELL_KEYS = new Set([
  * on an option button, the arrows, Home, End, Page Up, Page Down, F2, a
  * letter that is no mnemonic, a digit, Backspace, Delete, Shift alone, Alt
  * alone and F10 do nothing and the question mark stays. The colour cells
- * of Edit Colors get the arrows and the space bar as a field gets its keys:
- * the choice moves (at the edge nothing happens), the space bar chooses
- * the cell that has the focus, and the question mark stays. Esc ends the
+ * of Edit Colors get the arrows, Home, End and the space bar as a field
+ * gets its keys: the choice moves (at the edge nothing happens; Home to the
+ * first cell, End to the last basic one), the space bar chooses the cell
+ * that has the focus, and the question mark stays. Esc ends the
  * question mark and leaves the dialog open; F1 and Shift+F1 show the help
  * window of the part that has the focus at once, and F1 opens no help of
  * Paint then.
  *
- * Measured as well: x, Tab and Enter on the colour cells do nothing.
+ * Measured as well: x, Tab, Enter, Page Up and Page Down on the colour
+ * cells do nothing.
  *
- * Not measured: Home, End, Page Up and Page Down on the colour cells
- * (nothing here); the context-menu key; Shift+F10 on a part that is no
- * field; the keys not named, which do nothing here.
+ * Not measured: the context-menu key; the keys not named, which do nothing
+ * here.
  */
 function getQuestionKeyStep(input: KeyInput): HelpStep {
   const { key, inField, onButton, inCells, altKey, ctrlKey, metaKey } = input;

@@ -544,6 +544,10 @@ describe('the question mark', () => {
       question | key Tab - button | question swallow
       question | key Space - button | idle
       question | key Space - cells | question
+      question | key Home - cells | question
+      question | key End - cells | question
+      question | key PageUp - cells | question swallow
+      question | key PageDown - cells | question swallow
       question | key x - cells | question swallow
       question | key Enter - cells | question swallow
       question | key Escape - field | idle swallow
