@@ -200,79 +200,81 @@ describe('a press that changes no pixel', () => {
   // enabled), then the press; what shows and the Edit menu after it, then
   // Ctrl+Z three times. "Ctrl+Z = AB" after a press that shows AB is the
   // step that changes nothing. Paint compares no pixels: every completed
-  // press of a drawing tool in the picture is a step.
+  // press of a drawing tool in the picture is a step. Last, whether File >
+  // New then asks to save the picture, which was saved before the press:
+  // Undo and Repeat neither mark it changed nor take that back.
   test.each([
-    'Pencil 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Pencil right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Pencil 10,5-15,9: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Pencil 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Pencil right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Pencil 10,5-15,9: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
     // The control: a stroke on the white.
-    'Pencil 1,14-6,14: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Brush 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Brush 10,5-15,9: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Brush right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Eraser 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Eraser 2,10-4,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Eraser right 2,10-4,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Airbrush 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Airbrush held 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Fill 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Fill 22,13: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Fill right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Line 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Pencil 1,14-6,14: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Brush 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Brush 10,5-15,9: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Brush right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Eraser 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Eraser 2,10-4,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Eraser right 2,10-4,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Airbrush 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Airbrush held 14,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Fill 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Fill 22,13: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Fill right 2,10: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Line 10,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
     // The control: a click on the white draws one pixel.
-    'Line 2,10: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Line 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Line shift 9,4-18,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Curve 9,4-18,4 then Curve 13,9 then Curve 11,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Polygon 9,4-18,4 then later then Polygon 18,11 then later then Polygon 9,11 then Polygon 9,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Rectangle 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Rectangle filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Rectangle solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Ellipse 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Ellipse filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Ellipse solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'RoundedRectangle 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'RoundedRectangle filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'RoundedRectangle solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Line 2,10: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Line 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Line shift 9,4-18,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Curve 9,4-18,4 then Curve 13,9 then Curve 11,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Polygon 9,4-18,4 then later then Polygon 18,11 then later then Polygon 9,11 then Polygon 9,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Rectangle 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Rectangle filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Rectangle solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Ellipse 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Ellipse filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Ellipse solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'RoundedRectangle 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'RoundedRectangle filled black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'RoundedRectangle solid black 9,4-18,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
     // No step: a single click of a box shape draws nothing, and Pick Color
     // draws nothing at all.
-    'Rectangle 2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Pick 10,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle 2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Pick 10,5: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; not changed',
     // A press released outside of the picture is a step as well, also
     // when it changes no pixel: along black to the right and below.
-    'Pencil 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Pencil 10,5-10,30: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Brush 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Airbrush 14,8-30,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Line 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Eraser 2,9-2,30: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Fill 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Pencil 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Pencil 10,5-10,30: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Brush 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Airbrush 14,8-30,8: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Line 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Eraser 2,9-2,30: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Fill 10,5-30,5: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
     // The control: the right button fills at the press.
-    'Fill right 10,5-30,5: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Rectangle 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Rectangle filled black 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Rectangle solid black 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'Ellipse 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
-    'RoundedRectangle 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -',
+    'Fill right 10,5-30,5: AB +changed; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Rectangle 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Rectangle filled black 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Rectangle solid black 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'Ellipse 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
+    'RoundedRectangle 9,4-30,11: AB; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -; changed',
     // A box shape without width or without height draws nothing and is no
     // step, as a single click.
-    'Rectangle 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle filled 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle solid 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle wide 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle wide 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle shift 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle shift filled 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Rectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Ellipse 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Ellipse 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Ellipse solid wide 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'Ellipse 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'RoundedRectangle 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'RoundedRectangle filled wide 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'RoundedRectangle shift 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
-    'RoundedRectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey',
+    'Rectangle 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Rectangle 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Rectangle filled 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Rectangle solid 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Rectangle wide 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Rectangle wide 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Rectangle shift 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Rectangle shift filled 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Rectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Ellipse 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Ellipse 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Ellipse solid wide 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Ellipse 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'RoundedRectangle 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'RoundedRectangle filled wide 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'RoundedRectangle shift 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'RoundedRectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
   ])('%s', (row) => {
     const [action] = row.split(': ');
     const scene = new Scene(['A', 'B', 'C']);
@@ -287,7 +289,11 @@ describe('a press that changes no pixel', () => {
     const undos = [1, 2, 3].map(() =>
       scene.run('Ctrl+Z') ? `Ctrl+Z = ${scene.describe()}` : 'Ctrl+Z = grey',
     );
-    expect(`${action}: ${result.join('; ')}; ${undos.join(', ')}`).toBe(row);
+    const { dirty } = scene.drawingContext.document;
+    const flag = dirty ? 'changed' : 'not changed';
+    expect(
+      `${action}: ${result.join('; ')}; ${undos.join(', ')}; ${flag}`,
+    ).toBe(row);
   });
 });
 
