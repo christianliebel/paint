@@ -1519,7 +1519,7 @@ export class Canvas extends LitElement {
     if (this.drawingContext.text.active && !holdsTextBox) {
       this.endCancel();
       this.setLastPointerPosition(event);
-      this.endText();
+      this.endText(true);
       event.preventDefault();
       return;
     }
@@ -1547,12 +1547,13 @@ export class Canvas extends LitElement {
 
   /**
    * Ends a text that is being typed: it becomes part of the picture, and a
-   * step of its own.
+   * step of its own. The argument tells whether a press in the picture next
+   * to the box ends it, see TextArea.commitTextBox().
    */
-  endText(): void {
+  endText(byPress = false): void {
     this.drawingContext.text.active = false;
     evaluateTextToolbarVisibility(this.drawingContext);
-    this.textArea?.commitTextBox();
+    this.textArea?.commitTextBox(byPress);
     updateContext(this);
   }
 
