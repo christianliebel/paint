@@ -161,6 +161,16 @@ export class History {
   }
 
   /**
+   * Marks the picture as changed without a step: File > New asks whether to
+   * save it, and Undo stays as it is. Measured in Windows 95 Paint: so does
+   * a shape without width or height, or a box for a text without a text
+   * that a press next to it ends.
+   */
+  markChanged(): void {
+    this.drawingContext.document.dirty = true;
+  }
+
+  /**
    * Records the picture as a step, unless it has not changed since the last
    * step. That is for a release that may have left the picture as it was:
    * of a tool that does not draw, such as the Select tool, or of the click

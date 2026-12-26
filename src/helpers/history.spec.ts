@@ -53,6 +53,18 @@ describe('History', () => {
     expect(history.canUndo()).toBe(false);
   });
 
+  test('marks the picture as changed without a step', () => {
+    const { picture, history } = createHistory();
+    const { document } = history['drawingContext'];
+    document.dirty = false;
+
+    history.markChanged();
+
+    expect(document.dirty).toBe(true);
+    expect(history.canUndo()).toBe(false);
+    expect(picture.rows).toEqual(['rr']);
+  });
+
   test('keeps the pixels of a step that changes none once', () => {
     const { picture, history } = createHistory();
     paint(picture, '#0000ff');

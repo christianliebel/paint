@@ -881,7 +881,7 @@ export class TextArea extends LitElement implements TextEditing {
       if (byPress && (hasText || this.hasHeldText)) {
         this.drawingContext.history?.commit();
       } else if (byPress) {
-        this.drawingContext.document.dirty = true;
+        this.drawingContext.history?.markChanged();
       } else {
         this.drawingContext.history?.commitIfChanged();
       }
