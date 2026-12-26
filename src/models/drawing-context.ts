@@ -227,6 +227,11 @@ export interface DrawingContext {
      */
     saves?: DocumentSaves;
     /**
+     * Raised each time another picture takes the document's place, by File >
+     * New and File > Open, see replaceDocument().
+     */
+    generation?: number;
+    /**
      * Determines if the application is closing on the user's request. The
      * user has been asked about unsaved changes then, so the browser must not
      * ask again.

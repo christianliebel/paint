@@ -20,6 +20,7 @@ export function createDocument(): DrawingContext['document'] {
   let changes = 0;
   return {
     title: UNTITLED,
+    generation: 0,
     saves: createSaves(),
     get dirty(): boolean {
       return dirty;

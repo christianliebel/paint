@@ -249,6 +249,10 @@ describe('a file that is no image', () => {
       title: 'untitled',
       dirty: false,
       handle: undefined,
+      // Another picture: a Save As of the one before no longer names it,
+      // and it has no saves of its own yet.
+      generation: 1,
+      saves: { started: 0, inFlight: 0, finished: 0 },
     });
     expect(drawingContext.history?.clear).toHaveBeenCalledTimes(1);
     expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);

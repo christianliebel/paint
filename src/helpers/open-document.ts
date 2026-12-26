@@ -8,7 +8,7 @@ import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { resetView } from './magnifier';
 import { isPngFileName } from './png-file-name';
 import { UnreadableFileError } from './unreadable-file';
-import { updateDocumentContext } from './update-document-context';
+import { replaceDocument } from './update-document-context';
 
 /**
  * Loads the file into the canvas and makes it the current document.
@@ -85,7 +85,6 @@ export async function openDocument(
   // The history of the previous document must not be restored into this one.
   drawingContext.history?.clear();
   drawingContext.history?.commit();
-  drawingContext.document.dirty = false;
 
   // Measured in Windows 95 Paint: a picture that was opened shows at its
   // normal size and is not scrolled, like a new one. The file took a while
@@ -99,7 +98,7 @@ export async function openDocument(
     leaveBlackAndWhite(current);
   }
 
-  updateDocumentContext(
+  replaceDocument(
     isPngFileName(currentFile.name) ? handle : undefined,
     currentFile.name,
     drawingContext,
@@ -115,6 +114,5 @@ function giveUpDocument(drawingContext: DrawingContext): void {
   const current = getCurrentContext(drawingContext);
   current.history?.clear();
   current.history?.commit();
-  current.document.dirty = false;
-  updateDocumentContext(undefined, UNTITLED, current);
+  replaceDocument(undefined, UNTITLED, current);
 }
