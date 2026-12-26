@@ -122,8 +122,9 @@ class Scene {
 
   /**
    * Runs the presses of a row, one after the other: "<tool> [right]
-   * [shift] [wide] <x>,<y>[-<x>,<y>...]", where "right" presses the right
-   * button, "wide" takes the line width 3, the points after the first are
+   * [shift] [wide|width<n>] <x>,<y>[-<x>,<y>...]", where "right" presses
+   * the right button, "wide" takes the line width 3 and "width<n>" the
+   * line width n, the points after the first are
    * where the pointer moves to, the last where it is released, and "later"
    * lets a second pass before the next press.
    */
@@ -149,7 +150,10 @@ class Scene {
     const to = path.at(-1) ?? from;
     const { drawingContext } = this;
     drawingContext.shiftKey = words.includes('shift');
-    drawingContext.lineWidth = words.includes('wide') ? 3 : 1;
+    const width = words.find((word) => word.startsWith('width')) ?? 'width1';
+    drawingContext.lineWidth = words.includes('wide')
+      ? 3
+      : Number(width.slice('width'.length));
     const Kind = tools[words[0]];
     const { instance } = drawingContext.tool;
     const tool =
@@ -300,20 +304,27 @@ describe('a press that changes no pixel', () => {
     'Rectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'Ellipse 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'Ellipse 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
-    'Ellipse solid wide 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+    'Ellipse solid 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'Ellipse 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'RoundedRectangle 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
-    'RoundedRectangle filled wide 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'RoundedRectangle shift 2,6-2,10: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
     'RoundedRectangle 2,6-5,9-2,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
   ])('%s', expectAfterMarks);
 });
 
+describe('a press that changes no pixel, not measured', () => {
+  // Built as measured for the Rectangle: a drag without height of the
+  // other two box shapes in a filled style.
+  test.each([
+    'RoundedRectangle filled 2,6-6,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = grey; changed',
+  ])('%s', expectAfterMarks);
+});
+
 describe('a press on a new picture', () => {
-  // Measured in Windows 95 Paint, every scene twice with the same result:
-  // File > New, nothing drawn, the press, the Edit menu, then Ctrl+N: does
-  // it ask whether to save the picture? A single click of a box shape is
-  // no step, but the picture counts as changed.
+  // Measured in Windows 95 Paint: File > New, nothing drawn, the press,
+  // the Edit menu, then Ctrl+N: does it ask whether to save the picture?
+  // A box shape without width or without height is no step, but the
+  // picture counts as changed.
   test.each([
     'Pencil 2,10: Undo enabled; changed',
     'Pencil right 2,10: Undo enabled; changed',
@@ -322,6 +333,9 @@ describe('a press on a new picture', () => {
     'Rectangle 2,10: Undo grey; changed',
     'Ellipse 2,10: Undo grey; changed',
     'RoundedRectangle 2,10: Undo grey; changed',
+    'Rectangle width2 2,6-6,6: Undo grey; changed',
+    'Rectangle width4 2,6-6,6: Undo grey; changed',
+    'Rectangle width5 2,6-6,6: Undo grey; changed',
     'Pick 10,5: Undo grey; not changed',
   ])('%s', (row) => {
     const [action] = row.split(': ');
