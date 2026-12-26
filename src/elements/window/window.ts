@@ -71,6 +71,10 @@ export class Window extends LitElement {
    * on the page does not move the window.
    */
   private dragPointerId?: number;
+  /**
+   * Where the window lay when its title was taken, see getRestingPlace().
+   */
+  private pressPlace: Point | null = null;
 
   pointerUpListener: (event: PointerEvent) => void;
   pointerMoveListener: (event: PointerEvent) => void;
@@ -331,6 +335,8 @@ export class Window extends LitElement {
    */
   onPointerDown(event: PointerEvent): void {
     if (event.button === 0) {
+      // A second finger that takes the title over goes on with the drag.
+      this.pressPlace ??= { ...this.position };
       this.mousePosition = { clientX: event.clientX, clientY: event.clientY };
       this.dragPointerId = event.pointerId;
     }
@@ -393,6 +399,18 @@ export class Window extends LitElement {
   }
 
   /**
+   * Returns where the window lies, or, while its title is dragged, where it
+   * lay before: a drag that has not ended has not placed it yet. A drag
+   * that the browser cancels ends as at a release, see onPointerUp(), and
+   * leaves the window where it was dragged to.
+   */
+  getRestingPlace(): Point {
+    return this.mousePosition && this.pressPlace
+      ? { ...this.pressPlace }
+      : this.getPlace();
+  }
+
+  /**
    * Moves the window to a place of the page, while it is moved from the
    * menu of its title bar: itself, or by its owner, see mover. Done tells
    * that the move has ended.
@@ -434,6 +452,7 @@ export class Window extends LitElement {
     if (pointerId === this.dragPointerId) {
       this.mousePosition = null;
       this.dragPointerId = undefined;
+      this.pressPlace = null;
     }
   }
 

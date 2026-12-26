@@ -606,6 +606,14 @@ export class HelpTopicsDialog extends LitElement {
     return { ...(this.getWindow()?.position ?? this.place) };
   }
 
+  /**
+   * Returns where the window was left: while its title is dragged, where
+   * it lay before, see Window.getRestingPlace().
+   */
+  getLeftPlace(): Point {
+    return this.getWindow()?.getRestingPlace() ?? { ...this.place };
+  }
+
   private getWindow(): Window | null | undefined {
     return this.shadowRoot?.querySelector<Window>('paint-window');
   }

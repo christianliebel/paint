@@ -5,13 +5,17 @@ import {
   getHelpButtons,
   getHelpTopicsPlace,
   getHelpTopicsSize,
+  getMovedPlace,
   getNextTab,
   getStoredHelpTab,
+  getStoredHelpTopicsPlace,
   getTopicWindowHeight,
   goBack,
   HELP_TAB_KEY,
+  HELP_TOPICS_PLACE_KEY,
   keepHelpWindowInRoom,
   storeHelpTab,
+  storeHelpTopicsPlace,
 } from './help-windows';
 
 describe('the help windows', () => {
@@ -78,6 +82,35 @@ describe('the help windows', () => {
     const broken = createThrowingStorage();
     expect(getStoredHelpTab(broken)).toBe('contents');
     expect(() => storeHelpTab('index', broken)).not.toThrow();
+    expect(getStoredHelpTopicsPlace(broken)).toBeUndefined();
+    expect(() => storeHelpTopicsPlace({ x: 1, y: 2 }, broken)).not.toThrow();
+  });
+
+  it('keeps a place only when the window was moved', () => {
+    expect(getMovedPlace({ x: 1, y: 2 }, { x: 1, y: 2 })).toBeUndefined();
+    expect(getMovedPlace({ x: 1, y: 2 }, { x: 1, y: 3 })).toEqual({
+      x: 1,
+      y: 3,
+    });
+    expect(getMovedPlace({ x: 1, y: 2 }, { x: 0, y: 2 })).toEqual({
+      x: 0,
+      y: 2,
+    });
+    expect(getMovedPlace(undefined, { x: 1, y: 2 })).toEqual({ x: 1, y: 2 });
+    expect(getMovedPlace({ x: 1, y: 2 }, undefined)).toBeUndefined();
+  });
+
+  // Measured: Help Topics opens where it was dragged to after a restart.
+  it('remembers where Help Topics was left', () => {
+    const storage = createStorage();
+    expect(getStoredHelpTopicsPlace(storage)).toBeUndefined();
+    storeHelpTopicsPlace({ x: 120, y: -4 }, storage);
+    expect(getStoredHelpTopicsPlace(storage)).toEqual({ x: 120, y: -4 });
+    storage.setItem(HELP_TOPICS_PLACE_KEY, '{"x":1.5,"y":2}');
+    expect(getStoredHelpTopicsPlace(storage)).toBeUndefined();
+    storage.setItem(HELP_TOPICS_PLACE_KEY, 'null');
+    expect(getStoredHelpTopicsPlace(storage)).toBeUndefined();
+    expect(getStoredHelpTopicsPlace(null)).toBeUndefined();
   });
 
   // Measured: 46 rows above the text and 6 below; 315 high for a text of
@@ -123,6 +156,10 @@ describe('the help windows', () => {
     expect(getHelpTopicsPlace(undefined, large, size)).toEqual({
       x: 200,
       y: 32,
+    });
+    expect(getHelpTopicsPlace(undefined, small, size)).toEqual({
+      x: 210,
+      y: 52,
     });
     expect(getHelpTopicsPlace({ x: 900, y: 300 }, large, size)).toEqual({
       x: 900,
