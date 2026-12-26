@@ -333,9 +333,10 @@ export class HelpElement extends LitElement {
         break;
       case 'back': {
         const history = goBack(session.history);
-        if (history) {
+        const topic = history?.at(-1);
+        if (history && topic !== undefined) {
           session.history = history;
-          this.display(history[history.length - 1], false);
+          this.display(topic, false);
         }
         break;
       }
