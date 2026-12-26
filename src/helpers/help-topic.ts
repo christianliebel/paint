@@ -48,14 +48,15 @@ export type TopicKey =
  * Tab goes to the next hotspot (Shift+Tab to the one before); Enter acts on
  * the focused hotspot; Down and Up scroll a line, PgDn and PgUp a page,
  * Home to the start and End to the end, see getTopicScroll(); Backspace
- * and C do nothing; Ctrl+C copies the topic, see getCopiedText().
+ * and C do nothing; Ctrl+C and Ctrl+Ins copy the topic, see
+ * getCopiedText().
  */
 export function getTopicKey(
   key: string,
   letter: string | undefined,
   ctrl = false,
 ): TopicKey | undefined {
-  if (ctrl && letter === 'c') {
+  if (ctrl && (letter === 'c' || key === 'Insert')) {
     return 'copy';
   }
   const keys: Partial<Record<string, TopicKey>> = {

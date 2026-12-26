@@ -35,10 +35,15 @@ export type HelpRun = string | HelpTerm;
 export type HelpText = string | readonly HelpRun[];
 
 /**
- * One step of a procedure, with the bullets under it, if it has some.
+ * One step of a procedure, with its further paragraphs and the bullets
+ * under it, if it has some.
  */
 export interface HelpStep {
   text: HelpText;
+  /**
+   * Further paragraphs of the step, each under the one before.
+   */
+  more?: readonly HelpText[];
   bullets?: readonly HelpText[];
 }
 

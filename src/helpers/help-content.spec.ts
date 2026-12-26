@@ -1,4 +1,8 @@
-import { HELP_CONTENT } from '../data/help-topics';
+import {
+  HELP_CONTENT,
+  type HelpStep,
+  type HelpTopic,
+} from '../data/help-topics';
 import { TEST_HELP } from '../testing/help-content';
 import {
   compareHelpText,
@@ -50,24 +54,59 @@ describe('help content', () => {
     ]);
   });
 
-  // Measured on one topic: the title, an empty line, numbered steps as
-  // number, tab and text, bullets as tab and text, CR LF after every line.
-  // Not measured: the empty lines between blocks, the single step, the
-  // note and the keys.
+  // Measured on four topics: the title and an empty line; numbered steps
+  // as number, tab and text with an empty line after the first and the
+  // last, a step's second paragraph right under it; bullets, a single
+  // step's paragraphs and a heading each with an empty line after them;
+  // one more empty line at the end (the original's line for Related
+  // Topics is left out). Not measured: a paragraph that is no step,
+  // bullets under a step, the keys.
   it('gives the text that Copy writes', () => {
     expect(getCopiedText(TEST_HELP.topics[0])).toBe(
       'To do the first thing\r\n\r\n' +
-        '1\tPress the first button.\r\n\tA detail.\r\n' +
+        '1\tPress the first button.\r\n\tA detail.\r\n\r\n' +
         '2\tDrag the pointer\r\n\r\n' +
-        'Tip\r\n\tA tip.\r\n',
+        'Tip\r\n\r\n\tA tip.\r\n\r\n',
     );
     expect(getCopiedText(TEST_HELP.topics[1])).toBe(
-      'Topic 1.2\r\n\r\n\tDo it once.\r\n',
+      'Topic 1.2\r\n\r\n\tDo it once.\r\n\r\n',
     );
     expect(getCopiedText(TEST_HELP.topics[2])).toBe(
       'Another topic\r\n\r\nColor and colour.\r\n\r\n' +
-        '\tFirst\r\n\tSecond\r\n\r\nCtrl+Z\tUndoes.\r\n',
+        '\tFirst\r\n\r\n\tSecond\r\n\r\nCtrl+Z\tUndoes.\r\n\r\n',
     );
+  });
+
+  it('writes the steps of a procedure as measured', () => {
+    const topic = (steps: HelpStep[]): HelpTopic => ({
+      id: 'x',
+      title: 'Steps',
+      keywords: [],
+      body: [{ kind: 'steps', steps }],
+    });
+    expect(
+      getCopiedText(
+        topic([
+          { text: 'One.' },
+          { text: 'Two.' },
+          { text: 'Three.' },
+          { text: 'Four.', more: ['Four, more.'] },
+        ]),
+      ),
+    ).toBe(
+      'Steps\r\n\r\n1\tOne.\r\n\r\n2\tTwo.\r\n3\tThree.\r\n' +
+        '4\tFour.\r\n\tFour, more.\r\n\r\n',
+    );
+    expect(
+      getCopiedText(
+        topic([
+          {
+            text: ['Use the ', { term: 'term', popup: ['Explained.'] }, '.'],
+            more: ['Second paragraph.'],
+          },
+        ]),
+      ),
+    ).toBe('Steps\r\n\r\n\tUse the term.\r\n\r\n\tSecond paragraph.\r\n\r\n');
   });
 
   it('gives the explanations of the pop-up terms', () => {

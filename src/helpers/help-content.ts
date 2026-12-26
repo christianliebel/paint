@@ -1,6 +1,7 @@
 import type {
   HelpBlock,
   HelpContent,
+  HelpStep,
   HelpText,
   HelpTopic,
 } from '../data/help-topics';
@@ -30,6 +31,7 @@ function getBlockLines(block: HelpBlock): string[] {
         block.steps.length > 1
           ? `${index + 1} ${getPlainText(step.text)}`
           : getPlainText(step.text),
+        ...(step.more ?? []).map(getPlainText),
         ...(step.bullets ?? []).map(getPlainText),
       ]);
     case 'bullets':
@@ -63,6 +65,7 @@ export function getTopicPopups(topic: HelpTopic): string[] {
       case 'steps':
         return block.steps.flatMap((step) => [
           step.text,
+          ...(step.more ?? []),
           ...(step.bullets ?? []),
         ]);
       case 'bullets':
@@ -126,46 +129,99 @@ export function compareHelpText(a: string, b: string): number {
 }
 
 /**
- * Returns the lines that Copy writes for a block, see getCopiedText(): a
- * numbered step as its number, a tab and its text; a single step, a
- * bullet and an entry of a note as a tab and the text, without a bullet;
- * a list of keys as the keys, a tab and what they do.
+ * Adds an empty line to the lines that Copy writes, unless the last one is
+ * empty already.
  */
-function getCopiedLines(block: HelpBlock): string[] {
-  const indented = (text: HelpText): string => `\t${getPlainText(text)}`;
-  switch (block.kind) {
-    case 'paragraph':
-      return [getPlainText(block.text)];
-    case 'steps':
-      return block.steps.flatMap((step, index) => [
-        block.steps.length > 1
-          ? `${index + 1}\t${getPlainText(step.text)}`
-          : indented(step.text),
-        ...(step.bullets ?? []).map(indented),
-      ]);
-    case 'bullets':
-      return block.items.map(indented);
-    case 'note':
-      return [block.heading, ...block.items.map(indented)];
-    case 'keys':
-      return getBlockLines(block);
+function addBlankLine(lines: string[]): void {
+  if (lines.length > 0 && lines.at(-1) !== '') {
+    lines.push('');
   }
 }
 
 /**
- * Returns the text that Options > Copy and Ctrl+C of the topic window put
- * on the clipboard.
+ * Adds lines that Copy writes, each with an empty line after it.
+ */
+function addApart(lines: string[], items: readonly string[]): void {
+  for (const item of items) {
+    lines.push(item);
+    addBlankLine(lines);
+  }
+}
+
+function getTabbed(text: HelpText): string {
+  return `\t${getPlainText(text)}`;
+}
+
+/**
+ * Adds the lines that Copy writes for a procedure, see getCopiedText().
+ */
+function addCopiedSteps(lines: string[], steps: readonly HelpStep[]): void {
+  steps.forEach((step, index) => {
+    if (steps.length === 1) {
+      addApart(lines, [step.text, ...(step.more ?? [])].map(getTabbed));
+    } else {
+      lines.push(
+        `${index + 1}\t${getPlainText(step.text)}`,
+        ...(step.more ?? []).map(getTabbed),
+      );
+    }
+    addApart(lines, (step.bullets ?? []).map(getTabbed));
+    if (index === 0 || index === steps.length - 1) {
+      addBlankLine(lines);
+    }
+  });
+}
+
+/**
+ * Adds the lines that Copy writes for a block, see getCopiedText().
+ */
+function addCopiedBlock(lines: string[], block: HelpBlock): void {
+  switch (block.kind) {
+    case 'paragraph':
+      addApart(lines, [getPlainText(block.text)]);
+      break;
+    case 'steps':
+      addCopiedSteps(lines, block.steps);
+      break;
+    case 'bullets':
+      addApart(lines, block.items.map(getTabbed));
+      break;
+    case 'note':
+      addApart(lines, [block.heading, ...block.items.map(getTabbed)]);
+      break;
+    case 'keys':
+      lines.push(...getBlockLines(block));
+      addBlankLine(lines);
+      break;
+  }
+}
+
+/**
+ * Returns the text that Options > Copy, Ctrl+C and Ctrl+Ins of the topic
+ * window put on the clipboard: every line ends with CR LF, and the text
+ * ends with one more empty line.
  *
- * Measured in Windows 95 Paint, on one topic: the title on the first line,
- * then an empty line; a numbered step as its number, a tab and the whole
- * step on one line; a bullet as a tab and its text, without the bullet;
- * the lines end with CR LF, the last one as well. That topic had an empty
- * line after its first step and none between the later ones; here the
- * blocks are apart by one empty line and the lines of one block follow
- * each other, which is not measured, nor are the single step, the note and
- * the list of keys (written as above here).
+ * Measured in Windows 95 Paint, on four topics: the title on the first
+ * line, then an empty line. Several steps as the number, a tab and the
+ * step's whole text on one line, an empty line after the FIRST step only
+ * (seen on two topics) and after the last; a step's second paragraph as a
+ * tab and its text right under it. A single step and its second paragraph
+ * as a tab and the text, an empty line after each. A bullet as a tab and
+ * its text, without the bullet, an empty line after each; "Tip" or "Tips"
+ * on a line of its own, an empty line after it. Pop-up terms as plain
+ * words. An inline picture is dropped and the spaces on both sides stay;
+ * the content here holds no pictures. A topic with Related Topics ends
+ * there with three empty lines and a line of the original's own for its
+ * button, which is left out here on purpose.
+ * Not measured: a paragraph that is no step (an empty line after it
+ * here), bullets under a step (as other bullets here) and the list of
+ * keys, a form of this application's own (its rows one under the other,
+ * an empty line after the last).
  */
 export function getCopiedText(topic: HelpTopic): string {
-  const blocks = topic.body.map((block) => getCopiedLines(block).join('\r\n'));
-  return `${[topic.heading ?? topic.title, ...blocks].join('\r\n\r\n')}\r\n`;
+  const lines = [topic.heading ?? topic.title, ''];
+  for (const block of topic.body) {
+    addCopiedBlock(lines, block);
+  }
+  return `${lines.join('\r\n')}\r\n`;
 }
