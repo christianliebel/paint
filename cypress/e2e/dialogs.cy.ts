@@ -35,6 +35,52 @@ function dotAt(pixel: Pixel): void {
   cy.clickPixel(pixel);
 }
 
+/**
+ * Sends a pointer event to an element at a place of the page, by default
+ * one of the mouse with its left button.
+ */
+function sendPointer(
+  target: Element,
+  type: string,
+  clientX: number,
+  clientY: number,
+  { pointerId = 1, pointerType = 'mouse' } = {},
+): void {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      pointerId,
+      pointerType,
+      isPrimary: true,
+      button: type === 'pointermove' ? -1 : 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+      clientX,
+      clientY,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    }),
+  );
+}
+
+function middleOf(element: Element): [number, number] {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return [left + width / 2, top + height / 2];
+}
+
+/**
+ * Returns the title bar of a window, its buttons left out.
+ */
+function titleOf(window: HTMLElement): HTMLElement {
+  return window.shadowRoot?.querySelector('div.title-bar') as HTMLElement;
+}
+
+/**
+ * Yields what the help of the dialog in front does, see WindowHelp.
+ */
+function helpState(): Cypress.Chainable<string> {
+  return cy.paintApp().find('paint-window-help').invoke('prop', 'state');
+}
+
 describe('Dialogs', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -147,37 +193,98 @@ describe('Dialogs', () => {
   });
 
   // A finger's release goes to where it pressed, the question-mark button,
-  // also after Esc has made the help catch the mouse.
+  // also after Esc has made the help catch the mouse; a press that misses
+  // the help meanwhile does not end it.
   it('ends the question mark of a finger lifted after Esc', () => {
     cy.menu('Image', 'Attributes...');
     cy.dialog('Attributes')
       .find('paint-window-title-bar-button[help]')
       .then(($button) => {
         const button = $button[0];
-        const { left, top, width, height } = button.getBoundingClientRect();
-        const send = (type: string, buttons: number): void => {
-          button.dispatchEvent(
-            new PointerEvent(type, {
-              pointerId: 7,
-              pointerType: 'touch',
-              isPrimary: true,
-              button: 0,
-              buttons,
-              clientX: left + width / 2,
-              clientY: top + height / 2,
-              bubbles: true,
-              composed: true,
-              cancelable: true,
-            }),
-          );
-        };
-        send('pointerdown', 1);
+        const [x, y] = middleOf(button);
+        const finger = { pointerId: 7, pointerType: 'touch' };
+        sendPointer(button, 'pointerdown', x, y, finger);
         cy.pressKeys('Escape');
-        cy.then(() => send('pointerup', 0));
+        helpState().should('equal', 'held-ending');
+        cy.then(() => sendPointer(button, 'pointerdown', x, y));
+        helpState().should('equal', 'held-ending');
+        cy.then(() => sendPointer(button, 'pointerup', x, y, finger));
+        cy.then(() => sendPointer(button, 'pointerup', x, y));
       });
+    helpState().should('equal', 'idle');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: Esc while the title is held and moved
+  // puts the dialog back, and it stays open; the release does nothing.
+  it('puts a dialog back at Esc while its title is dragged', () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes').then(($window) => {
+      const window = $window[0];
+      const title = titleOf(window);
+      const [x, y] = middleOf(title);
+      const place = window.style.transform;
+      sendPointer(title, 'pointerdown', x, y);
+      sendPointer(title, 'pointermove', x + 30, y + 20);
+      expect(window.style.transform, 'moved').not.to.equal(place);
+      cy.pressKeys('Escape');
+      cy.then(() => {
+        expect(window.style.transform, 'back').to.equal(place);
+        sendPointer(title, 'pointermove', x + 60, y + 40);
+        expect(window.style.transform, 'after a move').to.equal(place);
+        sendPointer(title, 'pointerup', x + 60, y + 40);
+        expect(window.style.transform, 'after the release').to.equal(place);
+      });
+    });
+    cy.paintApp().find('paint-dialog-attributes').should('exist');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: while the title is held, a letter, Enter,
+  // Tab and Alt with a mnemonic do nothing. F1 is left to the browser.
+  it('drops the keys of a dialog while its title is held', () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes').then(($window) => {
+      const title = titleOf($window[0]);
+      const [x, y] = middleOf(title);
+      sendPointer(title, 'pointerdown', x, y);
+    });
     cy.paintApp()
-      .find('paint-window-help')
-      .should(($layer) => expect($layer[0]).to.have.property('state', 'idle'));
+      .find('paint-dialog-attributes')
+      .then(($dialog) => {
+        const root = $dialog[0].shadowRoot as ShadowRoot;
+        const field = root.activeElement as HTMLElement;
+        const dropped = (key: string, altKey = false): boolean => {
+          const event = new KeyboardEvent('keydown', {
+            key,
+            altKey,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          });
+          field.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+        expect(dropped('x'), 'x').to.equal(true);
+        expect(dropped('Enter'), 'Enter').to.equal(true);
+        expect(dropped('Tab'), 'Tab').to.equal(true);
+        expect(dropped('i', true), 'Alt+I').to.equal(true);
+        expect(dropped('F1'), 'F1').to.equal(false);
+        expect(root.activeElement, 'focus').to.equal(field);
+        expect(
+          root.querySelector<HTMLInputElement>('input[value="inches"]')
+            ?.checked,
+          'Inches',
+        ).to.equal(false);
+      });
+    cy.dialog('Attributes').then(($window) => {
+      const title = titleOf($window[0]);
+      const [x, y] = middleOf(title);
+      sendPointer(title, 'pointerup', x, y);
+    });
+    cy.paintApp().find('paint-dialog-attributes').should('exist');
     cy.pressKeys('Escape');
     cy.paintApp().find('paint-dialog-attributes').should('not.exist');
   });

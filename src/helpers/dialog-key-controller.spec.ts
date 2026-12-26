@@ -46,9 +46,10 @@ type Button = ReturnType<typeof createButton>;
 function createDialog(letter = jest.fn(), extra?: Partial<DialogKeyOptions>) {
   const ok = createButton();
   const cancelButton = createButton();
-  // The window of the dialog, whose title is not moved.
+  // The window of the dialog, whose title is not held.
   const paintWindow = {
     endDragByKey: jest.fn<boolean, [KeyboardEvent]>(() => false),
+    dropsKeyOfDrag: jest.fn<boolean, [KeyboardEvent]>(() => false),
   };
   const root = Object.assign(new EventTarget(), {
     activeElement: null as Button | null,
@@ -221,6 +222,29 @@ describe('DialogKeys', () => {
 
     expect(paintWindow.endDragByKey).toHaveBeenCalledTimes(1);
     expect(cancel).not.toHaveBeenCalled();
+  });
+
+  // Measured in Windows 95 Paint: Enter and Alt with a mnemonic while the
+  // title is held do nothing, and Esc then closes the dialog. Alt pressed
+  // and released alone while the title is held was not read; here it
+  // leaves no waiting after Alt.
+  test('leaves the keys to the window while its title is held', () => {
+    const letter = jest.fn();
+    const { ok, cancel, keys, paintWindow } = createDialog(letter);
+    paintWindow.dropsKeyOfDrag.mockReturnValue(true);
+
+    keys.hostConnected();
+    sendKey('keydown', 'Enter');
+    sendKey('keydown', 'Alt');
+    sendKey('keyup', 'Alt');
+    sendKey('keydown', 'i');
+    paintWindow.dropsKeyOfDrag.mockReturnValue(false);
+    sendKey('keydown', 'Escape');
+    keys.hostDisconnected();
+
+    expect(ok.click).not.toHaveBeenCalled();
+    expect(letter).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 
   test('leaves Esc to the window before the waiting after Alt', () => {

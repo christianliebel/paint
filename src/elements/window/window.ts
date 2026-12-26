@@ -349,10 +349,11 @@ export class Window extends LitElement {
    * Measured in Windows 95 Paint, in Image > Attributes and in Image >
    * Stretch and Skew: Esc while the title is held and moved puts the window
    * back where it lay, and the dialog stays open; the release of the button
-   * then does nothing. Not measured: Esc while the title is held but not
-   * moved (here the window stays where it is and the dialog stays open),
-   * and the other keys while the title is held, which act as without it
-   * here.
+   * then does nothing. Held but not moved, Esc does nothing at all: the
+   * window stays where it is, and the dialog stays open, and the pointer
+   * moved after the release does not move it. Not measured: a move while
+   * the title is still held after Esc, which moves nothing here, as Esc
+   * has ended the drag. For the other keys, see dropsKeyOfDrag().
    */
   endDragByKey(event: KeyboardEvent): boolean {
     if (event.key !== 'Escape' || !this.mousePosition || !this.pressPlace) {
@@ -364,6 +365,34 @@ export class Window extends LitElement {
     this.position = { ...this.pressPlace };
     this.pressPlace = null;
     this.moveWindow();
+    return true;
+  }
+
+  /**
+   * Drops a key while the title is held, for the keys of its dialog, and
+   * returns whether it did that; for Esc, see endDragByKey().
+   *
+   * Measured in Windows 95 Paint, in Image > Attributes, with the title held
+   * and not moved: Enter, the space bar, Tab, Alt+I, x, Alt+Space and Alt+F4
+   * did nothing at the key or at the release (OK was not pressed, Inches
+   * not chosen, nothing typed, no menu), and in Stretch and Skew, Flip and
+   * Rotate, Custom Zoom and About Paint, Enter did nothing as well. Moved,
+   * Tab and x did nothing and the move went on; Alt+Space did nothing.
+   *
+   * Not built: Enter ended a move (it is dropped here, and the move goes
+   * on); F1 and Shift+F1 showed the help window of the part that has the
+   * focus at the release, and once moved at the key, with the window put
+   * back (here Shift+F1 shows it at once where the window is, and F1 is
+   * left to the browser); Alt+Space, which the menu of the title bar hears
+   * first, still opens that menu here. Not measured: the other keys,
+   * dropped here.
+   */
+  dropsKeyOfDrag(event: KeyboardEvent): boolean {
+    if (!this.mousePosition || event.key === 'F1') {
+      return false;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
     return true;
   }
 
