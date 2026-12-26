@@ -334,9 +334,9 @@ function toggleOrDisplay(
  * first topic; Left on a topic goes to its book, on an open book it closes
  * it; + and - of the keypad open and close the selected book, * opens it
  * (one level, in a help whose books hold no books); Enter on a book opens
- * or closes it and on a topic shows it, as a double click does (a double
- * click on a book opened it). A letter goes to the next row that begins
- * with it.
+ * or closes it and on a topic shows it, as a double click on the picture
+ * or the caption does; a click there only selects the row; Space does
+ * nothing. A letter goes to the next row that begins with it.
  *
  * The caption of the first push button follows the selection, not the
  * book's state: Right on a closed book opens it but the button still reads
@@ -353,9 +353,8 @@ function toggleOrDisplay(
  * the top level do nothing.
  * Not measured: Left on a closed book inside another (to the book it lies
  * in here), * on a book with books inside (opens them all here), Right on
- * an open book without entries (stays on it here), a double click on an
- * open book (closes it here, as Enter does), and a click on a row (selects
- * it).
+ * an open book without entries (stays on it here), and a click beside
+ * the caption (selects the row here as well).
  */
 export function getContentsStep(
   content: HelpContent,

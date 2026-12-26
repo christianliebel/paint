@@ -185,18 +185,27 @@ describe('the Contents tab', () => {
     ).toEqual(['0', '0.0', '0.1', '1', '1']);
   });
 
-  it('selects a clicked row and acts on a double click (not measured)', () => {
+  // Measured: a click only selects; a double click opens a closed book,
+  // closes an open one and shows a topic.
+  it('selects a clicked row and acts on a double click', () => {
     expect(
       run(
         { click: '1' },
         { doubleClick: '1' },
         { doubleClick: '1.0' },
         { click: 'x' },
+        { doubleClick: '1' },
       ).map(
-        ({ selected, button, display }) =>
-          `${selected}|${button}|${display ?? ''}`,
+        ({ selected, open, button, display }) =>
+          `${selected}|${open}|${button}|${display ?? ''}`,
       ),
-    ).toEqual(['1|Open|', '1|Close|', '1.0|Display|t21', '1.0|Display|']);
+    ).toEqual([
+      '1||Open|',
+      '1|1|Close|',
+      '1.0|1|Display|t21',
+      '1.0|1|Display|',
+      '1||Open|',
+    ]);
   });
 
   // Measured: PgDn and PgUp move by 14 rows and stop at the ends, Home
