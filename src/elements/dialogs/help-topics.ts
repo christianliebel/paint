@@ -29,6 +29,8 @@ import {
   getFindWordList,
   getFindWords,
   getFoundText,
+  pressFindWord,
+  type FindWordPress,
   type FindWords,
 } from '../../helpers/help-find';
 import {
@@ -106,6 +108,17 @@ export type HelpTopicsRequest =
   | { kind: 'display'; topic: string }
   | { kind: 'print'; topics: readonly string[] }
   | { kind: 'not-found' };
+
+/**
+ * Returns how a press on the list of words chooses, by its keys held, see
+ * pressFindWord().
+ */
+function getWordPress(event: PointerEvent): FindWordPress {
+  if (event.shiftKey) {
+    return 'range';
+  }
+  return event.ctrlKey || event.metaKey ? 'toggle' : 'only';
+}
 
 /**
  * Returns the shape of a tab, see TABS: white above and left, the light
@@ -513,6 +526,17 @@ export class HelpTopicsDialog extends LitElement {
           top: 229px;
           width: 390px;
           height: 95px;
+        }
+
+        /*
+         * Measured in Windows 95 Paint: the focus rectangle of the Find
+         * tab's lists is solid black, on white rows and on navy ones; the
+         * Index tab's stays dotted.
+         */
+        .find-words:focus .row.focused,
+        .find-topics:focus .row.focused {
+          border-color: black;
+          background-image: none;
         }
 
         .find-button {
@@ -974,23 +998,19 @@ export class HelpTopicsDialog extends LitElement {
   }
 
   /**
-   * Selects a word of the list, or adds it to the selection or takes it
-   * away with Ctrl. Not measured: how the list of words is chosen from.
+   * Chooses in the list of words by a press on a row, see pressFindWord().
    */
-  private pressWord(row: number, toggle: boolean): void {
+  private pressWord(row: number, press: FindWordPress): void {
     const all = getFindWordList(this.getWords(), this.session.findText).words;
-    const word = all[row];
-    const selected = new Set(this.session.findWords ?? all);
-    this.session.findWordFocus = row;
-    if (!toggle) {
-      selected.clear();
-      selected.add(word);
-    } else if (selected.has(word)) {
-      selected.delete(word);
-    } else {
-      selected.add(word);
+    if (row < 0 || row >= all.length) {
+      return;
     }
-    this.session.findWords = all.filter((candidate) => selected.has(candidate));
+    this.session.findWords = pressFindWord(all, this.session.findWords ?? all, {
+      row,
+      focused: this.session.findWordFocus,
+      press,
+    });
+    this.session.findWordFocus = row;
     this.found = this.findNow();
     this.session.findTopic = 0;
     this.session.findTop = 0;
@@ -1065,8 +1085,7 @@ export class HelpTopicsDialog extends LitElement {
         multiple: true,
         selected: (row) => selectedWords.has(list.words[row]),
         focused: this.session.findWordFocus,
-        onPress: (row, event) =>
-          this.pressWord(row, event.ctrlKey || event.metaKey),
+        onPress: (row, event) => this.pressWord(row, getWordPress(event)),
       })}
       <div class="label" style="${inlineStyle({ left: '24px', top: '212px' })}">
         <span class="number">3</span>${renderMnemonic(
@@ -1341,16 +1360,22 @@ export class HelpTopicsDialog extends LitElement {
 
   /**
    * Moves through the Find tab's lists by the keys: in the list of words
-   * PgDn, PgUp, Home and End move only the focus rectangle, in the list of
-   * topics they and the arrows move the selection. A plain letter in
-   * either list acts as the letter of the dialog's controls with Alt.
+   * the arrows, PgDn, PgUp, Home and End move only the focus rectangle and
+   * Space chooses, in the list of topics they move the selection. A plain
+   * letter in either list acts as the letter of the dialog's controls with
+   * Alt.
    *
    * Measured in Windows 95 Paint: PgDn and PgUp move 7 rows in both lists,
-   * Home and End to the first and the last row; in the list of words the
-   * selection stays; a letter does not search but goes to its control (C
-   * to the list of topics, D displays), a letter of no control does
-   * nothing. Not measured: the arrows in both lists (nothing in the list
-   * of words here, a row in the list of topics, scrolled as for PgDn).
+   * Home and End to the first and the last row, the arrows one row; in the
+   * list of words the selection and the count stay, also with Ctrl held,
+   * Space selects only the focused word and Ctrl+Space adds or takes it
+   * away, Shift+Space does nothing, and Shift+Down and Shift+Up choose a
+   * range, see pressFindWord(); Ctrl+A and "/" do nothing; in the list of
+   * topics the arrows move the selection and scroll it to the 7th row, the
+   * one cut at the bottom; a letter does not search but goes to its
+   * control (C to the list of topics, D displays), a letter of no control
+   * does nothing. Shift with PgDn, PgUp, Home and End chooses a range by
+   * the same rule as with the arrows.
    */
   private onFindKey(event: KeyboardEvent): void {
     const target = event.composedPath()[0] as Element;
@@ -1377,12 +1402,26 @@ export class HelpTopicsDialog extends LitElement {
   private moveWordFocus(event: KeyboardEvent): void {
     const count = getFindWordList(this.getWords(), this.session.findText).words
       .length;
-    const keys = ['PageDown', 'PageUp', 'Home', 'End'];
+    if (event.key === ' ') {
+      event.preventDefault();
+      // Measured in Windows 95 Paint: Shift+Space does nothing.
+      if (!event.shiftKey) {
+        this.pressWord(
+          this.session.findWordFocus,
+          event.ctrlKey || event.metaKey ? 'toggle' : 'only',
+        );
+      }
+      return;
+    }
+    const keys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
     const row = keys.includes(event.key)
       ? getListKeyRow(event.key, this.session.findWordFocus, count, FIND_PAGE)
       : undefined;
     if (row !== undefined) {
       event.preventDefault();
+      if (event.shiftKey) {
+        this.pressWord(row, 'range');
+      }
       this.session.findWordFocus = row;
       this.session.findWordsTop = keepRowInView(
         this.session.findWordsTop,

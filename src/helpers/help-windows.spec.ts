@@ -39,7 +39,7 @@ describe('the help windows', () => {
   });
 
   // Measured: Open (O), Close (l), Display (D), Print... (P); grey Print...
-  // on Index and Find.
+  // on Index and Find; Display on Find also with no topic found.
   it.each`
     tab           | button       | selected | first        | mnemonic | firstGrey | printGrey
     ${'contents'} | ${'Open'}    | ${true}  | ${'Open'}    | ${'O'}   | ${false}  | ${false}
@@ -48,7 +48,7 @@ describe('the help windows', () => {
     ${'contents'} | ${'Open'}    | ${false} | ${'Open'}    | ${'O'}   | ${true}   | ${true}
     ${'index'}    | ${'Open'}    | ${false} | ${'Display'} | ${'D'}   | ${false}  | ${true}
     ${'find'}     | ${'Close'}   | ${true}  | ${'Display'} | ${'D'}   | ${false}  | ${true}
-    ${'find'}     | ${'Close'}   | ${false} | ${'Display'} | ${'D'}   | ${true}   | ${true}
+    ${'find'}     | ${'Close'}   | ${false} | ${'Display'} | ${'D'}   | ${false}  | ${true}
   `(
     'shows $first on $tab ($selected)',
     ({ tab, button, selected, first, mnemonic, firstGrey, printGrey }) => {

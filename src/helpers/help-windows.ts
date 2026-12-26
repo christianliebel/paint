@@ -90,10 +90,11 @@ export interface HelpButton {
  *
  * Measured in Windows 95 Paint: on Contents "Open" (O underlined) for a
  * closed book, "Close" (l) for an open one, "Display" (D) for a topic, and
- * "Print..." (P); on Index and Find "Display" and a grey "Print...".
- * Not measured: a tab with nothing selected, as in a help without content,
- * where both are grey here; on Find a list of topics that is empty, where
- * Display is grey here.
+ * "Print..." (P), for a book and for a topic; on Index and Find "Display"
+ * and a grey "Print...". On Find, Display can be pressed while the list of
+ * topics is empty, and then does nothing.
+ * Not measured: Contents with nothing selected, as in a help without
+ * content, where both are grey here.
  */
 export function getHelpButtons(
   tab: HelpTab,
@@ -110,7 +111,7 @@ export function getHelpButtons(
     {
       caption,
       mnemonic: mnemonics[caption],
-      disabled: tab !== 'index' && !selected,
+      disabled: tab === 'contents' && !selected,
     },
     {
       caption: 'Print...',
