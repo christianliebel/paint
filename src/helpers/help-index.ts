@@ -150,35 +150,41 @@ export function getIndexStateForText(
 
 /**
  * Returns what a key in the field or the list does to the Index tab, or
- * nothing for another key: the arrows, PgDn and PgUp move the selection
- * and write the selected entry into the field.
+ * nothing for another key: the arrows, PgDn and PgUp move the selection,
+ * Home and End in the list go to the first and the last entry, and the
+ * selected entry is written into the field.
  *
- * Measured in Windows 95 Paint: PgDn moved the selection by 16 rows.
- * Not measured: Up and Down (one row here), the keys with nothing
- * selected (they start at the first row here) and how far the list
- * scrolls for them (no further than needed here); Home and End, which
- * belong to the field's caret.
+ * Measured in Windows 95 Paint: PgDn and PgUp move the selection by 16
+ * rows and scroll the list no further than needed; with nothing selected
+ * they start from the first row, which has the focus (PgDn selects the
+ * 17th); Home and End in the list select the first and the last entry.
+ * Not measured: Up and Down (one row here; with nothing selected they
+ * select the first row here), and Home and End in the field, which belong
+ * to its caret.
  */
 export function getIndexStateForKey(
   rows: readonly IndexRow[],
   state: IndexState,
   key: string,
+  inList = false,
 ): IndexState | undefined {
-  const steps: Partial<Record<string, number>> = {
-    ArrowDown: 1,
-    ArrowUp: -1,
-    PageDown: INDEX_PAGE,
-    PageUp: -INDEX_PAGE,
-  };
-  const step = steps[key];
-  if (step === undefined || rows.length === 0) {
+  if (rows.length === 0) {
     return undefined;
   }
-  const selected =
-    state.selected < 0
-      ? 0
-      : Math.min(Math.max(state.selected + step, 0), rows.length - 1);
-  return selectIndexRow(rows, state, selected);
+  const last = rows.length - 1;
+  const from = Math.max(state.selected, 0);
+  const steps: Partial<Record<string, number>> = {
+    ArrowDown: state.selected < 0 ? 0 : from + 1,
+    ArrowUp: from - 1,
+    PageDown: from + INDEX_PAGE,
+    PageUp: from - INDEX_PAGE,
+    ...(inList ? { Home: 0, End: last } : {}),
+  };
+  const step = steps[key];
+  if (step === undefined) {
+    return undefined;
+  }
+  return selectIndexRow(rows, state, Math.min(Math.max(step, 0), last));
 }
 
 /**
