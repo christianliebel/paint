@@ -413,12 +413,16 @@ describe('the question mark', () => {
       question | press right part | question swallow
       idle | key F1 | idle (not measured)
       held | press right face | held (not measured)
+      held | press left face | held (not measured)
       held | release right part | held (not measured)
       idle | release left help-button | idle (not measured)
       shown | release left part | shown (not measured)
       shown | key Meta | shown (not measured)
       question | key ContextMenu | question swallow (not measured)
       shown | key Tab shift | idle hide swallow (not measured)
+      shown | release left help-window | shown (not measured)
+      idle | press left help-window | idle (not measured)
+      question | press left help-window | idle swallow (not measured)
       question | key ContextMenu - field | question swallow (not measured)
       question | key F10 shift | question swallow (not measured)
       question | key Enter - composing | question (rule)
@@ -521,6 +525,7 @@ describe('the question mark', () => {
       shown | key Tab ctrl | idle hide swallow (not measured)
       shown | key F1 ctrl | idle hide swallow (not measured)
       shown | key F10 | idle hide swallow (not measured)
+      shown | press left help-window | idle hide swallow
     `).map((row) =>
       row
         .join(' ')

@@ -1,6 +1,7 @@
 import {
   blockClickOfLift,
   blockNextClick,
+  blockRestOfPress,
   CLICK_FOLLOWS_WITHIN,
   followsReleaseWithClick,
 } from './block-next-click';
@@ -190,4 +191,142 @@ describe('blockClickOfLift', () => {
     expect(listen).not.toHaveBeenCalled();
     expect(blocks).toBe(0);
   });
+});
+
+describe('blockRestOfPress', () => {
+  let page: EventTarget;
+  const pointer = (type: string, pointerId = 1): boolean => {
+    const event = Object.assign(new Event(type, { cancelable: true }), {
+      pointerId,
+    });
+    page.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  // Every click sent here counts as the browser's, unless a test says so.
+  const block = (): (() => void) =>
+    blockRestOfPress(
+      1,
+      page as Window,
+      () => undefined,
+      () => true,
+    );
+
+  beforeEach(() => {
+    page = new EventTarget();
+  });
+
+  // The click of a finger's tap goes to what lies under it once the layer
+  // that took the press has gone: it must not press a button there.
+  test('keeps the release and the click away that follows it', () => {
+    block();
+    expect(pointer('pointerup')).toBe(true);
+    expect(send(page, 'click')).toBe(true);
+    expect(send(page, 'click')).toBe(false);
+  });
+
+  // The application's own: a click that a page sends by script, which is
+  // not the browser's, passes and leaves the watch on.
+  test('lets a click from a script through, and goes on', () => {
+    const scriptClick = new Event('click', { cancelable: true });
+    blockRestOfPress(
+      1,
+      page as Window,
+      () => undefined,
+      (event) => event !== scriptClick,
+    );
+    pointer('pointerup');
+    page.dispatchEvent(scriptClick);
+    expect(scriptClick.defaultPrevented).toBe(false);
+    expect(send(page, 'click')).toBe(true);
+  });
+
+  test('takes only a click of the browser by default', () => {
+    blockRestOfPress(1, page as Window, () => undefined);
+    expect(pointer('pointerup')).toBe(true);
+    expect(send(page, 'click')).toBe(false);
+    // The browser's own click, which a script cannot send.
+    const browserClick = Object.defineProperty(
+      new Event('click', { cancelable: true }),
+      'isTrusted',
+      { value: true },
+    );
+    page.dispatchEvent(browserClick);
+    expect(browserClick.defaultPrevented).toBe(true);
+  });
+
+  test('waits for the release of the pointer that pressed', () => {
+    block();
+    expect(pointer('pointerup', 2)).toBe(false);
+    expect(pointer('pointerup')).toBe(true);
+  });
+
+  test.each(['pointerdown', 'pointercancel'])(
+    'lets the release and the click through after a %s',
+    (type) => {
+      block();
+      pointer(type);
+      expect(pointer('pointerup')).toBe(false);
+      expect(send(page, 'click')).toBe(false);
+    },
+  );
+
+  test('keeps the release of its pointer after a press of another one', () => {
+    block();
+    pointer('pointerdown', 2);
+    expect(pointer('pointerup', 2)).toBe(false);
+    expect(pointer('pointerup')).toBe(true);
+  });
+
+  test('lets the release and the click through once it is ended', () => {
+    block()();
+    expect(pointer('pointerup')).toBe(false);
+    expect(send(page, 'click')).toBe(false);
+  });
+
+  test('stops the release from reaching anything else', () => {
+    const heard: string[] = [];
+    block();
+    page.addEventListener('pointerup', () => heard.push('later'));
+    pointer('pointerup');
+    expect(heard).toEqual([]);
+  });
+
+  // The page's listeners are counted here: whatever ends the watch takes
+  // all of them away again (those of the click's watch after a release).
+  test.each(['pointerup', 'pointercancel', 'pointerdown', 'end'])(
+    'leaves no listener behind after the %s',
+    (end) => {
+      const heard = new Map<string, EventListener>();
+      const counting = {
+        addEventListener: (type: string, listener: EventListener) => {
+          heard.set(type, listener);
+        },
+        removeEventListener: (type: string, listener: EventListener) => {
+          if (heard.get(type) === listener) {
+            heard.delete(type);
+          }
+        },
+      } as unknown as Window;
+      const timers: (() => void)[] = [];
+      const stop = blockRestOfPress(1, counting, (callback) =>
+        timers.push(callback),
+      );
+      expect([...heard.keys()].sort((a, b) => a.localeCompare(b))).toEqual([
+        'pointercancel',
+        'pointerdown',
+        'pointerup',
+      ]);
+      if (end === 'end') {
+        stop();
+      } else {
+        heard.get(end)?.(
+          Object.assign(new Event(end, { cancelable: true }), {
+            pointerId: 1,
+          }),
+        );
+      }
+      timers.forEach((timer) => timer());
+      expect([...heard.keys()]).toEqual([]);
+    },
+  );
 });

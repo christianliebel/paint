@@ -22,8 +22,11 @@ import type { Box } from '../../models/selection';
  * average. Its shadow is the window's box 6 pixels right of and below it,
  * every second pixel of the screen black and the others showing what lies
  * under it, black where x and y add up to an even number. The text is
- * black, about 9 points high. A click on the window goes to what lies under
- * it, see WindowHelp.
+ * black, about 9 points high. The window lets the pointer through: a press
+ * of the left button on it is taken by WindowHelp, see getHelpStep(), and
+ * one of the right button goes to the part under it. In Windows 95 the
+ * right button opens the window's own menu (Copy, Print Topic...), which is
+ * not built here.
  */
 @customElement('paint-help-window')
 export class HelpWindow extends LitElement {
