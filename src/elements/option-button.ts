@@ -8,6 +8,7 @@ import {
   staysAtEnd,
 } from '../helpers/option-button';
 import {
+  onOptionButtonBlur,
   onOptionButtonClick,
   onOptionButtonMouseDown,
 } from '../helpers/option-button-press';
@@ -140,7 +141,10 @@ export function renderOptionButton({
       @keydown="${(event: KeyboardEvent) => onKeyDown(event, goesRound)}"
       @keyup="${(event: KeyboardEvent) =>
         event.key === ' ' && releaseSpace(event)}"
-      @blur="${releaseSpace}"
+      @blur="${(event: FocusEvent) => {
+        releaseSpace(event);
+        onOptionButtonBlur(event);
+      }}"
       @mousedown="${onOptionButtonMouseDown}"
       @click="${onOptionButtonClick}"
     /><svg class="circle" viewBox="0 0 12 12" aria-hidden="true">

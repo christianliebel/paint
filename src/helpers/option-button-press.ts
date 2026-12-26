@@ -35,6 +35,22 @@ export function onOptionButtonMouseDown(event: OptionButtonEvent): void {
 }
 
 /**
+ * Lets the press of the left button that is held on an option button
+ * choose nothing once the focus leaves it, see onOptionButtonClick().
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes: with the left
+ * button held on Inches, the right arrow moved the focus and the choice to
+ * cm, and the release chose nothing. Not measured: how Inches was drawn
+ * meanwhile (at rest here, as OK was when Tab left it held).
+ */
+export function onOptionButtonBlur(event: { currentTarget: unknown }): void {
+  const input = event.currentTarget as Element;
+  if (input.matches(':active')) {
+    refusedPresses.add(input);
+  }
+}
+
+/**
  * Lets the click of a refused press choose nothing, see
  * onOptionButtonMouseDown(). A click of the keys (the space bar on the
  * option button, an arrow key) counts no press of the mouse and is never
