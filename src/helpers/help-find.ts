@@ -143,9 +143,8 @@ export function findTopics(
 
 /**
  * Returns the text of the field's status line for the number of topics
- * found. Measured in Windows 95 Paint: "47 Topics Found".
- * Not measured: one topic and none, written "1 Topics Found" and "0 Topics
- * Found" here, as for more.
+ * found. Measured in Windows 95 Paint: "47 Topics Found", and "1 Topics
+ * Found" for one. Not measured: none, written "0 Topics Found" here.
  */
 export function getFoundText(count: number): string {
   return `${count} Topics Found`;
