@@ -1,18 +1,13 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { blockClickOfLift, blockNextClick } from '../helpers/block-next-click';
+import {
+  blockBrowserClick,
+  blockClickOfLift,
+} from '../helpers/block-next-click';
 import { isAltKey, isPressRefused } from '../helpers/dialog-keys';
 import { isFingerOn, pressesAtFingerRelease } from '../helpers/finger-press';
 
 // TODO: Disabled State
-
-/**
- * Keeps the browser's next click from the page, not one that a page sends
- * by script, see blockNextClick().
- */
-function blockBrowserClick(): void {
-  blockNextClick(window, setTimeout, (click) => click.isTrusted);
-}
 
 @customElement('paint-button')
 export class Button extends LitElement {

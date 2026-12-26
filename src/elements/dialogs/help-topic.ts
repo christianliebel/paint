@@ -26,6 +26,11 @@ import { listenToPresses } from '../../helpers/app-presses';
 import { takesHelpFocus } from '../../helpers/help-focus';
 import { swallowClickOf } from '../../helpers/swallow-click';
 import {
+  blockBrowserClick,
+  blockClickOfLift,
+} from '../../helpers/block-next-click';
+import { isFingerOn, pressesAtFingerRelease } from '../../helpers/finger-press';
+import {
   getPopupBox,
   getTopicKey,
   getTopicScroll,
@@ -216,9 +221,16 @@ export class HelpTopicWindow extends LitElement {
           inset 1px 1px var(--button-light),
           inset -2px -2px var(--button-dark),
           inset 2px 2px var(--button-face-light);
+        /* A finger on it is followed, see pressBarByFinger(). */
+        touch-action: none;
       }
 
-      .bar button:active:hover {
+      /*
+       * A finger draws a button the same way, see pressBarByFinger():
+       * pushed while it lies on it, at rest while it is off it.
+       */
+      .bar button:active:hover:not([data-touch]),
+      .bar button[data-touch='in'] {
         box-shadow:
           inset 1px 1px var(--button-darker),
           inset -1px -1px var(--button-light),
@@ -517,6 +529,11 @@ export class HelpTopicWindow extends LitElement {
     document.fonts?.removeEventListener('loadingdone', this.measureLater);
     this.stopListening?.();
     this.stopSwallowingClick?.();
+    blockClickOfLift(this.barTouch?.id, blockBrowserClick);
+    if (this.barTouch) {
+      delete this.barTouch.button.dataset.touch;
+      this.barTouch = undefined;
+    }
   }
 
   private stopListening?: () => void;
@@ -786,6 +803,74 @@ export class HelpTopicWindow extends LitElement {
   }
 
   /**
+   * The finger that holds a button of the bar, see pressBarByFinger().
+   */
+  private barTouch?: { id: number; button: HTMLButtonElement };
+
+  /**
+   * Follows a finger on a button of the bar as the push buttons of the
+   * dialogs do, see Button.pressByFinger(): the button shows pushed while
+   * the finger lies on it and at rest while it is off it, and the finger
+   * lifted on it presses it, see releaseBarFinger(). The application's
+   * own rule: without it the browser showed no pushed look under a
+   * finger. The keys stay with the window, as for the mouse, see
+   * onWindowMouseDown(), whose mouse events the browser no longer sends.
+   */
+  private pressBarByFinger(event: PointerEvent): void {
+    const button = (event.target as Element).closest('button');
+    if (
+      event.pointerType !== 'touch' ||
+      event.button !== 0 ||
+      this.barTouch ||
+      !button ||
+      button.disabled
+    ) {
+      return;
+    }
+    event.preventDefault();
+    this.barTouch = { id: event.pointerId, button };
+    // A pointer that a page makes up by script cannot be captured.
+    if (event.isTrusted) {
+      button.setPointerCapture(event.pointerId);
+    }
+    if (!this.shadowRoot?.activeElement) {
+      void this.takeFocus();
+    }
+    this.followBarFinger(event);
+  }
+
+  private followBarFinger(event: PointerEvent): void {
+    const button = this.barTouch?.button;
+    if (button && event.pointerId === this.barTouch?.id) {
+      const isOn = isFingerOn(event, button.getBoundingClientRect());
+      button.dataset.touch = isOn ? 'in' : 'out';
+    }
+  }
+
+  /**
+   * Presses the button of the bar that a finger is lifted on, see
+   * pressBarByFinger(), and keeps the browser's own click of the lift
+   * from the page, as Button.releaseFinger() does.
+   */
+  private releaseBarFinger(event: PointerEvent): void {
+    const touch = this.barTouch;
+    if (touch?.id !== event.pointerId || !touch) {
+      return;
+    }
+    this.followBarFinger(event);
+    const isOn = touch.button.dataset.touch === 'in';
+    this.barTouch = undefined;
+    delete touch.button.dataset.touch;
+    if (event.type === 'pointercancel') {
+      return;
+    }
+    if (pressesAtFingerRelease(event.type, isOn, false)) {
+      touch.button.click();
+    }
+    blockBrowserClick();
+  }
+
+  /**
    * Keeps the keys with the window when a press on it lands on no part
    * that takes the focus, see takesHelpFocus(): the text gets it, unless
    * one of its hotspots has it.
@@ -1045,7 +1130,14 @@ export class HelpTopicWindow extends LitElement {
             height: `${box.height - 27}px`,
           })}"
         >
-          <div class="bar">
+          <div
+            class="bar"
+            @pointerdown="${this.pressBarByFinger}"
+            @pointermove="${this.followBarFinger}"
+            @pointerup="${this.releaseBarFinger}"
+            @pointercancel="${this.releaseBarFinger}"
+            @lostpointercapture="${this.releaseBarFinger}"
+          >
             <button
               tabindex="-1"
               @click="${() => this.request({ kind: 'topics' })}"
