@@ -319,12 +319,14 @@ export class DialogKeys implements ReactiveController {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    if (!isActiveApp(this.host) || this.showsMessage) {
+      return;
+    }
+    const dragged =
+      this.host.shadowRoot?.querySelector<DraggedWindow>('paint-window');
     if (
-      !isActiveApp(this.host) ||
-      this.showsMessage ||
-      this.host.shadowRoot
-        ?.querySelector<DraggedWindow>('paint-window')
-        ?.endDragByKey(event) ||
+      dragged?.endDragByKey(event) ||
+      dragged?.dropsKeyOfDrag(event) ||
       this.takesAltTapKey(event)
     ) {
       return;
