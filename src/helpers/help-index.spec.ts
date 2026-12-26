@@ -31,7 +31,7 @@ const measured: IndexRow[] = [
 describe('the Index tab', () => {
   it('has no rows without content', () => {
     expect(getIndexRows(HELP_CONTENT)).toEqual([]);
-    expect(getIndexStateForText([], 'abc')).toEqual({
+    expect(getIndexStateForText([], 'abc', FIRST_INDEX_STATE)).toEqual({
       text: 'abc',
       selected: -1,
       top: 0,
@@ -62,10 +62,12 @@ describe('the Index tab', () => {
     expect(FIRST_INDEX_STATE).toEqual({ text: '', selected: -1, top: 0 });
   });
 
-  // Measured: one, two and three letters selected the first entry that
-  // begins with them, the same in capitals, each scrolled to the list's
-  // second row; the empty field the first entry at the top; a text that no
-  // entry begins with the last entry sorted before it.
+  // Measured, with an entry selected: one, two and three letters selected
+  // the first entry that begins with them, the same in capitals, each
+  // scrolled to the list's second row; the empty field and a text sorted
+  // before every entry the first entry at the top; a text that no entry
+  // begins with the last entry sorted before it; a text sorted after every
+  // entry the last entry, on the bottom row.
   it.each`
     text         | selected | top
     ${'c'}       | ${2}     | ${1}
@@ -76,18 +78,39 @@ describe('the Index tab', () => {
     ${'comz'}    | ${5}     | ${4}
     ${'a'}       | ${0}     | ${0}
     ${'zebra 3'} | ${27}    | ${20}
+    ${'!'}       | ${0}     | ${0}
+    ${'0'}       | ${0}     | ${0}
+    ${'~'}       | ${36}    | ${20}
   `('selects $selected for "$text"', ({ text, selected, top }) => {
-    expect(getIndexStateForText(measured, text)).toEqual({
+    const before = { selected: 30, top: 14 };
+    expect(getIndexStateForText(measured, text, before)).toEqual({
       text,
       selected,
       top,
     });
   });
 
-  // Not measured: a text sorted before every entry.
-  it('selects the first entry for a text sorted before all', () => {
-    expect(getIndexStateForText(measured, '0').selected).toBe(0);
-  });
+  // Measured: with nothing selected yet, an empty field or a text sorted
+  // before every entry selects nothing and the list does not move; other
+  // texts select as they do otherwise.
+  it.each`
+    text   | selected | top
+    ${''}  | ${-1}    | ${5}
+    ${'!'} | ${-1}    | ${5}
+    ${'7'} | ${-1}    | ${5}
+    ${'c'} | ${2}     | ${1}
+    ${'~'} | ${36}    | ${20}
+  `(
+    'selects $selected for "$text" with nothing selected',
+    ({ text, selected, top }) => {
+      const before = { selected: -1, top: 5 };
+      expect(getIndexStateForText(measured, text, before)).toEqual({
+        text,
+        selected,
+        top,
+      });
+    },
+  );
 
   // Measured: PgDn moves the selection by 16 rows and writes the entry,
   // a second-level one as "entry, subentry", into the field.
@@ -126,7 +149,7 @@ describe('the Index tab', () => {
     expect(getIndexDisplay(rows, { text: '', selected: -1 })).toEqual({
       kind: 'none',
     });
-    const delta = getIndexStateForText(rows, 'del');
+    const delta = getIndexStateForText(rows, 'del', FIRST_INDEX_STATE);
     expect(getIndexDisplay(rows, delta)).toEqual({
       kind: 'topic',
       topic: 't21',

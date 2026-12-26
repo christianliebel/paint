@@ -8,14 +8,18 @@ import { getStoredHelpTab, type HelpTab } from './help-windows';
  * opens until the last one closes, a "session".
  *
  * Measured in Windows 95 Paint: within a session Help Topics keeps its
- * tab, the books that are open and the selected row, and its larger size
- * once the Find tab was shown; the topic window keeps the topics shown for
- * Back. A new session shows every book closed, the first one selected, the
- * Index tab's field empty, and Help Topics in its first size, on the tab it
- * showed last (which outlasts the session, see getStoredHelpTab()).
+ * tab, the books that are open and the selected row; the topic window
+ * keeps the topics shown for Back. A new session shows every book closed,
+ * the first one selected, the Index tab's field empty, on the tab it showed
+ * last (which outlasts the session, see getStoredHelpTab()). Help Topics'
+ * size follows the tab it opens on, see openHelpTopics().
  */
 export interface HelpSession {
   tab: HelpTab;
+  /**
+   * Whether the Find tab has shown since Help Topics opened, which makes
+   * it larger, see getHelpTopicsSize().
+   */
   findShown: boolean;
   contents: ContentsState;
   index: IndexState;
@@ -46,9 +50,6 @@ export function createHelpSession(
   const tab = getStoredHelpTab(storage);
   return {
     tab,
-    // Not measured: a session that opens on the Find tab; the window has
-    // the size it takes once the Find tab was shown, see
-    // getHelpTopicsSize().
     findShown: tab === 'find',
     contents: getFirstContentsState(content),
     index: { ...FIRST_INDEX_STATE },
@@ -57,4 +58,16 @@ export function createHelpSession(
     findTop: 0,
     history: [],
   };
+}
+
+/**
+ * Notes that Help Topics opens anew in the session: its size follows the
+ * tab it opens on.
+ *
+ * Measured in Windows 95 Paint: at each opening Help Topics is 443 by 443
+ * pixels on the Find tab, else 434 by 428, also after the Find tab had
+ * shown earlier in the same session.
+ */
+export function openHelpTopics(session: HelpSession): void {
+  session.findShown = session.tab === 'find';
 }

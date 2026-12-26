@@ -110,33 +110,40 @@ function showOnSecondRow(index: number, count: number): number {
 }
 
 /**
- * Returns what the Index tab shows after the text of its field changed.
+ * Returns what the Index tab shows after the text of its field changed,
+ * from what it showed before.
  *
  * Measured in Windows 95 Paint: each letter selects the first entry that
  * begins with the typed text, whatever the case, and scrolls it to the
  * list's second row (read for one, two and three letters, and for three in
- * capitals); Backspace searches again with the shorter text; an empty
- * field selects the first entry, at the top; a text that no entry begins
- * with leaves the selection on the last entry sorted before it.
- * Not measured: a text sorted before every entry, which selects the first
- * one here.
+ * capitals); Backspace searches again with the shorter text; a text that
+ * no entry begins with leaves the selection on the last entry sorted
+ * before it, and a text sorted after every entry selects the last one, on
+ * the list's bottom row. An empty field, or a text sorted before every
+ * entry ("!" or a digit), selects the first entry, at the top, once an
+ * entry was selected; while none is selected yet, it selects nothing and
+ * the list does not move.
  */
 export function getIndexStateForText(
   rows: readonly IndexRow[],
   text: string,
+  before: Pick<IndexState, 'selected' | 'top'>,
 ): IndexState {
   if (rows.length === 0) {
     return { text, selected: -1, top: 0 };
   }
-  if (text === '') {
-    return { text, selected: 0, top: 0 };
-  }
   const wanted = text.toLocaleLowerCase();
   const texts = rows.map((row) => getIndexRowText(row).toLocaleLowerCase());
-  let selected = texts.findIndex((candidate) => candidate.startsWith(wanted));
+  let selected = wanted
+    ? texts.findIndex((candidate) => candidate.startsWith(wanted))
+    : -1;
   if (selected < 0) {
-    const before = texts.filter((candidate) => candidate < wanted).length;
-    selected = Math.max(before - 1, 0);
+    selected = texts.filter((candidate) => candidate < wanted).length - 1;
+  }
+  if (selected < 0) {
+    return before.selected < 0
+      ? { text, selected: -1, top: before.top }
+      : { text, selected: 0, top: 0 };
   }
   return { text, selected, top: showOnSecondRow(selected, rows.length) };
 }
