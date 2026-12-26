@@ -662,6 +662,29 @@ export function centreOnApp(
 }
 
 /**
+ * Moves the window of a dialog to a fixed place of the room its
+ * application keeps its dialogs in, see getDialogRoom(), kept in it as the
+ * centred dialogs are: for a window that Windows 95 shows at a place of
+ * the screen, mapped to the application as the help's windows are.
+ */
+export function placeInRoom(
+  dialog: HTMLElement,
+  window: PlacedWindow | undefined,
+  place: Point,
+): void {
+  const frame = getDialogFrame(dialog);
+  if (!window || !frame) {
+    return;
+  }
+  moveOnPage(
+    window,
+    frame,
+    { x: frame.room.x + place.x, y: frame.room.y + place.y },
+    'centred',
+  );
+}
+
+/**
  * Places the window of a dialog once it has rendered itself, which gives
  * the window its size: before the dialog gives a part of it the focus, see
  * focusWhenShown(), so that the focus finds it on the page.

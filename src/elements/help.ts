@@ -26,10 +26,12 @@ import type { TopicRequest } from '../helpers/help-topic';
 import {
   addToHistory,
   fromScreen,
+  getHelpTopicsPlace,
+  getHelpTopicsSize,
   getTopicWindowHeight,
   goBack,
-  HELP_TOPICS_PLACE,
   keepHelpWindowInRoom,
+  NOT_FOUND_PLACE,
   TOPIC_WINDOW,
   TOPICS_FOUND_SIZE,
 } from '../helpers/help-windows';
@@ -126,7 +128,12 @@ export class HelpElement extends LitElement {
   private readonly topicWindow?: HelpTopicWindow;
 
   /**
-   * Where Help Topics and the topic window were left in this session.
+   * Where Help Topics was left, also in an earlier session, and where the
+   * topic window lies while it is open.
+   *
+   * Measured in Windows 95 Paint: Help Topics opens where it was dragged
+   * to, also in the next session (4 of 4); the topic window opens at its
+   * own place each time, not where it was dragged to (2 of 2).
    */
   private topicsPlace?: Point;
   private topicPlace?: Point;
@@ -202,7 +209,6 @@ export class HelpElement extends LitElement {
   private endIfClosed(): void {
     if (!this.topicsOpen && this.topic === undefined) {
       this.session = undefined;
-      this.topicsPlace = undefined;
       this.topicPlace = undefined;
       this.maximized = undefined;
       this.related = undefined;
@@ -229,7 +235,7 @@ export class HelpElement extends LitElement {
   showTopics(): void {
     this.getSession();
     if (this.topic !== undefined) {
-      this.topicPlace = this.topicWindow?.getPlace();
+      this.topicPlace = undefined;
       this.topic = undefined;
       this.maximized = undefined;
     }
@@ -312,14 +318,11 @@ export class HelpElement extends LitElement {
   /**
    * Measured in Windows 95 Paint: a message box "Windows Help" with the
    * information icon and OK, 500 by 119 pixels, its text on one line, says
-   * that the typed word is not in the index; Help Topics' title is grey
-   * and it takes no clicks while it shows, but Paint stays usable (a click
-   * on the tool box works and brings Paint to the front). Not built: here
-   * the box keeps the whole application from being used, as Paint's own
-   * messages do. It lay at (153, 249) wherever Help Topics stood, Paint
-   * maximized each time: centred on Paint's window here, which those
-   * readings cannot tell from a fixed place; not measured with Paint not
-   * maximized.
+   * that the typed word is not in the index, at a fixed place, see
+   * NOT_FOUND_PLACE; Help Topics' title is grey and it takes no clicks
+   * while it shows, but Paint stays usable (a click on it brings Paint to
+   * the front and acts, 6 of 6). Not built: here the box keeps the whole
+   * application from being used, as Paint's own messages do.
    */
   private async sayNotFound(): Promise<void> {
     this.sayingNotFound = true;
@@ -330,6 +333,7 @@ export class HelpElement extends LitElement {
       icon: 'information',
       layout: 'ok',
       width: 500,
+      place: fromScreen(NOT_FOUND_PLACE),
     });
     this.sayingNotFound = false;
     void this.topicsWindow?.focusTab();
@@ -469,14 +473,10 @@ export class HelpElement extends LitElement {
   }
 
   private getTopicsPlace(): Point {
-    if (this.topicsPlace) {
-      return this.topicsPlace;
-    }
-    const room = this.getRoom();
-    const place = fromScreen(HELP_TOPICS_PLACE);
-    return keepHelpWindowInRoom(
-      { x: room.x + place.x, y: room.y + place.y, width: 434, height: 428 },
-      room,
+    return getHelpTopicsPlace(
+      this.topicsPlace,
+      this.getRoom(),
+      getHelpTopicsSize(this.session?.findShown ?? false),
     );
   }
 
