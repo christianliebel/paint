@@ -225,6 +225,62 @@ export function keepHelpWindowInRoom(box: Box, room: Box): Point {
 }
 
 /**
+ * The key under which the application remembers where Help Topics was
+ * left, from the corner of the room.
+ */
+export const HELP_TOPICS_PLACE_KEY = 'paint.helpTopicsPlace';
+
+/**
+ * Returns where Help Topics was left in an earlier visit, from the corner
+ * of the room, or nothing when that cannot be read.
+ *
+ * Measured in Windows 95 Paint: Help Topics opens where it was dragged to
+ * also after Paint was closed and started again (2 of 2).
+ */
+export function getStoredHelpTopicsPlace(
+  storage: Storage | null = getLocalStorage(),
+): Point | undefined {
+  try {
+    const value: unknown = JSON.parse(
+      storage?.getItem(HELP_TOPICS_PLACE_KEY) ?? '',
+    );
+    const { x, y } = (value ?? {}) as Record<string, unknown>;
+    return Number.isInteger(x) && Number.isInteger(y)
+      ? { x: x as number, y: y as number }
+      : undefined;
+  } catch {
+    // The storage is not available, or it holds something else.
+    return undefined;
+  }
+}
+
+/**
+ * Remembers where Help Topics was left, from the corner of the room, see
+ * getStoredHelpTopicsPlace().
+ */
+export function storeHelpTopicsPlace(
+  place: Point,
+  storage: Storage | null = getLocalStorage(),
+): void {
+  try {
+    storage?.setItem(HELP_TOPICS_PLACE_KEY, JSON.stringify(place));
+  } catch {
+    // The storage is full or not allowed: the place is not remembered.
+  }
+}
+
+/**
+ * Returns the place a window lies at now if it was moved from where it
+ * opened, else nothing.
+ */
+export function getMovedPlace(
+  opened: Point | undefined,
+  now: Point | undefined,
+): Point | undefined {
+  return now && (now.x !== opened?.x || now.y !== opened.y) ? now : undefined;
+}
+
+/**
  * Returns where Help Topics opens: where it was left, else at its own
  * place, see HELP_TOPICS_PLACE, kept inside the room either way, see
  * keepHelpWindowInRoom(), so that a place left in a larger room does not

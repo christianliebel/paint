@@ -43,6 +43,13 @@ const CONTENT = {
   })),
 };
 
+interface PointerAt {
+  x: number;
+  y: number;
+  pointerType?: string;
+  pointerId?: number;
+}
+
 const helpTopics = () => cy.paintApp().find('paint-dialog-help-topics');
 
 const topicWindow = () =>
@@ -75,6 +82,84 @@ describe('Help Topics', () => {
     chosenTab().should('equal', 'Find');
     cy.pressKeys('Escape');
     cy.paintApp().find('paint-dialog-help-topics').should('not.exist');
+  });
+
+  /**
+   * Sends a pointer event of the given kind and pointer at a place.
+   */
+  const pointAt = (
+    target: Element,
+    type: string,
+    { x, y, pointerType = 'mouse', pointerId = 1 }: PointerAt,
+  ) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        button: 0,
+        buttons: 1,
+        clientX: x,
+        clientY: y,
+        pointerType,
+        pointerId,
+      }),
+    );
+
+  /**
+   * Drags Help Topics by its title with one pointer, then lets a second
+   * one, if given, take the title over, and ends the drag with Esc.
+   */
+  const dragTitleThenEsc = (pointerType: string, second: boolean) => {
+    cy.pressKeys('F1');
+    cy.dialog(HELP_TOPICS)
+      .find('div.title-bar')
+      .then(($title) => {
+        const title = $title[0];
+        const page = title.ownerDocument.documentElement;
+        const { left, top } = title.getBoundingClientRect();
+        const first = { pointerType, pointerId: 1 };
+        pointAt(title, 'pointerdown', { x: left + 40, y: top + 4, ...first });
+        cy.tick(1000);
+        cy.wrap(null).then(() =>
+          pointAt(page, 'pointermove', {
+            x: left + 120,
+            y: top + 46,
+            ...first,
+          }),
+        );
+        cy.wrap($title).should(() => {
+          expect(title.getBoundingClientRect().left).to.equal(left + 80);
+        });
+        if (second) {
+          const other = { pointerType, pointerId: 2 };
+          cy.wrap(null).then(() => {
+            pointAt(title, 'pointerdown', {
+              x: left + 60,
+              y: top + 4,
+              ...other,
+            });
+            pointAt(page, 'pointermove', {
+              x: left + 70,
+              y: top + 4,
+              ...other,
+            });
+          });
+        }
+      });
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-help-topics').should('not.exist');
+    cy.window()
+      .its('localStorage')
+      .invoke('getItem', 'paint.helpTopicsPlace')
+      .should('be.null');
+  };
+
+  it('keeps no place from a drag that Esc ends', () => {
+    dragTitleThenEsc('mouse', false);
+  });
+
+  it('keeps no place when a second finger took the drag over', () => {
+    dragTitleThenEsc('touch', true);
   });
 
   it('lets Paint be used and comes back from the menu', () => {
