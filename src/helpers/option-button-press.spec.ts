@@ -1,4 +1,5 @@
 import {
+  onOptionButtonBlur,
   onOptionButtonClick,
   onOptionButtonMouseDown,
 } from './option-button-press';
@@ -70,6 +71,27 @@ describe('the press on an option button', () => {
 
     expect(clickOn(input)).toBe(false);
   });
+
+  // Measured in Windows 95 Paint: with the left button held on Inches, the
+  // right arrow moved the focus to cm, and the release chose nothing.
+  test.each`
+    held     | refused
+    ${true}  | ${true}
+    ${false} | ${false}
+  `(
+    'a press held while the focus leaves (held: $held) is refused: $refused',
+    ({ held, refused }: { held: boolean; refused: boolean }) => {
+      const input = Object.assign(createOptionButton(false), {
+        matches: (selector: string) => selector === ':active' && held,
+      });
+      pressOn(input);
+
+      onOptionButtonBlur({ currentTarget: input });
+
+      expect(clickOn(input)).toBe(refused);
+      expect(clickOn(input, 0)).toBe(false);
+    },
+  );
 
   // Measured in Windows 95 Paint: the right button neither chooses an
   // option button nor gives it the focus.
