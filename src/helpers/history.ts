@@ -392,6 +392,14 @@ export class History {
     updateContext(this.drawingContext.element);
   }
 
+  /**
+   * The step the history is at, to tell whether it has moved since: Undo,
+   * Repeat, a new step and a new picture each make it another one.
+   */
+  get currentStep(): unknown {
+    return this.stack[this.stackPointer];
+  }
+
   canUndo(): boolean {
     return this.stackPointer > 0;
   }
