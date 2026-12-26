@@ -693,6 +693,7 @@ export class EditColors extends LitElement {
         const { caption, mnemonic, x, y } = FIELD_CONTROLS[field];
         return html`<span
           class="label field-label"
+          data-field="${field}"
           aria-hidden="true"
           style="${inlineStyle({ left: `${x - 64}px`, top: `${y + 4}px` })}"
           >${renderMnemonic(caption, mnemonic)}</span
@@ -775,7 +776,8 @@ export class EditColors extends LitElement {
         ></div>
       </div>
       <span class="label sample-label" aria-hidden="true"
-        >Color|S<span class="mnemonic">o</span>lid</span
+        ><span class="color">Color</span
+        ><span class="solid">|S<span class="mnemonic">o</span>lid</span></span
       >
       <paint-button
         class="add"
