@@ -1,4 +1,3 @@
-import { getPressStep } from '../helpers/press-step';
 import { clearContext } from '../helpers/clear-context';
 import { getSquareEnd } from '../helpers/constrain-drag';
 import {
@@ -62,43 +61,38 @@ export abstract class ShapeTool implements Tool {
     y: number,
     drawingContext: DrawingContext,
     color: ToolColor,
-  ): boolean | undefined {
+  ): boolean {
     const { canvas, context, element } = drawingContext;
     const end = this.getEnd(x, y, drawingContext);
     if (canvas && context) {
       this.draw(end, drawingContext, color, context);
     }
     dispatchAreaEndEvent(element);
-    return this.getStep({ x, y }, end, drawingContext);
+    return this.getStep(end, drawingContext);
   }
 
   /**
-   * Returns whether the shape is a step, for a pointer released at the
-   * given point and the shape that ends at the other one.
+   * Returns whether the shape that ends at the given point is a step. For a
+   * shape that is none, it marks the picture as changed.
    *
    * Measured in Windows 95 Paint, with the Rectangle, the Ellipse and the
    * Rounded Rectangle: a drag is a step also when it changes no pixel, an
    * outline over black in black and the two filled styles with both colors
-   * black. A single click draws nothing and is no step, but the picture
-   * counts as changed: File > New asks whether to save it. Not measured: a
-   * drag that leaves the shape no width or no height, also with Shift,
-   * which is a step here if it has changed the picture; a drag back to the
-   * pixel of the press, which does what a click does here. See
-   * getPressStep() for a drag released outside of the picture.
+   * black, also when it is released outside of the picture. A shape without
+   * width or without height draws nothing and is no step, but the picture
+   * counts as changed: File > New asks whether to save it. That is a single
+   * click, a drag along a row or a column in the three fill styles with the
+   * line widths 1 and 3, a drag with Shift whose shorter side is 0, and a
+   * drag back to the pixel of the press. Not measured: the other line
+   * widths, which do the same here.
    */
-  private getStep(
-    pointer: Point,
-    end: Point,
-    drawingContext: DrawingContext,
-  ): boolean | undefined {
+  private getStep(end: Point, { document }: DrawingContext): boolean {
     const start = this.startPosition;
-    if (pointer.x === start.x && pointer.y === start.y) {
-      drawingContext.document.dirty = true;
+    if (end.x === start.x || end.y === start.y) {
+      document.dirty = true;
       return false;
     }
-    return end.x !== start.x && end.y !== start.y
-      ? getPressStep(pointer.x, pointer.y, drawingContext)
-      : undefined;
+    return true;
   }
 
   /**

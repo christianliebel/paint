@@ -1,4 +1,3 @@
-import { getPressStep } from '../helpers/press-step';
 import { clearContext } from '../helpers/clear-context';
 import { getLineColor } from '../helpers/black-and-white';
 import {
@@ -47,13 +46,11 @@ export class LineTool implements Tool {
   /**
    * Draws the line. Measured in Windows 95 Paint: it is a step also when it
    * changes no pixel, a click and a drag in black over black, with Shift
-   * held or not. See getPressStep().
+   * held or not, and also when the button is released outside of the
+   * picture: the part of the line inside the picture is drawn, up to the
+   * end outside.
    */
-  onPointerUp(
-    x: number,
-    y: number,
-    drawingContext: DrawingContext,
-  ): true | undefined {
+  onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
     const { previewContext, context, canvas, element, lineWidth } =
       drawingContext;
     if (previewContext && context && canvas) {
@@ -61,7 +58,7 @@ export class LineTool implements Tool {
       this.drawLine(end.x, end.y, context, previewContext, lineWidth);
     }
     dispatchAreaEndEvent(element);
-    return getPressStep(x, y, drawingContext);
+    return true;
   }
 
   /**
