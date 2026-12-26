@@ -12,6 +12,20 @@ export class TitleBarButton extends LitElement {
   @property({ type: Boolean }) help = false;
   @property({ type: Boolean }) close = false;
   /**
+   * The buttons of a window that can be minimized and maximized, and the
+   * one that takes a maximized window back to its size. Measured in
+   * Windows 95, on the topic window of Paint's help: the minimize button
+   * has a bar of 6 by 2 pixels 4 pixels from its left and 9 from its top,
+   * the maximize button a box of 9 by 9 pixels with a top line 2 pixels
+   * high, 3 pixels from its left and 2 from its top, both buttons of 16 by
+   * 14 pixels next to each other, 2 pixels before the close button. The
+   * restore button, read on Paint's own maximized window, has two boxes of
+   * 6 by 6 pixels drawn over each other.
+   */
+  @property({ type: Boolean }) minimize = false;
+  @property({ type: Boolean }) maximize = false;
+  @property({ type: Boolean }) restore = false;
+  /**
    * The button of a tool window's title bar. Measured in Windows 95 Paint, in
    * the Fonts window: 13 by 11 pixels, with a cross of 6 by 5 pixels.
    */
@@ -173,6 +187,32 @@ export class TitleBarButton extends LitElement {
   }
 
   getButton(): TemplateResult | void {
+    // The glyphs of these buttons are placed in the whole inside of the
+    // button, 12 by 10 pixels, which is not centred.
+    if (this.minimize) {
+      return html`
+        <svg viewBox="0 0 12 10" width="12" height="10">
+          <path d="M2,7h6v2H2V7z" />
+        </svg>
+      `;
+    }
+
+    if (this.maximize) {
+      return html`
+        <svg viewBox="0 0 12 10" width="12" height="10">
+          <path d="M1,0h9v9H1V0zM2,2v6h7V2H2z" />
+        </svg>
+      `;
+    }
+
+    if (this.restore) {
+      return html`
+        <svg viewBox="0 0 12 10" width="12" height="10">
+          <path d="M3,0h6v6H7V5h1V2H4v1H3V0zM1,3h6v6H1V3zM2,5v3h4V5H2z" />
+        </svg>
+      `;
+    }
+
     if (this.help) {
       return html`
         <svg viewBox="0 0 6 9" width="6" height="9">

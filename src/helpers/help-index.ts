@@ -1,0 +1,245 @@
+import type { HelpContent } from '../data/help-topics';
+import { compareHelpText } from './help-content';
+
+/**
+ * How many rows the list of the Index tab shows at once, and how many rows
+ * PgDn and PgUp move its selection.
+ *
+ * Measured in Windows 95 Paint: 17 rows of 13 pixels; PgDn moved the
+ * selection by 16 rows.
+ */
+export const INDEX_ROWS = 17;
+export const INDEX_PAGE = 16;
+
+/**
+ * A row of the Index tab's list: an entry, or a second-level entry
+ * (indented below its entry), with the topics of its keyword.
+ */
+export interface IndexRow {
+  entry: string;
+  subentry?: string;
+  topics: readonly string[];
+}
+
+/**
+ * What the Index tab shows: the text of its field, the selected row (by
+ * its index, or -1 for none) and the first row that shows.
+ */
+export interface IndexState {
+  text: string;
+  selected: number;
+  top: number;
+}
+
+/**
+ * What the Index tab shows when the help starts. Measured in Windows 95
+ * Paint: at the first opening the field is empty and no entry is selected.
+ */
+export const FIRST_INDEX_STATE: Readonly<IndexState> = {
+  text: '',
+  selected: -1,
+  top: 0,
+};
+
+/**
+ * Returns the rows of the Index tab: every keyword of every topic, an
+ * entry once with the topics of all its keywords, sorted, the second-level
+ * entries below their entry, sorted too. An entry that only has
+ * second-level entries is a row without topics.
+ */
+export function getIndexRows(content: HelpContent): IndexRow[] {
+  interface Gathered {
+    entry: string;
+    topics: string[];
+    subentries: Map<string, { subentry: string; topics: string[] }>;
+  }
+  const entries = new Map<string, Gathered>();
+  for (const topic of content.topics) {
+    for (const { entry, subentry } of topic.keywords) {
+      const key = entry.toLocaleLowerCase();
+      const first: Gathered = entries.get(key) ?? {
+        entry,
+        topics: [],
+        subentries: new Map(),
+      };
+      entries.set(key, first);
+      if (subentry) {
+        const subkey = subentry.toLocaleLowerCase();
+        const second = first.subentries.get(subkey) ?? { subentry, topics: [] };
+        first.subentries.set(subkey, second);
+        addOnce(second.topics, topic.id);
+      } else {
+        addOnce(first.topics, topic.id);
+      }
+    }
+  }
+  return [...entries.values()]
+    .sort((a, b) => compareHelpText(a.entry, b.entry))
+    .flatMap(({ entry, topics, subentries }) => [
+      { entry, topics },
+      ...[...subentries.values()]
+        .sort((a, b) => compareHelpText(a.subentry, b.subentry))
+        .map((second) => ({ entry, ...second })),
+    ]);
+}
+
+function addOnce(list: string[], id: string): void {
+  if (!list.includes(id)) {
+    list.push(id);
+  }
+}
+
+/**
+ * Returns the text of a row as the field shows it: a second-level entry as
+ * "entry, subentry".
+ *
+ * Measured in Windows 95 Paint: PgDn, PgUp and the arrows wrote the
+ * selected entry into the field, a second-level one in this way.
+ */
+export function getIndexRowText({ entry, subentry }: IndexRow): string {
+  return subentry ? `${entry}, ${subentry}` : entry;
+}
+
+/**
+ * Returns the first row to show so that the row of the given index shows
+ * on the list's second row, the row before it above it, as far as the
+ * list can scroll.
+ */
+function showOnSecondRow(index: number, count: number): number {
+  return Math.min(Math.max(index - 1, 0), Math.max(count - INDEX_ROWS, 0));
+}
+
+/**
+ * Returns what the Index tab shows after the text of its field changed.
+ *
+ * Measured in Windows 95 Paint: each letter selects the first entry that
+ * begins with the typed text, whatever the case, and scrolls it to the
+ * list's second row (read for one, two and three letters, and for three in
+ * capitals); Backspace searches again with the shorter text; an empty
+ * field selects the first entry, at the top; a text that no entry begins
+ * with leaves the selection on the last entry sorted before it.
+ * Not measured: a text sorted before every entry, which selects the first
+ * one here.
+ */
+export function getIndexStateForText(
+  rows: readonly IndexRow[],
+  text: string,
+): IndexState {
+  if (rows.length === 0) {
+    return { text, selected: -1, top: 0 };
+  }
+  if (text === '') {
+    return { text, selected: 0, top: 0 };
+  }
+  const wanted = text.toLocaleLowerCase();
+  const texts = rows.map((row) => getIndexRowText(row).toLocaleLowerCase());
+  let selected = texts.findIndex((candidate) => candidate.startsWith(wanted));
+  if (selected < 0) {
+    const before = texts.filter((candidate) => candidate < wanted).length;
+    selected = Math.max(before - 1, 0);
+  }
+  return { text, selected, top: showOnSecondRow(selected, rows.length) };
+}
+
+/**
+ * Returns what a key in the field or the list does to the Index tab, or
+ * nothing for another key: the arrows, PgDn and PgUp move the selection
+ * and write the selected entry into the field.
+ *
+ * Measured in Windows 95 Paint: PgDn moved the selection by 16 rows.
+ * Not measured: Up and Down (one row here), the keys with nothing
+ * selected (they start at the first row here) and how far the list
+ * scrolls for them (no further than needed here); Home and End, which
+ * belong to the field's caret.
+ */
+export function getIndexStateForKey(
+  rows: readonly IndexRow[],
+  state: IndexState,
+  key: string,
+): IndexState | undefined {
+  const steps: Partial<Record<string, number>> = {
+    ArrowDown: 1,
+    ArrowUp: -1,
+    PageDown: INDEX_PAGE,
+    PageUp: -INDEX_PAGE,
+  };
+  const step = steps[key];
+  if (step === undefined || rows.length === 0) {
+    return undefined;
+  }
+  const selected =
+    state.selected < 0
+      ? 0
+      : Math.min(Math.max(state.selected + step, 0), rows.length - 1);
+  return selectIndexRow(rows, state, selected);
+}
+
+/**
+ * Returns the Index tab with the given row selected and written into the
+ * field, the list scrolled no further than needed to show it.
+ */
+export function selectIndexRow(
+  rows: readonly IndexRow[],
+  state: IndexState,
+  selected: number,
+): IndexState {
+  let top = state.top;
+  if (selected < top) {
+    top = selected;
+  } else if (selected >= top + INDEX_ROWS) {
+    top = selected - INDEX_ROWS + 1;
+  }
+  return { text: getIndexRowText(rows[selected]), selected, top };
+}
+
+/**
+ * What Display does on the Index tab: nothing, show one topic, list the
+ * topics of the keyword in Topics Found, or say that the typed word is not
+ * in the index.
+ */
+export type IndexDisplay =
+  | { kind: 'none' }
+  | { kind: 'topic'; topic: string }
+  | { kind: 'choose'; topics: readonly string[] }
+  | { kind: 'not-found' };
+
+/**
+ * Returns what Display does for the text of the field and the selected
+ * entry.
+ *
+ * Measured in Windows 95 Paint: a keyword of one topic shows it at once
+ * and Help Topics closes; a keyword of several topics opens Topics Found;
+ * a typed text that is no entry and begins none brings a message that the
+ * word is not in the index (three readings).
+ * Not measured: an empty field (nothing happens here), a text that only
+ * begins the selected entry (that entry here, which the typing selected),
+ * and an entry without topics of its own, one with second-level entries
+ * only (nothing here).
+ */
+export function getIndexDisplay(
+  rows: readonly IndexRow[],
+  { text, selected }: Pick<IndexState, 'text' | 'selected'>,
+): IndexDisplay {
+  const wanted = text.trim().toLocaleLowerCase();
+  if (!wanted) {
+    return { kind: 'none' };
+  }
+  const chosen = rows[selected];
+  const begun =
+    chosen && getIndexRowText(chosen).toLocaleLowerCase().startsWith(wanted)
+      ? chosen
+      : undefined;
+  const row =
+    rows.find(
+      (candidate) => getIndexRowText(candidate).toLocaleLowerCase() === wanted,
+    ) ?? begun;
+  if (!row) {
+    return { kind: 'not-found' };
+  }
+  if (row.topics.length === 0) {
+    return { kind: 'none' };
+  }
+  return row.topics.length === 1
+    ? { kind: 'topic', topic: row.topics[0] }
+    : { kind: 'choose', topics: row.topics };
+}
