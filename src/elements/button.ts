@@ -1,8 +1,18 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement } from 'lit/decorators.js';
+import { blockClickOfLift, blockNextClick } from '../helpers/block-next-click';
 import { isAltKey, isPressRefused } from '../helpers/dialog-keys';
+import { isFingerOn, pressesAtFingerRelease } from '../helpers/finger-press';
 
 // TODO: Disabled State
+
+/**
+ * Keeps the browser's next click from the page, not one that a page sends
+ * by script, see blockNextClick().
+ */
+function blockBrowserClick(): void {
+  blockNextClick(window, setTimeout, (click) => click.isTrusted);
+}
 
 @customElement('paint-button')
 export class Button extends LitElement {
@@ -32,6 +42,9 @@ export class Button extends LitElement {
 
         width: 75px;
         height: 23px;
+
+        /* A finger on it is followed, see pressByFinger(). */
+        touch-action: none;
       }
 
       div.inline-border {
@@ -93,8 +106,12 @@ export class Button extends LitElement {
        * right and down, the dotted rectangle stays where it was. A button
        * that loses the focus while the mouse button is held on it is drawn
        * at rest.
+       *
+       * A finger draws it the same way, see pressByFinger(): pushed while it
+       * lies on the button that has the focus, at rest while it is off it.
        */
-      :host(:focus:active:hover),
+      :host(:focus:active:hover:not([touch])),
+      :host(:focus[touch='in']),
       :host([pushed]) {
         border-color: var(--button-darker);
         border-right-width: 1px;
@@ -102,7 +119,8 @@ export class Button extends LitElement {
         box-shadow: none;
       }
 
-      :host(:focus:active:hover) div.inline-border,
+      :host(:focus:active:hover:not([touch])) div.inline-border,
+      :host(:focus[touch='in']) div.inline-border,
       :host([pushed]) div.inline-border {
         border-color: var(--button-dark);
         box-shadow: none;
@@ -115,7 +133,8 @@ export class Button extends LitElement {
        * Room of two pixels above and left of the centred caption and none
        * below and right moves it by one whole pixel each way.
        */
-      :host(:focus:active:hover) div.focus-border,
+      :host(:focus:active:hover:not([touch])) div.focus-border,
+      :host(:focus[touch='in']) div.focus-border,
       :host([pushed]) div.focus-border {
         padding: 2px 0 0 2px;
       }
@@ -145,6 +164,11 @@ export class Button extends LitElement {
    * button.
    */
   private pressLost = false;
+
+  /**
+   * The finger that holds the button, see pressByFinger().
+   */
+  private touchId?: number;
 
   /**
    * Lets both Enter keys and the space bar press the button that has the
@@ -206,14 +230,36 @@ export class Button extends LitElement {
     });
     this.addEventListener('blur', () => {
       this.forgetSpace();
-      this.pressLost = this.matches(':active');
+      this.pressLost = this.matches(':active') || this.touchId !== undefined;
     });
-    this.addEventListener('pointerdown', () => {
+    this.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'touch' && this.touchId !== undefined) {
+        // Another finger leaves the press of the first one as it is.
+        return;
+      }
       this.pressLost = isPressRefused(
         this.getRootNode() as ShadowRoot | Document,
         this,
       );
+      this.pressByFinger(event);
     });
+    this.addEventListener('pointermove', (event) => this.followFinger(event));
+    // The browser does not take the held finger to scroll the page, which
+    // would end the press, also where it lies on the caption.
+    this.addEventListener(
+      'touchmove',
+      (event) => {
+        if (this.touchId !== undefined) {
+          event.preventDefault();
+        }
+      },
+      { passive: false },
+    );
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      this.addEventListener(type, (event) =>
+        this.releaseFinger(event as PointerEvent),
+      );
+    }
     // Heard before the dialog's own listener.
     this.addEventListener(
       'click',
@@ -225,6 +271,99 @@ export class Button extends LitElement {
       },
       { capture: true },
     );
+  }
+
+  /**
+   * Gives the button the focus when a finger presses it, as the press of
+   * the mouse does, and shows it pushed while the finger lies on it.
+   *
+   * The application's own rule. Seen in Chrome: the browser gives a
+   * button the focus only with the mouse events it sends after the finger
+   * is lifted, so the focus moved late and to whatever lay there then, and
+   * the button showed no pushed look while it was held; reported the same
+   * from Safari on an iPhone, where only the button that had the focus
+   * already showed pushed. So the press takes the focus here and keeps the
+   * browser's later mouse events away. The finger is followed instead of
+   * the pointer's hover: the button shows at rest while the finger is off
+   * it and pushed again when it comes back, as with the mouse button held,
+   * and lifted on it the finger presses it, see releaseFinger(). A press
+   * that is refused takes no focus.
+   */
+  private pressByFinger(event: PointerEvent): void {
+    if (
+      event.pointerType !== 'touch' ||
+      event.button !== 0 ||
+      this.touchId !== undefined
+    ) {
+      return;
+    }
+    event.preventDefault();
+    this.touchId = event.pointerId;
+    this.setPointerCapture?.(event.pointerId);
+    if (!this.pressLost) {
+      this.focus();
+    }
+    this.followFinger(event);
+  }
+
+  private followFinger(event: PointerEvent): void {
+    if (event.pointerId === this.touchId) {
+      const isOn = isFingerOn(event, this.getBoundingClientRect());
+      this.setAttribute('touch', isOn ? 'in' : 'out');
+    }
+  }
+
+  /**
+   * Presses the button when the finger is lifted on it, as the release of
+   * the mouse button does, see pressByFinger().
+   *
+   * The application's own rule. Seen in Chrome: the browser sends a click
+   * a moment after the finger is lifted, also for a finger that moved a
+   * few pixels, and gives it to the nearest button, which may be another
+   * one; Safari is taken to do the same (not seen). So the release presses
+   * the button here, and the browser's click of every release of the
+   * finger is kept from the page, see blockNextClick(), also when the
+   * release presses nothing; a click that a page sends by script meanwhile
+   * passes. A finger that the browser took over sends no click. A finger
+   * whose button goes away while it is held, as when Esc closes the
+   * dialog, has the click of its later lift kept away as well, see
+   * disconnectedCallback(), as the release of the mouse button then does
+   * nothing either; a press of another pointer before that lift ends this
+   * watch.
+   */
+  private releaseFinger(event: PointerEvent): void {
+    if (event.pointerId !== this.touchId) {
+      return;
+    }
+    this.followFinger(event);
+    const presses = pressesAtFingerRelease(
+      event.type,
+      this.getAttribute('touch') === 'in',
+      this.pressLost,
+    );
+    this.touchId = undefined;
+    this.removeAttribute('touch');
+    if (event.type === 'pointercancel') {
+      return;
+    }
+    if (presses) {
+      this.dispatchEvent(new MouseEvent('click'));
+    }
+    this.pressLost = false;
+    blockBrowserClick();
+  }
+
+  /**
+   * Keeps the click of a finger that still holds the button from the page
+   * when the button goes away, see releaseFinger(): the browser no longer
+   * tells the button when the finger is lifted, so the page waits for that
+   * lift, see blockClickOfLift().
+   */
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    blockClickOfLift(this.touchId, blockBrowserClick);
+    this.touchId = undefined;
+    this.removeAttribute('touch');
   }
 
   /**
