@@ -81,6 +81,14 @@ export function getTopicKey(
 }
 
 /**
+ * How many pixels a pop-up keeps from the room's right and lower edges,
+ * and how far above the term's underline it ends when it goes above the
+ * term, see getPopupBox().
+ */
+const POPUP_EDGE = 2;
+const POPUP_ABOVE = 12;
+
+/**
  * Returns where the pop-up of a term lies, given the term's box in the
  * window's frame (the box of its text), the pop-up's size without its
  * shadow and the room it is kept in.
@@ -88,9 +96,19 @@ export function getTopicKey(
  * Measured in Windows 95 Paint: the pop-up with its shadow is centred on
  * the term, not on the click ("copy" from x 602 to 627 gave 478 to 745);
  * its top edge is the row of the term's underline, 2 rows below the
- * baseline; it may lie outside the topic window, over Paint.
- * Not measured: a pop-up at an edge of the screen; it is kept inside the
- * room here, see keepHelpWindowInRoom().
+ * baseline; it may lie outside the topic window, over Paint. At the
+ * screen's right edge it is pushed left until its shadow ends 2 pixels
+ * before the edge (frame to x 791, shadow to 797 of 800). At the bottom,
+ * if it would reach past the screen's last row with its shadow, it goes
+ * above the term, its shadow ending 3 rows above the term's ink, whose
+ * top is 10 rows above the underline; else it is pushed up until its shadow ends 2 rows
+ * before the bottom, even over the term (one reading per step). The
+ * application's room stands for the screen.
+ * At the left edge it is pushed right until its frame starts at x 2, its
+ * width unchanged (2 of 2); for a term near the top it opens below the
+ * term as always. Not measured: a term partly above the screen's top,
+ * where the pop-up is kept inside the room here, see
+ * keepHelpWindowInRoom().
  */
 export function getPopupBox(term: Box, size: Size, room: Box): Box {
   const outer = {
@@ -98,13 +116,24 @@ export function getPopupBox(term: Box, size: Size, room: Box): Box {
     height: size.height + HELP_SHADOW,
   };
   const centre = term.x + term.width / 2;
+  const underline = term.y + term.height;
+  const bottom = room.y + room.height;
+  const y =
+    underline + outer.height > bottom
+      ? underline - POPUP_ABOVE - outer.height
+      : underline;
   const place = keepHelpWindowInRoom(
     {
       x: Math.round(centre - outer.width / 2),
-      y: term.y + term.height,
+      y,
       ...outer,
     },
-    room,
+    {
+      ...room,
+      x: room.x + POPUP_EDGE,
+      width: room.width - 2 * POPUP_EDGE,
+      height: room.height - POPUP_EDGE,
+    },
   );
   return { ...place, ...size };
 }
