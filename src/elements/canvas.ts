@@ -24,6 +24,7 @@ import {
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { finishDrawing } from '../helpers/finish-drawing';
 import { inlineStyle } from '../helpers/inline-style';
+import { scrollPictureTo, setMagnifierSize } from '../helpers/magnifier';
 import {
   hasHeldButtons,
   getPressDuringIgnoredButtonTarget,
@@ -69,11 +70,14 @@ import {
 import { getOpenTextBox } from '../helpers/text-box';
 import { hitTextBoxFrame } from '../helpers/text-box-frame';
 import {
+  getAnchoredScroll,
+  getLastTouchFrame,
   getTouchFrame,
   moveTouch,
   NO_TOUCHES,
   pressTouch,
   releaseTouch,
+  type TouchFrame,
   type TouchPan,
 } from '../helpers/touch-pan';
 import { updateContext } from '../helpers/update-context';
@@ -1871,7 +1875,15 @@ export class Canvas extends LitElement {
     }
 
     const { clientX: x, clientY: y, isPrimary, pointerId } = event;
-    const step = pressTouch(this.touches, pointerId, { x, y }, isPrimary);
+    const { magnifierSize } = this.drawingContext;
+    const point = { x, y };
+    const step = pressTouch(
+      this.touches,
+      pointerId,
+      point,
+      isPrimary,
+      magnifierSize,
+    );
     this.touches = step.state;
     if (step.cancel && isHeld) {
       const keepsDrag = this.tool?.keepsDragOnOtherButton?.();
@@ -1905,26 +1917,96 @@ export class Canvas extends LitElement {
   }
 
   /**
-   * Scrolls the view as far as the fingers that pan ask for, see
-   * getTouchFrame(), as its scroll bars do.
+   * Moves the view as the fingers that pan ask for in this frame, see
+   * getTouchFrame(). A frame in which both fingers have moved and that
+   * asks for a new zoom is followed by one more, also while the fingers
+   * hold still, which shows the zoom if it asks for it too.
    */
   private moveTouchView(): void {
     this.touchFrame = undefined;
-    const { state, scrollBy } = getTouchFrame(this.touches);
-    this.touches = state;
-    if (scrollBy) {
-      this.scrollContainer?.scrollBy({ left: scrollBy.x, top: scrollBy.y });
+    const frame = getTouchFrame(this.touches);
+    this.showTouchFrame(frame);
+    if (frame.again) {
+      this.touchFrame = requestAnimationFrame(() => this.moveTouchView());
     }
   }
 
   /**
-   * Moves the view for what the fingers have done since the last frame
-   * now, if they have moved, and forgets the frame.
+   * Scrolls the view as far as the given frame asks for, as its scroll bars
+   * do, and zooms it as the zoom levels of the View menu do.
    */
-  private flushTouchFrame(): void {
-    if (this.touchFrame !== undefined) {
+  private showTouchFrame({ state, scrollBy, zoom }: TouchFrame): void {
+    this.touches = state;
+    if (scrollBy) {
+      this.scrollViewBy(scrollBy);
+    }
+    if (zoom) {
+      this.zoomAt(zoom.zoom, zoom.midpoint);
+    }
+  }
+
+  /**
+   * Scrolls the view by the given pixels of the screen, also while it is
+   * about to be scrolled once the picture shows in a new zoom.
+   */
+  private scrollViewBy({ x, y }: Point): void {
+    const { magnifierSize } = this.drawingContext;
+    if (this.pendingScroll) {
+      this.pendingScroll = {
+        x: this.pendingScroll.x + x / magnifierSize,
+        y: this.pendingScroll.y + y / magnifierSize,
+      };
+    } else {
+      this.scrollContainer?.scrollBy({ left: x, top: y });
+    }
+  }
+
+  /**
+   * Shows the picture in the given zoom as the zoom levels of the View menu
+   * do, with the pixel of the picture at the given place of the window
+   * where it is, as far as the picture can be scrolled.
+   */
+  private zoomAt(zoom: number, { x, y }: Point): void {
+    const { canvas, magnifierSize } = this.drawingContext;
+    const container = this.scrollContainer;
+    if (!canvas || !container) {
+      return;
+    }
+
+    // The scroll that a zoom just before has asked for counts, see
+    // scrollViewBy(), and the picture lies where that puts it.
+    const pending = this.pendingScroll;
+    const now = { x: container.scrollLeft, y: container.scrollTop };
+    const asked = pending
+      ? { x: pending.x * magnifierSize, y: pending.y * magnifierSize }
+      : now;
+    const { left, top } = canvas.getBoundingClientRect();
+    const scroll = getAnchoredScroll(
+      asked,
+      { x: x - left - now.x + asked.x, y: y - top - now.y + asked.y },
+      magnifierSize,
+      zoom,
+    );
+    scrollPictureTo(this.drawingContext, {
+      x: scroll.x / zoom,
+      y: scroll.y / zoom,
+    });
+    setMagnifierSize(this.drawingContext, zoom);
+    updateContext(this);
+  }
+
+  /**
+   * When one of the fingers that pan is lifted or cancelled, forgets the
+   * next frame and moves the view now for what the fingers have done since
+   * the last frame, see getLastTouchFrame(): a zoom that only one frame
+   * has asked for is not shown, so a pinch whose distance is reached less
+   * than a frame before the lift does not zoom, and a cancel never zooms.
+   */
+  private flushTouchFrame({ pointerId, type }: PointerEvent): void {
+    if (this.touches.pan?.ids.includes(pointerId)) {
       this.stopTouchFrame();
-      this.moveTouchView();
+      const isCancel = type === 'pointercancel';
+      this.showTouchFrame(getLastTouchFrame(this.touches, isCancel));
     }
   }
 
@@ -1946,7 +2028,7 @@ export class Canvas extends LitElement {
     }
 
     // The moves before the release count.
-    this.flushTouchFrame();
+    this.flushTouchFrame(event);
     const step = releaseTouch(this.touches, event.pointerId);
     this.touches = step.state;
     if (step.done) {
