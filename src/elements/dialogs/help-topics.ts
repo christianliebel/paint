@@ -45,7 +45,12 @@ import {
 } from '../../helpers/help-index';
 import { getSortedTopics } from '../../helpers/help-content';
 import { takesHelpFocus } from '../../helpers/help-focus';
-import { getListKeyRow, keepRowInView } from '../../helpers/help-list-keys';
+import {
+  addTypedLetter,
+  getListKeyRow,
+  keepRowInView,
+  type TypedSearch,
+} from '../../helpers/help-list-keys';
 import type { HelpSession } from '../../helpers/help-session';
 import {
   getHelpButtons,
@@ -179,6 +184,10 @@ export class HelpTopicsDialog extends LitElement {
   private words?: FindWords;
   private indexRows?: IndexRow[];
   private findTimer?: ReturnType<typeof setTimeout>;
+  /**
+   * The letters typed together in the tree view, see getContentsStep().
+   */
+  private treeSearch?: TypedSearch;
   /**
    * The part of the window that had the focus last, see restoreFocus().
    */
@@ -766,6 +775,7 @@ export class HelpTopicsDialog extends LitElement {
       'PageDown',
       'ArrowRight',
       'ArrowLeft',
+      'Backspace',
       'Enter',
     ] as const;
     let command: ContentsCommand | undefined =
@@ -778,7 +788,12 @@ export class HelpTopicsDialog extends LitElement {
       !event.ctrlKey &&
       !event.metaKey
     ) {
-      command = { letter: event.key };
+      this.treeSearch = addTypedLetter(
+        this.treeSearch,
+        event.key,
+        event.timeStamp,
+      );
+      command = { letter: this.treeSearch.text };
     }
     if (command) {
       event.preventDefault();
@@ -824,6 +839,21 @@ export class HelpTopicsDialog extends LitElement {
       </div>`;
   }
 
+  /**
+   * Hands a click on a row of the tree view on, unless it is right of the
+   * caption.
+   *
+   * Measured in Windows 95 Paint: a click right of a caption, or below the
+   * last row, does nothing.
+   */
+  private pressContentsRow(event: MouseEvent, command: ContentsCommand): void {
+    const caption = (event.currentTarget as Element).querySelector('.caption');
+    const right = caption?.getBoundingClientRect().right ?? Infinity;
+    if (event.clientX < right) {
+      this.runContents(command);
+    }
+  }
+
   private renderContentsRow(row: ContentsRow, index: number): TemplateResult {
     const slot = 4 + 23 * (row.level - 1);
     const selected = row.id === this.session.contents.selected;
@@ -838,8 +868,10 @@ export class HelpTopicsDialog extends LitElement {
       aria-level="${row.level}"
       aria-selected="${selected}"
       aria-expanded="${ifDefined(row.topic ? undefined : String(row.open))}"
-      @pointerdown="${() => this.runContents({ click: row.id })}"
-      @dblclick="${() => this.runContents({ doubleClick: row.id })}"
+      @pointerdown="${(event: PointerEvent) =>
+        this.pressContentsRow(event, { click: row.id })}"
+      @dblclick="${(event: MouseEvent) =>
+        this.pressContentsRow(event, { doubleClick: row.id })}"
     >
       <span
         class="${row.topic ? 'row-topic' : 'row-book'}"
