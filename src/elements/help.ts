@@ -17,7 +17,11 @@ import { listenToPresses } from '../helpers/app-presses';
 import { getWindowRoom } from '../helpers/app-room';
 import { showDialog } from '../helpers/dialog';
 import { findHelpTopic, getTopicLines } from '../helpers/help-content';
-import { createHelpSession, type HelpSession } from '../helpers/help-session';
+import {
+  createHelpSession,
+  type HelpSession,
+  openHelpTopics,
+} from '../helpers/help-session';
 import type { TopicRequest } from '../helpers/help-topic';
 import {
   addToHistory,
@@ -233,6 +237,9 @@ export class HelpElement extends LitElement {
   }
 
   private openTopics(): void {
+    if (!this.topicsOpen) {
+      openHelpTopics(this.getSession());
+    }
     this.topicsOpen = true;
     this.topicsBehind = false;
     this.related = undefined;

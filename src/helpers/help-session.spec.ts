@@ -1,7 +1,7 @@
 import { HELP_CONTENT } from '../data/help-topics';
 import { TEST_HELP } from '../testing/help-content';
 import { createStorage } from '../testing/storage';
-import { createHelpSession } from './help-session';
+import { createHelpSession, openHelpTopics } from './help-session';
 import { HELP_TAB_KEY } from './help-windows';
 
 describe('a help session', () => {
@@ -31,6 +31,19 @@ describe('a help session', () => {
   it('knows that the Find tab shows when it starts there', () => {
     const storage = createStorage({ [HELP_TAB_KEY]: 'find' });
     expect(createHelpSession(TEST_HELP, storage).findShown).toBe(true);
+  });
+
+  // Measured: at each opening the size follows the tab it opens on.
+  it('opens Help Topics in the size of its tab', () => {
+    const session = createHelpSession(TEST_HELP, null);
+    session.tab = 'find';
+    session.findShown = true;
+    session.tab = 'index';
+    openHelpTopics(session);
+    expect(session.findShown).toBe(false);
+    session.tab = 'find';
+    openHelpTopics(session);
+    expect(session.findShown).toBe(true);
   });
 
   it('starts on Contents with nothing selected without content', () => {

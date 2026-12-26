@@ -53,9 +53,9 @@ export const HELP_TOPICS_PLACE: Readonly<Point> = { x: 200, y: 50 };
  * Returns the size of Help Topics' frame.
  *
  * Measured in Windows 95 Paint: 434 by 428 pixels; once the Find tab has
- * been shown in a session, 443 by 443 on every tab until the help ends.
- * Its pages and its push buttons grow and move with it; what lies on the
- * pages stays where it is.
+ * been shown, 443 by 443 on every tab until Help Topics closes, see
+ * openHelpTopics(). Its pages and its push buttons grow and move with it;
+ * what lies on the pages stays where it is.
  */
 export function getHelpTopicsSize(findShown: boolean): Size {
   return findShown ? { width: 443, height: 443 } : { width: 434, height: 428 };

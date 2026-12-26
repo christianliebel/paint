@@ -599,12 +599,15 @@ export class HelpTopicsDialog extends LitElement {
    * Gives the focus to the first part of the chosen tab: the tree view, the
    * Index tab's field or the Find tab's field.
    */
-  async focusTab(): Promise<void> {
+  async focusTab(selectText = false): Promise<void> {
     await this.updateComplete;
     // The parts show once the window has drawn its slot.
     await this.getWindow()?.updateComplete;
     const first = this.shadowRoot?.querySelector<HTMLElement>('.tree, input');
     first?.focus({ preventScroll: true });
+    if (selectText && first instanceof HTMLInputElement) {
+      first.select();
+    }
   }
 
   private request(detail: HelpTopicsRequest): void {
@@ -653,7 +656,8 @@ export class HelpTopicsDialog extends LitElement {
    * Shows another tab and gives the focus to its first part.
    *
    * Measured in Windows 95 Paint: the window grows to 443 by 443 pixels
-   * once the Find tab is shown, and keeps that size until the help ends.
+   * once the Find tab is shown, and keeps that size until it closes, see
+   * openHelpTopics().
    */
   chooseTab(tab: HelpTab, focus = true): void {
     if (tab === this.session.tab) {
@@ -668,6 +672,21 @@ export class HelpTopicsDialog extends LitElement {
     if (focus) {
       void this.focusTab();
     }
+  }
+
+  /**
+   * Shows the tab that was clicked and gives the focus to its page.
+   *
+   * Measured in Windows 95 Paint: a click on a tab puts the focus into the
+   * page's first part, never on the tab strip: the tree view, the Index
+   * tab's field with its text selected, the Find tab's field.
+   */
+  private pressTab(event: PointerEvent, tab: HelpTab): void {
+    if (event.button !== 0) {
+      return;
+    }
+    this.chooseTab(tab, false);
+    void this.focusTab(true);
   }
 
   private onTabKey(event: KeyboardEvent): void {
@@ -804,7 +823,11 @@ export class HelpTopicsDialog extends LitElement {
   // --------------------------------------------------------------- index
 
   private setIndexText(text: string): void {
-    this.session.index = getIndexStateForText(this.getIndexRows(), text);
+    this.session.index = getIndexStateForText(
+      this.getIndexRows(),
+      text,
+      this.session.index,
+    );
     this.requestUpdate();
   }
 
@@ -1035,7 +1058,7 @@ export class HelpTopicsDialog extends LitElement {
       <div class="status" style="${inlineStyle({ left: '222px' })}">
         All words, Begin, Auto, Pause
       </div>
-      ${button(61, 'Clear', 'a', () => this.setFindText(''))}
+      ${button(61, 'Clear', 'e', () => this.setFindText(''))}
       ${button(91, 'Options...', 'O')} ${button(120, 'Find Similar...', 'm')}
       ${button(149, 'Find Now', 'F')} ${button(178, 'Rebuild...', 'R')}`;
   }
@@ -1212,8 +1235,9 @@ export class HelpTopicsDialog extends LitElement {
    * Measured in Windows 95 Paint: Esc closes the window; Ctrl+Tab and
    * Ctrl+Shift+Tab change the tab; Alt+O and Alt+L open and close the
    * selected book while the first push button reads that word; Alt+C did
-   * nothing on Contents. Not measured: the other underlined letters, which
-   * act here as in the dialogs.
+   * nothing on Contents; Alt+E clears the Find tab's field. Not measured:
+   * the other underlined letters, which act here as in the dialogs, Alt+R
+   * (Rebuild) among them.
    */
   private onKeyDown(event: KeyboardEvent): void {
     if (this.chooser) {
@@ -1278,7 +1302,9 @@ export class HelpTopicsDialog extends LitElement {
             t: focus('input'),
             s: focus('.find-words'),
             c: focus('.find-topics'),
-            a: () => this.setFindText(''),
+            // Measured in Windows 95 Paint: Clear's letter is E; Alt+A does
+            // nothing.
+            e: () => this.setFindText(''),
           }
         : {}),
     };
@@ -1446,12 +1472,10 @@ export class HelpTopicsDialog extends LitElement {
         left: `${(chosen ? left - 2 : left) - 3}px`,
         width: `${shapeWidth}px`,
       })}"
-      @pointerdown="${(event: PointerEvent) => {
-        // Not measured: where the focus goes when a tab is clicked; to the
-        // tab strip here, as with the arrows on it.
-        if (event.button === 0) {
-          this.chooseTab(tab, false);
-        }
+      @pointerdown="${(event: PointerEvent) => this.pressTab(event, tab)}"
+      @mousedown="${(event: MouseEvent) => {
+        // The tab strip does not take the focus from the press.
+        event.preventDefault();
       }}"
     >
       ${renderTabShape(shapeWidth, chosen ? 21 : 18)}
