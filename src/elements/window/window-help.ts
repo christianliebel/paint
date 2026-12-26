@@ -948,7 +948,7 @@ const onLayerButton = (
     return;
   }
   const onWindow =
-    type === 'press' && button === 'left' && layer.isOnHelpWindow(point);
+    type === 'press' && button !== 'right' && layer.isOnHelpWindow(point);
   const step = layer.handle(
     { type, button, target: onWindow ? 'help-window' : layer.getTarget(point) },
     point,

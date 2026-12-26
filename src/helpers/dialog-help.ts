@@ -381,11 +381,18 @@ const isPart = (target: HelpTarget): boolean =>
  *   changes nothing (the question-mark button stays pushed, the pointer
  *   keeps the question mark); its release there ends the question mark and
  *   opens the menu of the title bar at the pointer.
- * - The middle button does nothing seen, with a help window, with the
- *   question mark and without either: on OK, Inches, Height, Close, the
- *   face and the title bar the help window stays, the question mark stays,
- *   the focus stays where it is and nothing is pressed or chosen. Whether
- *   Windows 95 hears the middle button at all could not be shown.
+ * - The middle button, which Windows 95 hears (an inactive dialog became
+ *   active at a middle press on its face), presses and chooses nothing,
+ *   with the question mark and without it: on OK, Cancel, Default, an
+ *   option button, a field, the face, the title bar, Close and the
+ *   question-mark button the focus and a field's selection stay, and the
+ *   question mark stays. A help window goes at a middle press on the
+ *   dialog anywhere but on the help window itself, where it stays (read
+ *   on the push buttons, an option button, the face, the title bar, Close
+ *   and the question-mark button); nothing is pressed or chosen then
+ *   either. The same in Stretch and Skew and Edit Colors, and in the
+ *   message box and About without a help window. Not measured: a middle
+ *   press on a field while a help window shows (it goes here as well).
  *
  * Not measured: the right button released on the title bar with the
  * question mark after a press elsewhere (nothing here, as the menu of the
@@ -530,9 +537,12 @@ function getMiddleButtonStep(
   type: 'press' | 'release',
   target: HelpTarget,
 ): HelpStep {
-  return type === 'press' && target !== 'outside'
-    ? { state, keepFocus: true, swallow: false }
-    : { state, swallow: false };
+  if (type !== 'press' || target === 'outside') {
+    return { state, swallow: false };
+  }
+  return state === 'shown' && target !== 'help-window'
+    ? { state: 'idle', hide: true, keepFocus: true, swallow: false }
+    : { state, keepFocus: true, swallow: false };
 }
 
 /**
