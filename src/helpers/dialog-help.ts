@@ -246,8 +246,13 @@ export type HelpTarget =
 export type HelpInput =
   | {
       type: 'press' | 'release';
-      button: 'left' | 'right';
+      button: 'left' | 'right' | 'middle';
       target: HelpTarget;
+      /**
+       * Whether the press of this release, one of the right button, lay on
+       * the title bar.
+       */
+      fromTitle?: boolean;
     }
   | {
       type: 'key';
@@ -302,8 +307,8 @@ export interface HelpStep {
    */
   keepFocus?: true;
   /**
-   * Counts the press as that of the right button on the title bar, whose
-   * release opens the menu of the title bar.
+   * Opens the menu of the title bar at the pointer, as the release of the
+   * right button on the title bar does.
    */
   titleMenu?: true;
   /**
@@ -339,13 +344,21 @@ const isPart = (target: HelpTarget): boolean =>
  *   face, over Height's field (which got no focus, an x typed afterwards
  *   went into Width) and over an option button of Stretch and Skew
  *   (not chosen), and over Paint's picture off the dialog (no dot drawn).
- * - With the question mark, the right button pressed on the title bar ends
- *   it (the pointer is the arrow at the press, the button no longer
- *   pushed), and its release opens the menu of the title bar.
+ * - With the question mark, the right button pressed on the title bar
+ *   changes nothing (the question-mark button stays pushed, the pointer
+ *   keeps the question mark); its release there ends the question mark and
+ *   opens the menu of the title bar at the pointer.
+ * - The middle button does nothing seen, with a help window, with the
+ *   question mark and without either: on OK, Inches, Height, Close, the
+ *   face and the title bar the help window stays, the question mark stays,
+ *   the focus stays where it is and nothing is pressed or chosen. Whether
+ *   Windows 95 hears the middle button at all could not be shown.
  *
  * Not measured: whether a press or the release of the left button acts
  * with the question mark (the press here), the right button on the buttons
- * of the title bar or outside of the dialog (nothing here).
+ * of the title bar or outside of the dialog (nothing here), and released on
+ * the title bar with the question mark after a press elsewhere (nothing
+ * here, as the menu of the title bar opens only for a press there too).
  */
 export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   if (input.type === 'key') {
@@ -353,6 +366,9 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   }
 
   const { type, button, target } = input;
+  if (button === 'middle') {
+    return getMiddleButtonStep(state, type, target);
+  }
   if (state === 'shown') {
     return getShownStep(input);
   }
@@ -360,7 +376,7 @@ export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
     return getHeldStep(input);
   }
   if (button === 'right') {
-    return getRightButtonStep(state, type, target);
+    return getRightButtonStep(state, input);
   }
   if (state === 'idle') {
     return {
@@ -419,15 +435,27 @@ function getHeldStep({ type, button, target }: ButtonInput): HelpStep {
 }
 
 /**
- * Returns what the right button does without the question mark or with it.
+ * Follows the middle button, see getHelpStep().
  */
-function getRightButtonStep(
+function getMiddleButtonStep(
   state: HelpState,
   type: 'press' | 'release',
   target: HelpTarget,
 ): HelpStep {
+  return type === 'press' && target !== 'outside'
+    ? { state, keepFocus: true, swallow: false }
+    : { state, swallow: false };
+}
+
+/**
+ * Returns what the right button does without the question mark or with it.
+ */
+function getRightButtonStep(
+  state: HelpState,
+  { type, target, fromTitle }: ButtonInput,
+): HelpStep {
   const question = state === 'question';
-  if (type === 'press' && question && target === 'title-bar') {
+  if (type === 'release' && question && target === 'title-bar' && fromTitle) {
     return { state: 'idle', titleMenu: true, swallow: true };
   }
   if (type === 'press') {

@@ -100,6 +100,11 @@ export class WindowHelp extends LitElement {
    */
   private focusBeforeMenu: Element | null = null;
   private stopFollowingActivity?: () => void;
+  /**
+   * Whether the last press with the question mark was one of the right
+   * button on the title bar.
+   */
+  private rightPressOnTitle = false;
 
   private readonly menuEntries: MenuEntry[] = [
     {
@@ -371,8 +376,8 @@ export class WindowHelp extends LitElement {
     if (step.close) {
       this.window?.onClose();
     }
-    if (step.titleMenu) {
-      this.window?.holdTitleMenu();
+    if (step.titleMenu && point) {
+      this.window?.openTitleMenuAt(point);
     }
     if (step.show) {
       const part = this.getPartOf(
@@ -499,11 +504,13 @@ export class WindowHelp extends LitElement {
   private onCatcherDown(event: PointerEvent): void {
     event.preventDefault();
     if (event.button === 0 || event.button === 2) {
+      const target = this.getTarget(pointOf(event));
+      this.rightPressOnTitle = event.button === 2 && target === 'title-bar';
       this.handle(
         {
           type: 'press',
           button: event.button === 0 ? 'left' : 'right',
-          target: this.getTarget(pointOf(event)),
+          target,
         },
         pointOf(event),
       );
@@ -517,6 +524,7 @@ export class WindowHelp extends LitElement {
           type: 'release',
           button: event.button === 0 ? 'left' : 'right',
           target: this.getTarget(pointOf(event)),
+          fromTitle: this.rightPressOnTitle,
         },
         pointOf(event),
       );
@@ -634,8 +642,10 @@ const isFocusOnButton = (layer: WindowHelp): boolean => {
   );
 };
 
-const buttonOf = ({ button }: MouseEvent): 'left' | 'right' | undefined =>
-  (({ 0: 'left', 2: 'right' }) as const)[button as 0 | 2];
+const buttonOf = ({
+  button,
+}: MouseEvent): 'left' | 'right' | 'middle' | undefined =>
+  (({ 0: 'left', 1: 'middle', 2: 'right' }) as const)[button as 0 | 1 | 2];
 
 /**
  * The help layers of the windows that are shown, the last one in front.
