@@ -152,11 +152,16 @@ function renderTabShape(width: number, height: number) {
  * view to the first push button, Print..., Cancel, the tab strip (a dotted
  * rectangle around the chosen tab's caption) and back to the tree view;
  * Ctrl+Tab and Ctrl+Shift+Tab change the tab, see getNextTab(), and put
- * the focus into its first part. Esc closes the window.
+ * the focus into its first part, or keep it on the tab strip if it was
+ * there. Esc closes the window.
  *
  * The help of Windows 95 is a program of its own; this window belongs to
  * the application instead, see HelpElement. Not built: its question-mark
- * button, which shows but has no help of its own; the Find tab's setup
+ * button, which shows but has no help of its own, and the menu that the
+ * right button opens on an Index row and on a tab (one entry, "What's
+ * This?", 110 by 23 pixels at the pointer; the row is not selected, the
+ * tab not changed; none on the dialog's face), which would lead to that
+ * help; the Find tab's setup
  * wizard, Options... and Rebuild..., which belong to the help program's
  * own search (they are grey here).
  */
@@ -725,15 +730,22 @@ export class HelpTopicsDialog extends LitElement {
   /**
    * Shows the tab that was clicked and gives the focus to its page.
    *
-   * Measured in Windows 95 Paint: a click on a tab puts the focus into the
-   * page's first part, never on the tab strip: the tree view, the Index
-   * tab's field with its text selected, the Find tab's field. Not
-   * measured: a click on the tab that is chosen already (the same here)
-   * and the right or the middle button on a tab, which moves the focus to
-   * the tab strip here.
+   * Measured in Windows 95 Paint: a click on another tab puts the focus
+   * into the page's first part: the tree view, the Index tab's field with
+   * its text selected, the Find tab's field; a click on the tab that is
+   * chosen already puts it on the tab strip (3 of 3). The middle button
+   * on a tab chooses no tab, but the focus goes to the tab strip at the
+   * press (2 of 2), which the browser does here as it gives the strip the
+   * focus.
    */
   private pressTab(event: PointerEvent, tab: HelpTab): void {
     if (event.button !== 0) {
+      return;
+    }
+    if (tab === this.session.tab) {
+      this.shadowRoot
+        ?.querySelector<HTMLElement>('.tabs')
+        ?.focus({ preventScroll: true });
       return;
     }
     this.chooseTab(tab, false);
@@ -1374,15 +1386,7 @@ export class HelpTopicsDialog extends LitElement {
       return;
     }
     if (event.key === 'Tab') {
-      event.preventDefault();
-      if (event.ctrlKey) {
-        const next = getNextTab(this.session.tab, event.shiftKey);
-        if (next) {
-          this.chooseTab(next);
-        }
-        return;
-      }
-      this.focusNext(event.shiftKey ? -1 : 1);
+      this.moveByTab(event);
       return;
     }
     if (event.key === 'Enter') {
@@ -1399,6 +1403,27 @@ export class HelpTopicsDialog extends LitElement {
       this.onIndexKey(event);
     } else if (this.session.tab === 'find') {
       this.onFindKey(event);
+    }
+  }
+
+  /**
+   * Moves the focus with Tab and Shift+Tab, and changes the tab with Ctrl.
+   *
+   * Measured in Windows 95 Paint: with Ctrl, from the tab strip the focus
+   * stays there, from inside a page it goes to the new tab's first part.
+   */
+  private moveByTab(event: KeyboardEvent): void {
+    event.preventDefault();
+    if (!event.ctrlKey) {
+      this.focusNext(event.shiftKey ? -1 : 1);
+      return;
+    }
+    const next = getNextTab(this.session.tab, event.shiftKey);
+    const onStrip = (event.composedPath()[0] as Element).classList?.contains(
+      'tabs',
+    );
+    if (next) {
+      this.chooseTab(next, !onStrip);
     }
   }
 
