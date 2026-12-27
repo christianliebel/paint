@@ -192,6 +192,10 @@ export class SelectTool implements Tool {
    */
   private pressPosition?: Point;
   /**
+   * Where the box lay that onFinish() has let go of, see getStepBox().
+   */
+  private letGoBox?: Box;
+  /**
    * Whether the button that is held is the right one, which opens the menu
    * of a selection when it is released.
    */
@@ -212,6 +216,7 @@ export class SelectTool implements Tool {
   ): void {
     const position = this.onScreen(x, y, drawingContext, screenPosition);
     this.pressPosition = position;
+    this.letGoBox = undefined;
     this.heldAt = position;
     this.scaledAt = undefined;
     this.grip = undefined;
@@ -312,13 +317,14 @@ export class SelectTool implements Tool {
   private letGoAtPress(drawingContext: DrawingContext): void {
     const keptOnly = this.putDownAndKept;
     this.putDownAndKept = false;
+    const box = getSelectionBox(drawingContext);
     if (!letGoOfSelection(drawingContext)) {
       return;
     }
     if (keptOnly) {
       drawingContext.history?.commitIfChanged();
     } else {
-      drawingContext.history?.commit();
+      drawingContext.history?.commit(box);
     }
   }
 
@@ -420,6 +426,14 @@ export class SelectTool implements Tool {
   }
 
   /**
+   * Returns the part of the picture that letting go of the box in onFinish()
+   * has changed: where the box lay, see History.commit().
+   */
+  getStepBox(): Box | undefined {
+    return this.letGoBox;
+  }
+
+  /**
    * Lets go of the selected box. Returns whether it has become part of the
    * picture at another place.
    */
@@ -427,6 +441,7 @@ export class SelectTool implements Tool {
     this.grip = undefined;
     this.handle = undefined;
     const hadSelection = !!drawingContext.selection;
+    this.letGoBox = getSelectionBox(drawingContext);
     const hasChanged = letGoOfSelection(drawingContext);
     if (hadSelection) {
       // The frame goes even if nothing else changes.
@@ -1301,7 +1316,7 @@ export class SelectTool implements Tool {
    */
   private lift(drawingContext: DrawingContext, keepsPixels: boolean): void {
     if (!drawingContext.selection?.pixels) {
-      drawingContext.history?.commit();
+      drawingContext.history?.commit(getSelectionBox(drawingContext));
     }
     liftSelection(drawingContext, keepsPixels);
   }
@@ -1925,4 +1940,30 @@ export class SelectTool implements Tool {
       y: Math.max(0, Math.min(canvas.height - 1, y)),
     };
   }
+}
+
+/**
+ * Returns the part of the picture that a step of the selected box changes:
+ * where the box lies.
+ *
+ * Measured in Windows 95 Paint (2 of 2): the sides of a polygon that Undo
+ * left on the screen become part of the picture where a box is lifted off
+ * them, so that the Undo of the move brings them back; the sides elsewhere
+ * stay on the screen only, also when the box is let go of after the move,
+ * away from them. Known difference: there the hole also takes the column
+ * to the right of the box, one pixel of the sides in the scene, (271, 100),
+ * which shows here and not in Windows 95 Paint. Not measured: the place where the box is put down over sides, an area of the
+ * Free-Form Select tool, a box copied with Ctrl or dragged with Shift, a
+ * box that is stretched, and the commands of the Image menu, which make
+ * all of the sides part of the picture here.
+ */
+function getSelectionBox({ selection }: DrawingContext): Box | undefined {
+  return selection
+    ? {
+        x: selection.x,
+        y: selection.y,
+        width: selection.width,
+        height: selection.height,
+      }
+    : undefined;
 }

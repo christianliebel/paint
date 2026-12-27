@@ -47,7 +47,12 @@ export class ClearSelectionAction implements MenuAction {
       // Measured in Windows 95 Paint: a box that has been moved just goes,
       // and what it left behind in the picture stays.
       const isPasted = !!selection.pasted || !!selection.revertedPaste;
-      const { emptied } = selection;
+      const { emptied, x, y, width, height } = selection;
+      // Measured in Windows 95 Paint (every scene twice): Del of a box over
+      // the sides of a polygon that Undo left on the screen takes them out
+      // there for good, see clearSelection(), and the sides elsewhere stay
+      // on the screen only. Not measured: Cut, and Del of a pasted box.
+      const box = { x, y, width, height };
       // Measured in Windows 95 Paint, see keepStaleHole(): Del and Cut after
       // the trail of an emptied box record the hole as before the trail
       // first.
@@ -72,12 +77,12 @@ export class ClearSelectionAction implements MenuAction {
       // measured: a box scaled by the plus or the minus key, which floats
       // above the picture as it was as well, and is a step here.
       if (!isPasted) {
-        history?.commit();
+        history?.commit(box);
       } else if (history?.commitIfChanged()) {
         history.commit();
       }
       if (recordsEmptiedStep(emptied, cut)) {
-        history?.commit();
+        history?.commit(box);
       }
     }
   }

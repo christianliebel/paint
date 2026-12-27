@@ -17,8 +17,9 @@ import { getCurrentContext } from './current-context';
  */
 export function finishDrawing(drawingContext: DrawingContext): void {
   const current = getCurrentContext(drawingContext);
-  if (current.tool.instance?.onFinish?.(current)) {
-    current.history?.commit();
+  const tool = current.tool.instance;
+  if (tool?.onFinish?.(current)) {
+    current.history?.commit(tool.getStepBox?.());
   }
 }
 

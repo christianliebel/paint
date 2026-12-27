@@ -7,6 +7,7 @@ import { rightButtonColor, ToolStage } from '../testing/win95-shapes';
 import { POINTERS } from '../helpers/pointers';
 import { scaleSelection } from '../helpers/scale-selection';
 import { chooseDrawOpaque } from '../helpers/selection';
+import { History } from '../helpers/history';
 import { SelectTool } from './select';
 
 /**
@@ -603,6 +604,93 @@ describe('SelectTool with a selected box', () => {
 
     expect(stage.calls).toEqual([]);
     expect(stage.drawingContext.selection).toBeNull();
+  });
+
+  // Measured in Windows 95 Paint (every scene twice): the sides of a polygon
+  // that Undo left on the screen become part of the picture only where the
+  // box lies.
+  test('records the steps of a moved box where it lies', () => {
+    const stage = createSelectedStage();
+    const commit = jest.fn();
+    Object.assign(stage.drawingContext.history ?? {}, { commit });
+    dragAlong(stage, [
+      [2, 1],
+      [5, 3],
+    ]);
+
+    expect(commit).toHaveBeenCalledWith({ x: 1, y: 1, width: 3, height: 2 });
+    expect(stage.tool.getStepBox()).toBeUndefined();
+    stage.tool.onFinish(stage.drawingContext);
+    expect(stage.tool.getStepBox()).toEqual({
+      x: 4,
+      y: 3,
+      width: 3,
+      height: 2,
+    });
+    stage.tool.onPointerDown(0, 4, stage.drawingContext);
+    expect(stage.tool.getStepBox()).toBeUndefined();
+  });
+
+  test('records the step of letting go of a moved box at a press outside where it lies', () => {
+    const stage = createMoveStage(Array<string>(9).fill('.'.repeat(12)));
+    const commit = jest.fn();
+    Object.assign(stage.drawingContext.history ?? {}, { commit });
+    dragAlong(stage, [
+      [1, 1],
+      [3, 2],
+    ]);
+    dragAlong(stage, [
+      [2, 1],
+      [3, 2],
+    ]);
+    commit.mockClear();
+
+    dragAlong(stage, [[11, 8]]);
+
+    expect(commit).toHaveBeenCalledWith({ x: 2, y: 2, width: 3, height: 2 });
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): a box lifted off the sides of a
+  // polygon that Undo left on the screen and moved away, then let go of.
+  // Known difference: the hole there also takes the column to the right of
+  // the box, which keeps its pixel of a side here.
+  test('leaves the sides beside a moved box on the screen, also the column to its right', () => {
+    const stage = createMoveStage(Array<string>(9).fill('.'.repeat(12)));
+    const { drawingContext, picture, tool } = stage;
+    Object.assign(drawingContext, {
+      previewCanvas: {},
+      document: { dirty: false },
+    });
+    const history = new History(drawingContext);
+    drawingContext.history = history;
+    history.commit();
+    history.leavePixels([{ x: 0, y: 1, width: 12, height: 1 }], palette['#']);
+    dragAlong(stage, [
+      [2, 0],
+      [4, 2],
+    ]);
+    dragAlong(stage, [
+      [3, 1],
+      [3, 5],
+    ]);
+    tool.onFinish(drawingContext);
+    history.commit(tool.getStepBox());
+
+    expect(picture.rows.slice(0, 7)).toEqual([
+      '............',
+      '##...#######',
+      '............',
+      '............',
+      '............',
+      '..###.......',
+      '............',
+    ]);
+    history.undo();
+    expect(picture.rows[1]).toBe('############');
+    history.undo();
+    expect(picture.rows[1]).toBe('############');
+    expect(history.hideLeftPixels()).toBe(true);
+    expect(picture.rows[1]).toBe('..###.......');
   });
 
   test('makes a floating box part of the picture when it finishes', () => {

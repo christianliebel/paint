@@ -446,11 +446,13 @@ export function clearSelection(drawingContext: DrawingContext): void {
  * and under a transparent box; the first Undo afterwards brings back that
  * rectangle with the sides for a move, while the one column beyond the
  * box stays gone, only the box's place for a copy, and nothing for a
- * paste. Here such a box takes nothing. Measured in Windows 95 Paint as
- * well: Del's extra column over a side shows the picture without them, as
- * the row does, and a box that ends by Paste takes the sides inside of it
- * and in its extra column (2 of 2 each). Not measured: a box that
- * ends by Open or New, whose new picture has none.
+ * paste. Here such a box takes nothing: the sides become part of the
+ * picture where it is lifted and where it is let go of, see
+ * SelectTool.getStepBox(). Measured in Windows 95 Paint as well: Del's
+ * extra column over a side shows the picture without them, as the row
+ * does, and a box that ends by Paste takes the sides inside of it and in
+ * its extra column (2 of 2 each). Not measured: a box that ends by Open or
+ * New, whose new picture has none.
  */
 function endSelection(drawingContext: DrawingContext): void {
   const { selection } = drawingContext;
