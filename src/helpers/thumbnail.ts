@@ -4,6 +4,11 @@ import type { Size } from '../models/size';
 import { fitFloatingWindow } from './floating-bars';
 import type { PageRoom } from './page-edge';
 import type { FrameHandle } from './selection-frame';
+import {
+  hitSizingFrame,
+  resizeByFrame,
+  SIZING_FRAME_WIDTH,
+} from './sizing-frame';
 import { PICTURE_MARGIN } from './visible-picture';
 
 /**
@@ -24,12 +29,8 @@ export const THUMBNAIL_FIRST_SIZE: Readonly<Size> = { width: 120, height: 120 };
 export const THUMBNAIL_MIN_SIZE: Readonly<Size> = { width: 64, height: 64 };
 
 /**
- * The width of the frame that resizes the thumbnail window, in pixels.
- */
-const FRAME_WIDTH = 4;
-
-/**
- * How far the corners of the frame reach along its sides, in pixels.
+ * How far the corners of the frame reach along its sides, in pixels, see
+ * hitThumbnailFrame().
  */
 const CORNER_LENGTH = 19;
 
@@ -69,8 +70,8 @@ const FIRST_PLACE: Readonly<Point> = { x: 9, y: 9 };
  */
 export function getThumbnailViewSize({ width, height }: Size): Size {
   return {
-    width: width - 2 * (FRAME_WIDTH + 2),
-    height: height - 2 * (FRAME_WIDTH + 2) - 16,
+    width: width - 2 * (SIZING_FRAME_WIDTH + 2),
+    height: height - 2 * (SIZING_FRAME_WIDTH + 2) - 16,
   };
 }
 
@@ -248,52 +249,7 @@ export function hitThumbnailFrame(
   point: Point,
   size: Size,
 ): FrameHandle | undefined {
-  const x = Math.floor(point.x);
-  const y = Math.floor(point.y);
-  if (x < 0 || y < 0 || x >= size.width || y >= size.height) {
-    return undefined;
-  }
-
-  const [left, right] = [x < FRAME_WIDTH, x >= size.width - FRAME_WIDTH];
-  const [top, bottom] = [y < FRAME_WIDTH, y >= size.height - FRAME_WIDTH];
-  if (!left && !right && !top && !bottom) {
-    return undefined;
-  }
-
-  // On the frame along one side, a corner reaches further along it.
-  const reach = (isOnSide: boolean): number =>
-    isOnSide ? FRAME_WIDTH : CORNER_LENGTH;
-  const zone = (position: number, length: number, isOnSide: boolean): Zone =>
-    getZone(position, length, reach(isOnSide));
-  return {
-    horizontal: HORIZONTAL[zone(x, size.width, left || right)],
-    vertical: VERTICAL[zone(y, size.height, top || bottom)],
-  };
-}
-
-/**
- * Where a column or a row lies along a side of the window: within the reach
- * of its start, of its end, or in neither.
- */
-type Zone = 'start' | 'middle' | 'end';
-
-const HORIZONTAL: Record<Zone, FrameHandle['horizontal']> = {
-  start: 'left',
-  middle: 'middle',
-  end: 'right',
-};
-
-const VERTICAL: Record<Zone, FrameHandle['vertical']> = {
-  start: 'top',
-  middle: 'middle',
-  end: 'bottom',
-};
-
-function getZone(position: number, length: number, reach: number): Zone {
-  if (position < reach) {
-    return 'start';
-  }
-  return position >= length - reach ? 'end' : 'middle';
+  return hitSizingFrame(point, size, CORNER_LENGTH);
 }
 
 /**
@@ -309,39 +265,8 @@ function getZone(position: number, length: number, reach: number): Zone {
  */
 export function resizeThumbnailWindow(
   box: Box,
-  { horizontal, vertical }: FrameHandle,
+  handle: FrameHandle,
   by: Point,
 ): Box {
-  const [x, width] = resizeSpan(
-    box.x,
-    box.width,
-    horizontal,
-    by.x,
-    THUMBNAIL_MIN_SIZE.width,
-  );
-  const [y, height] = resizeSpan(
-    box.y,
-    box.height,
-    vertical,
-    by.y,
-    THUMBNAIL_MIN_SIZE.height,
-  );
-  return { x, y, width, height };
-}
-
-function resizeSpan(
-  start: number,
-  length: number,
-  side: string,
-  by: number,
-  min: number,
-): [number, number] {
-  if (side === 'left' || side === 'top') {
-    const newLength = Math.max(min, length - by);
-    return [start + length - newLength, newLength];
-  }
-  if (side === 'right' || side === 'bottom') {
-    return [start, Math.max(min, length + by)];
-  }
-  return [start, length];
+  return resizeByFrame(box, handle, by, THUMBNAIL_MIN_SIZE);
 }
