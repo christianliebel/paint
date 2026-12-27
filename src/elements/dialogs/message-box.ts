@@ -165,8 +165,15 @@ export class MessageBox extends LitElement {
    * the first Esc did nothing and the second closed the box as Cancel; Down
    * after the tap opened the box's title menu below its title with Move
    * highlighted, the focus staying on Yes, and three Esc closed the box as
-   * Cancel. Not measured: the other keys and the mouse in this waiting, and
-   * the other message boxes, which act here as the dialogs do.
+   * Cancel; Enter and the space bar opened it the same way. Left and Right
+   * did nothing, and the box still waited (Esc 2). Tab, Y and N did
+   * nothing (the focus not moved, nothing pressed) and ended the waiting
+   * (Esc 1). A left click on No pressed No; a left click on the face did
+   * nothing and ended the waiting, a right click there opened nothing and
+   * left it waiting. F10 pressed and released started the same waiting.
+   * The message about more than five characters of Image > Attributes
+   * waited the same way. Not measured: the other keys, and the other
+   * message boxes, which act here as the dialogs do.
    *
    * A press on the message's face leaves the focus on the button that has
    * it, as in the dialogs (see keepFocus()), so the default line stays on

@@ -327,9 +327,9 @@ export class WindowTitleMenu extends LitElement {
    * A right click on the dialog's face showed nothing and did NOT end the
    * waiting: the next Esc left the dialog open, the one after closed it.
    * A middle click on the dialog's face did not end it either (two
-   * readings). Not measured: the right button on a control, which leaves it
-   * waiting here as well, and the middle button on a control, taken here as
-   * on the face.
+   * readings), nor did a right click on Width, on Inches or on OK, which
+   * opened nothing and chose nothing. Not measured: the middle button on a
+   * control, taken here as on the face.
    */
   endWaiting(button: number): void {
     if (button !== 1 && button !== 2) {
