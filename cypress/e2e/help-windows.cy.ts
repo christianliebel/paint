@@ -245,6 +245,145 @@ describe('the help windows', () => {
     });
   });
 
+  /**
+   * Holds the topic window's title, ends the move by a key, and releases
+   * the button over the given push button of the bar, or over the text
+   * after passing over it.
+   */
+  const releaseAfterKey = (key: string, index: number, off = false) => {
+    // The keys come to the window, as at a real press on its title.
+    topicWindow().then(($topic) =>
+      cy.wrap(
+        ($topic[0] as unknown as { takeFocus(): Promise<void> }).takeFocus(),
+      ),
+    );
+    return holdTitle(topicWindow, 40, 0).then(() => {
+      cy.pressKeys(key);
+      topicWindow().then(($topic) => {
+        const button = $topic[0].shadowRoot?.querySelectorAll('.bar button')[
+          index
+        ] as Element;
+        const text = $topic[0].shadowRoot?.querySelector('.text') as Element;
+        const { left, top } = button.getBoundingClientRect();
+        pointAt(button, 'pointermove', left + 20, top + 8);
+        const [target, y] = off ? [text, top + 60] : [button, top + 8];
+        pointAt(target, 'pointerup', left + 20, y, 0);
+      });
+    });
+  };
+
+  const optionsMenu = () =>
+    topicWindow().find('paint-context-menu[label="Options"]');
+
+  const menuPosition = ($menu: JQuery<HTMLElement>) =>
+    ($menu[0] as HTMLElement & { position?: unknown }).position;
+
+  // Measured in Windows 95 Paint: after Enter or Esc ended the move by the
+  // title, the push button that the button held was released over acted;
+  // moved off it before the release, nothing happened.
+  it('presses the push button released over after a key ended a move', () => {
+    showTopic(0);
+    releaseAfterKey('Enter', 2);
+    optionsMenu().should(($menu) => expect(menuPosition($menu)).to.exist);
+    cy.pressKeys('Escape');
+    optionsMenu().should(($menu) => expect(menuPosition($menu)).to.not.exist);
+    releaseAfterKey('Escape', 2, true);
+    settle();
+    optionsMenu().should(($menu) => expect(menuPosition($menu)).to.not.exist);
+    releaseAfterKey('Escape', 2);
+    optionsMenu().should(($menu) => expect(menuPosition($menu)).to.exist);
+    cy.pressKeys('Escape');
+    releaseAfterKey('Enter', 0);
+    cy.dialog(HELP_TOPICS);
+    cy.pressKeys('ArrowDown');
+    cy.pressKeys('ArrowDown');
+    cy.pressKeys('Enter');
+    topicWindow().should(($topic) => expect(shownTopic($topic)).to.equal('t2'));
+    expectFitted();
+    releaseAfterKey('Enter', 1);
+    topicWindow().should(($topic) => expect(shownTopic($topic)).to.equal('t0'));
+  });
+
+  // Measured in Windows 95 Paint: released over the title bar's Maximize
+  // button after Enter, nothing happened. A release after an arrow, which
+  // goes on with the move, presses no push button either.
+  it('presses no other button released over after a move', () => {
+    showTopic(0);
+    holdTitle(topicWindow, 40, 0).then(() => {
+      cy.pressKeys('Enter');
+      frameOf(topicWindow).then(($frame) => {
+        const maximize = $frame[0].shadowRoot?.querySelectorAll(
+          'paint-window-title-bar-button',
+        )[1] as Element;
+        const { left, top } = maximize.getBoundingClientRect();
+        pointAt(maximize, 'pointerup', left + 4, top + 4, 0);
+      });
+    });
+    settle();
+    topicWindow().should('not.have.attr', 'maximized');
+    holdTitle(topicWindow, 40, 0).then(() => {
+      cy.pressKeys('ArrowDown');
+      topicWindow().then(($topic) => {
+        const options = $topic[0].shadowRoot?.querySelector(
+          '.options',
+        ) as Element;
+        const { left, top } = options.getBoundingClientRect();
+        pointAt(options, 'pointerup', left + 20, top + 8, 0);
+      });
+    });
+    settle();
+    optionsMenu().should(($menu) => expect(menuPosition($menu)).to.not.exist);
+  });
+
+  // The application's own: the release acts only while it ends that hold
+  // and the window takes presses; a press in between ends the watch.
+  it('presses no push button after the hold has ended otherwise', () => {
+    showTopic(0);
+    const options = ($topic: JQuery<HTMLElement>) => {
+      const button = $topic[0].shadowRoot?.querySelector('.options') as Element;
+      const { left, top } = button.getBoundingClientRect();
+      return { button, x: left + 20, y: top + 8 };
+    };
+    const ends: [string, (topic: JQuery<HTMLElement>) => void][] = [
+      [
+        'pointercancel',
+        ($topic) => {
+          const { button, x, y } = options($topic);
+          pointAt(button, 'pointercancel', x, y, 0);
+          pointAt(button, 'pointerup', x, y, 0);
+        },
+      ],
+      [
+        'pointerdown',
+        ($topic) => {
+          const { button, x, y } = options($topic);
+          const text = $topic[0].shadowRoot?.querySelector('.text') as Element;
+          pointAt(text, 'pointerdown', x, y + 60);
+          pointAt(button, 'pointerup', x, y, 0);
+        },
+      ],
+    ];
+    for (const [, end] of ends) {
+      holdTitle(topicWindow, 40, 0).then(() => {
+        cy.pressKeys('Enter');
+        topicWindow().then(end);
+      });
+      settle();
+      optionsMenu().should(($menu) => expect(menuPosition($menu)).to.not.exist);
+    }
+    holdTitle(topicWindow, 40, 0).then(() => {
+      cy.pressKeys('Enter');
+      cy.pressKeys('t');
+      cy.dialog(HELP_TOPICS);
+      topicWindow().then(($topic) => {
+        const { button, x, y } = options($topic);
+        pointAt(button, 'pointerup', x, y, 0);
+      });
+    });
+    settle();
+    optionsMenu().should(($menu) => expect(menuPosition($menu)).to.not.exist);
+  });
+
   // Measured in Windows 95 Paint: with a pop-up showing, the title pressed
   // and dragged moves nothing; the pop-up stays while the button is held
   // and goes at the release, or at Esc.
