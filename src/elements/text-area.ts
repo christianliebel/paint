@@ -17,6 +17,7 @@ import {
 import { setSolidFillStyle } from '../helpers/pattern-fill';
 import { TEXT_BOX_MENU_ENTRIES } from '../menus/text-box';
 import { clearContext } from '../helpers/clear-context';
+import { commitText } from '../helpers/commit-text';
 import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
 import { isDialogOpen } from '../helpers/dialog';
 import { getFocusedElement } from '../helpers/get-focused-element';
@@ -931,7 +932,7 @@ export class TextArea extends LitElement implements TextEditing {
       const hasHeldText = this.hasHeldText;
       this.hasHeldText = false;
       if (hasText) {
-        this.drawingContext.history?.commit();
+        commitText(this.drawingContext);
       } else if (byPress) {
         return hasHeldText;
       }

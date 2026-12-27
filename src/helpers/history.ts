@@ -383,17 +383,21 @@ export class History {
    * elsewhere keeps none (Brush 2 of 2, Pencil 1 of 1), and clicks of the
    * Pencil keep their boxes (1 of 1); so do strokes and a click of the
    * Eraser (2 of 2, 1 of 1), while a burst of the Airbrush keeps only its
-   * dots (2 rounds, one of them one pixel more). A box of the Select tool
+   * dots (four readings, two of them one pixel more). A box of the Select tool
    * lifted off the sides keeps those under it, also when it is let go of
    * away from them, and Del of a box keeps none (2 of 2 each), see
-   * SelectTool.getStepBox(). Flip horizontal (every scene twice), Fill
-   * With Color (2 of 2, and 1 of 1 in a part of the picture away from the
-   * sides) and Invert Colors (1 of 1) make all of them part of the
-   * picture, also for their Undo. Not measured: a step before whose own
-   * part covers those pixels, whose Undo would put back what lay there
-   * before them; the Text tool and the commands of the Image menu but Flip
-   * horizontal and Invert Colors, which count as steps of the whole
-   * picture here.
+   * SelectTool.getStepBox(); a text keeps those in its box (1 of 1). Flip
+   * horizontal (every scene twice), Fill With Color (2 of 2, and 1 of 1 in
+   * a part of the picture away from the sides), Invert Colors, Flip
+   * vertical, Rotate, Stretch, Clear Image and a larger picture by
+   * Attributes (1 of 1 each) make all of them part of the picture, also
+   * for their Undo; the commands change them with the picture. A smaller
+   * picture by Attributes keeps those inside of it on the screen, and its
+   * Undo brings all of them back (1 of 1). Not measured: a step before
+   * whose own part covers those pixels, whose Undo would put back what lay
+   * there before them; Skew, and whether the sides inside a smaller
+   * picture become part of it, which count as steps of the whole picture
+   * here.
    */
   private bakeLeftPixels(
     entry: CanvasHistoryEntry,
