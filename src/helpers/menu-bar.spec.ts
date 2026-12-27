@@ -346,6 +346,160 @@ describe('the mouse on the menu bar', () => {
   });
 });
 
+describe('Down and Up in a sub menu that the pointer opened', () => {
+  const shown = open(VIEW, ZOOM, { sub: ZOOM });
+
+  // Measured: the sub menu takes the key, Down highlights its first entry,
+  // Up its last, grey ones as well; Zoom stays highlighted. Esc closes the
+  // sub menu, the second Esc the menu, the third the bar.
+  test.each([
+    ['ArrowDown', 0],
+    ['ArrowUp', 4],
+  ])('%s', (key, subHighlight) => {
+    const taken = keys(shown, key).state;
+    expect(shape(taken)).toEqual(
+      shape(open(VIEW, ZOOM, { sub: ZOOM, subHighlight })),
+    );
+    expect(shape(keys(taken, 'Escape').state)).toEqual(shape(open(VIEW, ZOOM)));
+    expect(shape(keys(taken, 'Escape', 'Escape').state)).toEqual(
+      shape(active(VIEW)),
+    );
+    expect(keys(taken, 'Escape', 'Escape', 'Escape').state).toEqual(
+      MENU_BAR_OFF,
+    );
+  });
+
+  // Measured: the pointer moved into the sub menu (Normal Size) and back
+  // onto Zoom: Normal Size stays highlighted, Down highlights Large Size in
+  // the sub menu. Esc 1 highlights Normal Size again, Esc 2 closes the sub
+  // menu, Esc 3 the menu, Esc 4 the bar.
+  test('the pointer back on Zoom after it was in the sub menu', () => {
+    const [inSub] = highlightMenuBarEntry(shown, 1, 0);
+    const [back, restarts] = highlightMenuBarEntry(
+      leaveMenuBarEntry(inSub, 1),
+      0,
+      ZOOM,
+    );
+    expect(restarts).toBe(false);
+    expect(shape(back)).toEqual(
+      shape(open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 })),
+    );
+    const down = keys(back, 'ArrowDown').state;
+    expect(shape(down)).toEqual(
+      shape(open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 1 })),
+    );
+    expect(shape(keys(down, 'Escape').state)).toEqual(
+      shape(open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 })),
+    );
+    expect(shape(keys(down, 'Escape', 'Escape').state)).toEqual(
+      shape(open(VIEW, ZOOM)),
+    );
+    expect(shape(keys(down, 'Escape', 'Escape', 'Escape').state)).toEqual(
+      shape(active(VIEW)),
+    );
+    expect(keys(down, 'Escape', 'Escape', 'Escape', 'Escape').state).toEqual(
+      MENU_BAR_OFF,
+    );
+  });
+
+  // Not measured: the pointer back in the sub menu after it had left it.
+  test('the pointer back in the sub menu', () => {
+    const [inSub] = highlightMenuBarEntry(shown, 1, 0);
+    const [again] = highlightMenuBarEntry(leaveMenuBarEntry(inSub, 1), 1, 1);
+    expect(shape(keys(again, 'Escape').state)).toEqual(shape(open(VIEW, ZOOM)));
+  });
+
+  // Measured: out of the sub menu onto the picture and back onto Zoom:
+  // nothing highlighted in the sub menu, Down highlights its first entry,
+  // Esc 1 closes the sub menu, Esc 2 the menu, Esc 3 the bar.
+  test('the pointer back on Zoom from the picture', () => {
+    const [inSub] = highlightMenuBarEntry(shown, 1, 0);
+    const out = leaveMenuBarEntry(leaveMenuBarEntry(inSub, 1), 0);
+    expect(shape(out)).toEqual(shape(open(VIEW, ZOOM, { sub: ZOOM })));
+    const [back] = highlightMenuBarEntry(out, 0, ZOOM);
+    expect(shape(back)).toEqual(shape(open(VIEW, ZOOM, { sub: ZOOM })));
+    const down = keys(back, 'ArrowDown').state;
+    expect(shape(down)).toEqual(
+      shape(open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 })),
+    );
+    expect(shape(keys(down, 'Escape').state)).toEqual(shape(open(VIEW, ZOOM)));
+    expect(shape(keys(down, 'Escape', 'Escape').state)).toEqual(
+      shape(active(VIEW)),
+    );
+  });
+
+  // Measured: Right opens the next menu, Left closes the sub menu with Zoom
+  // staying highlighted, Enter, V (View Bitmap), Home and End change
+  // nothing, L chooses Large Size.
+  test.each<[string, MenuBarState]>([
+    ['ArrowRight', open(IMAGE, 0)],
+    ['ArrowLeft', open(VIEW, ZOOM)],
+    ['Enter', shown],
+    ['v', shown],
+    ['Home', shown],
+    ['End', shown],
+  ])('%s with nothing highlighted in it', (key, expected) => {
+    const result = keys(shown, key);
+    expect(shape(result.state)).toEqual(shape(expected));
+    expect(result.chosen).toBeUndefined();
+  });
+
+  test('the letter of an entry of the sub menu chooses it', () => {
+    const result = keys(shown, 'l');
+    expect(result.chosen).toBe('Large Size');
+    expect(result.state).toEqual(MENU_BAR_OFF);
+  });
+
+  // Once Down has given the keys to the sub menu, Enter chooses there.
+  test('Enter after Down in the sub menu', () => {
+    const taken = keys(shown, 'ArrowDown', 'ArrowDown').state;
+    expect(taken.subActive).toBe(true);
+    expect(keys(taken, 'Enter').chosen).toBe('Large Size');
+  });
+
+  // Not measured: Enter after the pointer left the sub menu for the
+  // picture, nothing highlighted in it: it closes everything here, as
+  // Enter with nothing highlighted in a menu does.
+  test('Enter after the pointer left the sub menu', () => {
+    const [inSub] = highlightMenuBarEntry(shown, 1, 0);
+    const out = leaveMenuBarEntry(leaveMenuBarEntry(inSub, 1), 0);
+    expect(keys(out, 'Enter').state).toEqual(MENU_BAR_OFF);
+  });
+
+  // Enter in a sub menu that shows a highlight chooses it, also where the
+  // keys have not been in it yet.
+  test('Enter on a highlighted entry of the sub menu', () => {
+    const result = keys({ ...shown, subHighlight: 1 }, 'Enter');
+    expect(result.chosen).toBe('Large Size');
+  });
+
+  // Right opens the sub menu afresh: an entry the pointer left earlier
+  // counts no more, and Esc closes it.
+  test('a sub menu opened by Right', () => {
+    const opened = keys(
+      { ...open(VIEW, ZOOM), subLeft: 0 },
+      'ArrowRight',
+    ).state;
+    expect(shape(opened)).toEqual(
+      shape(open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 })),
+    );
+    expect(shape(keys(opened, 'Escape').state)).toEqual(
+      shape(open(VIEW, ZOOM)),
+    );
+  });
+
+  // A sub menu closed and opened again forgets where the pointer left it:
+  // Esc after Down then closes it.
+  test('a sub menu opened again', () => {
+    const [inSub] = highlightMenuBarEntry(shown, 1, 0);
+    const left = leaveMenuBarEntry(inSub, 1);
+    const closed = keys(left, 'ArrowLeft').state;
+    const again = clickMenuBarEntry(closed, MENUS, ZOOM);
+    const down = keys(again, 'ArrowDown').state;
+    expect(shape(keys(down, 'Escape').state)).toEqual(shape(open(VIEW, ZOOM)));
+  });
+});
+
 describe('the pointer in a menu and the sub menu', () => {
   // Measured: the highlight moves at once; the open sub menu stays until
   // the delay has passed, then it closes.
@@ -727,13 +881,11 @@ describe('not measured', () => {
     );
   });
 
-  test('Down in the menu closes a sub menu the pointer opened', () => {
-    expect(
-      shape(keys(open(VIEW, ZOOM, { sub: ZOOM }), 'ArrowDown').state),
-    ).toEqual(shape(open(VIEW, VIEW_BITMAP)));
-    expect(
-      shape(keys(open(VIEW, ZOOM, { sub: ZOOM }), 'ArrowUp').state),
-    ).toEqual(shape(open(VIEW, 2)));
+  test('the keys in a sub menu that still shows on another entry', () => {
+    const passing = open(VIEW, VIEW_BITMAP, { sub: ZOOM });
+    expect(shape(keys(passing, 'ArrowDown').state)).toEqual(
+      shape(open(VIEW, 6)),
+    );
   });
 
   test('no sub menu shows while no menu is open', () => {
