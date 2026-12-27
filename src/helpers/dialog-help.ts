@@ -305,6 +305,10 @@ export type HelpInput =
   | {
       type: 'key';
       key: string;
+      /**
+       * The key's place on the keyboard, as KeyboardEvent.code.
+       */
+      code?: string;
       shiftKey: boolean;
       ctrlKey?: boolean;
       altKey?: boolean;
@@ -870,7 +874,7 @@ function keepsHelpWindow({
  * button (OK was not pressed, nothing was typed), and the release then
  * does nothing; Tab and F1 leave it, and the release takes it away. On the
  * question-mark button pressed again with the question mark, Esc does
- * nothing at once and the question mark ends at the release; on the close
+ * nothing at once and is kept like any key, see below; on the close
  * button pressed with the question mark, and on the title bar pressed with
  * it, Esc does nothing, and the dialog stays open.
  *
@@ -891,24 +895,33 @@ function keepsHelpWindow({
  *
  * On the question-mark button pressed again with the question mark,
  * measured the same way, a key does nothing at once and is kept until the
- * release; then the keys act one after the other by the rules of the
- * question mark, or, released off the button, which ends it, as without
- * it. Released on the button: x was typed into Width, 1 and 2 typed as
- * "12", Tab and Enter did nothing, Backspace and Delete emptied the
- * selected field, Left moved the caret, Shift+Home selected to the start
- * (see getKeptFieldEdit()), and the space bar on OK or Default pressed it
- * and ended the question mark. Released off it, 1 and 2 were typed. The
- * page cannot send a key again, so the application does what these keys
- * do itself, see getKeptText() and getKeptFieldEdit(). Not measured: the
- * other keys, which do nothing here (the other arrows, Home and End
- * otherwise, Ctrl with a letter, the keys of the colour cells); the space
- * bar on an option button, which ends the question mark here and chooses
- * nothing; the keys other than characters released off the button, which
- * act as on it here (Shift+F1 shows the help window of the focused part,
- * Shift+F10 opens its menu "What's This?"); a dead key, which is kept as such
- * and does nothing here, while the letter after it is kept and typed as
- * the browser reports it (the base letter when nothing was composed), and
- * what an input method composes.
+ * release; then the keys act one after the other, released on the button
+ * by the rules of the question mark, see getQuestionKeyStep(), released
+ * off it, which ends the question mark first, by those without it.
+ * Released on the button: x was typed into Width, 1 and 2 typed as "12",
+ * Tab and Enter did nothing, Backspace and Delete emptied the selected
+ * field, Left, Right, Home and End moved the caret and Shift+Home selected
+ * to the start (see getKeptFieldEdit()); the space bar on OK or Default
+ * pressed it, on Inches or Black and white chose it, and ended the
+ * question mark; Esc ended it and left the dialog open; Down on Inches
+ * did nothing; F1 and Shift+F1 showed the
+ * help window of Width and ended the question mark, Shift+F10 opened the
+ * field's own menu and kept it, Esc ended it. Released off it: 1 and 2
+ * were typed, Shift+F1 showed Width's help window, Shift+F10 opened the
+ * field's own menu at the field, F1 opened Help Topics, Esc and Enter
+ * closed the dialog, Tab moved the focus to Height. The page cannot send a
+ * key as the user's, so the application sends it again and does what the
+ * browser would do with it itself, see getKeptText() and
+ * getKeptFieldEdit(). Known differences: the field's own menu is the
+ * browser's, which a page cannot open, so Shift+F10 in a field does
+ * nothing here; F1 in a dialog is left to the browser, so Help Topics does
+ * not open here (not built). Not measured: whether Esc and Enter released
+ * off close the dialog as Cancel or as OK (here as they do as keys); the
+ * other keys (Ctrl with a letter, the keys of the colour cells), which act
+ * by the same rules here; a dead key, which is kept as such and does
+ * nothing here, while the letter after it is kept and typed as the browser
+ * reports it (the base letter when nothing was composed), and what an
+ * input method composes.
  *
  * Not measured: with the left button held, the other keys on the help
  * window (as without the button here); and the keys on the title bar
@@ -953,7 +966,7 @@ function getHeldKeyStep(
   input: KeyInput,
 ): HelpStep | undefined {
   const { key, shiftKey, ctrlKey, inField } = input;
-  if ((state === 'held' || state === 'held-again') && key === 'Escape') {
+  if (state === 'held' && key === 'Escape') {
     return { state: 'held-ending', swallow: true };
   }
   if (state === 'title-held') {
@@ -1014,8 +1027,11 @@ export interface FieldText {
  * Measured in Windows 95 Paint, in Width with "1024" selected: Backspace and
  * Delete emptied it; Left put the caret between 2 and 4, one left of the
  * caret at the end of the selection; after End, Shift+Home selected
- * "1024". Backspace and Delete without a selection delete the character
- * before and after the caret, as a field does (not read this way).
+ * "1024". With the caret between 2 and 4 of "1024", Right moved it one to
+ * the right, Home to the start and End to the end. Backspace and Delete
+ * without a selection delete the character before and after the caret,
+ * and Right with a selection moves one right of the caret, as a field does
+ * (not read this way).
  */
 export function getKeptFieldEdit(
   field: FieldText,
@@ -1048,6 +1064,12 @@ export function getKeptFieldEdit(
     }
     case 'ArrowLeft':
       return at(Math.max(0, caret - 1));
+    case 'ArrowRight':
+      return at(Math.min(value.length, caret + 1));
+    case 'Home':
+      return at(0);
+    case 'End':
+      return at(value.length);
     default:
       return undefined;
   }

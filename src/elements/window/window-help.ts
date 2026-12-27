@@ -116,7 +116,7 @@ export class WindowHelp extends LitElement {
    * The keys kept while the question-mark button is pressed again, see
    * getHelpStep().
    */
-  private keptKeys: KeyInput[] = [];
+  private keptKeys: KeptKey[] = [];
   /**
    * The option button whose press the help window that shows interrupted,
    * and the one of the help window that went last, see DEFERRED_CLICK.
@@ -424,7 +424,7 @@ export class WindowHelp extends LitElement {
       this.openMenu(step.menu, point);
     }
     this.setHelpState(helpState, step.menu === 'focused' ? undefined : point);
-    this.followKeptKeys(input, step, point);
+    this.followKeptKeys(input, step);
     return step;
   }
 
@@ -433,40 +433,68 @@ export class WindowHelp extends LitElement {
    * replay of HelpStep; they are dropped once the question-mark button is no
    * longer pressed again.
    */
-  private followKeptKeys(input: HelpInput, step: HelpStep, point?: Point) {
+  private followKeptKeys(input: HelpInput, step: HelpStep) {
     if (step.keep && input.type === 'key') {
-      this.keptKeys.push(input);
+      this.keptKeys.push({ type: 'keydown', input });
     }
     const kept = this.keptKeys;
     if (this.helpState !== 'held-again') {
       this.keptKeys = [];
     }
     if (step.replay) {
-      kept.forEach((key) => this.replayKey(key, point));
+      // Once a kept key has closed the dialog, the rest is not the dialog's.
+      for (const key of kept) {
+        if (!this.replayKey(key)) {
+          break;
+        }
+      }
     }
   }
 
   /**
-   * Lets a key kept until a release act, see getHelpStep(). The page cannot
-   * send a key again as the user's, so what the key would do is done here:
-   * a character is put into the field with the focus as typing does, the
-   * keys of getKeptFieldEdit() change the field, and the space bar presses
-   * the push button with the focus.
+   * Keeps the release of a key while the question-mark button is pressed
+   * again, with the keys kept meanwhile, see followKeptKeys(): they are
+   * sent again at the release in the order they came, so that a key held
+   * with another one, as Shift, is down while that one is.
    */
-  private replayKey(input: KeyInput, point?: Point): void {
-    if (this.handle(input, point).swallow) {
-      return;
+  keepKeyUp(input: KeyInput): boolean {
+    if (this.helpState !== 'held-again') {
+      return false;
     }
-    const focused = this.getFocused();
-    if (input.key === ' ' && focused?.localName === 'paint-button') {
-      (focused as HTMLElement).click();
-    } else if (
-      focused instanceof HTMLInputElement &&
-      focused.type === 'text' &&
-      !focused.disabled
-    ) {
-      replayInField(focused, input);
+    this.keptKeys.push({ type: 'keyup', input });
+    return true;
+  }
+
+  /**
+   * Lets a key kept until a release act, see getHelpStep(): it is sent again
+   * to what has the focus, so that the help and the dialog hear it as they
+   * hear a key, by the rules of the state the release left. The page cannot
+   * send a key as the user's, so the browser does nothing of its own with
+   * it; what it would do is done here, unless a listener prevented it: a
+   * character is put into the field with the focus as typing does, the
+   * keys of getKeptFieldEdit() change the field, and the space bar chooses
+   * the option button with the focus. Returns whether the dialog still
+   * has the focus to take the next one: a key that closed it leaves the
+   * rest unsent, so that the application does not take them.
+   *
+   * The keys are sent so that they pass the page as keys do, as the
+   * dialog and its help hear the keys on the browser's window; the page
+   * around the application sees them as keys that are not the user's
+   * (isTrusted false), in the order they came, and it saw none of them at
+   * the time they were kept.
+   */
+  private replayKey({ type, input }: KeptKey): boolean {
+    const root = this.getDialogRoot();
+    const target = this.getFocused();
+    if (!root?.host.isConnected || !target || !root.contains(target)) {
+      return false;
     }
+    const event = toKeyEvent(type, input);
+    target.dispatchEvent(event);
+    if (type === 'keydown' && !event.defaultPrevented) {
+      actAsBrowser(target, input);
+    }
+    return true;
   }
 
   /**
@@ -792,6 +820,48 @@ const PUSHED_HELP_STATES = new Set<HelpState>([
 ]);
 
 /**
+ * A press or a release of a key kept while the question-mark button is
+ * pressed again, see keepKeyUp().
+ */
+interface KeptKey {
+  type: 'keydown' | 'keyup';
+  input: KeyInput;
+}
+
+/**
+ * Returns a key event like the one of a kept key, see replayKey().
+ */
+function toKeyEvent(type: 'keydown' | 'keyup', input: KeyInput): KeyboardEvent {
+  const { key, code, shiftKey, ctrlKey, altKey, metaKey, isComposing } = input;
+  return new KeyboardEvent(type, {
+    key,
+    code,
+    shiftKey,
+    ctrlKey,
+    altKey,
+    metaKey,
+    isComposing,
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+  });
+}
+
+/**
+ * Does what the browser does with a kept key that no listener prevented,
+ * see replayKey().
+ */
+function actAsBrowser(target: Element, input: KeyInput): void {
+  if (target instanceof HTMLInputElement && !target.disabled) {
+    if (target.type === 'radio' && input.key === ' ') {
+      target.click();
+    } else if (target.type === 'text') {
+      replayInField(target, input);
+    }
+  }
+}
+
+/**
  * Lets a key kept until a release act on a field, see replayKey().
  */
 function replayInField(field: HTMLInputElement, input: KeyInput): void {
@@ -1011,6 +1081,39 @@ export function detachHelp(window: Window): void {
  * While the pointer has the question mark, the layer catches the mouse
  * itself.
  */
+/**
+ * Returns a key as the help hears it, see HelpInput.
+ */
+const keyInputOf = (event: KeyboardEvent, layer: WindowHelp): KeyInput => ({
+  type: 'key',
+  key: event.key,
+  code: event.code,
+  shiftKey: event.shiftKey,
+  ctrlKey: event.ctrlKey,
+  altKey: event.altKey,
+  metaKey: event.metaKey,
+  isComposing: event.isComposing,
+  inField: isFocusInField(layer),
+  onButton: isFocusOnButton(layer),
+  inCells: isFocusInCells(layer),
+});
+
+/**
+ * The release of a key while the question-mark button is pressed again is
+ * kept as its press is, see keepKeyUp().
+ */
+addEventListener(
+  'keyup',
+  (event) => {
+    const layer = front();
+    if (layer?.keepKeyUp(keyInputOf(event, layer))) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },
+  true,
+);
+
 addEventListener(
   'keydown',
   (event) => {
@@ -1025,21 +1128,7 @@ addEventListener(
 
     const step = layer.isMenuOpen
       ? layer.handleMenuKey(event)
-      : layer.handle(
-          {
-            type: 'key',
-            key: event.key,
-            shiftKey: event.shiftKey,
-            ctrlKey: event.ctrlKey,
-            altKey: event.altKey,
-            metaKey: event.metaKey,
-            isComposing: event.isComposing,
-            inField: isFocusInField(layer),
-            onButton: isFocusOnButton(layer),
-            inCells: isFocusInCells(layer),
-          },
-          lastPointer,
-        );
+      : layer.handle(keyInputOf(event, layer), lastPointer);
     if (step.swallow) {
       event.preventDefault();
       event.stopImmediatePropagation();

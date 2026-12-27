@@ -402,7 +402,7 @@ describe('the question mark', () => {
       question | press left help-button | held-again swallow
       question | press left close-button | closing swallow
       held-again | release left help-button | question replay swallow
-      held-again | key Escape | held-ending swallow
+      held-again | key Escape | held-again keep swallow
       held-ending | release left help-button | idle swallow
       closing | key Escape | closing swallow
       closing | release left close-button | idle close swallow
@@ -707,8 +707,10 @@ describe('getKeptText', () => {
 describe('getKeptFieldEdit', () => {
   // Measured in Windows 95 Paint, in Width with "1024" selected (caret at
   // its end): Backspace and Delete emptied it, Left put the caret between 2
-  // and 4; after End, Shift+Home selected "1024" (the first four rows). The
-  // other rows follow what a field does; the other keys are not applied.
+  // and 4; after End, Shift+Home selected "1024" (the first four rows); with
+  // the caret between 2 and 4, Right, Home and End moved it (their rows
+  // with the caret at 2). The other rows follow what a field does; the
+  // other keys are not applied.
   const field = (
     value: string,
     start: number,
@@ -727,6 +729,11 @@ describe('getKeptFieldEdit', () => {
     ['ArrowLeft', '', field('1024', 0, 4, true), field('1024', 0)],
     ['Home', 'shift', field('1024', 1, 3, true), field('1024', 0, 3, true)],
     ['Home', 'shift', field('1024', 1, 3), field('1024', 0, 1, true)],
+    ['ArrowRight', '', field('1024', 2), field('1024', 3)],
+    ['Home', '', field('1024', 2), field('1024', 0)],
+    ['End', '', field('1024', 2), field('1024', 4)],
+    ['ArrowRight', '', field('1024', 4), field('1024', 4)],
+    ['ArrowRight', '', field('1024', 0, 4, true), field('1024', 1)],
     ['Backspace', '', field('1024', 1, 3), field('14', 1)],
     ['Delete', '', field('1024', 1, 3), field('14', 1)],
   ])('%s (%p) on %o gives %o', (name, modifier, before, after) => {
@@ -734,9 +741,7 @@ describe('getKeptFieldEdit', () => {
   });
 
   test.each([
-    ['ArrowRight', ''],
-    ['End', ''],
-    ['Home', ''],
+    ['ArrowDown', ''],
     ['ArrowLeft', 'shift'],
     ['Backspace', 'ctrl'],
     ['Backspace', 'alt'],
