@@ -23,9 +23,10 @@ export class ExitAction implements MenuAction {
       // after Cancel. A box in which nothing was typed is nothing then,
       // although a click next to it marks the picture as changed: an
       // unchanged picture closes without a question. Other commands, such
-      // as File > New, end such boxes without a step. Not measured: the
-      // answer No with such a box and what the file holds then, and the
-      // close by Alt+Space and C.
+      // as File > New, end such boxes without a step. Measured in Windows
+      // 95 Paint (2 of 2): the close by Alt+Space and C asks as File > Exit
+      // does. Not measured: the answer No with such a box and what the file
+      // holds then.
       const { element } = drawingContext;
       const isStep = !!element?.holdsDeletedText;
       element?.endText?.();

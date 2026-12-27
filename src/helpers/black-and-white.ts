@@ -348,8 +348,8 @@ export function getFramedPatternPath(
  *
  * Measured in Windows 95 Paint: in black and white, the letters of a text
  * are plain black or white. The pixels around them stay as they are, as with
- * any transparent box (not measured in black and white with pixels of
- * other colors, as in a file of one bit).
+ * any transparent box, also in a file of one bit whose two colors are
+ * blue and black, whose pixels of both colors are kept (2 of 2).
  */
 export function stampLetters(
   layer: Uint8ClampedArray,
