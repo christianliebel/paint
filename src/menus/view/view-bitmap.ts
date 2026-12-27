@@ -1,23 +1,9 @@
 import { adoptIntoApp } from '../../helpers/active-app';
 import { stampSelection } from '../../helpers/selection';
 import { getTextEditing } from '../../helpers/text-editing';
-import { drawViewFrame } from '../../helpers/view-frame';
+import { drawViewFrame, getCentering } from '../../helpers/view-frame';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
-
-/**
- * Returns whether Windows 95 Paint would show the picture in the middle of
- * the screen, see getViewFrame(): when it fits on the screen. Not measured:
- * a picture of the size of the screen or a few pixels smaller.
- */
-function isCentered({
-  width,
-  height,
-  ownerDocument,
-}: HTMLCanvasElement): boolean {
-  const screen = ownerDocument.defaultView?.screen;
-  return !!screen && width <= screen.width && height <= screen.height;
-}
 
 /**
  * Shows the picture alone, as large as the screen.
@@ -40,16 +26,14 @@ export class ViewBitmapAction implements MenuAction {
     // the keys again only when it is clicked.
     getTextEditing(drawingContext)?.blockKeys();
 
-    // Measured in Windows 95 Paint: every box of the Select tool has a
-    // frame in the view, see getViewFrame(). Its pixels show where they
-    // show on the screen: those of a box that does not show, see
-    // Selection.hidden and Selection.emptied, do not, and the view shows the
-    // picture below. Not measured: an area of the Free-Form Select tool,
-    // which has no frame here; a moved box, which has one here.
-    const hasFrame = !!selection && !selection.path;
-    const showsBox =
-      !!selection?.pixels && !selection.hidden && !selection.emptied;
-    if (!selection || (!hasFrame && !showsBox)) {
+    // Measured in Windows 95 Paint: every selection has a frame in the
+    // view, see getViewFrame(). Its pixels show where they show on the
+    // screen: those of a box that does not show, see Selection.hidden, also
+    // an emptied one, do not, and the view shows the picture below; once a
+    // command has shown them again, they show. An open box of the Text tool
+    // has no frame, and neither its text nor its background shows.
+    const showsBox = !!selection?.pixels && !selection.hidden;
+    if (!selection) {
       await canvas.requestFullscreen();
       return;
     }
@@ -61,9 +45,11 @@ export class ViewBitmapAction implements MenuAction {
       if (showsBox) {
         stampSelection({ ...drawingContext, context });
       }
-      if (hasFrame) {
-        drawViewFrame(context, selection, isCentered(canvas));
-      }
+      drawViewFrame(
+        context,
+        selection,
+        getCentering(canvas, canvas.ownerDocument.defaultView?.screen),
+      );
     });
     try {
       await view.requestFullscreen();
@@ -75,9 +61,10 @@ export class ViewBitmapAction implements MenuAction {
 
   /**
    * Returns a copy of the picture with what the given function draws into
-   * it, the moved box, and a function that removes it again. The copy is part of the page until it is
-   * no longer shown as large as the screen. It does not follow what happens
-   * to the picture, so a key or a press of the pointer closes the view.
+   * it, the moved box and the frame, and a function that removes it again.
+   * The copy is part of the page until it is no longer shown as large as
+   * the screen. It does not follow what happens to the picture, so a key
+   * or a press of the pointer closes the view.
    */
   private createView(
     canvas: HTMLCanvasElement,

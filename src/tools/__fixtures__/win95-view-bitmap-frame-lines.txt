@@ -1,9 +1,13 @@
-# Where View > View Bitmap draws the frame of the selected box, as Windows 95 Paint shows it.
+# Where View > View Bitmap draws the frame of the selection, as Windows 95 Paint shows it.
 # Measured in a Windows 95 VM with a screen of 800 by 600 pixels: a box of the Select tool selected
 # (only selected, or scaled by the plus or the minus key while its right handle was held and left
-# hidden by the other mouse button, or a paste emptied by a press with Shift), then View > View
-# Bitmap, and the lines of the navy frame are read in pixels of the picture. Read once each, the last
-# one twice.
+# hidden by the other mouse button, or a paste emptied by a press with Shift), an area of the
+# Free-Form Select tool (selected, moved, or made smaller by the minus key), then View > View Bitmap,
+# and the lines of the navy frame are read in pixels of the picture. The picture is unscrolled but in
+# the row of the box at the lower right corner, which is scrolled to the end of the picture. Read
+# twice: the box at (80, 85), the box at (1, 1), the box at the lower right corner, the three areas
+# of the Free-Form Select tool, the pictures of 400 by 300, 796 by 300, 810 by 300 and 400 by 610;
+# the others once. The paste half beyond the upper left corner (twice) is checked in the spec.
 # Format: <picture width>,<height> <box x>,<y>,<width>,<height> <left>,<top>,<right>,<bottom>
 # <left> and <right> are the columns of the lines at the sides, <top> and <bottom> the rows of the
 # lines at the top and at the bottom.
@@ -15,3 +19,16 @@
 1024,768 0,0,40,30 -2,-2,35,25
 1024,768 80,85,80,60 78,83,155,140
 400,300 360,268,40,32 361,269,398,298
+1024,768 1,1,30,20 -1,-1,26,16
+1024,768 984,739,40,29 982,737,1019,763
+1024,768 299,199,63,43 297,197,357,237
+1024,768 329,199,63,43 327,197,387,237
+1024,768 314,209,32,22 312,207,341,226
+790,300 100,100,40,30 101,101,138,128
+796,300 100,100,40,30 101,101,138,128
+800,300 100,100,40,30 101,101,138,128
+810,300 100,100,40,30 98,101,135,128
+400,590 100,100,40,30 101,101,138,128
+400,596 100,100,40,30 101,101,138,128
+400,600 100,100,40,30 101,101,138,128
+400,610 100,100,40,30 101,98,138,125

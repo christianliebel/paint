@@ -7,8 +7,9 @@ jest.mock('../../helpers/active-app', () => ({ adoptIntoApp: jest.fn() }));
 
 /**
  * A picture, white and of four by two pixels unless given, and a red box of
- * two by one pixels that has been moved to the end of its first row. The copy of the picture that
- * the view shows is empty at first; "drawImage" fills it with the picture.
+ * two by one pixels that has been moved to the end of its first row. The
+ * copy of the picture that the view shows is empty at first; "drawImage"
+ * fills it with the picture.
  * The listeners are those of the copy and of the page, by their event.
  */
 function createFloatingStage(rows?: string[]): {
@@ -148,21 +149,30 @@ describe('ViewBitmapAction', () => {
       expect(calls).toEqual(['append', 'fullscreen']);
     });
 
-    // Not measured: an area of the Free-Form Select tool only selected. The
-    // view shows the picture itself.
-    test('shows the picture itself with an area only selected', async () => {
-      const { calls, drawingContext } = createFloatingStage();
-      const requestFullscreen = jest.fn();
-      Object.assign(drawingContext.canvas ?? {}, { requestFullscreen });
+    // Measured in Windows 95 Paint: an area of the Free-Form Select tool
+    // has the frame of a box on the box of its frame, and the pixels of an
+    // emptied paste that a command has shown again show.
+    test.each<[string, object]>([
+      ['an area only selected', { pixels: undefined, path: [{ x: 3, y: 3 }] }],
+      ['an emptied paste shown again', { emptied: 'paste' }],
+    ])('shows %s as on the screen', async (_, state) => {
+      const { copy, drawingContext } = createFloatingStage(
+        Array.from({ length: 13 }, () => '##############'),
+      );
       Object.assign(drawingContext.selection ?? {}, {
-        pixels: undefined,
-        path: [{ x: 2, y: 0 }],
+        x: 3,
+        y: 3,
+        width: 10,
+        height: 9,
+        pixels: new Picture(['r'.repeat(10)]).getImageData(0, 0, 10, 1),
+        ...state,
       });
 
       await sut.execute(drawingContext);
 
-      expect(requestFullscreen).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual([]);
+      const pasted = 'pixels' in state ? '##########' : 'rrrrrrrrrr';
+      expect(copy.rows[1]).toBe('###..??#######');
+      expect(copy.rows[3]).toBe(`#?#${pasted.slice(0, 5)}.${pasted.slice(6)}#`);
     });
 
     test('removes the copy when the view is closed', async () => {
