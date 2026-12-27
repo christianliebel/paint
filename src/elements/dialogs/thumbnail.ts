@@ -250,10 +250,11 @@ export class ThumbnailDialog extends LitElement {
    * alone does not make it active there, only one after a click on
    * Paint's title.
    *
-   * Not measured: a press on a message box over a dialog, and a press
-   * outside of the application while its dialog is open, as on another
-   * application on the same page, which leaves this thumbnail's title
-   * active as well.
+   * Measured as well: a press on the face of a message box over Attributes
+   * opened while the thumbnail was active changes no title (2 of 2). Not
+   * measured: a press outside of the application while its dialog is
+   * open, as on another application on the same page, which leaves this
+   * thumbnail's title active as well.
    */
   private readonly pressElsewhere = (event: PointerEvent): void => {
     if (isDialogOpen(this)) {

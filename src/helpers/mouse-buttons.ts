@@ -24,9 +24,13 @@ type ButtonChange = Pick<PointerEvent, 'pointerType' | 'button' | 'buttons'>;
  * entry of an open menu, the arrows, the track and the thumb of a scroll
  * bar, a colour clicked once and twice, the tool's options, the status bar
  * and a dialog's button, option button and field: the middle button acts
- * nowhere. Not measured: the fourth and the fifth button, which are
- * ignored the same way; a bar being dragged, a floating bar, the thumbnail
- * and the Fonts window.
+ * nowhere. Measured as well: a middle press and release on the title, the
+ * Line and Rectangle buttons, the options box and the Close button of a
+ * floating tool box, and on the title, the fields, the arrow and Bold of
+ * the Fonts window, chose and closed nothing (2 of 2 each). Not measured:
+ * the fourth and the fifth button, which are ignored the same way; the
+ * other buttons of a floating tool box, a bar being dragged and the
+ * thumbnail.
  *
  * A pen reports its barrel button and its eraser as other buttons. Those
  * presses are left as they are.
