@@ -519,45 +519,35 @@ describe('FlipRotateAction', () => {
 
     // Measured in Windows 95 Paint: at 90 degrees the selected pixels are
     // not turned, and at 270 degrees they are turned by 180 degrees within
-    // the new box. Not measured: how a stretch afterwards follows the path.
-    // It is kept at 90 degrees, where it still selects the same pixels in
-    // the new box, and turned by 180 degrees at 270.
-    test.each<[90 | 270, Point[]]>([
-      [90, TRIANGLE],
-      [
-        270,
-        [
-          { x: 140, y: 140 },
-          { x: 100, y: 140 },
-          { x: 100, y: 100 },
-        ],
-      ],
-    ])('keeps the path of an area at %p degrees', async (degrees, path) => {
-      const { drawingContext } = createArea();
+    // the new box. The path is not turned at all: a stretch afterwards
+    // selects the pixels of the new box with the path as it was.
+    test.each([90, 270] as const)(
+      'keeps the path of an area at %p degrees',
+      async (degrees) => {
+        const { drawingContext } = createArea();
 
-      await run(drawingContext, rotate(degrees));
+        await run(drawingContext, rotate(degrees));
 
-      const selection = drawingContext.selection as Selection;
-      expect(selection.path).toEqual(path);
-      if (degrees === 90) {
-        expect(selection.mask).toEqual(getPathMask(path, 43, 43));
-      }
-    });
+        const selection = drawingContext.selection as Selection;
+        expect(selection.path).toEqual(TRIANGLE);
+        if (degrees === 90) {
+          expect(selection.mask).toEqual(getPathMask(TRIANGLE, 43, 43));
+        }
+      },
+    );
 
     // Measured in Windows 95 Paint: Flip horizontal after a move mirrors the
-    // selected pixels. Not measured: how a stretch afterwards follows the
-    // path; it is mirrored with them, from its own smallest x.
-    test('mirrors the path of a moved area with its mask', async () => {
+    // selected pixels, but not the path that a stretch afterwards follows.
+    test('mirrors the mask of a moved area but not its path', async () => {
       const { drawingContext } = createArea();
       liftSelection(drawingContext, false);
+      const mask = drawingContext.selection?.mask;
 
       await run(drawingContext, FLIP_HORIZONTAL);
 
-      expect(drawingContext.selection?.path).toEqual([
-        { x: 140, y: 100 },
-        { x: 100, y: 100 },
-        { x: 100, y: 140 },
-      ]);
+      const selection = drawingContext.selection as Selection;
+      expect(selection.path).toEqual(TRIANGLE);
+      expect(selection.mask).not.toEqual(mask);
     });
 
     /**

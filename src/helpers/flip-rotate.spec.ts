@@ -2,7 +2,6 @@ import type { FlipRotateResult } from '../elements/dialogs/flip-and-rotate';
 import { Picture } from '../testing/picture';
 import {
   flipRotateMask,
-  flipRotatePath,
   flipRotatePixels,
   getCutArea,
   getFlipRotatedBox,
@@ -82,60 +81,6 @@ describe('getTurnedAreaMask', () => {
     expect([
       ...getTurnedAreaMask(mask, { width: 3, height: 2 }, rotate(degrees)),
     ]).toEqual(expected);
-  });
-});
-
-describe('flipRotatePath', () => {
-  const path = [
-    { x: 100, y: 100 },
-    { x: 140, y: 100 },
-    { x: 140, y: 120 },
-  ];
-
-  test.each<[string, FlipRotateResult, [number, number][]]>([
-    [
-      'Flip horizontal',
-      FLIP_HORIZONTAL,
-      [
-        [140, 100],
-        [100, 100],
-        [100, 120],
-      ],
-    ],
-    [
-      '90 degrees',
-      rotate(90),
-      [
-        [120, 100],
-        [120, 140],
-        [100, 140],
-      ],
-    ],
-    [
-      '270 degrees',
-      rotate(270),
-      [
-        [100, 140],
-        [100, 100],
-        [120, 100],
-      ],
-    ],
-  ])('keeps the corner of the path at %s', (_name, result, corners) => {
-    expect(flipRotatePath(path, result).map(({ x, y }) => [x, y])).toEqual(
-      corners,
-    );
-  });
-
-  test('keeps the corner of a path that begins elsewhere', () => {
-    const reversed = [...path].reverse();
-
-    expect(
-      flipRotatePath(reversed, FLIP_HORIZONTAL).map(({ x, y }) => [x, y]),
-    ).toEqual([
-      [100, 120],
-      [100, 100],
-      [140, 100],
-    ]);
   });
 });
 

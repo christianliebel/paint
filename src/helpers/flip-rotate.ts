@@ -121,35 +121,6 @@ export function getTurnedAreaMask(
 }
 
 /**
- * Returns the corners of the path of an area of the Free-Form Select tool
- * flipped or rotated like the pixels of its box: they keep the corner of
- * the box they surround.
- */
-export function flipRotatePath(
-  path: Point[],
-  result: FlipRotateResult,
-): Point[] {
-  const xs = path.map(({ x }) => x);
-  const ys = path.map(({ y }) => y);
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
-  const size = {
-    width: Math.max(...xs) - left + 1,
-    height: Math.max(...ys) - top + 1,
-  };
-  // Each corner goes to the place whose source it is: the source of a
-  // place of the changed box under the command that takes this one back.
-  const getTarget = getSourceOf(
-    getInverse(result),
-    getChangedSize(size, result),
-  );
-  return path.map(({ x, y }) => {
-    const target = getTarget(x - left, y - top);
-    return { x: left + target.x, y: top + target.y };
-  });
-}
-
-/**
  * Returns where the box lies after the command.
  *
  * Measured in Windows 95 Paint: flips and 180 degrees keep the box where it
@@ -228,17 +199,6 @@ function getChangedSize(
   return turnsByQuarter(result)
     ? { width: height, height: width }
     : { width, height };
-}
-
-/**
- * Returns the command that takes back the given one: a quarter turn the
- * other way, or the same command.
- */
-function getInverse(result: FlipRotateResult): FlipRotateResult {
-  if (!turnsByQuarter(result)) {
-    return result;
-  }
-  return { action: 'rotate', param: result.param === 90 ? 270 : 90 };
 }
 
 function toWords(data: Uint8ClampedArray): Uint32Array {
