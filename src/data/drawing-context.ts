@@ -1,3 +1,4 @@
+import { getStoredThumbnail } from '../helpers/stored-thumbnail';
 import { getStoredThumbnailShown } from '../helpers/show-thumbnail';
 import { getStoredBars } from '../helpers/stored-bars';
 import type { DrawingContext } from '../models/drawing-context';
@@ -50,6 +51,7 @@ export function createDrawingContext(): DrawingContext {
       statusBar: true,
       textToolbar: false,
       thumbnail: getStoredThumbnailShown(),
+      ...getStoredThumbnail(),
       ...getStoredBars(),
     },
     document: createDocument(),
