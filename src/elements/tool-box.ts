@@ -46,9 +46,13 @@ export class ToolBox extends LitElement {
     super();
     this.addEventListener('pointermove', (event) => this.onPointerMove(event));
     this.addEventListener('pointerleave', () => this.toolTips.reset());
-    this.addEventListener('pointerdown', () => this.toolTips.press(), {
+    this.addEventListener('pointerdown', (event) => this.onPointerDown(event), {
       capture: true,
     });
+    // Measured in Windows 95 Paint: a press of the right button on a tool
+    // button opens no menu. Here no menu opens anywhere on the tool box,
+    // also not on the options box below the buttons (not measured there).
+    this.addEventListener('contextmenu', (event) => event.preventDefault());
   }
 
   static get styles(): CSSResultGroup {
@@ -161,6 +165,20 @@ export class ToolBox extends LitElement {
     const scaleY = (moved.top - origin.top) / probe || 1;
     const place = getToolTipPlace(hotSpot, origin, this.getToolTipBounds());
     moveTo((place.x - origin.left) / scaleX, (place.y - origin.top) / scaleY);
+  }
+
+  /**
+   * A button of the pointer was pressed on the tool box.
+   *
+   * Measured in Windows 95 Paint: a press of the right button on a tool
+   * keeps its tip, shown or waiting, and chooses nothing.
+   *
+   * Not measured: the middle button counts like the left one.
+   */
+  private onPointerDown(event: PointerEvent): void {
+    if (event.button !== 2) {
+      this.toolTips.press();
+    }
   }
 
   /**
