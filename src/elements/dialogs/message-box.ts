@@ -14,6 +14,7 @@ import { getHeldButton } from '../../helpers/dialog-keys';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
 import {
+  dropsHeldButton,
   getAnswerByKey,
   getArrowKeyAction,
 } from '../../helpers/message-box-keys';
@@ -189,10 +190,15 @@ export class MessageBox extends LitElement {
   /**
    * Lets the arrow keys move the focus from button to button and press the
    * button that the space bar holds down, see getArrowKeyAction(). The
-   * message box takes them, also where they do nothing.
+   * message box takes them, also where they do nothing. Shift lets go of
+   * the held button, see dropsHeldButton().
    */
   private onArrowKey(event: KeyboardEvent): void {
     const root = this.shadowRoot;
+    if (dropsHeldButton(event)) {
+      getHeldButton(root)?.forgetSpace();
+      return;
+    }
     const buttons = [
       ...(root?.querySelectorAll<HTMLElement>('paint-button') ?? []),
     ];
