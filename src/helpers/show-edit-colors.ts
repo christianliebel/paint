@@ -4,7 +4,6 @@ import { showDialog } from './dialog';
 import {
   applyEditedColor,
   getEditColorsRequest,
-  releasesTextKeys,
   type EditColorsWay,
 } from './edit-colors';
 import { getTextEditing } from './text-editing';
@@ -18,8 +17,23 @@ import { updateContext } from './update-context';
  *
  * Measured in Windows 95 Paint: Cancel, Esc and the close button change no
  * well and no color. The custom colors that Add to Custom Colors fills
- * stay, however the dialog closes. A box for a text that is open may lose
- * the keys, see releasesTextKeys().
+ * stay, however the dialog closes.
+ *
+ * A box for a text that is open loses the keys until it is clicked,
+ * however the dialog was opened and closed (see TextEditing.releaseKeys()).
+ * Measured in Windows 95 Paint, two rounds each, with a box with "ab" open:
+ * opened by a double click on a well and closed by OK without a change,
+ * Cancel, Esc or the close button, opened by two right clicks on a well
+ * and closed by Esc, and opened by Options > Edit Colors and closed by OK,
+ * the box stayed open with its caret, but a letter typed did not reach
+ * it. Typing twice, Tab, a click on Paint's title bar and an Alt tap did
+ * not give the keys back, a click into the box did; a click on the picture
+ * beside the box ended it, and Esc still ended it. Not measured: OK after
+ * the color was changed; the dialog opened from the menu and closed by
+ * Cancel, Esc or the close button; opened by two right clicks and closed
+ * by OK, Cancel or the close button: the box loses the keys here as well.
+ * What Paint's shortcuts do meanwhile is not measured either: they act on
+ * the text as after a cancelled Custom Zoom.
  */
 export async function showEditColors(
   drawingContext: DrawingContext,
@@ -51,9 +65,5 @@ export async function showEditColors(
     applyEditedColor(current, request, result.color);
     updateContext(current.element);
   }
-  // Not measured: OK with a changed color, which takes the keys from an
-  // open box as well, see releasesTextKeys().
-  if (releasesTextKeys(way, !!result)) {
-    getTextEditing(getCurrentContext(drawingContext))?.releaseKeys();
-  }
+  getTextEditing(getCurrentContext(drawingContext))?.releaseKeys();
 }

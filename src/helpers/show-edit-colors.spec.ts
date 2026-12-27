@@ -120,15 +120,20 @@ describe('showEditColors', () => {
     expect(given.element?.dispatchEvent).toHaveBeenCalledTimes(1);
   });
 
-  // Measured in Windows 95 Paint: after a double click on a well and OK, a
-  // letter did not reach the open box. Not measured: the other ways.
+  // Measured in Windows 95 Paint: after a double click on a well and OK,
+  // Cancel, Esc or the close button, after two right clicks and Esc, and
+  // after the menu and OK, a letter did not reach the open box. Not
+  // measured: the other ways, taken the same.
   test.each([
-    ['left', { color: '#3C5A78' }, 1],
-    ['left', undefined, 0],
-    ['right', { color: '#3C5A78' }, 0],
+    ['left', { color: '#3C5A78' }],
+    ['left', undefined],
+    ['right', undefined],
+    ['right', { color: '#3C5A78' }],
+    ['menu', { color: '#3C5A78' }],
+    ['menu', undefined],
   ] as const)(
-    'takes the keys from an open box by the %s button, result %p: %p times',
-    async (way, result, times) => {
+    'takes the keys from an open box by the %s button, result %p',
+    async (way, result) => {
       const { given, current } = createContexts();
       const releaseKeys = jest.fn();
       jest.mocked(getTextEditing).mockReturnValue({
@@ -138,10 +143,8 @@ describe('showEditColors', () => {
 
       await showEditColors(given, way, 5);
 
-      expect(releaseKeys).toHaveBeenCalledTimes(times);
-      if (times) {
-        expect(getTextEditing).toHaveBeenCalledWith(current);
-      }
+      expect(releaseKeys).toHaveBeenCalledTimes(1);
+      expect(getTextEditing).toHaveBeenCalledWith(current);
     },
   );
 });
