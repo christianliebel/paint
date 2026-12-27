@@ -29,6 +29,7 @@ import {
   getHelpTopicsPlace,
   getHelpTopicsSize,
   getMovedPlace,
+  getPushedHelpTopicsPlace,
   getStoredHelpTopicsPlace,
   getTopicWindowHeight,
   goBack,
@@ -42,6 +43,7 @@ import { getFocusedElement } from '../helpers/get-focused-element';
 import { getOwnApp } from '../helpers/own-app';
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
+import type { Size } from '../models/size';
 import type {
   HelpTopicsDialog,
   HelpTopicsRequest,
@@ -135,7 +137,7 @@ export class HelpElement extends LitElement {
    * topic window lies while it is open.
    *
    * Measured in Windows 95 Paint: Help Topics opens where it was dragged
-   * to, also in the next session (4 of 4) and after Paint was started
+   * or pushed to, see getPushedHelpTopicsPlace(), also in the next session (4 of 4) and after Paint was started
    * again (2 of 2), see getStoredHelpTopicsPlace(); the topic window opens
    * at its own place each time, not where it was dragged to (2 of 2), and
    * fitted to its text, not with a height it was dragged to.
@@ -255,6 +257,7 @@ export class HelpElement extends LitElement {
     if (!this.topicsOpen) {
       openHelpTopics(this.getSession());
       this.topicsOpenedAt = this.getTopicsPlace();
+      this.keepPushedPlace();
     }
     this.topicsOpen = true;
     this.topicsBehind = false;
@@ -486,31 +489,61 @@ export class HelpElement extends LitElement {
     return getWindowRoom(this);
   }
 
-  private getTopicsPlace(): Point {
+  /**
+   * Returns where Help Topics was left, in this visit or an earlier one.
+   */
+  private getLeftTopicsPlace(): Point | undefined {
     const room = this.getRoom();
     const stored = getStoredHelpTopicsPlace();
-    return getHelpTopicsPlace(
+    return (
       this.topicsPlace ??
-        (stored && { x: room.x + stored.x, y: room.y + stored.y }),
-      room,
-      getHelpTopicsSize(this.session?.findShown ?? false),
+      (stored && { x: room.x + stored.x, y: room.y + stored.y })
     );
+  }
+
+  private getTopicsPlace(): Point {
+    return getHelpTopicsPlace(
+      this.getLeftTopicsPlace(),
+      this.getRoom(),
+      this.getTopicsSize(),
+    );
+  }
+
+  private getTopicsSize(): Size {
+    return getHelpTopicsSize(this.session?.findShown ?? false);
+  }
+
+  /**
+   * Keeps the place that Help Topics opens at when it was pushed into the
+   * room, for this visit and the next, see getPushedHelpTopicsPlace().
+   * While it is open, it is not pushed: growing, it keeps its corner, as
+   * measured.
+   */
+  private keepPushedPlace(): void {
+    const pushed = getPushedHelpTopicsPlace(
+      this.getLeftTopicsPlace(),
+      this.getRoom(),
+      this.getTopicsSize(),
+    );
+    if (pushed) {
+      this.storeTopicsPlace(pushed);
+    }
+  }
+
+  private storeTopicsPlace(place: Point): void {
+    this.topicsPlace = place;
+    const room = this.getRoom();
+    storeHelpTopicsPlace({ x: place.x - room.x, y: place.y - room.y });
   }
 
   /**
    * Keeps where Help Topics is as it closes, for this visit and the next,
-   * see getStoredHelpTopicsPlace(), but only if it was moved: a place
-   * kept inside a smaller room as it opened does not replace the one it
-   * was left at.
+   * see getStoredHelpTopicsPlace(), if it was moved since it opened.
    *
-   * Measured in Windows 95 Paint: Help Topics grown to the size of the
-   * Find tab near the screen's edge is not pushed back while it is open,
-   * as here. Known differences: at its next opening the original pushes
-   * it onto the screen and keeps that place, where here a place is kept
-   * only after a move; and Esc while the title is dragged puts the window
-   * back where it was and leaves it open in the original (Enter ends the
-   * move at the new place), where here Esc closes it and the drag that
-   * has not ended places nothing, see Window.getRestingPlace().
+   * Known difference: Esc while the title is dragged puts the window back
+   * where it was and leaves it open in the original (Enter ends the move
+   * at the new place), where here Esc closes it and the drag that has not
+   * ended places nothing, see Window.getRestingPlace().
    */
   private keepTopicsPlace(): void {
     const place = getMovedPlace(
@@ -518,9 +551,7 @@ export class HelpElement extends LitElement {
       this.topicsWindow?.getLeftPlace(),
     );
     if (place) {
-      this.topicsPlace = place;
-      const room = this.getRoom();
-      storeHelpTopicsPlace({ x: place.x - room.x, y: place.y - room.y });
+      this.storeTopicsPlace(place);
     }
   }
 

@@ -7,6 +7,7 @@ import {
   getHelpTopicsSize,
   getMovedPlace,
   getNextTab,
+  getPushedHelpTopicsPlace,
   getStoredHelpTab,
   getStoredHelpTopicsPlace,
   getTopicWindowHeight,
@@ -99,6 +100,29 @@ describe('the help windows', () => {
     expect(getMovedPlace(undefined, { x: 1, y: 2 })).toEqual({ x: 1, y: 2 });
     expect(getMovedPlace({ x: 1, y: 2 }, undefined)).toBeUndefined();
   });
+
+  // Measured on a screen of 800 by 600, its windows' bottoms limited to
+  // row 568, which the room stands for here (from row 18, so that the
+  // room's places are the screen's): Help Topics grown to 443 by 443 at
+  // three places opened pushed just into the screen; at 434 by 428 from
+  // (0, 350); at its own place nothing is kept.
+  it.each`
+    left                  | width  | height | kept
+    ${{ x: 360, y: 170 }} | ${443} | ${443} | ${{ x: 357, y: 125 }}
+    ${{ x: 200, y: 140 }} | ${443} | ${443} | ${{ x: 200, y: 125 }}
+    ${{ x: 43, y: 140 }}  | ${443} | ${443} | ${{ x: 43, y: 125 }}
+    ${{ x: 0, y: 350 }}   | ${434} | ${428} | ${{ x: 0, y: 140 }}
+    ${{ x: 357, y: 125 }} | ${434} | ${428} | ${undefined}
+    ${undefined}          | ${434} | ${428} | ${undefined}
+  `(
+    'keeps $kept for Help Topics left at $left',
+    ({ left, width, height, kept }) => {
+      const room = { x: 0, y: 18, width: 800, height: 550 };
+      expect(getPushedHelpTopicsPlace(left, room, { width, height })).toEqual(
+        kept,
+      );
+    },
+  );
 
   // Measured: Help Topics opens where it was dragged to after a restart.
   it('remembers where Help Topics was left', () => {

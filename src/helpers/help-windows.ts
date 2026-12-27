@@ -214,8 +214,9 @@ export function getTopicWindowHeight(
  *
  * Measured in Windows 95 Paint: Topics Found, opened from a topic's
  * Related Topics button, lay pushed to the screen's right edge (one
- * reading). Not measured for the other windows of the help, which never
- * reached an edge of the 800 by 600 screen.
+ * reading); Help Topics opened pushed in the same way, see
+ * getPushedHelpTopicsPlace(). The topic window is not pushed: it opens at
+ * its own place each time, also after it was left beyond an edge.
  */
 export function keepHelpWindowInRoom(box: Box, room: Box): Point {
   return {
@@ -291,9 +292,43 @@ export function getHelpTopicsPlace(
   room: Box,
   size: Size,
 ): Point {
+  return keepHelpWindowInRoom(
+    { ...(left ?? getOwnHelpTopicsPlace(room)), ...size },
+    room,
+  );
+}
+
+/**
+ * Returns Help Topics' own place in the room, see HELP_TOPICS_PLACE.
+ */
+function getOwnHelpTopicsPlace(room: Box): Point {
   const own = fromScreen(HELP_TOPICS_PLACE);
-  const place = left ?? { x: room.x + own.x, y: room.y + own.y };
-  return keepHelpWindowInRoom({ ...place, ...size }, room);
+  return { x: room.x + own.x, y: room.y + own.y };
+}
+
+/**
+ * Returns the place that Help Topics keeps as it opens: the one it opens
+ * at, see getHelpTopicsPlace(), when it had to be pushed into the room
+ * from where it was left, else nothing.
+ *
+ * Measured in Windows 95 Paint: Help Topics grown to the size of the
+ * Find tab near the screen's edge keeps its corner and may reach past
+ * the edges while it is open (2 of 2); at its next opening it lies pushed
+ * left and up just as far as it must to fit, its bottom 4 rows above the
+ * task bar (2 of 2, and at three more places), and that place is kept for
+ * the openings after, on every tab, also where the window would fit at
+ * the place it had before (2 of 2; at a smaller screen too, which stored
+ * the pushed place, 1 reading).
+ */
+export function getPushedHelpTopicsPlace(
+  left: Point | undefined,
+  room: Box,
+  size: Size,
+): Point | undefined {
+  return getMovedPlace(
+    left ?? getOwnHelpTopicsPlace(room),
+    getHelpTopicsPlace(left, room, size),
+  );
 }
 
 /**
