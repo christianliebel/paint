@@ -222,9 +222,10 @@ function keepShown(index: number, top: number, count: number): number {
  * (2 of 2 each). The last book, of one topic, selected below the view:
  * each of them, and star, opened it and the view scrolled to its end, the
  * topic on the last whole row (2 of 2 each). Not measured, and as this
- * rule says here: a book one row above the view, or above it where its
- * last entry does not show then, which becomes the top row; a book below
- * the view with more entries or not at the end of the list.
+ * rule says here: a book one row or more than two rows above the view
+ * whose last entry shows, where the view stays as well; a book above the
+ * view whose last entry does not show then, which becomes the top row; a
+ * book below the view with more entries or not at the end of the list.
  */
 function showOpened(
   rows: ContentsRow[],
@@ -248,8 +249,9 @@ function showOpened(
  * Measured in Windows 95 Paint: after plus had opened a book above the
  * view, the book selected out of view, a click on the Index tab and one
  * back on the Contents tab brought the book to the top row (1 reading).
- * Not measured: a selected row below the view or in view, where the view
- * stays here.
+ * Not measured: a selected topic above the view, which becomes the top
+ * row here as well; a selected row below the view or in view, where the
+ * view stays here.
  */
 export function showContentsAgain(
   content: HelpContent,
@@ -404,14 +406,19 @@ function toggleOrDisplay(
  * The caption of the first push button follows the selection, not the
  * book's state: Right on a closed book opens it but the button still reads
  * "Open"; Left or - on the open book closes it and the button keeps
- * "Close". Enter, Alt+O and Alt+L set it anew. Alt+O opens and Alt+L
- * closes the selected book, but only while the button shows that word.
- * The line above the tree speaks of topics while a topic is selected, and
- * after Enter or the Open push button opened a book until something else
- * is done; else of books: after Alt+O on a book in view as well (one
- * reading), but after Alt+O on a book above the view of topics (2 of 2),
- * as here. Not measured: Alt+O on a book below the view, which gives the
- * line of books here.
+ * "Close". Enter, Alt+O and Alt+L set it anew. Alt+O and Alt+L act
+ * only while the button shows that word: Alt+L closes the selected book;
+ * Alt+O opens a closed one as Enter does, the button then reading Close,
+ * in view, above and below the view (3 of 3 and 2 of 2), and closes one
+ * that plus opened, the button still reading Open (2 of 2). Alt+C does
+ * nothing; letters without Alt only go to a row (c, d, l and o, one
+ * reading each). Alt+L on the open book above the view closed it and made
+ * it the top row (one reading). The line above the tree speaks of topics
+ * while a topic is selected, and after Enter, Alt+O or the Open push
+ * button opened a book until something else is done; else of books. Not
+ * measured: Alt+O on a book that Right or star opened, which closes it
+ * here as after plus; where the view goes when Alt+O closes a book above
+ * it, which becomes the top row here, as after Alt+L.
  *
  * Measured as well: Home and End select the first and the last row, PgDn
  * and PgUp move by 14 rows, one less than the tree shows, and stop at the
@@ -700,12 +707,15 @@ function getToggleStep(
     case 'minus':
       return book.open ? closeBook(content, state, book) : undefined;
     case 'open':
-      return state.button === 'Open'
-        ? openBooks(content, state, book, [book.id], {
+      if (state.button !== 'Open') {
+        return undefined;
+      }
+      return book.open
+        ? closeBook(content, state, book)
+        : openBooks(content, state, book, [book.id], {
             button: 'Close',
-            topicLine: isAboveView(content, state, book) || undefined,
-          })
-        : undefined;
+            topicLine: true,
+          });
     case 'close':
       return state.button === 'Close'
         ? closeBook(content, state, book, 'Open')

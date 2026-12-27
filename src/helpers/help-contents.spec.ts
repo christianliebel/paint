@@ -214,7 +214,10 @@ describe('the Contents tab', () => {
   // topics two rows above the view (a), the last book, of one topic, below
   // the view (b), the open book above the view (o, and e where Enter opened
   // it), a topic of it above the view (t). The push button does what Enter
-  // does here.
+  // does here. Measured as well: Alt+O on the book in view that plus opened
+  // (p) closes it, the button still reading Open; Alt+L closes the book
+  // above the view that Enter opened, which becomes the top row. Not
+  // measured: Enter on a topic on the top row (s), where the view stays.
   const PAINT_LIKE = {
     books: [6, 0, 8, 0, 0, 0, 0, 0, 1].map((count, index) => ({
       title: `Book ${index + 1}`,
@@ -228,6 +231,8 @@ describe('the Contents tab', () => {
     o: [['Home', 'plus'], 2],
     e: [['Home', 'Enter'], 2],
     t: [['Home', 'plus', 'ArrowDown'], 2],
+    p: [['Home', 'plus'], 0],
+    s: [['Home', 'plus', 'ArrowDown'], 1],
   };
   it.each`
     setUp  | command         | top  | selected | open     | button       | line
@@ -240,12 +245,16 @@ describe('the Contents tab', () => {
     ${'b'} | ${'ArrowRight'} | ${3} | ${'8'}   | ${true}  | ${'Open'}    | ${'book'}
     ${'b'} | ${'star'}       | ${3} | ${'8'}   | ${true}  | ${'Open'}    | ${'book'}
     ${'b'} | ${'Enter'}      | ${3} | ${'8'}   | ${true}  | ${'Close'}   | ${'topic'}
-    ${'b'} | ${'open'}       | ${3} | ${'8'}   | ${true}  | ${'Close'}   | ${'book'}
+    ${'b'} | ${'open'}       | ${3} | ${'8'}   | ${true}  | ${'Close'}   | ${'topic'}
     ${'o'} | ${'minus'}      | ${0} | ${'0'}   | ${false} | ${'Open'}    | ${'book'}
     ${'o'} | ${'ArrowLeft'}  | ${0} | ${'0'}   | ${false} | ${'Open'}    | ${'book'}
     ${'o'} | ${'Enter'}      | ${0} | ${'0'}   | ${false} | ${'Open'}    | ${'book'}
     ${'o'} | ${'close'}      | ${2} | ${'0'}   | ${true}  | ${'Open'}    | ${'book'}
     ${'t'} | ${'Enter'}      | ${1} | ${'0.0'} | ${true}  | ${'Display'} | ${'book'}
+    ${'p'} | ${'open'}       | ${0} | ${'0'}   | ${false} | ${'Open'}    | ${'book'}
+    ${'e'} | ${'close'}      | ${0} | ${'0'}   | ${false} | ${'Open'}    | ${'book'}
+    ${'e'} | ${'open'}       | ${2} | ${'0'}   | ${true}  | ${'Close'}   | ${'topic'}
+    ${'s'} | ${'Enter'}      | ${1} | ${'0.0'} | ${true}  | ${'Display'} | ${'topic'}
   `(
     'shows row $top on top after $command in set-up $setUp',
     ({ setUp, command, top, selected, open, button, line }) => {
@@ -329,6 +338,34 @@ describe('the Contents tab', () => {
     },
   );
 
+  // Measured: Alt+O opens a book as Enter does, keeping it in view where
+  // its entries do not fit below it.
+  it('keeps a large book in view when Alt+O opens it', () => {
+    const content = {
+      books: [
+        {
+          title: 'Large',
+          entries: Array.from({ length: 20 }, () => ({ topic: 't' })),
+        },
+      ],
+      topics: [],
+    };
+    const state = getFirstContentsState(content);
+    expect(getContentsStep(content, state, 'open').state).toMatchObject({
+      top: 0,
+      button: 'Close',
+    });
+  });
+
+  it('keeps the view when the selected row is not in the tree', () => {
+    const state = {
+      ...getFirstContentsState(TEST_HELP),
+      selected: 'x',
+      top: 1,
+    };
+    expect(showContentsAgain(TEST_HELP, state)).toBe(state);
+  });
+
   // Measured in Windows' own help: on a book whose entries fit, star
   // scrolls only as far as needed for the last entry, not at all where it
   // shows. The book of 12 topics stands on the seventh row here, where
@@ -383,8 +420,8 @@ describe('the Contents tab', () => {
     ]);
   });
 
-  // Measured: Alt+O opens (book line), Alt+L closes, each only while the
-  // button shows that word.
+  // Measured: Alt+O opens (line of topics), Alt+L closes, each only while
+  // the button shows that word.
   it('opens with Alt+O and closes with Alt+L only while the button says so', () => {
     expect(
       run('close', 'open', 'open', 'close', 'close').map(
@@ -392,8 +429,8 @@ describe('the Contents tab', () => {
       ),
     ).toEqual([
       '|Open|book',
-      '0|Close|book',
-      '0|Close|book',
+      '0|Close|topic',
+      '0|Close|topic',
       '|Open|book',
       '|Open|book',
     ]);
