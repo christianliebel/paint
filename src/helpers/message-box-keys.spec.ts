@@ -1,8 +1,4 @@
-import {
-  dropsHeldButton,
-  getAnswerByKey,
-  getArrowKeyAction,
-} from './message-box-keys';
+import { getAnswerByKey, getArrowKeyAction } from './message-box-keys';
 
 /**
  * Returns a key press of the given key at the given place.
@@ -132,26 +128,21 @@ describe('getArrowKeyAction', () => {
     });
   });
 
-  // Measured in Windows 95 Paint, with the space bar held on No of the
-  // question to save: Shift+Up, Ctrl+Left and Ctrl+Down pressed nothing and
-  // moved the focus; held on Cancel, Shift+Right the same. Not measured:
-  // the Command key, taken as Ctrl.
+  // Measured in Windows 95 Paint: with Shift held down before the space
+  // bar on No of the question to save, Right with Shift pressed No. Not
+  // measured: Ctrl held before, taken the same. (Shift or Ctrl pressed
+  // while the space bar is held let go of the button, see
+  // dropsHeldButton().)
   test.each([
-    ['No', 'ArrowUp', { shiftKey: true }, 'Yes'],
+    ['No', 'ArrowRight', { shiftKey: true }, 'Cancel'],
     ['No', 'ArrowLeft', { ctrlKey: true }, 'Yes'],
-    ['No', 'ArrowDown', { ctrlKey: true }, 'Cancel'],
-    ['Cancel', 'ArrowRight', { shiftKey: true }, 'Yes'],
-    ['No', 'ArrowLeft', { metaKey: true }, 'Yes'],
-  ])(
-    'with %p held, %p with %p presses nothing and focuses %p',
-    (held, key, modifier, to) => {
-      const event = { ...arrow(key), ...modifier };
-      expect(getArrowKeyAction(event, SAVE, held, true)).toEqual({
-        focus: to,
-        press: undefined,
-      });
-    },
-  );
+  ])('with %p held, %p with %p presses it', (held, key, modifier, to) => {
+    const event = { ...arrow(key), ...modifier };
+    expect(getArrowKeyAction(event, SAVE, held, true)).toEqual({
+      focus: to,
+      press: held,
+    });
+  });
 
   // Not measured: the focus on none of the buttons.
   test('starts at either end without a focused button', () => {
@@ -163,20 +154,5 @@ describe('getArrowKeyAction', () => {
       focus: 'Cancel',
       press: undefined,
     });
-  });
-});
-
-describe('dropsHeldButton', () => {
-  // Measured in Windows 95 Paint: Shift pressed alone with the space bar
-  // held on No of the question to save let go of No. Not measured: Ctrl
-  // and the Command key alone, which keep it here.
-  test.each([
-    ['Shift', true],
-    ['Control', false],
-    ['Meta', false],
-    ['ArrowUp', false],
-    [' ', false],
-  ])('%p: %p', (key, drops) => {
-    expect(dropsHeldButton({ key })).toBe(drops);
   });
 });

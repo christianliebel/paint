@@ -357,6 +357,27 @@ describe('DialogKeys', () => {
     return dialog;
   }
 
+  // Measured in Windows 95 Paint: with the space bar held on OK of Image >
+  // Attributes, Shift let go of OK; Shift held down before did not.
+  test.each([
+    [false, 1],
+    [true, 0],
+  ])(
+    'lets go of the held button at Shift (repeat %p): %p times',
+    (repeat, times) => {
+      const { cancelButton, root, keys } = createDialog();
+      keys.hostConnected();
+      Object.assign(cancelButton, { spaceHeld: true });
+      root.activeElement = cancelButton;
+
+      sendKey('keydown', 'Shift', repeat);
+      keys.hostDisconnected();
+
+      expect(cancelButton.forgetSpace).toHaveBeenCalledTimes(times);
+      expect(cancelButton.click).not.toHaveBeenCalled();
+    },
+  );
+
   test('lets Esc close the dialog after a held button that leaves it open', () => {
     // Measured in Windows 95 Paint: with the space bar held on Default of
     // Image > Attributes, Esc closed the dialog.

@@ -8,6 +8,8 @@ import {
 } from './dialog-alt-tap';
 import {
   clearDefaultButton,
+  dropsHeldButton,
+  getHeldButton,
   handleDialogKey,
   setDefaultButton,
   type DialogKeyActions,
@@ -313,6 +315,9 @@ export class DialogKeys implements ReactiveController {
   private onKeyDown(event: KeyboardEvent): void {
     if (!isActiveApp(this.host) || this.showsMessage) {
       return;
+    }
+    if (dropsHeldButton(event)) {
+      getHeldButton(this.host.shadowRoot)?.forgetSpace();
     }
     const dragged =
       this.host.shadowRoot?.querySelector<DraggedWindow>('paint-window');

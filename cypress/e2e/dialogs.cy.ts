@@ -467,8 +467,9 @@ describe('Dialogs', () => {
   }
 
   // Measured in Windows 95 Paint: with the space bar held on No of the
-  // question to save, Shift let go of No; Shift+Up and Ctrl+Left only moved
-  // the focus to Yes, and the release of the space bar pressed nothing.
+  // question to save, Shift and Ctrl let go of No at once; Shift+Up and
+  // Ctrl+Left then only moved the focus to Yes, and the release of the
+  // space bar pressed nothing.
   for (const modifier of ['Shift', 'Control'] as const) {
     it(`presses no held push button of a message box by ${modifier} and an arrow`, () => {
       const held =
@@ -482,9 +483,7 @@ describe('Dialogs', () => {
       sendKey('keydown', ' ', 'Space');
       focusedButtonOfMessageBox().should('have.attr', 'pushed');
       sendKey('keydown', modifier, `${modifier}Left`, held);
-      if (modifier === 'Shift') {
-        focusedButtonOfMessageBox().should('not.have.attr', 'pushed');
-      }
+      focusedButtonOfMessageBox().should('not.have.attr', 'pushed');
       sendKey('keydown', key, code, held);
       sendKey('keyup', key, code, held);
       sendKey('keyup', modifier, `${modifier}Left`);
@@ -499,6 +498,44 @@ describe('Dialogs', () => {
         .should((area) => expect(countColor(area, BLACK)).to.equal(1));
     });
   }
+
+  // Measured in Windows 95 Paint: with Shift held down before the space
+  // bar on No of the question to save, Right pressed No.
+  it('presses a held push button of a message box by an arrow with Shift held before', () => {
+    askToSave();
+    cy.pressKeys('Tab');
+    sendKey('keydown', 'Shift', 'ShiftLeft', { shiftKey: true });
+    sendKey('keydown', ' ', 'Space', { shiftKey: true });
+    focusedButtonOfMessageBox().should('have.attr', 'pushed');
+    sendKey('keydown', 'ArrowRight', 'ArrowRight', { shiftKey: true });
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    sendKey('keyup', 'ArrowRight', 'ArrowRight', { shiftKey: true });
+    sendKey('keyup', ' ', 'Space', { shiftKey: true });
+    sendKey('keyup', 'Shift', 'ShiftLeft');
+    cy.picture()
+      .pixels(10, 10, 1, 1)
+      .should((area) => expect(countColor(area, BLACK)).to.equal(0));
+  });
+
+  // Measured in Windows 95 Paint: with the space bar held on OK of Image >
+  // Attributes, Shift showed OK at rest at once, and the release of the
+  // space bar pressed nothing.
+  it('lets go of a held push button of a dialog at Shift', () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes').find('paint-button').first().focus();
+    const ok = () =>
+      cy.paintApp().find('paint-dialog-attributes').find('paint-button:focus');
+    ok().should('contain.text', 'OK');
+    sendKey('keydown', ' ', 'Space');
+    ok().should('have.attr', 'pushed');
+    sendKey('keydown', 'Shift', 'ShiftLeft', { shiftKey: true });
+    ok().should('not.have.attr', 'pushed');
+    sendKey('keyup', 'Shift', 'ShiftLeft');
+    sendKey('keyup', ' ', 'Space');
+    cy.paintApp().find('paint-dialog-attributes').should('exist');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
 
   // Measured in Windows 95 Paint: D without Alt, with the focus on the
   // basic colors, did not expand Options > Edit Colors; Alt+D did.

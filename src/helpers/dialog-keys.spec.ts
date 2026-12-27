@@ -1,5 +1,6 @@
 import {
   clearDefaultButton,
+  dropsHeldButton,
   findDefaultButton,
   findMnemonic,
   focusNextStop,
@@ -336,6 +337,26 @@ describe('getHeldButton', () => {
     ['nothing', undefined, undefined],
   ])('finds it with %s focused', (_case, focused, expected) => {
     expect(getHeldButton(createRoot(PARTS, focused))).toBe(expected);
+  });
+});
+
+describe('dropsHeldButton', () => {
+  // Measured in Windows 95 Paint, with the space bar held on No of the
+  // question to save: Shift, Ctrl, Alt+Up and Alt+Down let go of No; Shift
+  // held down before did not. Not measured: the Command key, taken as Ctrl;
+  // Alt+Left and Alt+Right.
+  test.each([
+    ['Shift', false, false, true],
+    ['Control', false, false, true],
+    ['Meta', false, false, true],
+    ['Shift', false, true, false],
+    ['ArrowUp', true, false, true],
+    ['ArrowDown', true, false, true],
+    ['ArrowLeft', true, false, false],
+    ['ArrowUp', false, false, false],
+    [' ', false, false, false],
+  ])('%p, Alt %p, repeat %p: %p', (key, altKey, repeat, drops) => {
+    expect(dropsHeldButton({ key, altKey, repeat })).toBe(drops);
   });
 });
 
