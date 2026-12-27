@@ -784,6 +784,37 @@ describe('the pixels that a stretched selection draws', () => {
     },
   );
 
+  // Measured in Windows 95 Paint, with the transparent option and black or
+  // yellow as the secondary color: after the press, white is drawn too.
+  test('leaves out only a dark secondary color after a press', () => {
+    const stage = stretch({
+      shape: 'area',
+      drawOpaque: false,
+      secondary: palette.a,
+    });
+
+    pressScaledSelection(stage.drawingContext.selection as Selection, false);
+
+    expect(drawnColors(stage)).toBe(sorted(COLORS.replace('a', '')));
+  });
+
+  // Not measured in black and white: a press and a move change nothing, the
+  // area goes on leaving out white.
+  test('keeps leaving out white in black and white after a press', () => {
+    const stage = stretch({
+      shape: 'area',
+      drawOpaque: false,
+      secondary: palette.a,
+      blackAndWhite: true,
+    });
+    const selection = stage.drawingContext.selection as Selection;
+
+    pressScaledSelection(selection, false);
+    moveScaledSelection(selection);
+
+    expect(shownColors(stage)).toBe(sorted(COLORS.replace(/[a.]/g, '')));
+  });
+
   test('keeps hiding them after a move without a press', () => {
     const stage = stretch({ shape: 'area', drawOpaque: false });
 

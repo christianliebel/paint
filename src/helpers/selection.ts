@@ -114,10 +114,12 @@ export function liftSelection(
  * and let go by a click outside or by Esc; read once: the rest.
  *
  * Not measured: a turn after the stretch, Invert Colors of a stretched area,
- * which goes on hiding them here, a press after a flip, a skew, the picture
- * enlarged, and pictures in black and white, where a stretched area leaves out
- * only its white pixels, and with the transparent option the secondary color as
- * well, and a box draws its pixels as a moved box does.
+ * which goes on hiding them here, a press after a flip, Esc after a press
+ * without a move, which draws them here, Repeat after Undo of a scale, which
+ * puts the box down with them hidden here, a skew, the picture enlarged, and
+ * pictures in black and white, where a stretched area leaves out only its white
+ * pixels, and with the transparent option the secondary color as well, and a
+ * box draws its pixels as a moved box does.
  *
  * Measured in Windows 95 Paint: a stretched area draws its hidden pixels
  * again as soon as a secondary color is chosen, see chooseSecondaryColor(),
