@@ -224,6 +224,28 @@ describe('the mode after Alt', () => {
       ['Control', 'Tab', 'i'],
       ['waiting', 'waiting!', 'off!'],
     ],
+    // Measured in Windows 95 Paint, in Image > Attributes: Left, Right,
+    // Ctrl+Left and Ctrl+Right with the focus on Pels, Right in Width, F2
+    // and Ctrl+F2 did nothing, and the dialog still waited; the letter I
+    // after F2 was not typed and ended it.
+    [['ArrowLeft'], ['waiting!']],
+    [['ArrowRight'], ['waiting!']],
+    [
+      ['Control', 'ArrowLeft'],
+      ['waiting', 'waiting!'],
+    ],
+    [
+      ['Control', 'ArrowRight'],
+      ['waiting', 'waiting!'],
+    ],
+    [
+      ['F2', 'i'],
+      ['waiting!', 'off!'],
+    ],
+    [
+      ['Control', 'F2', 'i'],
+      ['waiting', 'waiting!', 'off!'],
+    ],
   ])('passes %p over', (keys, expected) => {
     expect(play(keys, 'waiting')).toEqual(expected);
   });
@@ -268,10 +290,20 @@ describe('the mode after Alt', () => {
   // it.
   test.each([
     ['F1', 'off'],
-    ['ArrowLeft', 'off'],
+    ['F3', 'off'],
     ['Delete', 'off'],
     ['Shift', 'waiting'],
   ])('takes %p while waiting: %p', (key, expected) => {
     expect(play([key], 'waiting')).toEqual([expected]);
+  });
+
+  // Not measured: Shift or the Command key with Left, Right or F2, which
+  // end the mode here and act anyway.
+  test.each([
+    ['Shift', 'ArrowLeft'],
+    ['Shift', 'F2'],
+    ['Meta', 'ArrowRight'],
+  ])('ends the mode with %p and %p', (modifier, key) => {
+    expect(play([modifier, key], 'waiting')).toEqual(['waiting', 'off']);
   });
 });
