@@ -45,17 +45,31 @@ describe('Menus', () => {
   });
 
   /**
-   * Opens View and lets the pointer rest on Zoom until its sub menu shows.
+   * Finds the entry of View's menu with the given caption.
    */
-  function restOnZoom(): void {
-    cy.menu('View');
+  const viewEntry = (caption: string): Cypress.Chainable<JQuery> =>
     menuBar()
       .find('paint-menu:not(.submenu)')
       .find('[role^="menuitem"]')
-      .filter((_, entry) => entry.children[1]?.textContent?.trim() === 'Zoom')
-      .children()
-      .eq(1)
-      .hover();
+      .filter((_, entry) => entry.children[1]?.textContent?.trim() === caption);
+
+  const normalSize = (): Cypress.Chainable<JQuery> =>
+    menuBar().find('paint-menu.submenu').find('[role^="menuitem"]').first();
+
+  /**
+   * Opens View and lets the pointer rest on Zoom until its sub menu shows,
+   * with the clock of the page stopped if asked.
+   */
+  function restOnZoom(clock = false): void {
+    if (clock) {
+      cy.clock();
+    }
+    cy.menu('View');
+    viewEntry('Zoom').children().eq(1).hover();
+    if (clock) {
+      // The delay of the sub menus.
+      cy.tick(400);
+    }
     menuBar().find('paint-menu.submenu').should('be.visible');
   }
 
@@ -71,27 +85,36 @@ describe('Menus', () => {
     menuBar().find('li[aria-expanded="true"]').should('contain.text', 'View');
   });
 
-  it('keeps the keys in the sub menu when the pointer comes back', () => {
-    restOnZoom();
-    const normalSize = (): Cypress.Chainable<JQuery> =>
-      menuBar().find('paint-menu.submenu').find('[role^="menuitem"]').first();
+  /**
+   * Tells an element of a menu that the pointer has left it, for the given
+   * element if there is one.
+   */
+  function leave($element: JQuery, onto?: Element): void {
+    const view = $element[0].ownerDocument.defaultView as Window &
+      typeof globalThis;
+    $element[0].dispatchEvent(
+      new view.PointerEvent('pointerleave', {
+        pointerType: 'mouse',
+        relatedTarget: onto,
+      }),
+    );
+  }
+
+  /**
+   * Moves the pointer into the sub menu onto Normal Size and straight back
+   * onto Zoom.
+   */
+  function throughNormalSize(): void {
     normalSize().children().eq(1).hover();
     subMenuHighlight().should('contain.text', 'Normal Size');
     // The pointer leaves the entry on its way back onto Zoom.
-    normalSize().then(($entry) => {
-      const view = $entry[0].ownerDocument.defaultView as Window &
-        typeof globalThis;
-      $entry[0].dispatchEvent(
-        new view.PointerEvent('pointerleave', { pointerType: 'mouse' }),
-      );
-    });
-    menuBar()
-      .find('paint-menu:not(.submenu)')
-      .find('[role^="menuitem"]')
-      .filter((_, entry) => entry.children[1]?.textContent?.trim() === 'Zoom')
-      .children()
-      .eq(1)
-      .hover();
+    normalSize().then(($entry) => leave($entry));
+    viewEntry('Zoom').children().eq(1).hover();
+  }
+
+  it('keeps the keys in the sub menu when the pointer comes back', () => {
+    restOnZoom();
+    throughNormalSize();
     subMenuHighlight().should('contain.text', 'Normal Size');
     cy.pressKeys('ArrowDown');
     subMenuHighlight().should('contain.text', 'Large Size');
@@ -100,35 +123,89 @@ describe('Menus', () => {
   });
 
   /**
-   * Tells an element of a menu that the pointer has left it.
+   * Moves the pointer into the sub menu onto Normal Size and out onto the
+   * picture: it leaves the entry and Zoom at once.
    */
-  function leave($element: JQuery): void {
-    const view = $element[0].ownerDocument.defaultView as Window &
-      typeof globalThis;
-    $element[0].dispatchEvent(
-      new view.PointerEvent('pointerleave', { pointerType: 'mouse' }),
-    );
+  function outOfNormalSize(): void {
+    normalSize().children().eq(1).hover();
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    normalSize().then(($entry) => leave($entry));
+    viewEntry('Zoom').then(($entry) => leave($entry));
   }
 
   it('forgets the sub menu entry when the pointer comes back from outside', () => {
     restOnZoom();
-    const zoom = (): Cypress.Chainable<JQuery> =>
-      menuBar()
-        .find('paint-menu:not(.submenu)')
-        .find('[role^="menuitem"]')
-        .filter(
-          (_, entry) => entry.children[1]?.textContent?.trim() === 'Zoom',
-        );
-    const normalSize = (): Cypress.Chainable<JQuery> =>
-      menuBar().find('paint-menu.submenu').find('[role^="menuitem"]').first();
-    normalSize().children().eq(1).hover();
-    subMenuHighlight().should('contain.text', 'Normal Size');
-    // Out onto the picture: the pointer leaves the entry and Zoom at once.
-    normalSize().then(leave);
-    zoom().then(leave);
-    zoom().children().eq(1).hover();
+    outOfNormalSize();
+    viewEntry('Zoom').children().eq(1).hover();
     subMenuHighlight().should('not.exist');
     cy.pressKeys('ArrowDown');
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    cy.pressKeys('Escape');
+    menuBar().find('paint-menu.submenu').should('not.exist');
+  });
+
+  it('keeps a sub menu shown for a moment while the keys act in the menu', () => {
+    restOnZoom(true);
+    throughNormalSize();
+    viewEntry('Zoom').then(($entry) => leave($entry));
+    viewEntry('Status Bar').children().eq(1).hover();
+    viewEntry('Status Bar').should('have.class', 'highlighted');
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    cy.pressKeys('ArrowDown');
+    viewEntry('Zoom').should('have.class', 'highlighted');
+    menuBar().find('paint-menu.submenu').should('not.exist');
+    cy.tick(1000);
+    menuBar().find('paint-menu.submenu').should('not.exist');
+  });
+
+  it('closes a sub menu after the delay when the pointer moves on', () => {
+    restOnZoom(true);
+    viewEntry('Zoom').then(($entry) => leave($entry));
+    viewEntry('View Bitmap').children().eq(1).hover();
+    cy.tick(399);
+    menuBar().find('paint-menu.submenu').should('be.visible');
+    cy.tick(1);
+    menuBar().find('paint-menu.submenu').should('not.exist');
+  });
+
+  it('closes a sub menu at once when the pointer moves onto a separator', () => {
+    restOnZoom(true);
+    menuBar()
+      .find('paint-menu:not(.submenu)')
+      .find('paint-ruler')
+      .first()
+      .then(($ruler) =>
+        viewEntry('Zoom').then(($entry) => leave($entry, $ruler[0])),
+      );
+    menuBar().find('paint-menu.submenu').should('not.exist');
+    viewEntry('Zoom').should('not.have.class', 'highlighted');
+  });
+
+  it('keeps a sub menu at Enter after the pointer left it, Left highlighting', () => {
+    restOnZoom();
+    outOfNormalSize();
+    cy.pressKeys('Enter');
+    menuBar().find('li[aria-expanded="true"]').should('contain.text', 'View');
+    menuBar().find('paint-menu.submenu').should('be.visible');
+    cy.pressKeys('ArrowLeft');
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    cy.pressKeys('Escape');
+    menuBar().find('paint-menu.submenu').should('not.exist');
+    menuBar().find('li[aria-expanded="true"]').should('contain.text', 'View');
+  });
+
+  it('takes the highlight from a sub menu opened by keys for the pointer', () => {
+    cy.pressKeys('Alt');
+    cy.pressKeys('v');
+    cy.pressKeys('z');
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    // The pointer that rests where the keys found it counts once it moves.
+    viewEntry('Zoom').children().eq(0).hover();
+    viewEntry('Zoom').children().eq(1).hover();
+    subMenuHighlight().should('not.exist');
+    cy.pressKeys('Enter');
+    menuBar().find('paint-menu.submenu').should('be.visible');
+    cy.pressKeys('Escape');
     subMenuHighlight().should('contain.text', 'Normal Size');
     cy.pressKeys('Escape');
     menuBar().find('paint-menu.submenu').should('not.exist');
