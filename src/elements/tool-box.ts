@@ -55,6 +55,13 @@ export class ToolBox extends LitElement {
     this.addEventListener('contextmenu', (event) => event.preventDefault());
   }
 
+  connectedCallback(): void {
+    super.connectedCallback();
+    const options = { capture: true };
+    window.addEventListener('pointerdown', this.onPagePointerDown, options);
+    window.addEventListener('pointerup', this.onPagePointerUp, options);
+  }
+
   static get styles(): CSSResultGroup {
     return css`
       :host {
@@ -134,6 +141,9 @@ export class ToolBox extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    const options = { capture: true };
+    window.removeEventListener('pointerdown', this.onPagePointerDown, options);
+    window.removeEventListener('pointerup', this.onPagePointerUp, options);
     this.toolTips.reset();
   }
 
@@ -181,10 +191,69 @@ export class ToolBox extends LitElement {
     }
   }
 
+  /** Set while a button of the pointer is held that was pressed here. */
+  private pressedHere = false;
+
+  private readonly onPagePointerDown = (event: PointerEvent): void => {
+    this.pressedHere = event.composedPath().includes(this);
+  };
+
+  /**
+   * A button of the pointer was released somewhere on the page.
+   *
+   * Measured in Windows 95 Paint: with the left button pressed on the
+   * picture, held onto a tool button and released there without a move, the
+   * tip comes after the delay. Pressed on a tool button instead and
+   * released on another one, no tip comes.
+   *
+   * Not measured: a press elsewhere off the tool box counts like one on the
+   * picture, also one on a tool button of another application on the page
+   * (the tip after the delay); one elsewhere on the tool box like one on a
+   * tool button; the release of another button brings no tip.
+   */
+  private readonly onPagePointerUp = (event: PointerEvent): void => {
+    const pressedHere = this.pressedHere;
+    this.pressedHere = false;
+    if (
+      pressedHere ||
+      event.button !== 0 ||
+      event.buttons !== 0 ||
+      !bringsToolTips(event.pointerType)
+    ) {
+      return;
+    }
+
+    // The picture holds the pointer while its button is held, so the
+    // release does not reach the button below it.
+    const tool = this.getToolAt(event.clientX, event.clientY);
+    if (tool) {
+      this.toolTips.move(tool, {
+        x: Math.floor(event.clientX),
+        y: Math.floor(event.clientY),
+      });
+    }
+  };
+
+  /**
+   * Returns the tool of the button of this tool box that lies on top at
+   * the given point of the page, if any.
+   */
+  private getToolAt(x: number, y: number): ToolDefinition | undefined {
+    const hit =
+      this.renderRoot instanceof ShadowRoot
+        ? this.renderRoot.elementFromPoint(x, y)
+        : null;
+    return hit instanceof Tool && hit.parentNode === this.renderRoot
+      ? hit.tool
+      : undefined;
+  }
+
   /**
    * The pointer moved: over a tool button or off the buttons. A finger
-   * brings no tool tip, see bringsToolTips(). Not measured: a move while a
-   * button of the pointer is held brings no tip.
+   * brings no tool tip, see bringsToolTips().
+   *
+   * Measured in Windows 95 Paint: a move while a button of the pointer is
+   * held brings no tip, pressed on the picture or on a tool button.
    */
   private onPointerMove(event: PointerEvent): void {
     if (!bringsToolTips(event.pointerType) || event.buttons !== 0) {
