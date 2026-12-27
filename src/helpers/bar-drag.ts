@@ -398,7 +398,7 @@ export function startBarDrag(
  * browser on Windows sends after the release of a right button that ended
  * the drag. Nothing of it is left after LATE_EVENT_TIME or the next press.
  */
-function swallowAftermath(): void {
+export function swallowAftermath(): void {
   const types = ['click', 'auxclick', 'contextmenu'];
   const start = performance.now();
   const swallow = (late: Event): void => {

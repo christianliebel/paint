@@ -1,5 +1,6 @@
 import type { BarPlace } from '../helpers/floating-bars';
 import type { History } from '../helpers/history';
+import type { ThumbnailDock } from '../helpers/thumbnail-dock';
 import type { Brush } from './brush';
 import type { FillStyle } from './fill-style';
 import type { Point } from './point';
@@ -192,6 +193,11 @@ export interface DrawingContext {
      * hidden, in pixels of the page, if it has shown before.
      */
     thumbnailWindow?: Box;
+    /**
+     * Where the thumbnail window is docked and how large it is there, while
+     * it is docked {@see ThumbnailDock}. It stays docked while it is hidden.
+     */
+    thumbnailDock?: ThumbnailDock;
     /**
      * Where the tool box is: docked or floating {@see BarPlace}. It stays
      * there while the tool box is hidden.

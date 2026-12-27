@@ -43,6 +43,19 @@ describe('the thumbnail window', () => {
       height: viewH,
     });
   });
+  // Measured in Windows 95 Paint: the docked window's size and its view's.
+  test.each([
+    [112, 96, 100, 84],
+    [80, 72, 68, 60],
+  ])(
+    'docked at %i by %i pixels has a view of %i by %i',
+    (w, h, viewW, viewH) => {
+      expect(getThumbnailViewSize({ width: w, height: h }, true)).toEqual({
+        width: viewW,
+        height: viewH,
+      });
+    },
+  );
 });
 
 /**
