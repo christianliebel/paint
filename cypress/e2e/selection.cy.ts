@@ -330,6 +330,141 @@ describe('Selection', () => {
     ]);
   });
 
+  /**
+   * Sends a move at a pixel of the picture with the given buttons held: a
+   * button of -1 changes none, any other tells of its press or release
+   * while another button is held, as a browser does. It goes to whatever
+   * lies there, the menu of the selection as well.
+   */
+  function buttonChange(pixel: Pixel, button: number, buttons: number): void {
+    cy.picture().then(($canvas) => {
+      const rect = $canvas[0].getBoundingClientRect();
+      cy.paintApp().pointerAt(
+        'move',
+        rect.left + pixel[0] + 0.5,
+        rect.top + pixel[1] + 0.5,
+        { button, buttons },
+      );
+    });
+  }
+
+  const selectionMenu = (): Cypress.Chainable<JQuery> =>
+    cy
+      .paintApp()
+      .find('paint-context-menu[label="Selection"]')
+      .find('paint-menu');
+
+  /**
+   * Sends a press or a release of the right button on an entry of the
+   * selection's menu.
+   */
+  function rightButtonOnEntry(type: 'down' | 'up', caption: string): void {
+    selectionMenu()
+      .find('[role^="menuitem"]')
+      .filter((_, entry) => entry.children[1]?.textContent?.trim() === caption)
+      .children()
+      .eq(1)
+      .then(($caption) => {
+        const element = $caption[0];
+        const view = element.ownerDocument.defaultView as Window &
+          typeof globalThis;
+        const { left, top } = element.getBoundingClientRect();
+        element.dispatchEvent(
+          new view.PointerEvent(`pointer${type}`, {
+            bubbles: true,
+            composed: true,
+            clientX: left + 4,
+            clientY: top + 4,
+            button: 2,
+            buttons: type === 'down' ? 2 : 0,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+          }),
+        );
+      });
+  }
+
+  /**
+   * Opens the selection's menu by a right press inside the box and clicks
+   * the left button at the menu's corner while the right one is held.
+   */
+  function leftClickInMenu(): void {
+    selectAroundBlock();
+    cy.pointer('down', [22, 22], { button: 'right' });
+    selectionMenu().should('be.visible');
+    buttonChange([22, 22], 0, 3);
+    buttonChange([22, 22], 0, 2);
+  }
+
+  it('chooses nothing at the right release after a left click', () => {
+    leftClickInMenu();
+    rightButtonOnEntry('up', 'Invert Colors');
+    selectionMenu().should('be.visible');
+    cy.pressKeys('Escape');
+    selectionMenu().should('not.exist');
+    cy.selectTool('Pencil');
+    expectRows(20, 20, BLOCK);
+  });
+
+  it('chooses again at the next right click after a left click', () => {
+    leftClickInMenu();
+    // The right button released off the menu.
+    cy.picture().then(($canvas) => {
+      const rect = $canvas[0].getBoundingClientRect();
+      cy.paintApp().pointerAt('up', rect.left + 5.5, rect.top + 60.5, {
+        button: 2,
+        buttons: 0,
+      });
+    });
+    selectionMenu().should('be.visible');
+    rightButtonOnEntry('down', 'Invert Colors');
+    rightButtonOnEntry('up', 'Invert Colors');
+    selectionMenu().should('not.exist');
+    cy.selectTool('Pencil');
+    // Within the box, red turns cyan and white turns black.
+    const black = '#'.repeat(12);
+    const block = '##cccccc####';
+    expectRows(18, 18, [
+      ...[black, black],
+      ...[block, block, block, block],
+      ...[black, black, black, black],
+    ]);
+  });
+
+  it('keeps the menu of a selection at Esc while the right button is held', () => {
+    selectAroundBlock();
+    cy.pointer('down', [22, 22], { button: 'right' });
+    selectionMenu().should('be.visible');
+    // The menu tells at once when it closes; its look follows later.
+    cy.paintApp().then(($app) => {
+      $app[0].addEventListener('close-context-menu', cy.spy().as('closed'));
+    });
+    // The menu lies under the pointer now.
+    buttonChange([24, 22], -1, 2);
+    ['Escape', 'Shift+Escape', 'ArrowDown', 'Enter', 'i'].forEach((keys) =>
+      cy.pressKeys(keys),
+    );
+    cy.get('@closed').should('not.have.been.called');
+    selectionMenu().find('.menu-entry.highlighted').should('not.exist');
+    cy.picture().then(($canvas) => {
+      const rect = $canvas[0].getBoundingClientRect();
+      cy.paintApp().pointerAt('up', rect.left + 24.5, rect.top + 22.5, {
+        button: 2,
+        buttons: 0,
+      });
+    });
+    cy.get('@closed').should('not.have.been.called');
+    selectionMenu().should('be.visible');
+    cy.pressKeys('Escape');
+    cy.get('@closed').should('have.been.calledOnce');
+    selectionMenu().should('not.exist');
+    cy.paintApp().its('0.drawingContext.selection').should('include', {
+      x: 18,
+      y: 18,
+    });
+  });
+
   it('clears only the pixels inside a free-form selection', () => {
     cy.selectTool('Pencil');
     cy.clickPixel([35, 35]);

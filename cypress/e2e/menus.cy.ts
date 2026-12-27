@@ -28,6 +28,173 @@ describe('Menus', () => {
     cy.dialog('About Paint');
   });
 
+  it('keeps the active bar at a right click on the picture', () => {
+    cy.selectTool('Pencil');
+    cy.chooseColor('#FF0000', 'right');
+    cy.pressKeys('Alt');
+    cy.pointer('down', [20, 20], { button: 'right' });
+    cy.pointer('up', [20, 20], { button: 'right' });
+    menuBar().find('li.active').should('contain.text', 'File');
+    // Nothing is drawn in the secondary colour.
+    cy.picture()
+      .pixels(20, 20, 1, 1)
+      .its('rows')
+      .should('deep.equal', [['#ffffff']]);
+    cy.pressKeys('Escape');
+    menuBar().find('li.active').should('not.exist');
+  });
+
+  /**
+   * Opens View and lets the pointer rest on Zoom until its sub menu shows.
+   */
+  function restOnZoom(): void {
+    cy.menu('View');
+    menuBar()
+      .find('paint-menu:not(.submenu)')
+      .find('[role^="menuitem"]')
+      .filter((_, entry) => entry.children[1]?.textContent?.trim() === 'Zoom')
+      .children()
+      .eq(1)
+      .hover();
+    menuBar().find('paint-menu.submenu').should('be.visible');
+  }
+
+  const subMenuHighlight = (): Cypress.Chainable<JQuery> =>
+    menuBar().find('paint-menu.submenu').find('.menu-entry.highlighted');
+
+  it('gives Down to a sub menu that the pointer opened', () => {
+    restOnZoom();
+    cy.pressKeys('ArrowDown');
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    cy.pressKeys('Escape');
+    menuBar().find('paint-menu.submenu').should('not.exist');
+    menuBar().find('li[aria-expanded="true"]').should('contain.text', 'View');
+  });
+
+  it('keeps the keys in the sub menu when the pointer comes back', () => {
+    restOnZoom();
+    const normalSize = (): Cypress.Chainable<JQuery> =>
+      menuBar().find('paint-menu.submenu').find('[role^="menuitem"]').first();
+    normalSize().children().eq(1).hover();
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    // The pointer leaves the entry on its way back onto Zoom.
+    normalSize().then(($entry) => {
+      const view = $entry[0].ownerDocument.defaultView as Window &
+        typeof globalThis;
+      $entry[0].dispatchEvent(
+        new view.PointerEvent('pointerleave', { pointerType: 'mouse' }),
+      );
+    });
+    menuBar()
+      .find('paint-menu:not(.submenu)')
+      .find('[role^="menuitem"]')
+      .filter((_, entry) => entry.children[1]?.textContent?.trim() === 'Zoom')
+      .children()
+      .eq(1)
+      .hover();
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    cy.pressKeys('ArrowDown');
+    subMenuHighlight().should('contain.text', 'Large Size');
+    cy.pressKeys('Escape');
+    subMenuHighlight().should('contain.text', 'Normal Size');
+  });
+
+  /**
+   * Tells an element of a menu that the pointer has left it.
+   */
+  function leave($element: JQuery): void {
+    const view = $element[0].ownerDocument.defaultView as Window &
+      typeof globalThis;
+    $element[0].dispatchEvent(
+      new view.PointerEvent('pointerleave', { pointerType: 'mouse' }),
+    );
+  }
+
+  it('forgets the sub menu entry when the pointer comes back from outside', () => {
+    restOnZoom();
+    const zoom = (): Cypress.Chainable<JQuery> =>
+      menuBar()
+        .find('paint-menu:not(.submenu)')
+        .find('[role^="menuitem"]')
+        .filter(
+          (_, entry) => entry.children[1]?.textContent?.trim() === 'Zoom',
+        );
+    const normalSize = (): Cypress.Chainable<JQuery> =>
+      menuBar().find('paint-menu.submenu').find('[role^="menuitem"]').first();
+    normalSize().children().eq(1).hover();
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    // Out onto the picture: the pointer leaves the entry and Zoom at once.
+    normalSize().then(leave);
+    zoom().then(leave);
+    zoom().children().eq(1).hover();
+    subMenuHighlight().should('not.exist');
+    cy.pressKeys('ArrowDown');
+    subMenuHighlight().should('contain.text', 'Normal Size');
+    cy.pressKeys('Escape');
+    menuBar().find('paint-menu.submenu').should('not.exist');
+  });
+
+  it('closes a sub menu that the pointer opened with Left', () => {
+    restOnZoom();
+    cy.pressKeys('ArrowLeft');
+    menuBar().find('paint-menu.submenu').should('not.exist');
+    menuBar()
+      .find('paint-menu')
+      .find('.menu-entry.highlighted')
+      .should('contain.text', 'Zoom');
+  });
+
+  it('chooses an entry of a sub menu that the pointer opened by its letter', () => {
+    restOnZoom();
+    cy.pressKeys('Enter');
+    menuBar().find('paint-menu.submenu').should('be.visible');
+    cy.pressKeys('l');
+    cy.paintApp().its('0.drawingContext.magnifierSize').should('equal', 4);
+  });
+
+  it('leaves a right press on the page to the page', () => {
+    cy.document().then((doc) => {
+      const field = doc.createElement('textarea');
+      field.id = 'page-field';
+      doc.body.append(field);
+    });
+    cy.get('#page-field').then(($field) => {
+      $field[0].addEventListener('pointerdown', cy.spy().as('pagePress'));
+    });
+    cy.pressKeys('Alt');
+    menuBar().find('li.active').should('exist');
+    cy.get('#page-field').then(($field) => {
+      const view = $field[0].ownerDocument.defaultView as Window &
+        typeof globalThis;
+      $field[0].dispatchEvent(
+        new view.PointerEvent('pointerdown', {
+          bubbles: true,
+          composed: true,
+          button: 2,
+          buttons: 2,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+        }),
+      );
+    });
+    cy.get('@pagePress').should('have.been.calledOnce');
+    menuBar().find('li.active').should('not.exist');
+  });
+
+  it('shows the arrow over the handles while the bar is active', () => {
+    const handle = (): Cypress.Chainable<JQuery> =>
+      cy
+        .paintApp()
+        .find('paint-canvas')
+        .find('paint-handle[data-handle="corner"]');
+    handle().should('have.css', 'cursor').and('contain', 'nwse-resize');
+    cy.pressKeys('Alt');
+    handle().should('have.css', 'cursor', 'default');
+    cy.pressKeys('Escape');
+    handle().should('have.css', 'cursor').and('contain', 'nwse-resize');
+  });
+
   it('shows the tool tip of a tool when the pointer rests on it', () => {
     cy.paintApp()
       .find('paint-tool-box')

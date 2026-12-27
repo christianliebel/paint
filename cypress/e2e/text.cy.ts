@@ -684,4 +684,78 @@ describe('Text', () => {
       textField().should('have.focus').type('d').should('have.value', 'abcd');
     });
   }
+
+  // Only the menu of a selection lets a left click while the right button
+  // is held keep the right release from choosing.
+  it("chooses at the right release in the box's menu after a left click", () => {
+    typeIntoBox();
+    const field = (): Cypress.Chainable<JQuery<HTMLTextAreaElement>> =>
+      cy.paintApp().find('paint-text-area').find('textarea');
+    field().then(($field) => {
+      const textarea = $field[0];
+      const view = textarea.ownerDocument.defaultView as Window &
+        typeof globalThis;
+      const { left, top } = textarea.getBoundingClientRect();
+      textarea.dispatchEvent(
+        new view.PointerEvent('pointerdown', {
+          bubbles: true,
+          composed: true,
+          clientX: left + 10,
+          clientY: top + 5,
+          button: 2,
+          buttons: 2,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+        }),
+      );
+    });
+    // The left button pressed and released at the menu's corner.
+    cy.paintApp()
+      .find('paint-context-menu[label="Text"]')
+      .find('paint-menu')
+      .then(($menu) => {
+        const menu = $menu[0];
+        const view = menu.ownerDocument.defaultView as Window &
+          typeof globalThis;
+        const { left, top } = menu.getBoundingClientRect();
+        [3, 2].forEach((buttons) =>
+          menu.dispatchEvent(
+            new view.PointerEvent('pointermove', {
+              bubbles: true,
+              composed: true,
+              clientX: left,
+              clientY: top,
+              button: 0,
+              buttons,
+              pointerId: 1,
+              pointerType: 'mouse',
+              isPrimary: true,
+            }),
+          ),
+        );
+      });
+    cy.paintApp()
+      .find('paint-context-menu[label="Text"]')
+      .find('paint-menu')
+      .find('[role^="menuitem"]')
+      .filter(
+        (_, entry) => entry.children[1]?.textContent?.trim() === 'Select All',
+      )
+      .children()
+      .eq(1)
+      .then(($caption) => {
+        const { left, top } = $caption[0].getBoundingClientRect();
+        cy.paintApp().pointerAt('up', left + 4, top + 4, {
+          button: 2,
+          buttons: 0,
+        });
+      });
+    field().should(($field) => {
+      const textarea = $field[0];
+      expect([textarea.selectionStart, textarea.selectionEnd]).to.deep.equal([
+        0, 3,
+      ]);
+    });
+  });
 });
