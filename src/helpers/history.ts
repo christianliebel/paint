@@ -1,5 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
-import { subtractBox } from './pixel-blocks';
+import { intersectBox, subtractBox } from './pixel-blocks';
 import { updateContext } from './update-context';
 import type { PixelBlock } from './wide-line';
 
@@ -39,21 +39,87 @@ function isSamePicture(
   return true;
 }
 
+/**
+ * Copies the pixels in the given blocks from one picture into the other,
+ * as far as both reach.
+ */
+export function copyBlocks(
+  source: ImageData,
+  target: ImageData,
+  blocks: PixelBlock[],
+): void {
+  const from = toPixels(source);
+  const to = toPixels(target);
+  const width = Math.min(source.width, target.width);
+  const height = Math.min(source.height, target.height);
+  for (const block of blocks) {
+    const right = Math.min(block.x + block.width, width);
+    const bottom = Math.min(block.y + block.height, height);
+    for (let y = Math.max(block.y, 0); y < bottom; y++) {
+      for (let x = Math.max(block.x, 0); x < right; x++) {
+        to[y * target.width + x] = from[y * source.width + x];
+      }
+    }
+  }
+}
+
+/**
+ * Gives the pixels of the given blocks the given value in the picture, as
+ * far as it reaches.
+ */
+function setBlocks(
+  image: ImageData,
+  blocks: PixelBlock[],
+  value: number,
+): void {
+  const pixels = toPixels(image);
+  for (const block of blocks) {
+    const right = Math.min(block.x + block.width, image.width);
+    const bottom = Math.min(block.y + block.height, image.height);
+    for (let y = Math.max(block.y, 0); y < bottom; y++) {
+      pixels.fill(
+        value,
+        y * image.width + Math.max(block.x, 0),
+        y * image.width + right,
+      );
+    }
+  }
+}
+
+/**
+ * Returns a copy of the picture with the pixels of the given blocks set to
+ * the given value. It is only compared, never drawn.
+ */
+function withBlocks(
+  image: ImageData,
+  blocks: PixelBlock[],
+  value: number,
+): ImageData {
+  const copy = {
+    data: new Uint8ClampedArray(image.data),
+    width: image.width,
+    height: image.height,
+  } as ImageData;
+  setBlocks(copy, blocks, value);
+  return copy;
+}
+
 export class History {
   private readonly stack: CanvasHistoryEntry[] = [];
   private stackPointer = -1;
   /**
-   * Pixels in the picture that the steps recorded before them do not hold,
-   * see leavePixels(): the blocks and their colour, the pictures of those
-   * steps, whether the pixels show, and the picture that shows for the last
-   * of those steps that was put back.
+   * Pixels that show over the picture without being part of it, see
+   * leavePixels(): the blocks, their colour as it is drawn and as the value
+   * of a pixel, whether a step has been recorded since they were left, and
+   * whether a press has taken them off the screen for now, see
+   * hideLeftPixels().
    */
   private leftPixels?: {
     blocks: PixelBlock[];
     fillStyle: string;
-    steps: WeakSet<ImageData>;
-    isShown: boolean;
-    shown?: ImageData;
+    value: number;
+    isHeld: boolean;
+    isHidden: boolean;
   };
 
   constructor(private readonly drawingContext: DrawingContext) {}
@@ -65,30 +131,42 @@ export class History {
   }
 
   /**
-   * Draws pixels into the picture that are no step and that the steps
-   * recorded so far do not hold, such as the sides of a polygon that Undo
-   * leaves. They are ordinary pixels of the picture for every tool and
-   * command, and a step recorded afterwards holds them as they are then.
-   * The steps recorded before keep them: whenever Undo or Repeat goes back
-   * to one of those, the pixels are drawn again, until wipeLeftPixels().
+   * Draws pixels over the picture that are no part of it, such as the sides
+   * of a polygon that Undo leaves: they show on the screen only, and no step
+   * holds them. Undo and Repeat leave them where they are, and a step that
+   * is recorded while they show makes the ones it covers part of the
+   * picture, see commit(). wipeLeftPixels() takes them off the screen.
+   *
+   * Measured in Windows 95 Paint (every scene twice): Undo and Repeat repaint
+   * only the part of the picture that their step changed, so the sides stay
+   * on the screen through them; a step recorded afterwards copies its own
+   * part of the screen into the picture, sides and all.
    */
   leavePixels(blocks: PixelBlock[], fillStyle: string): void {
     this.leftPixels = {
       blocks,
       fillStyle,
-      steps: new WeakSet(this.stack.map(({ imageData }) => imageData)),
-      isShown: false,
+      value: 0,
+      isHeld: false,
+      isHidden: false,
     };
     this.drawLeftPixels(this.leftPixels);
+    // The value of a pixel they have drawn, inside the picture.
+    const { canvas, context } = this.drawingContext;
+    const [first] = intersectBox(blocks, {
+      x: 0,
+      y: 0,
+      width: canvas?.width ?? 0,
+      height: canvas?.height ?? 0,
+    });
+    const pixel = first && context?.getImageData(first.x, first.y, 1, 1);
+    this.leftPixels.value = pixel ? toPixels(pixel)[0] : 0;
     this.updateElement();
   }
 
   /**
-   * Takes the pixels of leavePixels() out of the picture again: the picture
-   * goes back to the last step, unless that step was recorded after them
-   * and holds them. The steps recorded before do not keep them any more.
-   * Returns whether that has taken pixels out of the picture: not if they
-   * did not show, or if the last step holds them.
+   * Takes the pixels of leavePixels() off the screen for good, and returns
+   * whether any showed.
    */
   wipeLeftPixels(): boolean {
     const { leftPixels } = this;
@@ -97,39 +175,51 @@ export class History {
     }
 
     this.leftPixels = undefined;
-    return this.showCurrentEntry(leftPixels, false);
-  }
-
-  /**
-   * Takes the pixels of leavePixels() out of the picture that shows, as
-   * wipeLeftPixels() does, but the steps recorded before keep them: Undo
-   * and Repeat that go back to one of those draw them again.
-   */
-  hideLeftPixels(): void {
-    const { leftPixels } = this;
-    if (leftPixels?.isShown) {
-      this.showCurrentEntry(leftPixels, false);
+    if (leftPixels.isHidden) {
+      return false;
     }
+    this.takeOffScreen(leftPixels.blocks);
+    return true;
   }
 
   /**
-   * Draws the pixels of leavePixels() into the picture again after
-   * hideLeftPixels(), if the last step is one that keeps them.
+   * Takes the pixels of leavePixels() off the screen until showLeftPixels()
+   * or wipeLeftPixels(). Returns whether they showed.
+   */
+  hideLeftPixels(): boolean {
+    const { leftPixels } = this;
+    if (!leftPixels || leftPixels.isHidden) {
+      return false;
+    }
+
+    this.takeOffScreen(leftPixels.blocks);
+    leftPixels.isHidden = true;
+    return true;
+  }
+
+  /**
+   * hideLeftPixels(), but only once a step has been recorded since they
+   * were left. Returns whether it has hidden them.
+   */
+  hideHeldPixels(): boolean {
+    return !!this.leftPixels?.isHeld && this.hideLeftPixels();
+  }
+
+  /**
+   * Draws the pixels of leavePixels() again after hideLeftPixels().
    */
   showLeftPixels(): void {
     const { leftPixels } = this;
-    const current = this.stack[this.stackPointer];
-    if (leftPixels && !leftPixels.isShown && current) {
-      if (leftPixels.steps.has(current.imageData)) {
-        this.drawLeftPixels(leftPixels);
-        this.updateElement();
-      }
+    if (leftPixels?.isHidden) {
+      leftPixels.isHidden = false;
+      this.drawLeftPixels(leftPixels);
+      this.updateElement();
     }
   }
 
   /**
    * Takes the part of the pixels of leavePixels() that lies in the given box
-   * out of the picture and out of the steps recorded before them.
+   * off the screen for good.
    */
   leaveOutPixels(box: PixelBlock): void {
     const { leftPixels } = this;
@@ -137,11 +227,14 @@ export class History {
       return;
     }
 
-    leftPixels.blocks = subtractBox(leftPixels.blocks, box);
-    if (leftPixels.blocks.length === 0) {
+    const outside = subtractBox(leftPixels.blocks, box);
+    if (!leftPixels.isHidden) {
+      this.takeOffScreen(intersectBox(leftPixels.blocks, box));
+    }
+    leftPixels.blocks = outside;
+    if (outside.length === 0) {
       this.leftPixels = undefined;
     }
-    this.showCurrentEntry(leftPixels, leftPixels.blocks.length > 0);
   }
 
   /**
@@ -153,9 +246,15 @@ export class History {
    *
    * A step that leaves the picture as the last step has it holds the same
    * pixels as that step, not a copy of its own.
+   *
+   * The box is the part of the picture that the step changes, see
+   * bakeLeftPixels(); without it, the whole picture.
    */
-  commit(): void {
+  commit(box?: PixelBlock): void {
     const entry = this.readEntry();
+    if (entry) {
+      this.bakeLeftPixels(entry, box);
+    }
     this.push(entry && this.shareUnchanged(entry));
     this.updateElement();
   }
@@ -182,6 +281,9 @@ export class History {
     const entry = this.readEntry();
     const hasChanged = !entry || !this.isCurrentEntry(entry);
     if (hasChanged) {
+      if (entry) {
+        this.bakeLeftPixels(entry);
+      }
       this.push(entry);
     }
     this.updateElement();
@@ -256,26 +358,56 @@ export class History {
 
     this.stackPointer--;
     this.restoreEntry();
-    // The step is that picture, not what shows: pixels left in it, see
-    // leavePixels(), stay out of it, so that they can still be wiped.
+    // The step is that picture, not what shows: pixels left over it, see
+    // leavePixels(), stay out of it.
     this.push({ ...this.stack[this.stackPointer] });
     this.updateElement();
   }
 
   /**
+   * Makes the pixels of leavePixels() that lie in the box of a step that is
+   * being recorded part of the picture: of the new step's picture and of
+   * the pictures of the steps before it. The new step does not hold the
+   * ones outside the box, which stay over the picture.
+   *
+   * Measured in Windows 95 Paint (every scene twice): a step copies its part
+   * of the screen into the picture before it draws, and Undo puts that part
+   * back. A Pencil stroke across a side keeps the side's pixels in its box,
+   * also after its Undo and the Undo of the step before; Flip horizontal,
+   * whose box is the whole picture, makes all of them part of the picture,
+   * also for its Undo. Not measured: a step before whose own part covers
+   * those pixels, whose Undo would put back what lay there before them;
+   * every step but the Pencil's and Flip horizontal, which count as ones of
+   * the whole picture here.
+   */
+  private bakeLeftPixels(entry: CanvasHistoryEntry, box?: PixelBlock): void {
+    const { leftPixels } = this;
+    const current = this.stack[this.stackPointer];
+    if (!leftPixels || leftPixels.isHidden || !current) {
+      return;
+    }
+
+    leftPixels.isHeld = true;
+    const { blocks, value } = leftPixels;
+    const inside = box ? intersectBox(blocks, box) : blocks;
+    const outside = box ? subtractBox(blocks, box) : [];
+    copyBlocks(current.imageData, entry.imageData, outside);
+    for (const { imageData } of this.stack.slice(0, this.stackPointer + 1)) {
+      setBlocks(imageData, inside, value);
+    }
+    leftPixels.blocks = outside;
+    if (outside.length === 0) {
+      this.leftPixels = undefined;
+    }
+  }
+
+  /**
    * Returns the last step in place of the given entry if both hold the same
-   * picture, so that the pixels are kept once. Not if that step keeps the
-   * pixels of leavePixels(): a step recorded now does not keep them, and the
-   * steps that do are known by the very ImageData that holds their pixels,
-   * which the new step would then share.
+   * picture, so that the pixels are kept once.
    */
   private shareUnchanged(entry: CanvasHistoryEntry): CanvasHistoryEntry {
     const current = this.stack[this.stackPointer];
-    if (
-      !current ||
-      this.leftPixels?.steps.has(current.imageData) ||
-      !isSamePicture(entry, current, current.imageData)
-    ) {
+    if (!current || !isSamePicture(entry, current, current.imageData)) {
       return entry;
     }
     return { ...current };
@@ -307,24 +439,28 @@ export class History {
 
   /**
    * Whether the picture of the given entry is the one of the step that the
-   * history is at.
+   * history is at, as it shows: with the pixels of leavePixels() over it.
    */
   private isCurrentEntry(entry: CanvasHistoryEntry): boolean {
     if (this.stackPointer < 0) {
       return false;
     }
 
-    // With pixels left that the step does not hold, the picture that shows
-    // for the step is what counts: a release that leaves it as it is
-    // records no step, see commitIfChanged().
+    // A release that leaves the picture as it shows records no step, see
+    // commitIfChanged().
     const current = this.stack[this.stackPointer];
     const { leftPixels } = this;
-    const shown = leftPixels?.steps.has(current.imageData)
-      ? leftPixels.shown
-      : undefined;
-    return isSamePicture(entry, current, shown ?? current.imageData);
+    const shown =
+      leftPixels && !leftPixels.isHidden
+        ? withBlocks(current.imageData, leftPixels.blocks, leftPixels.value)
+        : current.imageData;
+    return isSamePicture(entry, current, shown);
   }
 
+  /**
+   * Puts back the picture of the step that the history is at. The pixels of
+   * leavePixels() stay over it.
+   */
   private restoreEntry(): void {
     const { height, width, imageData } = this.stack[this.stackPointer];
     const { canvas, previewCanvas, context } = this.drawingContext;
@@ -332,11 +468,8 @@ export class History {
       canvas.height = previewCanvas.height = height;
       canvas.width = previewCanvas.width = width;
       context.putImageData(imageData, 0, 0);
-      if (this.leftPixels) {
-        this.leftPixels.isShown = false;
-        if (this.leftPixels.steps.has(imageData)) {
-          this.drawLeftPixels(this.leftPixels);
-        }
+      if (this.leftPixels && !this.leftPixels.isHidden) {
+        this.drawLeftPixels(this.leftPixels);
       }
     }
 
@@ -344,32 +477,18 @@ export class History {
   }
 
   /**
-   * Puts back the picture of the last step where the given left pixels
-   * show, if that step does not hold them, with them or without them, and
-   * returns whether it has. The size of the picture stays, and so does
-   * what shows above it.
+   * Puts back the picture of the last step where the given blocks lie: what
+   * the screen shows without the pixels of leavePixels() there.
    */
-  private showCurrentEntry(
-    leftPixels: NonNullable<History['leftPixels']>,
-    withPixels: boolean,
-  ): boolean {
+  private takeOffScreen(blocks: PixelBlock[]): void {
     const current = this.stack[this.stackPointer];
     const { context } = this.drawingContext;
-    if (!leftPixels.isShown || !current || !context) {
-      return false;
+    const shown = this.readEntry();
+    if (current && context && shown && blocks.length > 0) {
+      copyBlocks(current.imageData, shown.imageData, blocks);
+      context.putImageData(shown.imageData, 0, 0);
+      this.updateElement();
     }
-    if (!leftPixels.steps.has(current.imageData)) {
-      return false;
-    }
-
-    context.putImageData(current.imageData, 0, 0);
-    leftPixels.isShown = false;
-    leftPixels.shown = current.imageData;
-    if (withPixels) {
-      this.drawLeftPixels(leftPixels);
-    }
-    this.updateElement();
-    return true;
   }
 
   private drawLeftPixels(leftPixels: NonNullable<History['leftPixels']>): void {
@@ -382,8 +501,6 @@ export class History {
         context.fillRect(x, y, width, height);
       }
       context.fillStyle = fillStyle;
-      leftPixels.isShown = true;
-      leftPixels.shown = this.readEntry()?.imageData;
     }
   }
 

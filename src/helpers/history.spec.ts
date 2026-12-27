@@ -1,6 +1,6 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { Picture } from '../testing/picture';
-import { History } from './history';
+import { copyBlocks, History } from './history';
 
 describe('History', () => {
   /**
@@ -99,13 +99,16 @@ describe('History', () => {
     expect(after).toBe(before);
   });
 
-  describe('with pixels left in the picture', () => {
+  describe('with pixels left over the picture', () => {
     /**
-     * Returns a picture whose first pixel was painted blue as a step after
-     * the first one, with a black pixel left at its end.
+     * Returns a history over the given picture that has recorded it, and the
+     * first pixel painted blue, as steps.
      */
-    function createLeft(): { picture: Picture; history: History } {
-      const picture = new Picture(['rrrr']);
+    function createSteps(rows: string[]): {
+      picture: Picture;
+      history: History;
+    } {
+      const picture = new Picture(rows);
       const history = new History({
         canvas: picture,
         previewCanvas: {},
@@ -115,8 +118,33 @@ describe('History', () => {
       history.commit();
       paint(picture, '#0000ff');
       history.commit();
+      return { picture, history };
+    }
+
+    /**
+     * Returns a picture whose first pixel was painted blue as a step after
+     * the first one, with a black pixel left at its end.
+     */
+    function createLeft(): { picture: Picture; history: History } {
+      const { picture, history } = createSteps(['rrrr']);
       history.leavePixels([{ x: 3, y: 0, width: 1, height: 1 }], '#000000');
       return { picture, history };
+    }
+
+    /**
+     * Fills the given pixel in the given colour and records that as a step
+     * of that pixel's box.
+     */
+    function dot(
+      picture: Picture,
+      history: History,
+      x: number,
+      color: string,
+      y = 0,
+    ): void {
+      picture.fillStyle = color;
+      picture.fillRect(x, y, 1, 1);
+      history.commit({ x, y, width: 1, height: 1 });
     }
 
     test('draws them as no step', () => {
@@ -129,7 +157,7 @@ describe('History', () => {
       expect(history.canUndo()).toBe(false);
     });
 
-    test('keeps them through Undo and Repeat of the steps before', () => {
+    test('keeps them through Undo and Repeat', () => {
       const { picture, history } = createLeft();
 
       history.undo();
@@ -147,19 +175,13 @@ describe('History', () => {
       expect(picture.fillStyle).toBe('#00ff00');
     });
 
-    test('lets a step drawn over them hold them as they are then', () => {
-      const { picture, history } = createLeft();
-      picture.fillStyle = '#00ff00';
-      picture.fillRect(2, 0, 2, 1);
-      history.commit();
+    test('records no step for the picture as it shows', () => {
+      const { history } = createLeft();
 
-      history.undo();
-      expect(picture.rows).toEqual(['brr#']);
-      history.redo();
-      expect(picture.rows).toEqual(['brgg']);
+      expect(history.commitIfChanged()).toBe(false);
     });
 
-    test('puts back the last step when they are wiped', () => {
+    test('takes them off the screen when they are wiped', () => {
       const { picture, history } = createLeft();
 
       expect(history.wipeLeftPixels()).toBe(true);
@@ -169,16 +191,177 @@ describe('History', () => {
       expect(history.wipeLeftPixels()).toBe(false);
     });
 
-    test('leaves a step that holds them when they are wiped', () => {
+    test('leaves them over a step whose box does not cover them', () => {
+      const { picture, history } = createLeft();
+      dot(picture, history, 1, '#00ff00');
+
+      expect(picture.rows).toEqual(['bgr#']);
+      history.undo();
+      expect(picture.rows).toEqual(['brr#']);
+      history.redo();
+      expect(picture.rows).toEqual(['bgr#']);
+      history.wipeLeftPixels();
+      expect(picture.rows).toEqual(['bgrr']);
+      history.undo();
+      expect(picture.rows).toEqual(['brrr']);
+    });
+
+    test.each([
+      ['a box that covers them', { x: 2, y: 0, width: 2, height: 1 }],
+      ['no box', undefined],
+    ])('makes them part of a step of %s and of the steps before', (_, box) => {
+      const { picture, history } = createLeft();
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(2, 0, 1, 1);
+      history.commit(box);
+
+      expect(history.hideHeldPixels()).toBe(false);
+      expect(history.wipeLeftPixels()).toBe(false);
+      expect(picture.rows).toEqual(['brg#']);
+      history.undo();
+      expect(picture.rows).toEqual(['brr#']);
+      history.undo();
+      expect(picture.rows).toEqual(['rrr#']);
+    });
+
+    // Measured in Windows 95 Paint (every scene twice): a red Pencil stroke
+    // across a side, then a press of the Polygon tool and Esc, then Undo.
+    test('keeps the pixels that a stroke across them covers', () => {
+      const { picture, history } = createSteps(['rrrrr']);
+      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+      dot(picture, history, 2, '#ff0000');
+      expect(picture.rows).toEqual(['b#r##']);
+
+      expect(history.hideHeldPixels()).toBe(true);
+      expect(picture.rows).toEqual(['brrrr']);
+      history.showLeftPixels();
+      expect(picture.rows).toEqual(['b#r##']);
+      history.undo();
+      expect(picture.rows).toEqual(['b####']);
+      history.wipeLeftPixels();
+      expect(picture.rows).toEqual(['br#rr']);
+      history.undo();
+      expect(picture.rows).toEqual(['rr#rr']);
+    });
+
+    test.each([
+      [
+        'past the right edge',
+        { x: 2, y: 0, width: 4, height: 1 },
+        ['br##', 'rrrr'],
+      ],
+      [
+        'past the left edge',
+        { x: -1, y: 1, width: 2, height: 1 },
+        ['brrr', '#rrr'],
+      ],
+    ])(
+      'makes blocks %s part of the steps in their own rows',
+      (_, block, rows) => {
+        const { picture, history } = createSteps(['rrrr', 'rrrr']);
+        history.leavePixels([block], '#000000');
+        history.commit();
+
+        history.undo();
+
+        expect(picture.rows).toEqual(rows);
+      },
+    );
+
+    test('takes them off the screen and back on', () => {
+      const { picture, history } = createLeft();
+
+      expect(history.hideLeftPixels()).toBe(true);
+      expect(picture.rows).toEqual(['brrr']);
+      expect(history.hideLeftPixels()).toBe(false);
+      expect(history.commitIfChanged()).toBe(false);
+      history.showLeftPixels();
+      expect(picture.rows).toEqual(['brr#']);
+      expect(history.commitIfChanged()).toBe(false);
+    });
+
+    test('can take them off the screen again after giving them back', () => {
+      const { history } = createLeft();
+
+      history.hideLeftPixels();
+      history.showLeftPixels();
+
+      expect(history.hideLeftPixels()).toBe(true);
+    });
+
+    test('wipes them for good after taking them off the screen', () => {
+      const { picture, history } = createLeft();
+      dot(picture, history, 1, '#00ff00');
+
+      history.hideLeftPixels();
+      history.wipeLeftPixels();
+      history.showLeftPixels();
+      expect(picture.rows).toEqual(['bgrr']);
+      history.undo();
+      expect(picture.rows).toEqual(['brrr']);
+    });
+
+    test('takes them off the screen only once a step has been recorded over them', () => {
+      const { picture, history } = createLeft();
+
+      expect(history.hideHeldPixels()).toBe(false);
+      expect(picture.rows).toEqual(['brr#']);
+      dot(picture, history, 1, '#00ff00');
+      expect(history.hideHeldPixels()).toBe(true);
+      expect(picture.rows).toEqual(['bgrr']);
+    });
+
+    test('makes them part of a step that the release of a tool has changed', () => {
       const { picture, history } = createLeft();
       picture.fillStyle = '#00ff00';
       picture.fillRect(1, 0, 1, 1);
-      history.commit();
 
-      history.wipeLeftPixels();
-      expect(picture.rows).toEqual(['bgr#']);
+      expect(history.commitIfChanged()).toBe(true);
+      expect(history.wipeLeftPixels()).toBe(false);
       history.undo();
-      expect(picture.rows).toEqual(['brrr']);
+      expect(picture.rows).toEqual(['brr#']);
+    });
+
+    test('leaves what has been drawn over them alone while a press has taken them off the screen', () => {
+      const { picture, history } = createLeft();
+      history.hideLeftPixels();
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(3, 0, 1, 1);
+
+      expect(history.wipeLeftPixels()).toBe(false);
+      expect(picture.rows).toEqual(['brrg']);
+    });
+
+    test('takes no part off the screen that a press has taken off it already', () => {
+      const { picture, history } = createLeft();
+      history.hideLeftPixels();
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(3, 0, 1, 1);
+
+      history.leaveOutPixels({ x: 3, y: 0, width: 1, height: 1 });
+
+      expect(picture.rows).toEqual(['brrg']);
+    });
+
+    test('does not draw them for Undo while a press has taken them off the screen', () => {
+      const { picture, history } = createLeft();
+      history.hideLeftPixels();
+
+      history.undo();
+
+      expect(picture.rows).toEqual(['rrrr']);
+      history.showLeftPixels();
+      expect(picture.rows).toEqual(['rrr#']);
+    });
+
+    test('takes the part in a box off the screen for good', () => {
+      const { picture, history } = createLeft();
+      history.leavePixels([{ x: 1, y: 0, width: 3, height: 1 }], '#000000');
+
+      history.leaveOutPixels({ x: 0, y: 0, width: 3, height: 1 });
+      expect(picture.rows).toEqual(['brr#']);
+      history.undo();
+      expect(picture.rows).toEqual(['rrr#']);
     });
 
     test('keeps them for a step that repeats one from before', () => {
@@ -194,62 +377,12 @@ describe('History', () => {
 
     test('can still wipe them after the last step was dropped', () => {
       const { picture, history } = createLeft();
-      picture.fillStyle = '#00ff00';
-      picture.fillRect(1, 0, 1, 1);
-      history.commit();
+      dot(picture, history, 1, '#00ff00');
 
       history.dropLast();
       expect(picture.rows).toEqual(['brr#']);
       history.wipeLeftPixels();
       expect(picture.rows).toEqual(['brrr']);
-    });
-
-    test('takes the part in a box out of the picture and the steps', () => {
-      const { picture, history } = createLeft();
-      history.leavePixels([{ x: 1, y: 0, width: 3, height: 1 }], '#000000');
-
-      history.leaveOutPixels({ x: 0, y: 0, width: 3, height: 1 });
-      expect(picture.rows).toEqual(['brr#']);
-      history.undo();
-      expect(picture.rows).toEqual(['rrr#']);
-    });
-
-    test('hides them until Undo goes back to a step from before', () => {
-      const { picture, history } = createLeft();
-
-      history.hideLeftPixels();
-      expect(picture.rows).toEqual(['brrr']);
-      history.undo();
-      expect(picture.rows).toEqual(['rrr#']);
-    });
-
-    test('shows them again after hiding them', () => {
-      const { picture, history } = createLeft();
-
-      history.hideLeftPixels();
-      history.showLeftPixels();
-
-      expect(picture.rows).toEqual(['brr#']);
-      expect(history.commitIfChanged()).toBe(false);
-    });
-
-    test('records a step without them that changes no pixel while hidden', () => {
-      const { picture, history } = createLeft();
-
-      history.hideLeftPixels();
-      history.commit();
-      history.undo();
-      expect(picture.rows).toEqual(['brr#']);
-      history.redo();
-      expect(picture.rows).toEqual(['brrr']);
-    });
-
-    test('records no step for a picture as it shows after hiding them', () => {
-      const { history } = createLeft();
-
-      history.hideLeftPixels();
-
-      expect(history.commitIfChanged()).toBe(false);
     });
 
     test('forgets them for a new picture', () => {
@@ -517,5 +650,22 @@ describe('History', () => {
     history.revert();
 
     expect(picture.rows).toEqual(['rr']);
+  });
+
+  test('copies blocks as far as both pictures reach', () => {
+    const image = (width: number, height: number, value: number): ImageData =>
+      ({
+        width,
+        height,
+        data: new Uint8ClampedArray(4 * width * height).fill(value),
+      }) as ImageData;
+    const source = image(4, 2, 1);
+    const target = image(2, 2, 0);
+
+    copyBlocks(source, target, [{ x: -1, y: -1, width: 6, height: 2 }]);
+
+    expect(
+      [...target.data].map((value, index) => (index % 4 ? '' : value)).join(''),
+    ).toBe('1100');
   });
 });

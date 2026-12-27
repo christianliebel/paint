@@ -77,6 +77,12 @@ export class PolygonTool implements Tool {
    * onPointerDown().
    */
   private hasWiped = false;
+  /**
+   * Whether the first press of the open polygon has taken sides off the
+   * screen that a step has been recorded over since Undo or Repeat left
+   * them, see onPointerDown().
+   */
+  private hasHiddenHeldSides = false;
 
   /**
    * @param now Returns the current time in milliseconds.
@@ -117,9 +123,25 @@ export class PolygonTool implements Tool {
     // leaveOnScreen(), and draws nothing: no side is added. The press is a
     // step: Repeat is grey afterwards, and Undo then changes nothing that
     // shows. A double click does the same, and its second click draws
-    // nothing either. Not measured: sides that a later step holds, where
-    // the press starts a polygon here and that step keeps them.
-    this.hasDrawnOnPress = drawingContext.history?.wipeLeftPixels() ?? false;
+    // nothing either.
+    //
+    // Measured in Windows 95 Paint (every scene twice): once a step has been
+    // recorded over the sides, such as one, two or three Pencil dots, they
+    // go at the press as well, the dots stay, and the press starts a
+    // polygon. Esc, during the press or after its release, and the other
+    // button during the press give them back, see forget(), and Undo
+    // afterwards goes on with the dots and the steps before, the sides
+    // staying through all of them. Anything that ends the polygon otherwise
+    // leaves them off the screen for good: closing it, see close(), a
+    // first side without a move, a click of the other button, Undo or
+    // Repeat, see leaveOnScreen().
+    if (this.dropsFirstSide(color, drawingContext)) {
+      return;
+    }
+    const { history } = drawingContext;
+    this.hasHiddenHeldSides ||= history?.hideHeldPixels() ?? false;
+    this.hasDrawnOnPress =
+      !this.hasHiddenHeldSides && (history?.wipeLeftPixels() ?? false);
     if (this.hasDrawnOnPress) {
       this.hasWiped = true;
       return;
@@ -169,9 +191,21 @@ export class PolygonTool implements Tool {
       }
 
       // A first side that ends next to its start closes a polygon that has
-      // nothing to draw.
+      // nothing to draw. Measured in Windows 95 Paint: a click without a
+      // move is a step that draws nothing and leaves no polygon open, also
+      // on a picture that never had sides (3 of 3); two such clicks, at the
+      // same place or at two places, are two steps, and the second draws no
+      // side from the first (2 of 2 each). On sides that its press took off
+      // the screen it is such a step as well and leaves those sides off the
+      // screen (every scene twice). Not measured: one with a move, which is
+      // no step here and gives the sides back.
+      const isStep =
+        this.corners[0].x === corner.x && this.corners[0].y === corner.y;
+      if (isStep) {
+        this.wipeHiddenSides(drawingContext);
+      }
       this.end(drawingContext);
-      return false;
+      return isStep;
     }
 
     this.drawPreview(drawingContext);
@@ -323,30 +357,36 @@ export class PolygonTool implements Tool {
 
   /**
    * Ends the polygon as Undo and Repeat do with the pointer over the
-   * picture: its sides are drawn into the picture, but they are no step,
-   * and the polygon is not open any more, see History.leavePixels().
+   * picture: its sides are drawn over the picture, but they are no step and
+   * no step holds them, and the polygon is not open any more, see
+   * History.leavePixels().
    *
    * Measured in Windows 95 Paint (every scene twice): Undo and Repeat change
    * the picture under the sides, and the sides stay. They are ordinary
    * pixels of the picture for the Pencil, Fill, Pick Color, a box of the
    * Select tool that is moved or copied, Flip, Invert Colors, Attributes,
    * Stretch and Save, and they stay when another tool is chosen, at Esc, a
-   * scroll, a zoom and View Bitmap. A step drawn over them holds them, so
-   * that its Undo puts them back. Every Undo and Repeat afterwards goes on
-   * with the steps before and leaves them; after Clear Image, its Undo
-   * brings them back. The Brush, the Eraser, the Airbrush, the Text tool
-   * and the Magnifier leave them too. The press of a shape tool wipes them,
-   * Line, Polygon, Rectangle, Ellipse and Rounded Rectangle, also a click
-   * that draws nothing: the picture goes back to the last step, see
-   * History.wipeLeftPixels(), and the steps before do not hold them any
-   * more. The press of the Curve takes them out of the picture as well,
-   * for good once the curve is finished; a curve dropped before brings them
-   * back, see CurveTool. A box of the
+   * scroll, a zoom and View Bitmap. A step drawn over them makes the ones
+   * it covers part of the picture, see History.commit(), so that its Undo
+   * puts them back. Every Undo and Repeat afterwards goes on with the steps
+   * before and leaves them; after Clear Image, its Undo brings them back.
+   * The Brush, the Eraser, the Airbrush, the Text tool and the Magnifier
+   * leave them too. The press of a shape tool wipes them, Line, Polygon,
+   * Rectangle, Ellipse and Rounded Rectangle, also a click that draws
+   * nothing: the picture shows without them again, see
+   * History.wipeLeftPixels(). The press of the Curve takes them out of the
+   * picture as well, for good once the curve is finished; a curve dropped
+   * before brings them back, see CurveTool. A box of the
    * Select or the Free-Form Select tool takes the part under it when it
    * ends, see endSelection() in the selection helpers.
    */
   private leaveOnScreen(drawingContext: DrawingContext): void {
     const { color } = this;
+    // Measured in Windows 95 Paint (every scene twice): Undo with the
+    // pointer over the picture leaves the open side of a polygon started on
+    // sides that a step was recorded over, and those sides stay off the
+    // screen.
+    this.wipeHiddenSides(drawingContext);
     const corners = this.end(drawingContext);
     const { history, lineWidth } = drawingContext;
     if (!color || !history) {
@@ -366,7 +406,17 @@ export class PolygonTool implements Tool {
    * Forgets the polygon and removes its size from the status bar. Returns
    * the corners it had.
    */
-  private forget({ element }: DrawingContext): Point[] {
+  private forget({ element, history }: DrawingContext): Point[] {
+    // Measured in Windows 95 Paint: Esc and the other button during the
+    // press and Esc after its release give back the sides that the press
+    // took off the screen, unless they are gone for good, see
+    // wipeHiddenSides(); a second Esc changes nothing. Not measured: a first
+    // side too short to draw after a move, which gives them back here as
+    // well.
+    if (this.hasHiddenHeldSides) {
+      history?.showLeftPixels();
+    }
+    this.hasHiddenHeldSides = false;
     const { corners } = this;
     this.corners = [];
     this.color = undefined;
@@ -380,11 +430,58 @@ export class PolygonTool implements Tool {
   }
 
   /**
+   * Takes the sides that the first press took off the screen off it for
+   * good, see History.wipeLeftPixels(). The polygon ends right afterwards,
+   * see forget().
+   */
+  private wipeHiddenSides({ history }: DrawingContext): void {
+    if (this.hasHiddenHeldSides) {
+      history?.wipeLeftPixels();
+    }
+  }
+
+  /**
+   * Discards a polygon that has only its first side, open on sides that its
+   * press took off the screen, at a press of the other button. Returns
+   * whether it has.
+   *
+   * Measured in Windows 95 Paint (every scene twice): a right click on the
+   * picture then takes the open side away, the sides stay off the screen,
+   * and it is no step. Not measured: such a click on a polygon that was not
+   * started on sides, which sets a corner here.
+   */
+  private dropsFirstSide(
+    color: ToolColor,
+    drawingContext: DrawingContext,
+  ): boolean {
+    const isOtherButton = color.stroke.key !== this.color?.stroke.key;
+    if (
+      !this.hasHiddenHeldSides ||
+      this.corners.length !== 2 ||
+      !isOtherButton
+    ) {
+      return false;
+    }
+
+    this.wipeHiddenSides(drawingContext);
+    this.end(drawingContext);
+    this.hasDrawnOnPress = false;
+    return true;
+  }
+
+  /**
    * Ends the polygon and draws it into the picture. Returns whether the
    * picture has changed.
    */
   private close(drawingContext: DrawingContext): boolean {
     const { color } = this;
+    // Measured in Windows 95 Paint: a closed polygon, also one closed as a
+    // line by another tool, leaves the sides that its press took off the
+    // screen off it for good. Not measured: one closed by Undo or Repeat
+    // with the pointer off the picture, which does the same here.
+    if (this.corners.length >= 2) {
+      this.wipeHiddenSides(drawingContext);
+    }
     const corners = this.end(drawingContext);
     const { context, canvas, fillStyle, lineWidth } = drawingContext;
     // The polygon has at least its first side, which becomes a line.

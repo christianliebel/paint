@@ -316,4 +316,107 @@ describe('Drawing', () => {
     cy.menu('Edit', 'Repeat');
     expectDots(2);
   });
+
+  // Measured in Windows 95 Paint (every scene twice): marks A, B and C, two
+  // open sides, Undo with the pointer over the picture (C goes, the sides
+  // stay), a Pencil dot recorded over the sides, then a press of the Polygon
+  // tool.
+  describe('a Polygon pressed on sides that a step has been recorded over', () => {
+    const marks: Pixel[] = [
+      [10, 200],
+      [20, 200],
+      [30, 200],
+    ];
+    const dot: Pixel = [125, 110];
+
+    /**
+     * Expects the open sides to show or not, the dot to show or not, and
+     * that many of the marks.
+     */
+    function expectHeld(sides: boolean, hasDot: boolean, count: number): void {
+      cy.picture()
+        .pixels(0, 0, 160, 210)
+        .should((area) => {
+          // The first side from (100, 50) to (150, 50), the second one down
+          // to (150, 90) without its end pixel.
+          const sidePixels = [...Array(51).keys()]
+            .map((i): Pixel => [100 + i, 50])
+            .concat([...Array(39).keys()].map((i): Pixel => [150, 51 + i]));
+          const black = sidePixels.filter(
+            ([x, y]) => pixelAt(area, x, y) === BLACK,
+          ).length;
+          expect(black, 'side pixels').to.equal(sides ? sidePixels.length : 0);
+          expect(pixelAt(area, ...dot), 'dot').to.equal(hasDot ? BLACK : WHITE);
+          marks.forEach(([x, y], index) =>
+            expect(pixelAt(area, x, y), `mark ${index + 1}`).to.equal(
+              index < count ? BLACK : WHITE,
+            ),
+          );
+        });
+    }
+
+    beforeEach(() => {
+      cy.selectTool('Pencil');
+      marks.forEach((mark) => cy.clickPixel(mark));
+      cy.selectTool('Polygon');
+      cy.drag([
+        [100, 50],
+        [150, 50],
+      ]);
+      cy.clickPixel([150, 90]);
+      // Undo leaves the sides with the pointer over the picture.
+      cy.picture().hover();
+      cy.pressKeys('Ctrl+Z');
+      cy.selectTool('Pencil');
+      cy.clickPixel(dot);
+      expectHeld(true, true, 2);
+      cy.selectTool('Polygon');
+      cy.pointer('down', [60, 130]);
+      cy.pointer('move', [90, 130]);
+      expectHeld(false, true, 2);
+    });
+
+    it('gives the sides back at Esc after the release, and Undo keeps them', () => {
+      cy.pointer('up', [90, 130]);
+      expectHeld(false, true, 2);
+      cy.pressKeys('Escape');
+      expectHeld(true, true, 2);
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(true, false, 2);
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(true, false, 1);
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(true, false, 0);
+      cy.pressKeys('F4');
+      cy.pressKeys('F4');
+      cy.pressKeys('F4');
+      expectHeld(true, true, 2);
+    });
+
+    it('never gives the sides back once the polygon is closed', () => {
+      cy.pointer('up', [90, 130]);
+      cy.clickPixel([90, 180]);
+      cy.clickPixel([60, 180]);
+      // The second click within the double-click time closes the polygon.
+      cy.clickPixel([60, 180], { delay: 100 });
+      expectHeld(false, true, 2);
+      cy.picture()
+        .pixels(60, 130, 31, 51)
+        .should((area) => {
+          expect(pixelAt(area, 60, 130), 'closed polygon').to.equal(BLACK);
+          expect(pixelAt(area, 90, 180), 'closed polygon').to.equal(BLACK);
+        });
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(false, true, 2);
+      cy.picture()
+        .pixels(60, 130, 1, 1)
+        .should((area) => {
+          expect(pixelAt(area, 60, 130), 'closed polygon').to.equal(WHITE);
+        });
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(false, false, 2);
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(false, false, 1);
+    });
+  });
 });

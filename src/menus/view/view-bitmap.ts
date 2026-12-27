@@ -12,6 +12,14 @@ import type { MenuAction } from '../../models/menu-action';
  * that view where it lies, and it stays selected. A key that is pressed
  * closes the view and does what it does otherwise: with Ctrl+Z, the view
  * closes and the move is taken back.
+ *
+ * Measured in Windows 95 Paint (2 of 2): the sides of a polygon that Undo
+ * left on the screen show in the view and stay on the screen after it,
+ * without becoming part of the picture: they stay through Repeat and Undo
+ * afterwards, see History.leavePixels(). Ctrl+Z then closes the view and
+ * takes back a step, as here (1 of 1). Seen once, not built: while the
+ * view shows them, Esc and F4 do nothing; here they close it, as every
+ * key does.
  */
 export class ViewBitmapAction implements MenuAction {
   async execute(drawingContext: DrawingContext): Promise<void> {

@@ -59,7 +59,8 @@ export class CurveTool implements Tool {
   ): void {
     // Measured in Windows 95 Paint: the press takes the sides of a polygon
     // that Undo or Repeat left out of the picture, see PolygonTool, but
-    // not for good until the curve is finished, see end().
+    // not for good until the curve is finished, see end(), also once a
+    // Pencil dot has been recorded over them (every scene twice).
     drawingContext.history?.hideLeftPixels();
     this.color = color;
     this.isSettingPoint = true;
