@@ -74,33 +74,37 @@ export class StretchSkewAction implements MenuAction {
    * the plus and the minus key: each side moves by half of what the size
    * changes by, rounded towards 0. The box is lifted off the picture, which
    * shows the secondary color where it was, and it floats like a box that has
-   * been moved: Undo takes back everything that was done with it. Measured in
-   * Windows 95 Paint with a stretch by 150 %, horizontally and vertically, and
-   * vertically by 50 %: as for a move, that is two steps, see lift(), and the
-   * third Repeat gives back the stretched box. A horizontal skew by 20 degrees
-   * is one step: the first Undo takes it back, the second the step before. A
-   * vertical skew (10 and 35 degrees) is two steps, as a stretch: the first
+   * been moved: Undo takes back everything that was done with it.
+   *
+   * Measured in Windows 95 Paint: how many steps the call is for a box that
+   * did not float depends on the press inside a box before it, the Shift
+   * before, see SelectTool.beginMove(), not on what the call does. While it
+   * is clear, every call is two steps, as for a move, see lift(): the first
    * Undo gives back the picture before it, the second changes nothing that
-   * shows, and the third Repeat gives back the skewed box as part of the
-   * picture.
+   * shows, and the third Repeat gives back the changed box as part of the
+   * picture. While it is set, every call is one step: the first Undo gives
+   * back the picture before it, the second takes back the step before. Both
+   * held for a stretch and a skew in either direction and for a stretch and
+   * a skew in one call. A box that floats already, after a move, gets no
+   * step of its own; OK with 100 % and 0 degrees changes nothing and is no
+   * step.
    *
    * Measured in Windows 95 Paint: an area of the Free-Form Select tool is
    * stretched as its handles stretch it, see stretchSelection(). Skewed, the
    * pixels of its box are skewed, but the area is drawn where it was, see
-   * skewMask(). Stretched horizontally by 150 % or skewed horizontally by 20
-   * degrees, the area is lifted off the picture, which shows the secondary
-   * color where the area was, and both are one step, as the horizontal skew
-   * of a box. Stretched vertically by 150 % or skewed vertically by 20
-   * degrees, it is two steps, as a box, and the stretched area draws its
-   * white pixels, unlike after a horizontal stretch.
+   * skewMask(). The stretched area draws its white pixels at once when it
+   * was stretched vertically, unlike after a horizontal stretch. An area
+   * only selected follows the rule of the box: two steps while the Shift
+   * before is clear, one while it is set, read for a horizontal stretch to
+   * 200 % and a horizontal skew by 30 degrees. Older readings, a horizontal
+   * call of one step and a vertical one of two, fit it; the state of the
+   * Shift before in them is inferred from the order in which they ran.
    *
-   * Measured in Windows 95 Paint, not built: after a horizontal skew of a box
-   * and after a horizontal stretch or a horizontal skew of an area (10, 20 and
-   * 35 degrees, 150 and 200 %), let go of and undone, Repeat gives back the
-   * picture with the secondary color where the box or the area was, without the
-   * changed pixels: the step holds the picture with the box lifted. Here Repeat
-   * gives back the changed box as part of the picture. Not measured: why the
-   * two directions differ.
+   * Measured in Windows 95 Paint, not built: with the Shift before set,
+   * Repeat after the box was let go of and undone gives back the picture
+   * with the secondary color where the box was, without the changed pixels:
+   * the step holds the picture with the box lifted. Here Repeat gives back
+   * the changed box as part of the picture.
    *
    * A box that would get larger than a picture can be stays as it is, with
    * the message that a picture of that size brings up: a browser cannot
@@ -125,15 +129,11 @@ export class StretchSkewAction implements MenuAction {
       if (!(await StretchSkewAction.fits(drawingContext, width, height))) {
         return;
       }
-      const { stretchHorizontal } = values;
-      StretchSkewAction.lift(
-        drawingContext,
-        !selection.mask || !stretchHorizontal,
-      );
+      StretchSkewAction.lift(drawingContext);
       stretchSelection(
         drawingContext,
         { ...selection, width, height },
-        stretchHorizontal,
+        values.stretchHorizontal,
       );
     }
 
@@ -153,7 +153,7 @@ export class StretchSkewAction implements MenuAction {
       return;
     }
 
-    StretchSkewAction.lift(drawingContext, !skewHorizontal);
+    StretchSkewAction.lift(drawingContext);
     if (!selection.pixels) {
       return;
     }
@@ -184,39 +184,31 @@ export class StretchSkewAction implements MenuAction {
   }
 
   /**
-   * Lifts the selected box off the picture, unless it floats already. If
-   * the lift records a step, the picture as it was before is recorded as a
-   * step of its own first, so that letting go of the box later is a second
-   * one.
+   * Lifts the selected box off the picture, unless it floats already. While
+   * the Shift before is clear, see changeSelection(), the picture as it was
+   * before is recorded as a step of its own first, so that letting go of the
+   * box later is a second one; while it is set, the box is lifted without a
+   * step, see Selection.liftedWithoutStep. A stretch and a skew in one call
+   * lift the box once.
    *
    * Measured in Windows 95 Paint: a box that lay in the picture, stretched
    * and let go of, leaves two steps: the first Undo gives back the picture
    * before the stretch, the second changes nothing that shows, the third
    * takes back the step before; Repeat gives back that step, then nothing
-   * that shows, then the stretched box. A vertical stretch and a vertical
-   * skew do the same, also for an area of the Free-Form Select tool. A box
-   * skewed horizontally and an area stretched or skewed horizontally leave
-   * one step, see changeSelection(): they are lifted without a step, see
-   * Selection.liftedWithoutStep. The box that the other button has left
-   * hidden shows, skewed or stretched, see SelectTool.onDragCancel().
+   * that shows, then the stretched box. The box that the other button has
+   * left hidden shows, skewed or stretched, see SelectTool.onDragCancel().
    *
-   * Not measured: a stretch and a skew in the same dialog, of a box or an
-   * area that does not float yet. What comes out here follows from the two
-   * lifts one after the other: an area stretched horizontally and skewed
-   * vertically is one step and lifted without a step; a box stretched and
-   * skewed horizontally is two steps and not lifted without a step; an area
-   * stretched vertically and skewed horizontally is two steps and not
-   * lifted without a step. Not measured either: a second stretch or skew of
-   * a box that the first one lifted, which keeps what the first one left
-   * here, and a stretch or skew of a box that floats already, after a move
-   * or a paste, which leaves neither here; see SelectTool.beginMove() for
-   * what that changes at a press with Ctrl or Shift.
+   * Measured in Windows 95 Paint: a second stretch or skew of a box that
+   * the first one lifted adds no step: with the Shift before clear, both
+   * calls are two steps together, and the third Repeat gives back the box
+   * stretched and skewed; with it set, they are one. A stretch of a pasted
+   * box adds no step either: the first Undo takes back the paste and the
+   * stretch together. See SelectTool.beginMove() for what a lift without a
+   * step changes at a press with Ctrl or Shift.
    */
-  private static lift(
-    drawingContext: DrawingContext,
-    recordsStep: boolean,
-  ): void {
-    const { history, selection } = drawingContext;
+  private static lift(drawingContext: DrawingContext): void {
+    const { boxPress, history, selection } = drawingContext;
+    const recordsStep = !boxPress.shift;
     const liftsNow = !selection?.pixels;
     if (recordsStep && liftsNow) {
       history?.commit();

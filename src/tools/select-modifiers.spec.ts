@@ -1109,8 +1109,12 @@ describe('SelectTool with a key at the press of a skewed box', () => {
    * Drags the skewed box with the given key, lets it go of and undoes three
    * times; returns whether the line drawn before the skew is still there.
    */
-  async function keepsLine(steps: string[]): Promise<boolean> {
+  async function keepsLine(
+    steps: string[],
+    shiftBefore = false,
+  ): Promise<boolean> {
     const scene = createScene();
+    scene.drawingContext.boxPress.shift = shiftBefore;
     await runAll(scene, [
       ...SKEWED,
       ...steps,
@@ -1132,20 +1136,19 @@ describe('SelectTool with a key at the press of a skewed box', () => {
     `keyup:${key}`,
   ];
 
-  // Measured in Windows 95 Paint, see SelectTool.beginMove(): put down by
-  // Shift, the third Undo changes nothing that shows; not put down, as
-  // after a press with Shift inside a box, the third Undo takes back the
-  // line, with Ctrl and with Shift. Not measured: put down by Ctrl, which
-  // does here what Shift does.
+  // Measured in Windows 95 Paint, see SelectTool.beginMove(), with the
+  // Shift before as it was at the skew and at the press: put down, the
+  // third Undo changes nothing that shows; not put down, the third Undo
+  // takes back the line, with Ctrl and with Shift.
   test.each([
-    ['Shift', 'clear', drag('shift'), true],
-    ['Shift', 'set', ['flag:shift', ...drag('shift')], false],
-    ['Ctrl', 'set', ['flag:shift', ...drag('ctrl')], false],
-    ['Ctrl', 'clear', drag('ctrl'), true],
+    ['Shift', 'clear', drag('shift'), false, true],
+    ['Shift', 'set', drag('shift'), true, false],
+    ['Ctrl', 'set', drag('ctrl'), true, false],
+    ['Ctrl', 'clear', drag('ctrl'), false, true],
   ])(
-    'records the step more with %s, the Shift before %s',
-    async (_key, _before, steps, kept) => {
-      expect(await keepsLine(steps)).toBe(kept);
+    'records the steps with %s, the Shift before %s',
+    async (_key, _before, steps, shiftBefore, kept) => {
+      expect(await keepsLine(steps, shiftBefore)).toBe(kept);
     },
   );
 
@@ -1153,16 +1156,14 @@ describe('SelectTool with a key at the press of a skewed box', () => {
   // step, and the Shift drag afterwards records no step more.
   test('is no longer lifted without a step after a move without a key', async () => {
     const scene = createScene();
+    scene.drawingContext.boxPress.shift = true;
     await runAll(scene, [...SKEWED, 'at:120,115', 'down', 'move:5,0']);
     expect(scene.drawingContext.selection?.liftedWithoutStep).toBeUndefined();
     expect(
-      await keepsLine([
-        'at:125,115',
-        'down',
-        'move:5,0',
-        'up',
-        ...drag('shift'),
-      ]),
+      await keepsLine(
+        ['at:125,115', 'down', 'move:5,0', 'up', ...drag('shift')],
+        true,
+      ),
     ).toBe(false);
   });
 });
@@ -1348,7 +1349,7 @@ describe('SelectTool and a floating box that the press does not put down', () =>
   test.each<[string, string[], 'shift' | 'ctrl' | undefined, string[]]>([
     ['stretched, with Shift', ['stretch:100,200'], 'shift', ['replaceLast']],
     ['stretched, with Ctrl', ['stretch:100,200'], 'ctrl', []],
-    ['skewed, with Ctrl', ['skew:20'], 'ctrl', ['repeatLast']],
+    ['skewed, with Ctrl', ['flag:shift', 'skew:20'], 'ctrl', ['repeatLast']],
     ['stretched, without a key', ['stretch:100,200'], undefined, []],
     ['skewed, without a key', ['skew:20'], undefined, []],
     [
