@@ -381,8 +381,6 @@ describe('Selection', () => {
     expectLeftOutline();
   });
 
-  // Measured in Windows 95 Paint: Del of a paste that the other button has
-  // hidden records no step, so Undo takes back the step before the paste.
   // Measured in Windows 95 Paint: Del or Cut of a paste that the other
   // button has hidden records no step, so Undo takes back the step before
   // the paste; Paste after Cut gives the box as the key has scaled it.

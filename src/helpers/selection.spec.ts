@@ -208,16 +208,20 @@ describe('showSelection', () => {
   );
 
   // Measured in Windows 95 Paint: after the plus key while a handle is
-  // held and the other mouse button, the box floats but does not show.
-  test('shows nothing of a box whose pixels are hidden', () => {
-    const { preview, drawingContext } = createFloatingStage(2, 1);
-    showSelection(drawingContext);
-    Object.assign(drawingContext.selection ?? {}, { hidden: true });
+  // held and the other mouse button, the box floats but does not show; nor
+  // does it after the plus key while the box itself is held.
+  test.each(['hidden', 'hiddenWhileHeld'])(
+    'shows nothing of a box that is %s',
+    (state) => {
+      const { preview, drawingContext } = createFloatingStage(2, 1);
+      showSelection(drawingContext);
+      Object.assign(drawingContext.selection ?? {}, { [state]: true });
 
-    showSelection(drawingContext);
+      showSelection(drawingContext);
 
-    expect(preview.rows).toEqual(['      ', '      ', '      ', '      ']);
-  });
+      expect(preview.rows).toEqual(['      ', '      ', '      ', '      ']);
+    },
+  );
 
   // It happens with every move of the pointer.
   test('does not read back what the preview shows', () => {

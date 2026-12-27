@@ -142,9 +142,10 @@ export interface Selection extends Box {
    * box scaled by the key (80 by 60 pixels from a box of 40 by 30, pasted
    * again). Shown again by Image > Flip/Rotate, Del records no step either:
    * after the click outside, the first Undo takes back the step before the
-   * paste each time. Not measured: the box shown again by a move, a handle,
-   * Invert Colors or Stretch/Skew, which Del and Cut drop without a step
-   * here as well, as a pasted box that was moved.
+   * paste each time. Not measured: Cut after Flip/Rotate; the box shown
+   * again by a move, a handle, Invert Colors or Stretch/Skew, then Del or
+   * Cut, which drop it without a step here as well, as a pasted box that
+   * was moved.
    */
   revertedPaste?: boolean;
 

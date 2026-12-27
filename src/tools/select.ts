@@ -270,16 +270,17 @@ export class SelectTool implements Tool {
    *
    * Measured in Windows 95 Paint, with the Select tool and with the
    * Free-Form Select tool: a press on a handle leaves it while the button
-   * is held, also while the handle is moved, where the outline of the box
-   * as it will be shows as well, see getShownOutlines(); the release takes
-   * it away, see endStretch(). A press of the other button on the box opens
-   * the menu of the box and leaves it, also after Esc has closed the menu.
-   * Measured with the Select tool: the other button on a handle opens no
-   * menu and leaves it, also after the release, until Esc puts the box
-   * down. A press of the left button inside the box takes it away at the
-   * press. The handle moved, the left press inside and the other button
-   * on a handle were read twice, the rest of the Free-Form Select tool
-   * once.
+   * is held, and the release takes it away, see endStretch(). A press of
+   * the other button on the box opens the menu of the box and leaves it,
+   * also after Esc has closed the menu. Measured with the Select tool: the
+   * handle moved leaves it as well, where the outline of the box as it
+   * will be shows next to it, see getShownOutlines(); the other button on
+   * a handle opens no menu and leaves it, also after the release, until
+   * Esc puts the box down. A press of the left button inside the box takes
+   * it away at the press. The handle moved, the left press inside and the
+   * other button on a handle were read twice, the rest of the Free-Form
+   * Select tool once. Not measured: a handle of a Free-Form area moved,
+   * which leaves it here as well.
    */
   private keepsLeftOutline(hit: FrameHandle | undefined): boolean {
     return !!hit && (this.opensMenu || !movesBox(hit));
@@ -1636,7 +1637,8 @@ export class SelectTool implements Tool {
     // moved, then plus: the box and its frame are gone from the screen
     // while the button is held, and the release shows the box scaled and
     // selected. Not measured: a box moved before the key, which stays in
-    // sight here; a move after the key, which shows it again here.
+    // sight here; a move after the key, which shows it again here; an area
+    // of the Free-Form Select tool, which is gone as a box here.
     selection.hiddenWhileHeld = !selection.moving;
     this.scaledInDrag = true;
     this.scaledAt = this.heldAt;
