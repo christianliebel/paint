@@ -229,9 +229,11 @@ export interface MoveStep {
  * (by the 20 pixels the mouse moved). Enter keeps the new place (two Rights:
  * 18 pixels), Esc puts the window back where it was and the pointer back
  * where it was before the menu. A click ends it too (before any arrow key,
- * with the window where it was). Not measured: a click after the window
- * was moved, which keeps the place here, and every other key, which does
- * nothing here.
+ * with the window where it was). A click after the window was moved keeps
+ * the new place, and a move of the mouse after it moves nothing; x and Tab
+ * do nothing, and the move goes on after them (2 of 2 each, on Image >
+ * Attributes). Not measured: the keys other than those, which do nothing
+ * here.
  *
  * The application's own rules: a page cannot move the pointer, so the
  * window follows the mouse by as much as the mouse moves after the arrow

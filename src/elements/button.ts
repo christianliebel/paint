@@ -192,12 +192,15 @@ export class Button extends LitElement {
    * Measured with the space bar held on Default of Image > Attributes: Alt
    * pressed and released alone showed the button at rest without pressing
    * it, and the release of the space bar then did nothing; AltGr the same,
-   * there and on OK of Flip and Rotate, see isAltKey(). Not measured:
-   * whether the button shows at rest already while Alt is down; here it
-   * does at the release of Alt, as Alt with a letter presses the button.
-   * Not measured either: Alt alone on the buttons of the other dialogs and
-   * of message boxes, and Alt that went down before the space bar; they
-   * are treated the same here.
+   * there and on OK of Flip and Rotate, see isAltKey(). While Alt is down
+   * the button still shows pushed; it shows at rest at the release of Alt
+   * (2 of 2). Alt tapped with the space bar held on OK of Image > Stretch
+   * and Skew and of View > Zoom > Custom, and on No of the question to
+   * save, pressed nothing either (2 of 2 each). Alt that went down before
+   * the space bar is Alt+Space: the menu of the title bar opens, and the
+   * button is neither pressed nor drawn pushed (2 of 2). Not measured: Alt
+   * alone on the buttons of the other dialogs and message boxes, treated
+   * the same here.
    *
    * Measured with Enter held down: every repeat of the key acts again, as
    * a press of its own, see handleDialogKey().

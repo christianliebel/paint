@@ -90,8 +90,8 @@ type KeyPress = Pick<
  * on.
  *
  * Measured in Windows 95 Paint: Ctrl+A in the Width field selected nothing
- * and left the text as it was. Ctrl+A with Shift or Alt: Not measured, left
- * to the browser.
+ * and left the text as it was. Ctrl+Shift+A and Ctrl+Alt+A changed nothing
+ * either: no selection, nothing typed (2 of 2); left to the browser.
  */
 export function ignoresKey({
   key,

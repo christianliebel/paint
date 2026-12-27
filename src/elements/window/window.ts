@@ -390,9 +390,10 @@ export class Window extends LitElement {
    * back where it lay, and the dialog stays open; the release of the button
    * then does nothing. Held but not moved, Esc does nothing at all: the
    * window stays where it is, and the dialog stays open, and the pointer
-   * moved after the release does not move it. Not measured: a move while
-   * the title is still held after Esc, which moves nothing here, as Esc
-   * has ended the drag. For the other keys, see dropsKeyOfDrag().
+   * moved after the release does not move it. A move while the title is
+   * still held after Esc moves nothing, as Esc has ended the drag; neither
+   * do the release and a move without a button (2 of 2). For the other
+   * keys, see dropsKeyOfDrag().
    */
   endDragByKey(event: KeyboardEvent): boolean {
     if (event.key !== 'Escape' || !this.mousePosition || !this.pressPlace) {
@@ -424,7 +425,10 @@ export class Window extends LitElement {
    * focus at the release, and once moved at the key, with the window put
    * back (here Shift+F1 shows it at once where the window is, and F1 is
    * left to the browser); Alt+Space, which the menu of the title bar hears
-   * first, still opens that menu here. Not measured: the other keys,
+   * first, still opens that menu here. Measured as well, held and not
+   * moved: Down, Right, Home, Backspace, Delete and 5 did nothing at the
+   * key or at the release, and the window did not follow the pointer
+   * afterwards (2 of 2 each). Not measured: the keys other than those read,
    * dropped here.
    */
   dropsKeyOfDrag(event: KeyboardEvent): boolean {

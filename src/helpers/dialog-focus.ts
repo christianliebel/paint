@@ -27,9 +27,10 @@ export function takesFocus(path: readonly FocusCandidate[]): boolean {
  * disabled field of Stretch and Skew, or one pixel outside of an option
  * button on the dialog's face, left the focus on the option button that had
  * it. Disabled option buttons and fields let the press through to the
- * dialog for that, as the browser sends them none. Not measured: a press on
- * a group's frame or caption, on the caption of a field or on the title bar;
- * they are treated alike.
+ * dialog for that, as the browser sends them none. A press on a group's
+ * frame or caption, on the caption of a field or on the title bar left the
+ * focus and the chosen option button as they were, and the fields kept
+ * their text (one reading each, in Image > Attributes).
  */
 export function keepFocus(event: MouseEvent): void {
   const root = (event.currentTarget as Partial<Node> | null)?.getRootNode?.();
@@ -40,7 +41,9 @@ export function keepFocus(event: MouseEvent): void {
     // showed at rest without being pressed; the release then did nothing.
     // A click on another push button (Default with Cancel held) did the
     // same and did not press that button either, see isPressRefused().
-    // Not measured: a press on other parts meanwhile, treated alike.
+    // A click on the face, on the caption of an option button or on the
+    // title bar meanwhile did the same: Default at rest and still focused,
+    // nothing chosen, and the release pressed nothing (2 of 2 each).
     event.preventDefault();
     held.forgetSpace();
   } else if (!takesFocus(event.composedPath() as FocusCandidate[])) {

@@ -124,16 +124,18 @@ export class DialogKeys implements ReactiveController {
    * then closed the dialog. The right button on the face, on Width, on OK
    * and on the title bar opened nothing (no menu of the field, no "What's
    * This?", no menu of the title bar), and the middle button on the face
-   * did nothing; after each the dialog still waited. Not measured: the
-   * left button on the title bar and its buttons, which act here as they
-   * do without the waiting, and end it.
+   * did nothing; after each the dialog still waited. A left click on the
+   * title bar without a move showed nothing and ended the mode: one Esc
+   * then closed the dialog, as without the waiting (2 of 2). Not measured:
+   * the buttons of the title bar, which act here as they do without the
+   * waiting, and end it.
    *
    * A press beside the dialog, which lies over the whole application,
    * leaves the focus where it is in the dialog. Measured in Windows 95
    * Paint, after the Alt tap: the click on the picture changed nothing on
-   * the screen (Width kept its selected text). Not measured without the
-   * tap, where the focus now stays in the dialog as well (it went to the
-   * page before).
+   * the screen (Width kept its selected text). Without the tap as well: a
+   * click on the picture changed nothing, and an x then replaced the text
+   * of Width, so the focus stayed in the dialog (2 of 2).
    */
   private readonly pointerListener = (event: Event): void => {
     if (this.altTap === 'waiting' && keepsWaiting(event as MouseEvent)) {
@@ -171,8 +173,9 @@ export class DialogKeys implements ReactiveController {
    * active, see Activity: by a press or the focus in another application
    * or elsewhere on the page. A press beside the dialog in its own
    * application ends the mode as a press in it does, see pointerListener.
-   * Not measured: another window used meanwhile; each application of the
-   * page stands for one here.
+   * Measured in Windows 95 Paint: another task used meanwhile (its task bar
+   * button, then Paint's) ends the waiting, and the first Esc then closed
+   * Attributes (2 of 2). Each application of the page stands for one here.
    */
   private stopFollowingActivity?: () => void;
 
@@ -304,8 +307,10 @@ export class DialogKeys implements ReactiveController {
    * and "123456" typed in Width, Alt+M brought the two messages of the
    * refused OK, and after them the dialog showed Cm chosen: the letter
    * acted as well. When behind the messages Cm was chosen could not be
-   * seen; here it is after them. Not measured: the same with the message
-   * of Image > Stretch and Skew, which is treated like this one.
+   * seen; here it is after them. The same with the message of Image >
+   * Stretch and Skew: Horizontal 0, the space bar held on OK, Alt+V brought
+   * the message, and after Enter closed it, Vertical of Stretch was chosen
+   * and focused (2 of 2).
    */
   private afterPress(action: () => void): void {
     if (!this.host.isConnected) {
