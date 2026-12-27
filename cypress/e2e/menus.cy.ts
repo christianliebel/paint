@@ -87,6 +87,48 @@ describe('Menus', () => {
       shows(name);
     };
 
+    // Measured in Windows 95 Paint: pressed on the picture, held onto a tool
+    // button and released there without a move: the tip after the delay.
+    it('shows the tip after a release that ends a drag from the picture', () => {
+      cy.pointer('down', [20, 20]);
+      atButton('Fill With Color', (x, y) => {
+        // The picture holds the pointer, so the move and the release go to
+        // it.
+        cy.picture().then(($canvas) => {
+          const init = {
+            bubbles: true,
+            composed: true,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+          };
+          const canvas = $canvas[0];
+          const view = canvas.ownerDocument.defaultView as Window &
+            typeof globalThis;
+          canvas.dispatchEvent(
+            new view.PointerEvent('pointermove', {
+              ...init,
+              button: -1,
+              buttons: 1,
+            }),
+          );
+          canvas.dispatchEvent(
+            new view.PointerEvent('pointerup', {
+              ...init,
+              button: 0,
+              buttons: 0,
+            }),
+          );
+        });
+      });
+      cy.tick(delay - 1);
+      tip().should('not.be.visible');
+      cy.tick(1);
+      shows('Fill With Color');
+    });
+
     // Measured in Windows 95 Paint: a key before the tip shows neither stops
     // nor restarts the delay; a key while it shows removes it, and a move
     // within the button brings it again after the full delay.
