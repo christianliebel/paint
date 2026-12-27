@@ -61,19 +61,16 @@ export function getPicturePointer({
  * Measured in Windows 95 Paint, with the picture's corner and right handle
  * and the right handle of a selected box right of the picture: while the
  * menu bar is active, the arrow shows over all three instead of the double
- * arrows; after Esc the double arrows again (two runs of each).
+ * arrows; after Esc the double arrows again (two runs of each). A held
+ * handle gives its double arrow as the spot's pointer, and the bar is not
+ * active then: the keys do not reach it while a button is held, and a
+ * left press ends it (measured on the picture: the bar ends at the press,
+ * and the press draws), see getPicturePointer().
  */
 export function getPictureMarginPointer({
-  heldHandle,
   menuBarActive,
   spotPointer,
-}: Pick<
-  PicturePointerState,
-  'heldHandle' | 'menuBarActive' | 'spotPointer'
->): string {
-  if (heldHandle) {
-    return heldHandle;
-  }
+}: Pick<PicturePointerState, 'menuBarActive' | 'spotPointer'>): string {
   return menuBarActive ? 'default' : (spotPointer ?? '');
 }
 
