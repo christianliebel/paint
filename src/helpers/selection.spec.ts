@@ -728,21 +728,21 @@ describe('the pixels that a stretched selection draws', () => {
   );
 
   // Measured in Windows 95 Paint: an area stretched vertically by Image >
-  // Stretch/Skew draws its white pixels. Not measured: a box stretched by
-  // that command or by the plus key, and a pasted box, which draw as a
-  // moved box does.
-  test.each<[string, Stretch]>([
-    [
-      'an area that is not told to',
-      { shape: 'area', drawOpaque: false, options: { area: false } },
-    ],
-    [
-      'a box that is not told to',
-      { shape: 'box', drawOpaque: false, options: { box: false } },
-    ],
-    ['a pasted box', { shape: 'box', drawOpaque: false, pasted: true }],
-  ])('draws every color but white of %s', (_name, scene) => {
-    expect(shownColors(stretch(scene))).toBe(sorted(COLORS.replace('.', '')));
+  // Stretch/Skew draws its white pixels.
+  test('draws every color but white of an area that is not told to', () => {
+    const stage = stretch({
+      shape: 'area',
+      drawOpaque: false,
+      options: { area: false },
+    });
+    expect(shownColors(stage)).toBe(sorted(COLORS.replace('.', '')));
+  });
+
+  // Measured in Windows 95 Paint: a pasted box leaves out its light pixels
+  // as a box made with the Select tool does.
+  test('draws only the dark colors of a pasted box', () => {
+    const stage = stretch({ shape: 'box', drawOpaque: false, pasted: true });
+    expect(shownColors(stage)).toBe(sorted(DRAWN));
   });
 
   // Not measured in black and white: a box draws as a moved box does, an

@@ -13,7 +13,8 @@ export const palette: Record<string, string> = {
   s: '#c0c0c0',
   // Greys and others on both sides of the rule of light colors, see
   // becomesWhite(): red + 2 green + blue is 500, 504, 507, 508, 510, 520
-  // and 800, then 220 and 500 for two inverted ones, and grey 808080.
+  // and 800, then 220 and 500 for two inverted ones, grey 808080, and the
+  // inverted ones of the first three.
   a: '#649664',
   c: '#7e7e7e',
   p: '#ff00fc',
@@ -24,6 +25,9 @@ export const palette: Record<string, string> = {
   d: '#373737',
   n: '#7d7d7d',
   k: '#808080',
+  v: '#9b699b',
+  u: '#818181',
+  w: '#00ff03',
 };
 
 /**

@@ -21,6 +21,13 @@ export class InvertColorsAction implements MenuAction {
       // Not measured: the command after the trail of an emptied box, which
       // forgets the hole kept, see keepStaleHole().
       selection.staleHole = undefined;
+      // Measured in Windows 95 Paint at True Color: a box stretched with the
+      // transparent option draws every inverted pixel, also the light ones,
+      // see stretchSelection(). Not measured: an area, which goes on
+      // leaving out its light pixels here.
+      if (!selection.path) {
+        selection.leftOutLight = undefined;
+      }
       const { data } = selection.pixels;
       for (let index = 0; index < data.length; index++) {
         // Every fourth value is how opaque the pixel is.

@@ -53,6 +53,44 @@ describe('InvertColorsAction', () => {
     expect(dispatchEvent).toHaveBeenCalledTimes(1);
   });
 
+  // Measured in Windows 95 Paint at True Color: a stretched box draws every
+  // inverted pixel. Not measured: a stretched area, which goes on leaving
+  // out its light pixels here.
+  test.each([
+    ['box', undefined, undefined],
+    [
+      'area',
+      [{ x: 0, y: 0 }],
+      { secondary: '#ffffff', drawOpaque: false, light: true },
+    ],
+  ])(
+    'ends the hiding of light pixels for a stretched %s only',
+    (_name, path, expected) => {
+      const pixels = { data: new Uint8ClampedArray([255, 0, 10, 255]) };
+      const leftOutLight = {
+        secondary: '#ffffff',
+        drawOpaque: false,
+        light: true,
+      };
+      const selection = {
+        x: 10,
+        y: 5,
+        width: 1,
+        height: 1,
+        pixels,
+        path,
+        leftOutLight,
+      };
+      const { drawingContext } = createContext(
+        selection as unknown as Selection,
+      );
+
+      action.execute(drawingContext);
+
+      expect(drawingContext.selection?.leftOutLight).toEqual(expected);
+    },
+  );
+
   test('inverts the whole picture once the tool has finished its shape', () => {
     const { fillRect, onFinish, drawingContext } = createContext(null);
 
