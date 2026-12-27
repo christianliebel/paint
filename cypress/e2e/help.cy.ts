@@ -673,6 +673,83 @@ describe('Help Topics', () => {
       });
     });
 
+    const chooser = () => helpTopics().find('paint-dialog-help-chooser');
+    const rowText = (selector: string) =>
+      chooser().find(selector).first().invoke('text').invoke('trim');
+    /**
+     * Opens Topics Found for the Index entry that eleven topics share.
+     */
+    const openSharedTopics = () => {
+      cy.pressKeys('Ctrl+Tab');
+      helpTopics()
+        .find('input')
+        .then(($input) => {
+          const input = $input[0] as HTMLInputElement;
+          input.value = 'shared';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      cy.pressKeys('Enter');
+    };
+
+    it('scrolls Topics Found for letters, not other keys, keeping its row', () => {
+      openSharedTopics();
+      chooser().find('.list-frame').trigger('wheel', {
+        eventConstructor: 'WheelEvent',
+        deltaY: 100,
+        deltaMode: 0,
+      });
+      rowText('.row').should('equal', 'Topic 01');
+      chooser().find('.row.selected').should('not.exist');
+      chooser().find('.list-frame').trigger('keydown', {
+        eventConstructor: 'KeyboardEvent',
+        key: 'Home',
+      });
+      cy.pressKeys('ArrowUp');
+      // After the next frame, when the list has drawn what changed.
+      cy.window().then(
+        (view) =>
+          new Cypress.Promise<void>((resolve) =>
+            view.requestAnimationFrame(() => resolve()),
+          ),
+      );
+      rowText('.row').should('equal', 'Topic 01');
+      chooser().find('.row.selected').should('not.exist');
+      // A letter that finds the selected topic scrolls it into view.
+      cy.pressKeys('t');
+      rowText('.row').should('equal', 'Topic 00');
+      rowText('.row.selected').should('equal', 'Topic 00');
+      cy.pressKeys('ArrowDown');
+      rowText('.row.selected').should('equal', 'Topic 01');
+    });
+
+    it('scrolls a topic chosen by a letter into view in Topics Found', () => {
+      openSharedTopics();
+      // Twenty topics with different first letters, A to T.
+      chooser().then(($chooser) => {
+        ($chooser[0] as HTMLElement & { topics: unknown }).topics = Array.from(
+          { length: 20 },
+          (_, index) => ({
+            id: `t${index}`,
+            title: `${String.fromCodePoint(65 + index)} topic`,
+            keywords: [],
+            body: [],
+          }),
+        );
+      });
+      rowText('.row.selected').should('equal', 'A topic');
+      for (let turn = 0; turn < 5; turn++) {
+        chooser().find('.list-frame').trigger('wheel', {
+          eventConstructor: 'WheelEvent',
+          deltaY: 100,
+          deltaMode: 0,
+        });
+      }
+      rowText('.row').should('equal', 'K topic');
+      cy.pressKeys('b');
+      rowText('.row.selected').should('equal', 'B topic');
+      rowText('.row').should('equal', 'B topic');
+    });
+
     it('moves seven rows with PgDn in the list of topics found', () => {
       cy.pressKeys('Ctrl+Tab');
       cy.pressKeys('Ctrl+Tab');
