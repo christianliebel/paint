@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Selection } from '../models/selection';
+import { readRunPixels } from '../testing/fixtures';
 import {
   FRAME_PATTERN_SIZE,
   getHandleCursor,
@@ -31,20 +32,7 @@ function readFrames(): Win95Frame[] {
     .filter((line) => line && !line.startsWith('#'))
     .map((line) => {
       const [zoom, box, origin, rows] = line.split(' ');
-      const [left, top] = origin.split(',').map(Number);
-      const pixels = rows.split('/').flatMap((row, y) =>
-        row
-          .split(',')
-          .filter(Boolean)
-          .flatMap((run) => {
-            const [first, last = first] = run.split('-').map(Number);
-            return Array.from(
-              { length: last - first + 1 },
-              (_, index) => `${left + first + index},${top + y}`,
-            );
-          }),
-      );
-      return [Number(zoom), box, pixels];
+      return [Number(zoom), box, readRunPixels(origin, rows)];
     });
 }
 

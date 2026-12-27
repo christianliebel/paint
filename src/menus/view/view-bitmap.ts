@@ -1,4 +1,5 @@
 import { adoptIntoApp } from '../../helpers/active-app';
+import { drawHiddenBoxViewFrame } from '../../helpers/hidden-box-view-frame';
 import { stampSelection } from '../../helpers/selection';
 import { getTextEditing } from '../../helpers/text-editing';
 import type { DrawingContext } from '../../models/drawing-context';
@@ -25,17 +26,27 @@ export class ViewBitmapAction implements MenuAction {
     // the keys again only when it is clicked.
     getTextEditing(drawingContext)?.blockKeys();
 
-    // Not measured: a box whose pixels do not show, see Selection.hidden;
-    // the view shows the picture without it, as the screen does.
-    if (!selection?.pixels || selection.hidden) {
+    // Not measured: a box whose pixels a press with Shift has taken, see
+    // Selection.emptied; the view shows the picture without it, as the
+    // screen does.
+    if (!selection?.pixels || selection.emptied) {
       await canvas.requestFullscreen();
       return;
     }
 
     // The moved box is not part of the picture yet, and the canvas of the
     // picture is all that the view shows. So the view shows a copy of the
-    // picture that holds the box, for as long as it is open.
-    const { view, discard } = this.createView(drawingContext, canvas);
+    // picture that holds the box, for as long as it is open. Measured in
+    // Windows 95 Paint: a box whose pixels do not show, see
+    // Selection.hidden, does not show in the view either, but a frame
+    // around it does, see getHiddenBoxViewFrame().
+    const { view, discard } = this.createView(canvas, (context) => {
+      if (selection.hidden) {
+        drawHiddenBoxViewFrame(context, selection);
+      } else {
+        stampSelection({ ...drawingContext, context });
+      }
+    });
     try {
       await view.requestFullscreen();
     } catch (error) {
@@ -45,14 +56,14 @@ export class ViewBitmapAction implements MenuAction {
   }
 
   /**
-   * Returns a copy of the picture with the moved box drawn into it, and a
-   * function that removes it again. The copy is part of the page until it is
+   * Returns a copy of the picture with what the given function draws into
+   * it, the moved box, and a function that removes it again. The copy is part of the page until it is
    * no longer shown as large as the screen. It does not follow what happens
    * to the picture, so a key or a press of the pointer closes the view.
    */
   private createView(
-    drawingContext: DrawingContext,
     canvas: HTMLCanvasElement,
+    drawBox: (context: CanvasRenderingContext2D) => void,
   ): { view: HTMLCanvasElement; discard: () => void } {
     const { ownerDocument } = canvas;
     const view = ownerDocument.createElement('canvas');
@@ -61,8 +72,10 @@ export class ViewBitmapAction implements MenuAction {
     view.style.imageRendering = 'pixelated';
 
     const context = view.getContext('2d');
-    context?.drawImage(canvas, 0, 0);
-    stampSelection({ ...drawingContext, context });
+    if (context) {
+      context.drawImage(canvas, 0, 0);
+      drawBox(context);
+    }
 
     let isCloseRequested = false;
     const exit = (): void => {

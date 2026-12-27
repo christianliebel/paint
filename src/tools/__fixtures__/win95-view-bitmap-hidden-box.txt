@@ -1,0 +1,11 @@
+# The frame that View > View Bitmap shows around a box whose pixels do not show, as Windows 95 Paint
+# shows it. Measured in a Windows 95 VM: a box of 40 by 30 pixels selected at (100,100) over three
+# lines, its right handle dragged 15 pixels to the right, the plus key pressed while it is held and
+# the other mouse button pressed and released, so that the box of 80 by 60 pixels at (80,85) floats
+# without showing; then View > View Bitmap, and the navy pixels of the view are read. Two runs, the
+# same pixels.
+# Format: <x>,<y>,<width>,<height> <left>,<top> <rows>
+# The box in pixels of the picture, then the position of the first row, in pixels of the picture.
+# The rows follow from top to bottom, separated by "/". A row lists its runs of navy pixels as
+# "<first>-<last>" or as a single column, counted from <left>.
+80,85,80,60 78,83 3-6,11-14,19-22,27-30,35-38,43-46,51-54,59-62,67-70,75//77/77/0/0/0/0/77/77/77/77/0/0/0/0/77/77/77/77/0/0/0/0/77/77/77/77/0/0/0/0/77/77/77/77/0/0/0/0/77/77/77/77/0/0/0/0/77/77/77/77/0/0/0/0//3-6,11-14,19-22,27-30,35-38,43-46,51-54,59-62,67-70,75

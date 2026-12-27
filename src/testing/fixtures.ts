@@ -35,3 +35,25 @@ export function readFixture(fileName: string): string[][] {
     .filter((line) => line && !line.startsWith('#'))
     .map((line) => line.split(' '));
 }
+
+/**
+ * Returns the pixels of the rows of a fixture as "x,y". The rows follow
+ * from top to bottom, separated by "/", and list their runs of pixels as
+ * "<first>-<last>" or as a single column, counted from the given position
+ * of the first row ("<left>,<top>").
+ */
+export function readRunPixels(origin: string, rows: string): string[] {
+  const [left, top] = origin.split(',').map(Number);
+  return rows.split('/').flatMap((row, y) =>
+    row
+      .split(',')
+      .filter(Boolean)
+      .flatMap((run) => {
+        const [first, last = first] = run.split('-').map(Number);
+        return Array.from(
+          { length: last - first + 1 },
+          (_, index) => `${left + first + index},${top + y}`,
+        );
+      }),
+  );
+}
