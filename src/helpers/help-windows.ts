@@ -360,13 +360,11 @@ export interface FrameKeyStep {
  * the window sized at that corner (2 of 2 each). After Right with the
  * bottom side held, a second Right or Left moved the side joined 9 pixels
  * its way (2 of 2 each); after the other arrows across a side, taken as
- * the same. The bottom side held at the least height, Up did nothing and
- * Down moved it 9 pixels at once until the next move (2 of 2); the other
- * sides there are taken as the same. With the bottom side dragged to the
- * greatest size, Down and a further move changed nothing (2 of 2), as
- * here; the original draws the window there over the task bar, where the
- * room stops it earlier here, see limitFrameDrag(). Not measured: the
- * other arrows across a side, taken as the same.
+ * the same. For the least size, see stepTopicFrame(). With the bottom
+ * side dragged to the greatest size, Down and a further move changed
+ * nothing (2 of 2), as here; the original draws the window there over the
+ * task bar, where the room stops it earlier here, see limitFrameDrag().
+ * Not measured: the other arrows across a side, taken as the same.
  */
 export function getFrameKeyStep(
   handle: FrameHandle,
@@ -434,14 +432,26 @@ export interface FrameHold {
  * Returns the frame held and the window's new box after an arrow key, see
  * getFrameKeyStep(). A side that joins starts from where the pointer is,
  * so nothing jumps; on an axis with no side held, the pointer's way so far
- * is kept for that. A step counts only as far as the side moved: at the
- * least size, or at the room's edge, nothing moves, so the arrow back
- * moves the side at once, as measured for the bottom side, see
- * getFrameKeyStep(). Not measured: the same for a step that is kept, at
- * the left or the right side or a corner. Not measured either: at
- * a corner, an arrow along one axis takes the other axis's side to where
- * it lies, so that side follows the pointer from there at once when it
- * stopped at the least size or the room's edge before.
+ * is kept for that. A step starts from where the side lies: at the least
+ * size, or at the room's edge, nothing moves, so the arrow back moves the
+ * side at once. Where a step is kept, the next move goes on from the side
+ * as if the pointer lay on it, see getFrameKeyStep().
+ *
+ * Measured in Windows 95 Paint, at the least size: the arrow toward
+ * smaller did nothing and the arrow toward larger moved the side 9 pixels
+ * at once, at the bottom, the top and the right side (2 of 2 each), the
+ * next move putting the top or the bottom side back under the pointer. At
+ * the bottom right corner dragged to the least size, Right moved the
+ * right side 9 pixels at once, and the next move sized the window at the
+ * corner from there, both sides following the pointer at once (2 of 2).
+ * Known difference: at the right side held at the least width, Left
+ * moved nothing but put the pointer 10 pixels inside the side, where the
+ * side would have gone, less one; Right then moved the side 9 pixels out
+ * and left the pointer there, so that a move of one pixel took the side
+ * back to the least width (2 of 2 each). The browser cannot move the
+ * pointer, and the step is kept here, as at a wider window. Not
+ * measured: the room's edge, which stands for the screen's here; the
+ * left side at the least size.
  */
 export function stepTopicFrame(
   hold: FrameHold,
@@ -457,7 +467,9 @@ export function stepTopicFrame(
     x: hold.start.x + (joined.x ? hold.by.x : 0),
     y: hold.start.y + (joined.y ? hold.by.y : 0),
   };
-  const before = { x: joined.x ? 0 : hold.by.x, y: joined.y ? 0 : hold.by.y };
+  // A side that joins lay where it was taken hold of: nothing of it is
+  // held yet, see getFrameDelta(), and its step is not kept.
+  const before = getHeldSidesWay(hold, room);
   const box = resizeTopicWindow(
     hold.box,
     handle,
@@ -478,12 +490,29 @@ export function stepTopicFrame(
         y: handle.vertical === 'middle' ? hold.by.y : moved.y,
       },
       start: {
-        x: start.x - (kept.x ? moved.x - before.x : 0),
-        y: start.y - (kept.y ? moved.y - before.y : 0),
+        x: start.x - (kept.x ? moved.x - hold.by.x : 0),
+        y: start.y - (kept.y ? moved.y - hold.by.y : 0),
       },
     },
     box,
   };
+}
+
+/**
+ * Returns how far the sides held have moved from where the frame was taken
+ * hold of: no further than to the least size or the room's edge, where the
+ * pointer may have gone on.
+ */
+function getHeldSidesWay(hold: FrameHold, room: Box): Point {
+  return getFrameDelta(
+    hold.box,
+    resizeTopicWindow(
+      hold.box,
+      hold.handle,
+      limitFrameDrag(hold.box, hold.handle, hold.by, room),
+    ),
+    hold.handle,
+  );
 }
 
 /**
