@@ -34,6 +34,7 @@ import {
 } from '../../helpers/dialog-place';
 import {
   CELL_ROWS,
+  choosesLetterHere,
   findStartCells,
   getCellOffset,
   getNextCustomCell,
@@ -164,9 +165,8 @@ function toCanvasColor({ r, g, b }: Rgb): string {
  * chosen color, wherever the dotted focus frame is, and in a field OK with
  * the color of the fields; Esc and the close button are Cancel, see
  * DialogKeys (Alt+F4, also Cancel there, is the browser's). A push button
- * that has the focus is the default one; else OK is. Not measured: the
- * letters without Alt where the cells have the focus, which work as in the
- * other dialogs.
+ * that has the focus is the default one; else OK is. The letters without
+ * Alt do nothing where the cells have the focus, see choosesLetterHere().
  *
  * Not built: the help windows of the parts of the dialog.
  */
@@ -230,7 +230,10 @@ export class EditColors extends LitElement {
   protected readonly keys = new DialogKeys(this, {
     cancel: () => this.onCancel(),
     titleMenu: getDialogTitleMenu(this),
-    mnemonic: (event) => findMnemonic(this.getMnemonics())(event),
+    mnemonic: (event) =>
+      choosesLetterHere(event, isCellGroup(event.composedPath()[0]))
+        ? findMnemonic(this.getMnemonics())(event)
+        : undefined,
     onOtherKey: (event) => this.onCellKey(event),
   });
 
@@ -866,8 +869,8 @@ export class EditColors extends LitElement {
       b: () => this.focusGroup('basic'),
       c: () => this.focusGroup('custom'),
     };
-    // Not measured: the letters without Alt while the cells have the
-    // focus; they act as in the other dialogs, see isMnemonicPress().
+    // The letters alone do nothing while the cells have the focus, see
+    // choosesLetterHere().
     if (!this.expanded) {
       return { ...groups, d: () => this.expand() };
     }
@@ -1133,8 +1136,7 @@ export class EditColors extends LitElement {
    * Space chooses the cell with the dotted frame.
    */
   private onCellKey(event: KeyboardEvent): void {
-    const target = event.composedPath()[0] as Partial<HTMLElement> | undefined;
-    const group = target?.dataset?.group as CellGroup | undefined;
+    const group = getCellGroup(event.composedPath()[0]);
     if (!group || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
@@ -1173,4 +1175,17 @@ export class EditColors extends LitElement {
   onCancel(): void {
     this.dispatchEvent(new CustomEvent('close'));
   }
+}
+
+/**
+ * Returns the group of cells that an element of the dialog is, if it is
+ * one: the target of a key press there.
+ */
+function getCellGroup(target: unknown): CellGroup | undefined {
+  return (target as Partial<HTMLElement> | undefined)?.dataset?.group as
+    CellGroup | undefined;
+}
+
+function isCellGroup(target: unknown): boolean {
+  return getCellGroup(target) !== undefined;
 }

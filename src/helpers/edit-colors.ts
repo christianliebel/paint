@@ -255,3 +255,22 @@ export function getNextCustomCell(index: number): number {
     ? index + CELL_COLUMNS
     : (index + 1) % CELL_COLUMNS;
 }
+
+/**
+ * Returns whether a key press can choose an underlined letter of Options >
+ * Edit Colors, where it could in another dialog (see isMnemonicPress()):
+ * with Alt always, and alone only where the focus is not on the basic or
+ * the custom colors (`onCells`).
+ *
+ * Measured in Windows 95 Paint, with the focus on the basic colors, two
+ * rounds each: D and C alone in the small dialog, E and A alone in the
+ * expanded one did nothing (no expansion, no focus moved, no color added).
+ * Not measured: the letters alone with the focus on a push button, which
+ * choose here as in the other dialogs.
+ */
+export function choosesLetterHere(
+  { altKey }: Pick<KeyboardEvent, 'altKey'>,
+  onCells: boolean,
+): boolean {
+  return altKey || !onCells;
+}
