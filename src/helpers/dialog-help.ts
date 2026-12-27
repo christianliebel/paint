@@ -765,11 +765,13 @@ const CELL_KEYS = new Set([
  * cells do nothing. Shift+F10 on a push button (OK, Default) or an option
  * button (Pels) opens the menu "What's This?" at the pointer, as without
  * the question mark, and the question-mark button stays pushed; Esc then
- * closes the menu and ends the question mark.
+ * closes the menu and ends the question mark. So does Shift+F10 on the
+ * basic colours of Edit Colors (the black one chosen and focused).
  *
  * Not measured: the context-menu key, which does what Shift+F10 does here
- * as it does without the question mark; Shift+F10 on the colour cells
- * (nothing here); the keys not named, which do nothing here.
+ * as it does without the question mark; the context-menu key and the
+ * custom colours, which do what Shift+F10 does on the basic colours here;
+ * the keys not named, which do nothing here.
  */
 function getQuestionKeyStep(input: KeyInput): HelpStep {
   const { key, inField, onButton, inCells, altKey, ctrlKey, metaKey } = input;
@@ -786,7 +788,7 @@ function getQuestionKeyStep(input: KeyInput): HelpStep {
   if (inCells && plain && CELL_KEYS.has(key)) {
     return { state: 'question', swallow: false };
   }
-  if (isMenuKey(key, input.shiftKey) && !inField && !inCells) {
+  if (isMenuKey(key, input.shiftKey) && !inField) {
     return { state: 'question', menu: 'focused', swallow: true };
   }
   if (onButton && plain && key === ' ') {

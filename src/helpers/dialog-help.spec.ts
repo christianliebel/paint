@@ -509,7 +509,8 @@ describe('the question mark', () => {
       question | key ContextMenu - field | question swallow (not measured)
       question | key F10 shift | question menu:focused swallow
       question | key F10 shift button | question menu:focused swallow
-      question | key F10 shift cells | question swallow (not measured)
+      question | key F10 shift cells | question menu:focused swallow
+      idle | key F10 shift cells | idle menu:focused swallow
       question | key Enter - composing | question (rule)
       question | key ArrowDown - field | question (rule)
       question | key ArrowRight ctrl field | question (rule)
