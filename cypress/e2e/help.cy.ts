@@ -109,11 +109,33 @@ describe('Help Topics', () => {
     cy.paintApp().find('paint-dialog-help-topics').should('not.exist');
   });
 
-  // Measured in Windows 95 Paint: plus of the keypad on a closed book that
-  // the scroll bar's down arrow had moved above the view opened the book,
-  // the view did not scroll and the book stayed selected out of view; a
-  // click on the Index tab and back on Contents made it the top row.
-  it('keeps the view for plus on a book above it', () => {
+  /**
+   * Yields the caption of the Contents tab's top row.
+   */
+  const topRow = () =>
+    helpTopics()
+      .find('[role="treeitem"] .caption')
+      .first()
+      .invoke('text')
+      .invoke('trim');
+
+  const firstButton = () =>
+    cy
+      .dialog(HELP_TOPICS)
+      .find('paint-button')
+      .first()
+      .invoke('text')
+      .invoke('trim');
+
+  const selectedTreeRow = () =>
+    helpTopics().find('[role="treeitem"][aria-selected="true"]');
+
+  /**
+   * Opens Help Topics on content of three books, the third one open, and
+   * selects the first book, which two clicks on the scroll bar's down
+   * arrow then move above the view.
+   */
+  const selectBookAboveView = () => {
     const book = (title: string, from: number, count: number) => ({
       title,
       entries: Array.from({ length: count }, (_, index) => ({
@@ -134,12 +156,6 @@ describe('Help Topics', () => {
       });
     cy.pressKeys('F1');
     cy.dialog(HELP_TOPICS);
-    const topRow = () =>
-      helpTopics()
-        .find('[role="treeitem"] .caption')
-        .first()
-        .invoke('text')
-        .invoke('trim');
     cy.pressKeys('ArrowDown');
     cy.pressKeys('ArrowDown');
     cy.pressKeys('NumpadAdd');
@@ -149,20 +165,49 @@ describe('Help Topics', () => {
     helpTopics().find('.tree paint-scroll-bar').click('bottom');
     helpTopics().find('.tree paint-scroll-bar').click('bottom');
     topRow().should('equal', 'Third');
+    selectedTreeRow().should('not.exist');
+  };
+
+  // Measured in Windows 95 Paint: plus of the keypad on a closed book that
+  // the scroll bar's down arrow had moved above the view opened the book,
+  // the view did not scroll and the book stayed selected out of view; a
+  // click on the Index tab and back on Contents made it the top row.
+  it('keeps the view for plus on a book above it', () => {
+    selectBookAboveView();
     cy.pressKeys('NumpadAdd');
     topRow().should('equal', 'Topic 01');
-    helpTopics()
-      .find('[role="treeitem"][aria-selected="true"]')
-      .should('not.exist');
+    selectedTreeRow().should('not.exist');
     helpTopics().find('.tree').should('not.have.attr', 'aria-activedescendant');
+    firstButton().should('equal', 'Open');
     helpTopics().find('[role="tab"]').contains('Index').click();
     helpTopics().find('[role="tab"]').contains('Contents').click();
     topRow().should('equal', 'First');
-    helpTopics()
-      .find('[role="treeitem"][aria-selected="true"] .caption')
+    selectedTreeRow()
+      .find('.caption')
       .invoke('text')
       .invoke('trim')
       .should('equal', 'First');
+  });
+
+  // Measured in Windows 95 Paint: the Open push button on a book above the
+  // view opened it as plus does, and the button read Close; Alt+C did
+  // nothing; Close then closed the book and made it the top row.
+  it('opens and closes a book above the view with its push button', () => {
+    selectBookAboveView();
+    cy.dialog(HELP_TOPICS).clickButton('Open');
+    topRow().should('equal', 'Topic 01');
+    firstButton().should('equal', 'Close');
+    selectedTreeRow().should('not.exist');
+    cy.pressKeys('Alt+C');
+    topRow().should('equal', 'Topic 01');
+    cy.dialog(HELP_TOPICS).clickButton('Close');
+    topRow().should('equal', 'First');
+    selectedTreeRow()
+      .find('.caption')
+      .invoke('text')
+      .invoke('trim')
+      .should('equal', 'First');
+    firstButton().should('equal', 'Open');
   });
 
   /**
