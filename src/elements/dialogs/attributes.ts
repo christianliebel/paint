@@ -23,7 +23,10 @@ import {
   type Side,
 } from '../../helpers/attributes-units';
 import { keepFocus } from '../../helpers/dialog-focus';
-import { centreOnApp, placeWhenShown } from '../../helpers/dialog-place';
+import {
+  centreOnActiveWindow,
+  placeWhenShown,
+} from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { findMnemonic } from '../../helpers/dialog-keys';
 import { showDialogMessage } from '../../helpers/message-box';
@@ -260,7 +263,7 @@ export class Attributes extends LitElement {
     super.firstUpdated(changedProperties);
     // The window shows its content once it has rendered itself, which can
     // take the focus only then.
-    placeWhenShown(this, (window) => centreOnApp(this, window));
+    placeWhenShown(this, (window) => centreOnActiveWindow(this, window));
     void this.updateComplete.then(() =>
       requestAnimationFrame(() => this.focusField('width')),
     );

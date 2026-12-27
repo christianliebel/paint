@@ -1,5 +1,11 @@
 import type { Box } from '../models/selection';
-import { centreOnApp } from './dialog-place';
+import {
+  centreOnActiveWindow,
+  centreOnApp,
+  CUSTOM_ZOOM_PLACE,
+  FLIP_AND_ROTATE_PLACE,
+  placeBelowMenuBar,
+} from './dialog-place';
 
 /**
  * A part of a dialog that can take the focus.
@@ -30,6 +36,14 @@ interface Page {
 
 let page: Page;
 let resized: (() => void) | undefined;
+/**
+ * The frame of the application's thumbnail window, in pixels of the
+ * browser's view, and whether it is the active window, or undefined while
+ * it does not show.
+ */
+let thumbnail: { box: Box; active: boolean } | undefined;
+/** The lower left corner of the application's menu bar. */
+let menuBarCorner: { left: number; bottom: number } | undefined;
 
 const px = (value: number) => `${value}px`;
 
@@ -83,6 +97,24 @@ function hostPage(): Page {
 }
 
 /**
+ * Finds the thumbnail and the menu bar in the root that a dialog lies in.
+ */
+function queryRoot(selector: string): unknown {
+  if (selector === 'paint-menu-bar') {
+    return menuBarCorner && { getBoundingClientRect: () => menuBarCorner };
+  }
+  if (selector !== 'paint-dialog-thumbnail' || !thumbnail) {
+    return null;
+  }
+  const { box, active } = thumbnail;
+  const window = {
+    hasAttribute: (name: string) => name === 'inactive' && !active,
+    getBoundingClientRect: () => rect(box),
+  };
+  return { shadowRoot: { querySelector: () => window } };
+}
+
+/**
  * Returns a dialog over its application, on the page, the listeners that
  * it was given for the focus, and a way to give a part of it the focus.
  */
@@ -105,7 +137,7 @@ function createDialog() {
     shadowRoot,
     ownerDocument: { body },
     getBoundingClientRect: () => rect(page.cover),
-    getRootNode: () => ({ host: app }),
+    getRootNode: () => ({ host: app, querySelector: queryRoot }),
     addController: (controller: { hostConnected(): void }) =>
       controller.hostConnected(),
   };
@@ -152,6 +184,8 @@ function createWindow(width: number, height: number) {
 
 beforeEach(() => {
   resized = undefined;
+  thumbnail = undefined;
+  menuBarCorner = undefined;
   Object.assign(globalThis, {
     Element: Part,
     document: {
@@ -397,5 +431,154 @@ describe('centreOnApp and a dialog that stays open', () => {
   ])('keeps the message on the page as "%s"', (line) => {
     const [x, y, left, top] = line.split(' ').map(Number);
     expect(placeOverDialog({ x, y }, 282, 572)).toEqual({ x: left, y: top });
+  });
+});
+
+describe('the dialogs while the thumbnail is the active window', () => {
+  /**
+   * The screen of the readings above the task bar, 800 by 572 pixels, for
+   * which the application stands, with Paint's window of 275 by 400
+   * pixels at (400, 150) around it: its client area begins at (404, 192),
+   * below the menu bar, whose lower left corner lies there.
+   */
+  const usePaintAt400150 = (): void => {
+    const body = { x: 0, y: 0, width: 800, height: 572 };
+    page = {
+      view: { width: 800, height: 572 },
+      scale: 1,
+      cover: body,
+      body,
+      padding: 0,
+      app: { x: 404, y: 172, width: 267, height: 374 },
+      margin: 0,
+    };
+    menuBarCorner = { left: 404, bottom: 192 };
+  };
+  const show = (x: number, y: number, active = true): void => {
+    usePaintAt400150();
+    thumbnail = { box: { x, y, width: 120, height: 120 }, active };
+  };
+  /** Covers the screen with the application, as Windows 95 does. */
+  const coverScreen = (): void => {
+    page = { ...page, app: page.body };
+  };
+  const centre = (width: number, height: number): unknown => {
+    const { dialog } = createDialog();
+    const window = createWindow(width, height);
+    centreOnActiveWindow(dialog, window);
+    return window.position;
+  };
+
+  // Measured in Windows 95 Paint: the question whether to save the
+  // changes (266 by 119) after File > New and File > Exit with the
+  // thumbnail (120 by 120) active: "<thumbnail x y> <place x y>", 4 of 4
+  // readings each. Centred on it, it is kept at column and row 0 at the
+  // earliest and ends at the screen's last column and above the task bar.
+  test.each([
+    '75 56 2 57',
+    '-25 56 0 57',
+    '75 -9 2 0',
+    '750 291 534 292',
+    '300 531 227 453',
+    '-85 -6 0 0',
+  ])('centres the question on it as "%s"', (line) => {
+    const [x, y, left, top] = line.split(' ').map(Number);
+    show(x, y);
+    coverScreen();
+    expect(centre(266, 119)).toEqual({ x: left, y: top });
+  });
+
+  // Measured in Windows 95 Paint: Image > Attributes (306 by 179) with the
+  // thumbnail at (75, 56) and at (-85, -6).
+  test.each(['75 56 0 27', '-85 -6 0 0'])(
+    'centres Attributes on it as "%s"',
+    (line) => {
+      const [x, y, left, top] = line.split(' ').map(Number);
+      show(x, y);
+      coverScreen();
+      expect(centre(306, 179)).toEqual({ x: left, y: top });
+    },
+  );
+
+  // Measured in Windows 95 Paint: with Paint's window active instead, the
+  // question lies on Paint's window, the thumbnail at (-25, 56) or at
+  // (-85, -6).
+  test.each(['-25 56', '-85 -6'])(
+    'centres the question on Paint with the thumbnail at %s inactive',
+    (line) => {
+      const [x, y] = line.split(' ').map(Number);
+      show(x, y, false);
+      expect(centre(266, 119)).toEqual({ x: 404, y: 291 });
+    },
+  );
+
+  test('centres a message of a dialog that stays open on that dialog', () => {
+    show(75, 56);
+    coverScreen();
+    const { dialog } = createDialog();
+    const window = createWindow(282, 119);
+    const over = {
+      getBoundingClientRect: () =>
+        rect({ x: 131, y: 180, width: 384, height: 270 }),
+    } as unknown as Element;
+
+    centreOnActiveWindow(dialog, window, over);
+
+    expect(window.position).toEqual({ x: 182, y: 256 });
+  });
+
+  test('leaves About Paint centred on Paint', () => {
+    show(75, 56);
+    const { dialog } = createDialog();
+    const window = createWindow(266, 119);
+
+    centreOnApp(dialog, window);
+
+    expect(window.position).toEqual({ x: 404, y: 291 });
+  });
+
+  // Measured in Windows 95 Paint: the dialogs at a fixed offset count from
+  // the thumbnail's client area, 6 pixels right of its frame and 22 rows
+  // below it, with the offsets that they have from Paint's client area:
+  // "<thumbnail x y> <dialog> <w h> <place x y>". At (-85, -6) they are
+  // kept at column 0.
+  const PLACES: Record<string, { x: number; y: number }> = {
+    'Flip and Rotate': FLIP_AND_ROTATE_PLACE,
+    'Stretch and Skew': { x: 27, y: 78 },
+    'Custom Zoom': CUSTOM_ZOOM_PLACE,
+    'Edit Colors': { x: 3, y: 0 },
+  };
+  test.each([
+    '75 56 Flip and Rotate 306 201 129 104',
+    '75 56 Stretch and Skew 384 270 108 156',
+    '75 56 Custom Zoom 306 163 105 104',
+    '75 56 Edit Colors 225 324 84 78',
+    '-85 -6 Flip and Rotate 306 201 0 42',
+    '-85 -6 Stretch and Skew 384 270 0 94',
+  ])('places "%s" from it', (line) => {
+    const words = line.split(' ');
+    const [x, y] = words.slice(0, 2).map(Number);
+    const [width, height, left, top] = words.slice(-4).map(Number);
+    show(x, y);
+    coverScreen();
+    const { dialog } = createDialog();
+    const window = createWindow(width, height);
+
+    placeBelowMenuBar(dialog, window, PLACES[words.slice(2, -4).join(' ')]);
+
+    expect(window.position).toEqual({ x: left, y: top });
+  });
+
+  // Measured in Windows 95 Paint: Flip and Rotate at (52, 68) from the
+  // corner of Paint's window at (400, 150) while Paint's window is active.
+  test('places a dialog from the menu bar with the thumbnail inactive', () => {
+    show(75, 56, false);
+    coverScreen();
+    const { dialog } = createDialog();
+    const window = createWindow(306, 201);
+
+    placeBelowMenuBar(dialog, window, FLIP_AND_ROTATE_PLACE);
+
+    expect(window.position).toEqual({ x: 452, y: 218 });
   });
 });

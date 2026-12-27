@@ -8,7 +8,7 @@ import {
 } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
-import { centreOnApp, placeInRoom } from '../../helpers/dialog-place';
+import { centreOnActiveWindow, placeInRoom } from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { getHeldButton } from '../../helpers/dialog-keys';
 import { getFocusedElement } from '../../helpers/get-focused-element';
@@ -44,12 +44,13 @@ export class MessageBox extends LitElement {
    */
   @property({ type: Number }) width?: number;
   /**
-   * The window that the message box is centred on, or undefined for its
-   * application, see centreOnApp().
+   * The window that the message box is centred on, or undefined for the
+   * active window of its application, see centreOnActiveWindow().
    *
    * Measured in Windows 95 Paint: the question to save and the question
-   * about black and white are centred on Paint's window, the message about
-   * more than five characters on the Attributes dialog; each is kept on the
+   * about black and white are centred on Paint's window, the question to
+   * save on the thumbnail while that is active, the message about more
+   * than five characters on the Attributes dialog; each is kept on the
    * screen.
    */
   @property({ attribute: false }) over?: Element;
@@ -215,7 +216,7 @@ export class MessageBox extends LitElement {
       if (this.place) {
         placeInRoom(this, this.window, this.place);
       } else {
-        centreOnApp(this, this.window, this.over);
+        centreOnActiveWindow(this, this.window, this.over);
       }
       this.shadowRoot?.querySelector<HTMLElement>('paint-button')?.focus();
     });
