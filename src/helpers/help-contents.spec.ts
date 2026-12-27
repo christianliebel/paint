@@ -7,6 +7,7 @@ import {
   getContentsRows,
   getContentsStep,
   getFirstContentsState,
+  showContentsAgain,
 } from './help-contents';
 
 /**
@@ -246,6 +247,38 @@ describe('the Contents tab', () => {
       ).state;
       expect(state).toMatchObject({ selected: '0', top });
       expect(state.expanded.has('0')).toBe(true);
+    },
+  );
+
+  // Measured (the first row only): the tab chosen again after plus left the
+  // selected book two rows above the view made it the top row. Not
+  // measured: a topic one row above the view, taken as the same; a
+  // selection in view or below it, where the view stays here.
+  it.each`
+    selected  | scroll | top
+    ${'0'}    | ${2}   | ${0}
+    ${'0.0'}  | ${2}   | ${1}
+    ${'0.1'}  | ${2}   | ${2}
+    ${'2.13'} | ${2}   | ${2}
+    ${'0'}    | ${0}   | ${0}
+  `(
+    'shows row $top on top for $selected from $scroll when chosen again',
+    ({ selected, scroll, top }) => {
+      const book = (title: string, count: number) => ({
+        title,
+        entries: Array.from({ length: count }, () => ({ topic: 't' })),
+      });
+      const content = {
+        books: [book('First', 6), book('Second', 0), book('Third', 14)],
+        topics: [],
+      };
+      const state = {
+        ...getFirstContentsState(content),
+        expanded: new Set(['0', '2']),
+        selected,
+        top: scroll,
+      };
+      expect(showContentsAgain(content, state).top).toBe(top);
     },
   );
 

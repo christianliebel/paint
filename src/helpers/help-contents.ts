@@ -253,6 +253,26 @@ function showOpened(
 }
 
 /**
+ * Returns the state of the Contents tab when it is chosen again: a
+ * selected row above the view becomes the top row.
+ *
+ * Measured in Windows 95 Paint: after plus had opened a book above the
+ * view, the book selected out of view, a click on the Index tab and one
+ * back on the Contents tab brought the book to the top row (1 reading).
+ * Not measured: a selected row below the view or in view, where the view
+ * stays here.
+ */
+export function showContentsAgain(
+  content: HelpContent,
+  state: ContentsState,
+): ContentsState {
+  const index = getContentsRows(content, state.expanded).findIndex(
+    (row) => row.id === state.selected,
+  );
+  return index >= 0 && index < state.top ? { ...state, top: index } : state;
+}
+
+/**
  * Applies a change of the open books and the selection and returns the
  * new state, with the button's caption kept unless `button` says how.
  */
