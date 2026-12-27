@@ -25,6 +25,29 @@ describe('Picture and windows', () => {
       .should((area) => expect(pixelAt(area, 5, 5)).to.equal(BLACK));
   });
 
+  it('hides the handles of the picture while a box is selected', () => {
+    const cornerHandle = (): Cypress.Chainable<JQuery> =>
+      cy.paintApp().find('paint-handle[data-handle="corner"]');
+    setSize(100, 80, 'OK');
+    cy.selectTool('Select');
+    cy.drag([
+      [10, 10],
+      [40, 30],
+    ]);
+    cy.paintApp().its('0.drawingContext.selection').should('exist');
+    cornerHandle().should('have.css', 'visibility', 'hidden');
+    cy.pressKeys('Delete');
+    cornerHandle().should('have.css', 'visibility', 'visible');
+    // An open box for a text leaves them as they are.
+    cy.selectTool('Text');
+    cy.drag([
+      [10, 10],
+      [60, 40],
+    ]);
+    cy.paintApp().its('0.drawingContext.text.active').should('be.true');
+    cornerHandle().should('have.css', 'visibility', 'visible');
+  });
+
   it('moves a dialog to where its title bar is released', () => {
     cy.menu('Image', 'Attributes...');
     cy.dialog('Attributes').then(($dialog) => {

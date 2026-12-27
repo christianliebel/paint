@@ -418,8 +418,18 @@ export class Canvas extends LitElement {
         grid-template-rows: 3px auto 3px;
       }
 
+      /*
+       * Measured in Windows 95 Paint: while a box is selected, by the Select
+       * or the Free-Form Select tool, pasted or moved, the eight handles of
+       * the picture are not drawn, and a press where they would be takes no
+       * handle: the status bar shows no size, the picture keeps its size and
+       * the box stays selected as it was. An open box for a text leaves
+       * them as they are. They keep their place here, so that the picture
+       * does not move.
+       */
       paint-handle {
         place-self: center;
+        visibility: var(--picture-handles);
       }
 
       /* The handles in the middle of a side are given their place. */
@@ -814,6 +824,7 @@ export class Canvas extends LitElement {
     const documentStyle = inlineStyle({
       'grid-template-columns': `3px ${width} 3px`,
       'grid-template-rows': `3px ${height} 3px`,
+      '--picture-handles': this.drawingContext.selection ? 'hidden' : 'visible',
     });
     return html`
       <div class="frame">
@@ -2086,8 +2097,14 @@ export class Canvas extends LitElement {
    * itself and its handles stay as they are until the release.
    *
    * When the drag begins, the tool finishes what it is drawing, as it does
-   * for the commands of the Image menu, and a selected box is let go. That
-   * is not measured, nor what the Shift and the Ctrl key do: nothing, here.
+   * for the commands of the Image menu. Known difference: in Windows 95
+   * Paint an open polygon stayed open through the press, the drag and a
+   * change of size, in a single reading; that is not copied here. Known
+   * difference: an open box for a text is closed here when the drag
+   * begins, while in Windows 95 Paint it stays open with its text and
+   * keeps the keys. No box is selected when the drag begins: the handles
+   * do not show then, see the style of paint-handle. Not measured: what
+   * the Shift and the Ctrl key do: nothing, here.
    */
   private showPictureSize(position: Point): void {
     const drag = this.pictureDrag;
