@@ -189,10 +189,10 @@ describe('getToolTipPlace', () => {
   test.each([
     // Measured in Windows 95 Paint: hot spot (45, 79), frame at (45, 102).
     ['in the hot spot column, 23 rows below it', 45, 79, size, screen, 45, 102],
-    // Not measured: the edges.
     ['ending at the right edge', 790, 79, size, screen, 763, 102],
-    ['above the hot spot at the bottom edge', 45, 570, size, screen, 45, 553],
+    ['above the hot spot at the bottom edge', 45, 570, size, screen, 45, 542],
     ['below the hot spot where it fits', 45, 560, size, screen, 45, 583],
+    // Not measured: bounds smaller than the tip.
     [
       'at the left and top edge of small bounds',
       120,
@@ -223,13 +223,15 @@ describe('getToolTipPlace', () => {
       287,
       102,
     ],
-    // Under a zoom, a tip may be 23.75 or 23.25 pixels high: it is drawn 24
-    // or 23 pixels high and counts as such at the bottom edge.
+    // Not measured, the application's own: under a zoom, a tip may be 23.75
+    // or 23.25 pixels high: it is drawn 24 or 23 pixels high and counts as
+    // such at the bottom edge, and above the pointer it begins 28 rows
+    // above the hot spot as a tip of 17 rows does.
     ['below, ending at the bottom edge', 45, 553, taller, screen, 45, 576],
     ['below, 1 pixel above the bottom edge', 45, 552, taller, screen, 45, 575],
-    ['above, 1 pixel past the bottom edge', 45, 554, taller, screen, 45, 530],
+    ['above, 1 pixel past the bottom edge', 45, 554, taller, screen, 45, 526],
     ['below, ending there when shorter', 45, 554, shorter, screen, 45, 577],
-    ['above, 1 pixel past it when shorter', 45, 555, shorter, screen, 45, 532],
+    ['above, 1 pixel past it when shorter', 45, 555, shorter, screen, 45, 527],
     // Half a pixel counts as a whole one.
     [
       'above, 1 pixel past it for half a pixel',
@@ -238,12 +240,42 @@ describe('getToolTipPlace', () => {
       { width: 37, height: 23.5 },
       screen,
       45,
-      530,
+      526,
     ],
   ])('lies %s', (_name, x, y, tipSize, bounds, expectedX, expectedY) => {
     expect(getToolTipPlace({ x, y }, tipSize, bounds)).toEqual({
       x: expectedX,
       y: expectedY,
     });
+  });
+});
+
+describe('getToolTipPlace at the screen edges', () => {
+  const screen = { left: 0, top: 0, right: 800, bottom: 600 };
+
+  // Measured in Windows 95 Paint on a screen of 800 x 600 pixels: "<tool>
+  // <hot spot x y> <tip width> <frame x y>", the pointer's hot spot on a
+  // tool button and the upper left pixel of the tip's frame, which is 17
+  // rows high.
+  test.each([
+    'Pencil 119 208 37 119 231',
+    'Rounded Rectangle 144 308 104 144 331',
+    'Rectangle, lower right 759 563 57 743 535',
+    'Polygon, lower right 784 563 46 754 535',
+    'Line, above the lower edge 759 538 28 759 561',
+    'Line, lower edge 419 561 28 419 533',
+    'Curve, lower edge 444 561 36 444 533',
+    'Rounded Rectangle, lower right 784 568 104 696 540',
+    'Ellipse, lower edge 759 568 38 759 540',
+    'Ellipse, lower left 0 568 38 0 540',
+    'Ellipse, near the lower left 2 566 38 2 538',
+    'Rectangle, left edge 0 543 57 0 566',
+    'Free-Form Select, upper left 0 43 88 0 66',
+    'Select, upper right 784 43 38 762 66',
+    'Eraser/Color Eraser, upper right 759 68 100 700 91',
+  ])('places the tip as "%s"', (line) => {
+    const [x, y, width, left, top] = line.split(' ').slice(-5).map(Number);
+    const place = getToolTipPlace({ x, y }, { width, height: 17 }, screen);
+    expect(place).toEqual({ x: left, y: top });
   });
 });
