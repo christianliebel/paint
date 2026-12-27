@@ -47,6 +47,148 @@ function waitForApp(): void {
   );
 }
 
+/**
+ * Opens a box for a text from 20,20 to 140,60 and types "abc" into it.
+ */
+function typeIntoBox(): void {
+  cy.selectTool('Text');
+  cy.drag([
+    [20, 20],
+    [140, 60],
+  ]);
+  cy.paintApp().find('paint-text-area').find('textarea').type('abc');
+}
+
+/**
+ * Expects the black pixels of the text in the box from 20,20, in the
+ * preview where the open box shows it, or in the picture.
+ */
+function expectText(where: 'preview' | 'picture', isShown: boolean): void {
+  const canvas =
+    where === 'picture'
+      ? cy.picture()
+      : cy.paintApp().find('paint-canvas').find('canvas.preview');
+  // The rows below the text are left out: an outline across the box lies
+  // there in some tests.
+  canvas
+    .pixels(20, 20, 120, 25)
+    .should((area) =>
+      isShown
+        ? expect(countColor(area, BLACK)).to.be.greaterThan(10)
+        : expect(countColor(area, BLACK)).to.equal(0),
+    );
+}
+
+/**
+ * Expects the box for a text to be open in the given place and size, or
+ * no box at all.
+ */
+function expectBox(box?: [number, number, number, number]): void {
+  cy.paintApp().should(($app) => {
+    const { text } = (
+      $app[0] as unknown as {
+        drawingContext: {
+          text: {
+            active: boolean;
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+          };
+        };
+      }
+    ).drawingContext;
+    const { active, x, y, width, height } = text;
+    expect(active ? [x, y, width, height] : undefined).to.deep.equal(box);
+  });
+}
+
+/**
+ * Sends a pointer event made up here to the given pixel of the picture.
+ */
+function sendPointer(
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+  [x, y]: [number, number],
+  init: PointerEventInit,
+): void {
+  cy.tick(20, { log: false });
+  cy.picture().then(($canvas) => {
+    const canvas = $canvas[0];
+    const rect = canvas.getBoundingClientRect();
+    const view = canvas.ownerDocument.defaultView as Window & typeof globalThis;
+    canvas.dispatchEvent(
+      new view.PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        clientX: rect.left + x + 0.5,
+        clientY: rect.top + y + 0.5,
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        ...init,
+      }),
+    );
+  });
+}
+
+/**
+ * Presses the right button while the left one is held over the given
+ * pixel of the picture, which the browser tells by a move.
+ */
+function pressOtherButton(pixel: [number, number]): void {
+  sendPointer('pointermove', pixel, { button: 2, buttons: 3 });
+}
+
+/**
+ * Yields the application with the history of its picture.
+ */
+function getApp($app: JQuery<HTMLElement>): {
+  drawingContext: { history: { canUndo(): boolean; canRedo(): boolean } };
+} {
+  return $app[0] as unknown as ReturnType<typeof getApp>;
+}
+
+/**
+ * Expects the given number of steps that Undo can take back, at most two.
+ */
+function expectSteps(steps: number): void {
+  cy.paintApp().should(($app) => {
+    const { history } = getApp($app).drawingContext;
+    expect(history.canUndo()).to.equal(steps > 0);
+  });
+  if (steps === 1) {
+    cy.paintApp().then(($app) => {
+      const history = getApp($app).drawingContext.history as unknown as {
+        stackPointer: number;
+      };
+      expect(history.stackPointer).to.equal(1);
+    });
+  }
+}
+
+/**
+ * Expects the size field of the status bar to show the given size, or
+ * nothing.
+ */
+function expectSize(size: string): void {
+  cy.paintApp().should(($app) =>
+    expect(($app[0] as unknown as { areaText: string }).areaText).to.equal(
+      size,
+    ),
+  );
+}
+
+/**
+ * Expects the caret of the box for a text to show, or not to.
+ */
+function expectCaret(isShown: boolean): void {
+  cy.paintApp()
+    .find('paint-text-area')
+    .find('.caret')
+    .should(($caret) => expect($caret[0].hidden).to.equal(!isShown));
+}
+
 describe('Text', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -128,6 +270,270 @@ describe('Text', () => {
     waitForApp();
     cy.clickPixel([300, 200]);
     expectChanged(true);
+  });
+
+  it('ends a box with the release of a press next to it', () => {
+    typeIntoBox();
+    cy.pointer('down', [300, 200]);
+    waitForApp();
+    // While the button is held, the box and its text still show.
+    expectBox([20, 20, 120, 40]);
+    cy.paintApp()
+      .find('paint-text-area')
+      .should('have.css', 'display', 'block');
+    expectText('preview', true);
+    expectText('picture', false);
+    cy.pointer('up', [300, 200]);
+    expectBox(undefined);
+    expectText('picture', true);
+    expectChanged(true);
+    // The text is a step.
+    blurHiddenTextField();
+    cy.pressKeys('Ctrl+Z');
+    expectText('picture', false);
+  });
+
+  it('takes a release up to 10 pixels away for a click next to a box', () => {
+    typeIntoBox();
+    // The pointer comes over the picture, which shows its position.
+    cy.picture().hover();
+    cy.pointer('down', [300, 200]);
+    cy.pointer('move', [310, 210]);
+    expectSize('11x11');
+    cy.pointer('up', [310, 210]);
+    expectBox(undefined);
+    expectText('picture', true);
+    expectChanged(true);
+    expectSteps(1);
+    expectSize('');
+    // The status bar shows where the button was released.
+    cy.paintApp().should(($app) =>
+      expect(
+        ($app[0] as unknown as { coordinateText: string }).coordinateText,
+      ).to.equal('310,210'),
+    );
+  });
+
+  it('opens a new box with a release 11 pixels away from a press next to a box', () => {
+    typeIntoBox();
+    cy.pointer('down', [300, 200]);
+    cy.pointer('move', [311, 200]);
+    cy.pointer('up', [311, 200]);
+    expectText('picture', true);
+    expectSteps(1);
+    cy.paintApp()
+      .find('paint-text-area')
+      .should('have.css', 'display', 'block');
+    expectSize('12x1');
+  });
+
+  it('marks the picture changed by a release near the press next to an empty box', () => {
+    cy.selectTool('Text');
+    cy.drag([
+      [20, 20],
+      [140, 60],
+    ]);
+    waitForApp();
+    cy.pointer('down', [300, 200]);
+    cy.pointer('move', [310, 200]);
+    cy.pointer('up', [310, 200]);
+    expectBox(undefined);
+    expectChanged(true);
+    expectSteps(0);
+  });
+
+  (['Esc', 'the other button'] as const).forEach((cancel) => {
+    it(`throws the text away when ${cancel} cancels a press next to the box`, () => {
+      typeIntoBox();
+      cy.pointer('down', [300, 200]);
+      waitForApp();
+      expectBox([20, 20, 120, 40]);
+      if (cancel === 'Esc') {
+        cy.pressKeys('Escape');
+      } else {
+        pressOtherButton([300, 200]);
+      }
+      expectBox(undefined);
+      cy.pointer('up', [300, 200]);
+      // The release makes no new box.
+      expectBox(undefined);
+      expectText('picture', false);
+      expectText('preview', false);
+      expectChanged(false);
+    });
+  });
+
+  it('opens a new box after a drag next to a box', () => {
+    typeIntoBox();
+    cy.pointer('down', [10, 100]);
+    expectSize('1x1');
+    cy.pointer('move', [100, 80]);
+    cy.pointer('move', [200, 50]);
+    // The old text shows at once after every move, not only once something
+    // else has drawn it again.
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('canvas.preview')
+      .pixels(20, 20, 120, 25)
+      .then((area) => expect(countColor(area, BLACK)).to.be.greaterThan(10));
+    // The outline of the new box crosses the old box, whose text still
+    // shows until the release; the outline inverts what lies under it.
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('canvas.band')
+      .should('have.css', 'mix-blend-mode', 'difference')
+      .pixels(10, 50, 190, 1)
+      .should((area) => expect(countColor(area, WHITE)).to.equal(95));
+    expectText('preview', true);
+    expectText('picture', false);
+    expectBox([20, 20, 120, 40]);
+    expectSize('191x51');
+    // What is typed meanwhile reaches neither box.
+    cy.paintApp().find('paint-text-area').find('textarea').type('x');
+    cy.pointer('up', [200, 50]);
+    expectText('picture', true);
+    expectBox([10, 50, 190, 50]);
+    cy.paintApp()
+      .find('paint-text-area')
+      .should('have.css', 'display', 'block')
+      .find('textarea')
+      .should('have.value', '');
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('canvas.band')
+      .pixels(10, 50, 191, 51)
+      .should((area) => expect(countColor(area, WHITE)).to.equal(0));
+    // The status bar keeps the size of the drag.
+    expectSize('191x51');
+    expectSteps(1);
+  });
+
+  it('records a step for a text typed and deleted at the release', () => {
+    cy.selectTool('Text');
+    cy.drag([
+      [20, 20],
+      [140, 60],
+    ]);
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .type('abc{backspace}{backspace}{backspace}');
+    cy.pointer('down', [300, 200]);
+    waitForApp();
+    expectSteps(0);
+    expectChanged(false);
+    cy.pointer('up', [300, 200]);
+    expectBox(undefined);
+    expectSteps(1);
+    expectChanged(true);
+    // After a click the status bar shows no size.
+    expectSize('');
+  });
+
+  it('hides the caret and keeps the keys from the text while held', () => {
+    typeIntoBox();
+    waitForApp();
+    expectCaret(true);
+    cy.pointer('down', [300, 200]);
+    waitForApp();
+    expectCaret(false);
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .type('x{backspace}{enter}')
+      .should('have.value', 'abc');
+    cy.pointer('up', [300, 200]);
+    expectText('picture', true);
+  });
+
+  it('draws the text when the browser takes the pointer away', () => {
+    typeIntoBox();
+    cy.pointer('down', [200, 100]);
+    cy.pointer('move', [300, 200]);
+    // The pointer of another press changes nothing.
+    sendPointer('pointercancel', [300, 200], { pointerId: 2, buttons: 0 });
+    waitForApp();
+    expectBox([20, 20, 120, 40]);
+    sendPointer('pointercancel', [300, 200], { buttons: 0 });
+    expectBox(undefined);
+    expectText('picture', true);
+    expectSteps(1);
+    expectText('preview', false);
+    cy.pointer('up', [300, 200]);
+    expectBox(undefined);
+  });
+
+  it('draws the text when two fingers pan from next to a box', () => {
+    typeIntoBox();
+    const touch = (pointerId: number): PointerEventInit => ({
+      pointerId,
+      pointerType: 'touch',
+      isPrimary: pointerId === 11,
+      button: 0,
+      buttons: 1,
+    });
+    sendPointer('pointerdown', [300, 200], touch(11));
+    sendPointer('pointerdown', [350, 250], touch(12));
+    sendPointer('pointermove', [320, 220], touch(11));
+    sendPointer('pointermove', [370, 270], touch(12));
+    sendPointer('pointerup', [370, 270], { ...touch(12), buttons: 0 });
+    sendPointer('pointerup', [320, 220], { ...touch(11), buttons: 0 });
+    expectBox(undefined);
+    expectText('picture', true);
+    expectSteps(1);
+    expectChanged(true);
+  });
+
+  it('draws the text when another pointer chooses a tool meanwhile', () => {
+    typeIntoBox();
+    cy.pointer('down', [300, 200]);
+    cy.pointer('move', [350, 250]);
+    // A finger taps the Pencil while the button is held.
+    cy.paintApp()
+      .find('paint-tool-box')
+      .find('paint-tool[aria-label="Pencil"]')
+      .then(($tool) => $tool[0].click());
+    cy.paintApp().should(($app) =>
+      expect(
+        (
+          $app[0] as unknown as {
+            drawingContext: { tool: { tooltip: string } };
+          }
+        ).drawingContext.tool.tooltip,
+      ).to.equal('Pencil'),
+    );
+    expectBox(undefined);
+    expectText('picture', true);
+    expectSteps(1);
+    expectChanged(true);
+    cy.paintApp().find('paint-canvas').find('canvas.band').should('not.exist');
+    // The release belongs to no tool.
+    cy.pointer('move', [360, 260]);
+    cy.pointer('up', [360, 260]);
+    cy.picture()
+      .pixels(290, 190, 80, 80)
+      .should((area) => expect(countColor(area, BLACK)).to.equal(0));
+    expectSteps(1);
+  });
+
+  it('leaves the press next to a box to its own pointer', () => {
+    typeIntoBox();
+    cy.pointer('down', [300, 200]);
+    // A finger pressed and lifted elsewhere meanwhile does nothing.
+    const finger: PointerEventInit = {
+      pointerId: 21,
+      pointerType: 'touch',
+      button: 0,
+      buttons: 1,
+    };
+    sendPointer('pointerdown', [100, 150], finger);
+    sendPointer('pointerup', [100, 150], { ...finger, buttons: 0 });
+    waitForApp();
+    expectBox([20, 20, 120, 40]);
+    expectText('picture', false);
+    cy.pointer('up', [300, 200]);
+    expectBox(undefined);
+    expectText('picture', true);
   });
 
   it('shows the Fonts window while a box for a text is open', () => {
