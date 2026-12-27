@@ -4,7 +4,10 @@ import {
   DialogKeys,
   type DialogKeyOptions,
   isWaitingAfterAlt,
+  endTitleMenuWaiting,
+  startTitleMenuWaiting,
   keepsWaiting,
+  moveTitleMenuWaiting,
   waitAsAfterAlt,
 } from './dialog-key-controller';
 
@@ -627,6 +630,35 @@ describe('DialogKeys', () => {
       expect(isWaitingAfterAlt(host as unknown as Element)).toBe(false);
     });
 
+    test('keeps the parts from the right button while the title menu waits', () => {
+      // Measured in Windows 95 Paint: after an Alt tap, Down and Esc in
+      // Image > Attributes, a right click on OK left the focus in Width.
+      const { keys, host } = createDialog();
+      keys.hostConnected();
+      startTitleMenuWaiting(host as unknown as Element);
+
+      const right = sendPointer(host, 'pointerdown', 2);
+      endTitleMenuWaiting(host as unknown as Element);
+      const after = sendPointer(host, 'pointerdown', 2);
+      keys.hostDisconnected();
+
+      expect(right.defaultPrevented).toBe(true);
+      expect(right.stopPropagation).toHaveBeenCalledTimes(1);
+      expect(after.stopPropagation).not.toHaveBeenCalled();
+    });
+
+    test('keeps the waiting after Alt when the title menu stops waiting', () => {
+      const { keys, host } = tapAlt();
+      const dialog = host as unknown as Element;
+
+      startTitleMenuWaiting(dialog);
+      endTitleMenuWaiting(dialog);
+      const waits = isWaitingAfterAlt(dialog);
+      keys.hostDisconnected();
+
+      expect(waits).toBe(true);
+    });
+
     test('keeps the focus in the dialog at a press beside it', () => {
       // Measured in Windows 95 Paint, after the Alt tap: a click on the
       // picture behind the dialog left Width with its selected text.
@@ -982,5 +1014,52 @@ describe('keepsWaiting', () => {
     ['contextmenu', 0, true],
   ])('%s of button %i: %p', (type, button, keeps) => {
     expect(keepsWaiting({ type, button })).toBe(keeps);
+  });
+});
+
+describe('startTitleMenuWaiting', () => {
+  // Measured in Windows 95 Paint: after an Alt tap, Down and Esc, a right
+  // click on Width, Inches or OK opened nothing, as in the waiting after
+  // Alt.
+  test('lets the dialog count as waiting while its title menu waits', () => {
+    const dialog = {} as Element;
+    expect(isWaitingAfterAlt(dialog)).toBe(false);
+    startTitleMenuWaiting(dialog);
+    expect(isWaitingAfterAlt(dialog)).toBe(true);
+    endTitleMenuWaiting(dialog);
+    expect(isWaitingAfterAlt(dialog)).toBe(false);
+  });
+});
+
+describe('moveTitleMenuWaiting', () => {
+  // A window in the shadow root of a dialog.
+  const windowIn = (host: Element) =>
+    ({ getRootNode: () => ({ host }) }) as unknown as Node;
+
+  test('moves the waiting from the dialog of one window to another', () => {
+    const first = {} as Element;
+    const second = {} as Element;
+
+    moveTitleMenuWaiting(undefined, windowIn(first));
+    const firstWaits = isWaitingAfterAlt(first);
+    moveTitleMenuWaiting(windowIn(first), windowIn(second));
+    const moved = [isWaitingAfterAlt(first), isWaitingAfterAlt(second)];
+    moveTitleMenuWaiting(windowIn(second), undefined);
+
+    expect(firstWaits).toBe(true);
+    expect(moved).toEqual([false, true]);
+    expect(isWaitingAfterAlt(second)).toBe(false);
+  });
+
+  test('keeps the waiting when it moves to the same window', () => {
+    const dialog = {} as Element;
+    const window = windowIn(dialog);
+
+    moveTitleMenuWaiting(undefined, window);
+    moveTitleMenuWaiting(window, window);
+    const waits = isWaitingAfterAlt(dialog);
+    moveTitleMenuWaiting(window, undefined);
+
+    expect(waits).toBe(true);
   });
 });
