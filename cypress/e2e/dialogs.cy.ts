@@ -37,22 +37,22 @@ function dotAt(pixel: Pixel): void {
 
 /**
  * Sends a pointer event to an element at a place of the page, by default
- * one of the mouse with its left button.
+ * one of the mouse with its left button (`button` 0; 2 is the right one).
  */
 function sendPointer(
   target: Element,
   type: string,
   clientX: number,
   clientY: number,
-  { pointerId = 1, pointerType = 'mouse' } = {},
+  { pointerId = 1, pointerType = 'mouse', button = 0 } = {},
 ): void {
   target.dispatchEvent(
     new PointerEvent(type, {
       pointerId,
       pointerType,
       isPrimary: true,
-      button: type === 'pointermove' ? -1 : 0,
-      buttons: type === 'pointerup' ? 0 : 1,
+      button: type === 'pointermove' ? -1 : button,
+      buttons: type === 'pointerup' ? 0 : button + 1,
       clientX,
       clientY,
       bubbles: true,
@@ -126,6 +126,55 @@ function askToSave(): void {
   dotAt([10, 10]);
   cy.pressKeys('Ctrl+N');
   focusedButtonOfMessageBox().should('contain.text', 'Yes');
+}
+
+/**
+ * Yields whether the menu "What's This?" of the dialog in front is open.
+ */
+function whatsThisOpen(): Cypress.Chainable<boolean> {
+  return cy.paintApp().find('paint-window-help').invoke('prop', 'isMenuOpen');
+}
+
+/**
+ * Yields the question-mark button of a dialog.
+ */
+function helpButtonOf(caption: string): Cypress.Chainable<JQuery> {
+  return cy.dialog(caption).find('paint-window-title-bar-button[help]');
+}
+
+/**
+ * Clicks the question-mark button of a dialog, which gives the pointer the
+ * question mark.
+ */
+function clickHelpButton(caption: string): void {
+  helpButtonOf(caption).then(($button) => {
+    const [x, y] = middleOf($button[0]);
+    sendPointer($button[0], 'pointerdown', x, y);
+    sendPointer($button[0], 'pointerup', x, y);
+  });
+  helpState().should('equal', 'question');
+}
+
+/**
+ * Sends a pointer event to the layer that catches the mouse while the
+ * pointer has the question mark.
+ */
+function sendToCatcher(
+  type: string,
+  [x, y]: [number, number],
+  button = 0,
+): void {
+  cy.paintApp()
+    .find('paint-window-help')
+    .find('div.catcher')
+    .then(($catcher) => sendPointer($catcher[0], type, x, y, { button }));
+}
+
+/**
+ * Yields an element of the Attributes dialog.
+ */
+function inAttributes(selector: string): Cypress.Chainable<JQuery> {
+  return cy.paintApp().find('paint-dialog-attributes').find(selector);
 }
 
 describe('Dialogs', () => {
@@ -575,6 +624,51 @@ describe('Dialogs', () => {
     cy.paintApp().find('paint-dialog-attributes').should('not.exist');
   });
 
+  // Measured in Windows 95 Paint: with the question mark, the question-mark
+  // button pressed again comes up when the pointer moves off it, and its
+  // release there ends the question mark.
+  it('ends the question mark when its button is released off it', () => {
+    cy.menu('Image', 'Attributes...');
+    clickHelpButton('Attributes');
+    helpButtonOf('Attributes').then(($button) => {
+      const [x, y] = middleOf($button[0]);
+      sendToCatcher('pointerdown', [x, y]);
+      helpState().should('equal', 'held-again');
+      sendToCatcher('pointermove', [x - 40, y]);
+      helpButtonOf('Attributes').should('not.have.attr', 'pressed');
+      sendToCatcher('pointerup', [x - 40, y]);
+    });
+    helpState().should('equal', 'idle');
+    cy.paintApp().find('paint-dialog-attributes').should('exist');
+  });
+
+  // Measured in Windows 95 Paint: a letter typed while the question-mark
+  // button is pressed again with the question mark does nothing at once;
+  // at the release on the button the question mark stays and the letter
+  // is typed into the focused field.
+  it('types a letter kept while the question-mark button is pressed again', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => {
+      const field = $field[0] as HTMLInputElement;
+      field.focus();
+      field.select();
+    });
+    clickHelpButton('Attributes');
+    helpButtonOf('Attributes').then(($button) => {
+      const point = middleOf($button[0]);
+      sendToCatcher('pointerdown', point);
+      cy.pressKeys('x');
+      cy.pressKeys('Tab');
+      inAttributes('input[name="width"]').should('not.have.value', 'x');
+      sendToCatcher('pointerup', point);
+    });
+    helpState().should('equal', 'question');
+    inAttributes('input[name="width"]').should('have.value', 'x');
+    cy.pressKeys('Escape');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
   // Measured in Windows 95 Paint: D without Alt, with the focus on the
   // basic colors, did not expand Options > Edit Colors; Alt+D did.
   it('takes no letters alone as underlined ones on the cells of Edit Colors', () => {
@@ -628,6 +722,103 @@ describe('Dialogs', () => {
       .find('paint-dialog-edit-colors')
       .its('0.expanded')
       .should('equal', true);
+  });
+
+  // Measured in Windows 95 Paint: with the question mark, the right button
+  // pressed on the dialog's face and released on its title bar ends the
+  // question mark and opens the title bar's menu.
+  it("opens the title bar's menu after a right press on the face", () => {
+    cy.menu('Image', 'Attributes...');
+    clickHelpButton('Attributes');
+    cy.dialog('Attributes').then(($window) => {
+      const window = $window[0];
+      const { left, bottom } = window.getBoundingClientRect();
+      sendToCatcher('pointerdown', [left + 8, bottom - 6], 2);
+      helpState().should('equal', 'question');
+      sendToCatcher('pointerup', middleOf(titleOf(window)), 2);
+    });
+    helpState().should('equal', 'idle');
+    cy.paintApp()
+      .find('paint-window-title-menu')
+      .find('paint-context-menu')
+      .its('0.position')
+      .should('exist');
+    cy.pressKeys('Escape');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: Shift+F10 closes the menu "What's This?"
+  // opened by the right button, and the first Esc then closes the dialog.
+  it("closes the right button's What's This? with Shift+F10", () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes')
+      .find('paint-button')
+      .first()
+      .then(($ok) => {
+        const [x, y] = middleOf($ok[0]);
+        sendPointer($ok[0], 'pointerdown', x, y, { button: 2 });
+        sendPointer($ok[0], 'pointerup', x, y, { button: 2 });
+      });
+    whatsThisOpen().should('be.true');
+    cy.pressKeys('Shift+F10');
+    whatsThisOpen().should('be.false');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: with the question mark, Shift+F10 on the
+  // basic colours of Edit Colors opens "What's This?"; Esc closes it and
+  // ends the question mark.
+  it("opens What's This? on the colours with the question mark", () => {
+    cy.menu('Options', 'Edit Colors...');
+    cy.paintApp()
+      .find('paint-dialog-edit-colors')
+      .find('[role="listbox"].basic')
+      .then(($cells) => $cells[0].focus());
+    clickHelpButton('Edit Colors');
+    cy.pressKeys('Shift+F10');
+    whatsThisOpen().should('be.true');
+    helpState().should('equal', 'question');
+    cy.paintApp()
+      .find('paint-window-help')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('exist');
+    cy.pressKeys('Escape');
+    whatsThisOpen().should('be.false');
+    helpState().should('equal', 'idle');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-edit-colors').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: Shift+F1 while the left button holds
+  // Inches shows its help window; the Esc that takes the window away turns
+  // the fields to Inches while the dot stays on Pels.
+  it('converts the fields at the Esc after help on a held option button', () => {
+    // A picture smaller than the view: a larger one brings scroll bars,
+    // whose layout makes the browser report a loop of its ResizeObserver
+    // on some machines.
+    setSize(192, 96, 'OK');
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[value="inches"]').then(($inches) => {
+      const inches = $inches[0] as HTMLInputElement;
+      const [x, y] = middleOf(inches);
+      inches.focus();
+      sendPointer(inches, 'pointerdown', x, y);
+      cy.pressKeys('Shift+F1');
+      helpState().should('equal', 'shown');
+      cy.then(() => sendPointer(inches, 'pointerup', x, y));
+    });
+    inAttributes('input[name="width"]').should('have.value', '192');
+    cy.pressKeys('Escape');
+    helpState().should('equal', 'idle');
+    inAttributes('input[name="width"]').should('have.value', '2');
+    inAttributes('input[name="height"]').should('have.value', '1');
+    inAttributes('input[value="pels"]').should('be.checked');
+    inAttributes('input[value="inches"]').should('not.be.checked');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
   });
 
   it('closes About Paint with Esc', () => {
