@@ -463,6 +463,21 @@ describe('Drawing', () => {
       expectHeld(false, true, 2);
     });
 
+    it('gives back the part in the box of an Ellipse across them at its Undo', () => {
+      cy.selectTool('Ellipse');
+      cy.drag([
+        [110, 40],
+        [130, 60],
+      ]);
+      cy.pressKeys('Ctrl+Z');
+      // x 110 to 129 of the first side.
+      expectSides(20, true, 2);
+      cy.pressKeys('Ctrl+Z');
+      expectSides(20, false, 2);
+      cy.pressKeys('F4');
+      expectSides(20, true, 2);
+    });
+
     it('takes them out for good under a box cleared by Del, and keeps the others on the screen only', () => {
       cy.selectTool('Select');
       cy.drag([

@@ -374,7 +374,8 @@ export class PolygonTool implements Tool {
    * leave them too. The press of a shape tool wipes them, Line, Polygon,
    * Rectangle, Ellipse and Rounded Rectangle, also a click that draws
    * nothing: the picture shows without them again, see
-   * History.wipeLeftPixels(). The press of the Curve takes them out of the
+   * History.wipeLeftPixels(); once a step holds them, the Undo of a shape
+   * across them gives back the part in its box, see ShapeTool. The press of the Curve takes them out of the
    * picture as well, for good once the curve is finished; a curve dropped
    * before brings them back, see CurveTool. A box of the
    * Select or the Free-Form Select tool takes the part under it when it

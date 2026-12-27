@@ -166,15 +166,20 @@ export class History {
 
   /**
    * Takes the pixels of leavePixels() off the screen for good, and returns
-   * whether any showed.
+   * whether any showed. Those in the given box become part of the pictures
+   * of the step that the history is at and of the steps before it, if a
+   * step has been recorded since they were left, see ShapeTool.
    */
-  wipeLeftPixels(): boolean {
+  wipeLeftPixels(box?: PixelBlock): boolean {
     const { leftPixels } = this;
     if (!leftPixels) {
       return false;
     }
 
     this.leftPixels = undefined;
+    if (box && leftPixels.isHeld) {
+      this.setInSteps(intersectBox(leftPixels.blocks, box), leftPixels.value);
+    }
     if (leftPixels.isHidden) {
       return false;
     }
@@ -410,12 +415,20 @@ export class History {
       ? boxes.reduce((rest, part) => subtractBox(rest, part), blocks)
       : [];
     copyBlocks(current.imageData, entry.imageData, outside);
-    for (const { imageData } of this.stack.slice(0, this.stackPointer + 1)) {
-      setBlocks(imageData, inside, value);
-    }
+    this.setInSteps(inside, value);
     leftPixels.blocks = outside;
     if (outside.length === 0) {
       this.leftPixels = undefined;
+    }
+  }
+
+  /**
+   * Sets the given blocks to the given pixel value in the picture of the
+   * step that the history is at and of the steps before it.
+   */
+  private setInSteps(blocks: PixelBlock[], value: number): void {
+    for (const { imageData } of this.stack.slice(0, this.stackPointer + 1)) {
+      setBlocks(imageData, blocks, value);
     }
   }
 
