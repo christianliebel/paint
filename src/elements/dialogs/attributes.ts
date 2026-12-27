@@ -296,6 +296,7 @@ export class Attributes extends LitElement {
               class="options"
               @paint-deferred-click="${this.onDeferredClick}"
               @click="${this.onUnitClick}"
+              @keyup="${this.onUnitSpace}"
             >
               ${this.units.map(({ value, label, mnemonic }) =>
                 renderOptionButton({
@@ -428,11 +429,10 @@ export class Attributes extends LitElement {
    * without a message and kept Inches, so that the dialog opened again
    * with Inches chosen (also after Paint was started again). Not measured:
    * with a typed text of more than five characters, which brings the
-   * message here as a click does; the space bar on the option button with
-   * the dot, which keeps the late unit here (only a click shows the dot's
-   * unit again, see onUnitClick()); and the arrow keys afterwards, which
-   * choose the next option button from the focused one and show its unit
-   * here, as without the late click.
+   * message here as a click does. Measured as well: the arrow keys on Pels
+   * afterwards did nothing at Down and Right (the options do not go round)
+   * and chose Cm at Up and Left, Alt+P gave Pels the focus and showed
+   * pixels, as they do here.
    */
   private onDeferredClick(event: Event): void {
     const { target } = event;
@@ -450,8 +450,24 @@ export class Attributes extends LitElement {
    * while the fields show another unit, see onDeferredClick(); the browser
    * reports no change for an option button that is already chosen.
    */
-  private onUnitClick(event: Event): void {
-    const { target } = event;
+  private onUnitClick({ target }: Event): void {
+    this.showDotUnit(target);
+  }
+
+  /**
+   * Shows the size in the unit of the option button with the dot at the
+   * space bar on it, as a click does, see onUnitClick(). Measured in
+   * Windows 95 Paint after Inches acted late with the dot on Pels: the
+   * space bar on Pels showed pixels again (key pressed and released at
+   * once, so whether at the press or the release was not read).
+   */
+  private onUnitSpace(event: KeyboardEvent): void {
+    if (event.key === ' ') {
+      this.showDotUnit(event.target);
+    }
+  }
+
+  private showDotUnit(target: EventTarget | null): void {
     if (
       this.dotUnit &&
       target instanceof HTMLInputElement &&
