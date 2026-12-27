@@ -110,6 +110,13 @@ export interface Tool {
     cause: DragCancelCause,
   ): boolean;
   /**
+   * Called when the browser cancels the pointer that is held, as it may do
+   * with a touch. The drag goes on as before for the canvas; the tool
+   * shows again what it has taken off the screen while the pointer was
+   * held.
+   */
+  onPointerCancel?(drawingContext: DrawingContext): void;
+  /**
    * Called when the plus or the minus key is about to make the selected box
    * larger or smaller while a mouse button is held.
    * Returns whether the keys count then: only for a tool that holds the box

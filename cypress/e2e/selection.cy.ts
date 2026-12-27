@@ -450,4 +450,38 @@ describe('Selection', () => {
       expect(app.drawingContext.selection).to.be.oneOf([null, undefined]);
     });
   });
+
+  // Touch has no original: the cancel of the pointer that holds the box
+  // shows it again; that of another pointer changes nothing.
+  it('shows the box again when the pointer that holds it is cancelled', () => {
+    selectAroundBlock();
+    cy.pointer('down', [22, 22]);
+    cy.pressKeys('NumpadAdd');
+    const expectHidden = (hidden: boolean): void => {
+      cy.paintApp().should(($app) => {
+        const { selection } = (
+          $app[0] as unknown as {
+            drawingContext: { selection?: { hiddenWhileHeld?: boolean } };
+          }
+        ).drawingContext;
+        expect(selection?.hiddenWhileHeld).to.be.oneOf(
+          hidden ? [true] : [undefined, false],
+        );
+      });
+    };
+    expectHidden(true);
+    const cancel = (init: PointerEventInit): void => {
+      cy.document().then((page) => {
+        const view = page.defaultView as Window & typeof globalThis;
+        page.body.dispatchEvent(
+          new view.PointerEvent('pointercancel', { bubbles: true, ...init }),
+        );
+      });
+    };
+    cancel({ pointerId: 77, pointerType: 'pen' });
+    expectHidden(true);
+    cancel({ pointerId: 1, pointerType: 'mouse' });
+    expectHidden(false);
+    cy.pointer('up', [22, 22]);
+  });
 });
