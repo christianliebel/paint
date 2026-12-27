@@ -158,25 +158,38 @@ export function getFloatingWindow({ x, y, width, height }: Box): Box {
 
 /**
  * Returns whether a press of the left button at the given point takes a
- * docked bar off its place, the point counted from the upper left corner of
- * the bar's outline. A press on a control of the bar (a tool, the options
- * box, a colour, the two current colours) does not, see the elements.
+ * docked bar at the given side off its place, the point counted from the
+ * upper left corner of the bar's outline. A press on a control of the bar
+ * (a tool, the options box, a colour, the two current colours) does not,
+ * see the elements.
  *
- * Measured in Windows 95 Paint, the tool box at its first place: the press
- * took it at the columns 4 to 59 and the rows 44 to 314 of the screen, and
- * not at the columns 3, 60, 61 and 62 or the rows 42, 43 and 315 to 320;
- * its outline begins at (3, 43). The colour box: at the columns 4 to 260 and
- * the rows 497 to 542, and not at the columns 2, 3, 261 and 262 or the rows
- * 495, 496 and 543; its outline begins at (3, 495). At the other sides the
- * bar is the same moved over: pressed at (770, 243) at the right and at
- * (300, 46) at the top, the bars were taken. Not measured: the edges of the
- * areas at the other sides.
+ * Measured in Windows 95 Paint:
+ * - The tool box at its first place at the left: the press took it at the
+ *   columns 4 to 59 and the rows 44 to 314 of the screen, and not at the
+ *   columns 3, 60, 61 and 62 or the rows 42, 43 and 315 to 320; its outline
+ *   begins at (3, 43): the columns +1 to +56, the rows +1 to +271.
+ * - The tool box docked at the right, its outline at (738, 43): at the
+ *   columns 740 to 795 and not at 739, 796 and 797 (on row 200), at the rows
+ *   44 to 314 and not at 43 and 315 (at column 741): the columns +2 to +57.
+ * - The colour box at its first place at the bottom: at the columns 4 to 260
+ *   and the rows 497 to 542, and not at the columns 2, 3, 261 and 262 or the
+ *   rows 495, 496 and 543; its outline begins at (3, 495): the rows +2 to
+ *   +47.
+ * - The colour box docked at the top, its outline at (3, 43): at the columns
+ *   4 to 260 and not at 2, 3, 261 and 262 (on row 88), at the rows 44 to 89
+ *   and not at 43, 90 and 91 (at column 100): the rows +1 to +46.
  */
-export function isInBarDragArea(bar: Bar, { x, y }: Point): boolean {
+export function isInBarDragArea(
+  bar: Bar,
+  side: DockSide,
+  { x, y }: Point,
+): boolean {
   if (bar === 'toolBox') {
-    return x >= 1 && x <= 56 && y >= 1 && y <= 271;
+    const first = side === 'right' ? 2 : 1;
+    return x >= first && x <= first + 55 && y >= 1 && y <= 271;
   }
-  return x >= 1 && x <= 257 && y >= 2 && y <= 47;
+  const first = side === 'top' ? 1 : 2;
+  return x >= 1 && x <= 257 && y >= first && y <= first + 45;
 }
 
 /**
@@ -200,12 +213,13 @@ export type BarOutline =
   { box: Box; docks: true; side: DockSide } | { box: Box; docks: false };
 
 /**
- * How many rows above its docked outline a docked bar's own place begins,
- * see getBarOutline().
+ * A docked bar's own place, see getBarOutline(): how many rows above its
+ * docked outline the place begins, and how many rows before the outline's
+ * last one it ends.
  */
-const OWN_PLACE_ABOVE: Readonly<Record<Bar, number>> = {
-  toolBox: 1,
-  colorBox: 0,
+const OWN_PLACE: Readonly<Record<Bar, { above: number; short: number }>> = {
+  toolBox: { above: 2, short: 1 },
+  colorBox: { above: 0, short: 0 },
 };
 
 /**
@@ -217,13 +231,21 @@ const OWN_PLACE_ABOVE: Readonly<Record<Bar, number>> = {
  * - The outline shows at the press and keeps its place relative to the
  *   pointer.
  * - From a docked bar, the outline is thin while it overlaps the bar's own
- *   place: the tool box's outline one row higher, the colour box's outline
- *   itself. The tool box moved right by 58 pixels showed a thin outline, by
- *   59 a thick one, and docked at the right moved left by 58 a thin one, by
- *   59 a thick one; moved down by 269 a thin one, by 270 a thick one; the
- *   colour box moved up by 48 a thin one, by 49 and 50 a thick one, and
- *   docked at the top moved down by 48 a thin one, by 49 a thick one. The
- *   thick outline is the window around the thin one, see
+ *   place: for the tool box its outline from two rows above it to the row
+ *   before its last one, for the colour box its outline itself. The tool
+ *   box moved right by 58 pixels showed a thin outline, by 59 a thick one,
+ *   and docked at the right moved left by 58 a thin one, by 59 a thick one;
+ *   moved down by 269 a thin one, by 270 a thick one; moved straight up, a
+ *   thin one while the outline's last row was at row 41 or lower, a thick
+ *   one with it at row 40 or higher, whatever the pointer's row: pressed at
+ *   (4, 312), the outline (3, 43) to (61, 313), thin with the last row at
+ *   113, 53, 43 and 41, thick at 37, 33 and 23; pressed at (4, 300), thin
+ *   with the pointer at row 28 (last row 41), thick at row 27 (last row
+ *   40); pressed at (4, 310), thin at row 38, thick at row 37; docked at the
+ *   right and pressed at (744, 310), the same: thin at row 38, thick at row
+ *   37. The colour box moved up by 48 a thin one, by 49 and 50 a thick one,
+ *   and docked at the top moved down by 48 a thin one, by 49 a thick one.
+ *   The thick outline is the window around the thin one, see
  *   getFloatingWindow(). Elsewhere it is thin where it reaches the bar's
  *   other dock, see reachesDock().
  * - From a floating bar, the thick outline is the window moved with the
@@ -257,7 +279,12 @@ export function getBarOutline(
     );
     box = { ...outline, x: outline.x + move.x, y: outline.y + move.y };
     window = getFloatingWindow(box);
-    const own = { ...outline, y: outline.y - OWN_PLACE_ABOVE[bar] };
+    const { above, short } = OWN_PLACE[bar];
+    const own = {
+      ...outline,
+      y: outline.y - above,
+      height: outline.height + above - short,
+    };
     if (!floatOnly && overlaps(box, own)) {
       return { box, docks: true, side: place.side };
     }

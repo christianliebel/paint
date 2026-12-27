@@ -94,32 +94,60 @@ describe('getFloatingWindow', () => {
 
 describe('isInBarDragArea', () => {
   test.each`
-    bar           | x      | y      | takes
-    ${'toolBox'}  | ${4}   | ${200} | ${true}
-    ${'toolBox'}  | ${59}  | ${242} | ${true}
-    ${'toolBox'}  | ${4}   | ${44}  | ${true}
-    ${'toolBox'}  | ${30}  | ${314} | ${true}
-    ${'toolBox'}  | ${3}   | ${242} | ${false}
-    ${'toolBox'}  | ${60}  | ${242} | ${false}
-    ${'toolBox'}  | ${4}   | ${43}  | ${false}
-    ${'toolBox'}  | ${30}  | ${315} | ${false}
-    ${'colorBox'} | ${4}   | ${500} | ${true}
-    ${'colorBox'} | ${260} | ${500} | ${true}
-    ${'colorBox'} | ${100} | ${497} | ${true}
-    ${'colorBox'} | ${100} | ${542} | ${true}
-    ${'colorBox'} | ${3}   | ${500} | ${false}
-    ${'colorBox'} | ${261} | ${500} | ${false}
-    ${'colorBox'} | ${100} | ${496} | ${false}
-    ${'colorBox'} | ${100} | ${543} | ${false}
+    bar           | side        | x      | y      | takes
+    ${'toolBox'}  | ${'left'}   | ${4}   | ${200} | ${true}
+    ${'toolBox'}  | ${'left'}   | ${59}  | ${242} | ${true}
+    ${'toolBox'}  | ${'left'}   | ${4}   | ${44}  | ${true}
+    ${'toolBox'}  | ${'left'}   | ${30}  | ${314} | ${true}
+    ${'toolBox'}  | ${'left'}   | ${3}   | ${242} | ${false}
+    ${'toolBox'}  | ${'left'}   | ${60}  | ${242} | ${false}
+    ${'toolBox'}  | ${'left'}   | ${4}   | ${43}  | ${false}
+    ${'toolBox'}  | ${'left'}   | ${30}  | ${315} | ${false}
+    ${'toolBox'}  | ${'right'}  | ${740} | ${200} | ${true}
+    ${'toolBox'}  | ${'right'}  | ${795} | ${200} | ${true}
+    ${'toolBox'}  | ${'right'}  | ${739} | ${200} | ${false}
+    ${'toolBox'}  | ${'right'}  | ${796} | ${200} | ${false}
+    ${'toolBox'}  | ${'right'}  | ${797} | ${200} | ${false}
+    ${'toolBox'}  | ${'right'}  | ${741} | ${44}  | ${true}
+    ${'toolBox'}  | ${'right'}  | ${741} | ${314} | ${true}
+    ${'toolBox'}  | ${'right'}  | ${741} | ${43}  | ${false}
+    ${'toolBox'}  | ${'right'}  | ${741} | ${315} | ${false}
+    ${'colorBox'} | ${'bottom'} | ${4}   | ${500} | ${true}
+    ${'colorBox'} | ${'bottom'} | ${260} | ${500} | ${true}
+    ${'colorBox'} | ${'bottom'} | ${100} | ${497} | ${true}
+    ${'colorBox'} | ${'bottom'} | ${100} | ${542} | ${true}
+    ${'colorBox'} | ${'bottom'} | ${3}   | ${500} | ${false}
+    ${'colorBox'} | ${'bottom'} | ${261} | ${500} | ${false}
+    ${'colorBox'} | ${'bottom'} | ${100} | ${496} | ${false}
+    ${'colorBox'} | ${'bottom'} | ${100} | ${543} | ${false}
+    ${'colorBox'} | ${'top'}    | ${4}   | ${88}  | ${true}
+    ${'colorBox'} | ${'top'}    | ${260} | ${88}  | ${true}
+    ${'colorBox'} | ${'top'}    | ${3}   | ${88}  | ${false}
+    ${'colorBox'} | ${'top'}    | ${261} | ${88}  | ${false}
+    ${'colorBox'} | ${'top'}    | ${100} | ${44}  | ${true}
+    ${'colorBox'} | ${'top'}    | ${100} | ${89}  | ${true}
+    ${'colorBox'} | ${'top'}    | ${100} | ${43}  | ${false}
+    ${'colorBox'} | ${'top'}    | ${100} | ${90}  | ${false}
   `(
-    'a press of the $bar at ($x, $y) takes it: $takes',
-    ({ bar, x, y, takes }) => {
+    'a press of the $bar at the $side at ($x, $y) takes it: $takes',
+    ({
+      bar,
+      side,
+      x,
+      y,
+      takes,
+    }: {
+      bar: Bar;
+      side: DockSide;
+      x: number;
+      y: number;
+      takes: boolean;
+    }) => {
       // Measured: presses at these points of the screen.
-      const side = bar === 'toolBox' ? 'left' : 'bottom';
       const outline = getDockedOutline(side, DOCKS[side].corner, 0);
-      expect(isInBarDragArea(bar, { x: x - outline.x, y: y - outline.y })).toBe(
-        takes,
-      );
+      expect(
+        isInBarDragArea(bar, side, { x: x - outline.x, y: y - outline.y }),
+      ).toBe(takes);
     },
   );
 });
@@ -140,61 +168,69 @@ describe('getBarOutline', () => {
     start('colorBox', docked('bottom'), x, y);
 
   test.each`
-    case                              | from                                              | x      | y      | box                    | dock
-    ${'tool box pressed'}             | ${tools(4, 200)}                                  | ${4}   | ${200} | ${[3, 43, 59, 271]}    | ${'left'}
-    ${'tool box right by 58'}         | ${tools(4, 200)}                                  | ${62}  | ${200} | ${[61, 43, 59, 271]}   | ${'left'}
-    ${'tool box right by 59'}         | ${tools(4, 200)}                                  | ${63}  | ${200} | ${[59, 24, 65, 293]}   | ${'float'}
-    ${'tool box down by 269'}         | ${tools(4, 200)}                                  | ${4}   | ${469} | ${[3, 312, 59, 271]}   | ${'left'}
-    ${'tool box down by 270'}         | ${tools(4, 200)}                                  | ${4}   | ${470} | ${[0, 294, 65, 293]}   | ${'float'}
-    ${'tool box taken off'}           | ${tools(4, 200)}                                  | ${300} | ${300} | ${[296, 124, 65, 293]} | ${'float'}
-    ${'tool box to column 736'}       | ${tools(4, 200)}                                  | ${737} | ${200} | ${[733, 24, 65, 293]}  | ${'float'}
-    ${'tool box to column 737'}       | ${tools(4, 200)}                                  | ${738} | ${200} | ${[737, 43, 59, 271]}  | ${'right'}
-    ${'tool box to column 797'}       | ${tools(4, 200)}                                  | ${798} | ${200} | ${[797, 43, 59, 271]}  | ${'right'}
-    ${'tool box to column 798'}       | ${tools(4, 200)}                                  | ${799} | ${200} | ${[795, 24, 65, 293]}  | ${'float'}
-    ${'right tool box left by 58'}    | ${start('toolBox', docked('right'), 770, 243)}    | ${712} | ${243} | ${[680, 43, 59, 271]}  | ${'right'}
-    ${'right tool box left by 59'}    | ${start('toolBox', docked('right'), 770, 243)}    | ${711} | ${243} | ${[676, 24, 65, 293]}  | ${'float'}
-    ${'right tool box to the left'}   | ${start('toolBox', docked('right'), 770, 243)}    | ${35}  | ${243} | ${[3, 43, 59, 271]}    | ${'left'}
-    ${'colour box up by 48'}          | ${colors(100, 500)}                               | ${100} | ${452} | ${[3, 447, 257, 49]}   | ${'bottom'}
-    ${'colour box up by 49'}          | ${colors(100, 500)}                               | ${100} | ${451} | ${[0, 427, 263, 71]}   | ${'float'}
-    ${'colour box up by 50'}          | ${colors(100, 500)}                               | ${100} | ${450} | ${[0, 426, 263, 71]}   | ${'float'}
-    ${'colour box taken off'}         | ${colors(100, 500)}                               | ${300} | ${300} | ${[200, 276, 263, 71]} | ${'float'}
-    ${'colour box to row 43'}         | ${colors(100, 500)}                               | ${300} | ${48}  | ${[203, 43, 257, 49]}  | ${'top'}
-    ${'colour box to row 44'}         | ${colors(100, 500)}                               | ${300} | ${49}  | ${[200, 25, 263, 71]}  | ${'float'}
-    ${'colour box over the title'}    | ${colors(100, 500)}                               | ${300} | ${0}   | ${[203, -5, 257, 49]}  | ${'top'}
-    ${'top colours along the top'}    | ${start('colorBox', docked('top', 200), 300, 46)} | ${200} | ${46}  | ${[103, 43, 257, 49]}  | ${'top'}
-    ${'top colours down by 48'}       | ${start('colorBox', docked('top', 100), 200, 46)} | ${200} | ${94}  | ${[103, 91, 257, 49]}  | ${'top'}
-    ${'top colours down by 49'}       | ${start('colorBox', docked('top', 100), 200, 46)} | ${200} | ${95}  | ${[100, 73, 263, 71]}  | ${'float'}
-    ${'top colours to the bottom'}    | ${start('colorBox', docked('top', 200), 300, 46)} | ${300} | ${498} | ${[200, 476, 263, 71]} | ${'float'}
-    ${'tools to column 5'}            | ${start('toolBox', TOOLS, 320, 135)}              | ${26}  | ${135} | ${[5, 136, 59, 271]}   | ${'left'}
-    ${'tools to column 6'}            | ${start('toolBox', TOOLS, 320, 135)}              | ${27}  | ${135} | ${[3, 124, 65, 293]}   | ${'float'}
-    ${'tools past the edge'}          | ${start('toolBox', TOOLS, 320, 135)}              | ${20}  | ${135} | ${[-1, 136, 59, 271]}  | ${'left'}
-    ${'tools to row 496'}             | ${start('toolBox', TOOLS, 320, 135)}              | ${20}  | ${495} | ${[-1, 496, 59, 271]}  | ${'left'}
-    ${'tools to row 497'}             | ${start('toolBox', TOOLS, 320, 135)}              | ${20}  | ${496} | ${[-4, 485, 65, 293]}  | ${'float'}
-    ${'tools to column 736'}          | ${start('toolBox', TOOLS, 320, 135)}              | ${757} | ${135} | ${[733, 124, 65, 293]} | ${'float'}
-    ${'tools to column 737'}          | ${start('toolBox', TOOLS, 320, 135)}              | ${758} | ${135} | ${[737, 136, 59, 271]} | ${'right'}
-    ${'tools right to row 496'}       | ${start('toolBox', TOOLS, 320, 135)}              | ${770} | ${495} | ${[749, 496, 59, 271]} | ${'right'}
-    ${'tools right to row 497'}       | ${start('toolBox', TOOLS, 320, 135)}              | ${770} | ${496} | ${[746, 485, 65, 293]} | ${'float'}
-    ${'tools moved by the title'}     | ${start('toolBox', TOOLS, 320, 135)}              | ${200} | ${135} | ${[176, 124, 65, 293]} | ${'float'}
-    ${'tools by the free area'}       | ${start('toolBox', TOOLS, 320, 412)}              | ${20}  | ${412} | ${[-1, 143, 59, 271]}  | ${'left'}
-    ${'tools free area to the right'} | ${start('toolBox', TOOLS, 320, 412)}              | ${770} | ${200} | ${[749, -69, 59, 271]} | ${'right'}
-    ${'tools by the left frame'}      | ${start('toolBox', TOOLS, 297, 270)}              | ${2}   | ${270} | ${[3, 143, 59, 271]}   | ${'left'}
-    ${'tools by the top frame'}       | ${start('toolBox', TOOLS, 328, 125)}              | ${20}  | ${125} | ${[-9, 126, 59, 271]}  | ${'left'}
-    ${'tools by the bottom frame'}    | ${start('toolBox', TOOLS, 328, 415)}              | ${20}  | ${415} | ${[-9, 143, 59, 271]}  | ${'left'}
-    ${'tools by the right frame'}     | ${start('toolBox', TOOLS, 359, 270)}              | ${770} | ${270} | ${[707, 124, 65, 293]} | ${'float'}
-    ${'colours to bottom 543'}        | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${494} | ${[200, 483, 263, 71]} | ${'float'}
-    ${'colours to bottom 544'}        | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${495} | ${[203, 496, 257, 49]} | ${'bottom'}
-    ${'colours to bottom 545'}        | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${496} | ${[203, 497, 257, 49]} | ${'bottom'}
-    ${'colours to top 545'}           | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${544} | ${[203, 545, 257, 49]} | ${'bottom'}
-    ${'colours to top 546'}           | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${545} | ${[203, 546, 257, 49]} | ${'bottom'}
-    ${'colours to top 547'}           | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${546} | ${[200, 535, 263, 71]} | ${'float'}
-    ${'colours to row 43'}            | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${42}  | ${[203, 43, 257, 49]}  | ${'top'}
-    ${'colours to row 44'}            | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${43}  | ${[200, 32, 263, 71]}  | ${'float'}
-    ${'colour cells to bottom 543'}   | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${501} | ${[200, 476, 263, 71]} | ${'float'}
-    ${'colour cells to bottom 544'}   | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${502} | ${[203, 496, 257, 49]} | ${'bottom'}
-    ${'colour cells to top 546'}      | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${552} | ${[203, 546, 257, 49]} | ${'bottom'}
-    ${'colour cells to top 547'}      | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${553} | ${[200, 528, 263, 71]} | ${'float'}
-    ${'colour cells to row 43'}       | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${49}  | ${[203, 43, 257, 49]}  | ${'top'}
-    ${'colour cells to row 44'}       | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${50}  | ${[200, 25, 263, 71]}  | ${'float'}
+    case                              | from                                              | x      | y      | box                     | dock
+    ${'tool box pressed'}             | ${tools(4, 200)}                                  | ${4}   | ${200} | ${[3, 43, 59, 271]}     | ${'left'}
+    ${'tool box right by 58'}         | ${tools(4, 200)}                                  | ${62}  | ${200} | ${[61, 43, 59, 271]}    | ${'left'}
+    ${'tool box right by 59'}         | ${tools(4, 200)}                                  | ${63}  | ${200} | ${[59, 24, 65, 293]}    | ${'float'}
+    ${'tool box down by 269'}         | ${tools(4, 200)}                                  | ${4}   | ${469} | ${[3, 312, 59, 271]}    | ${'left'}
+    ${'tool box down by 270'}         | ${tools(4, 200)}                                  | ${4}   | ${470} | ${[0, 294, 65, 293]}    | ${'float'}
+    ${'tool box up to row 113'}       | ${tools(4, 312)}                                  | ${4}   | ${112} | ${[3, -157, 59, 271]}   | ${'left'}
+    ${'tool box up to row 41'}        | ${tools(4, 312)}                                  | ${4}   | ${40}  | ${[3, -229, 59, 271]}   | ${'left'}
+    ${'tool box up to row 40'}        | ${tools(4, 300)}                                  | ${4}   | ${27}  | ${[0, -249, 65, 293]}   | ${'float'}
+    ${'tool box up to row 41 again'}  | ${tools(4, 300)}                                  | ${4}   | ${28}  | ${[3, -229, 59, 271]}   | ${'left'}
+    ${'right tool box up to row 41'}  | ${start('toolBox', docked('right'), 744, 310)}    | ${744} | ${38}  | ${[738, -229, 59, 271]} | ${'right'}
+    ${'right tool box up to row 40'}  | ${start('toolBox', docked('right'), 744, 310)}    | ${744} | ${37}  | ${[735, -249, 65, 293]} | ${'float'}
+    ${'tool box up to row 37'}        | ${tools(4, 312)}                                  | ${4}   | ${36}  | ${[0, -252, 65, 293]}   | ${'float'}
+    ${'tool box up to row 23'}        | ${tools(4, 312)}                                  | ${4}   | ${22}  | ${[0, -266, 65, 293]}   | ${'float'}
+    ${'tool box taken off'}           | ${tools(4, 200)}                                  | ${300} | ${300} | ${[296, 124, 65, 293]}  | ${'float'}
+    ${'tool box to column 736'}       | ${tools(4, 200)}                                  | ${737} | ${200} | ${[733, 24, 65, 293]}   | ${'float'}
+    ${'tool box to column 737'}       | ${tools(4, 200)}                                  | ${738} | ${200} | ${[737, 43, 59, 271]}   | ${'right'}
+    ${'tool box to column 797'}       | ${tools(4, 200)}                                  | ${798} | ${200} | ${[797, 43, 59, 271]}   | ${'right'}
+    ${'tool box to column 798'}       | ${tools(4, 200)}                                  | ${799} | ${200} | ${[795, 24, 65, 293]}   | ${'float'}
+    ${'right tool box left by 58'}    | ${start('toolBox', docked('right'), 770, 243)}    | ${712} | ${243} | ${[680, 43, 59, 271]}   | ${'right'}
+    ${'right tool box left by 59'}    | ${start('toolBox', docked('right'), 770, 243)}    | ${711} | ${243} | ${[676, 24, 65, 293]}   | ${'float'}
+    ${'right tool box to the left'}   | ${start('toolBox', docked('right'), 770, 243)}    | ${35}  | ${243} | ${[3, 43, 59, 271]}     | ${'left'}
+    ${'colour box up by 48'}          | ${colors(100, 500)}                               | ${100} | ${452} | ${[3, 447, 257, 49]}    | ${'bottom'}
+    ${'colour box up by 49'}          | ${colors(100, 500)}                               | ${100} | ${451} | ${[0, 427, 263, 71]}    | ${'float'}
+    ${'colour box up by 50'}          | ${colors(100, 500)}                               | ${100} | ${450} | ${[0, 426, 263, 71]}    | ${'float'}
+    ${'colour box taken off'}         | ${colors(100, 500)}                               | ${300} | ${300} | ${[200, 276, 263, 71]}  | ${'float'}
+    ${'colour box to row 43'}         | ${colors(100, 500)}                               | ${300} | ${48}  | ${[203, 43, 257, 49]}   | ${'top'}
+    ${'colour box to row 44'}         | ${colors(100, 500)}                               | ${300} | ${49}  | ${[200, 25, 263, 71]}   | ${'float'}
+    ${'colour box over the title'}    | ${colors(100, 500)}                               | ${300} | ${0}   | ${[203, -5, 257, 49]}   | ${'top'}
+    ${'top colours along the top'}    | ${start('colorBox', docked('top', 200), 300, 46)} | ${200} | ${46}  | ${[103, 43, 257, 49]}   | ${'top'}
+    ${'top colours down by 48'}       | ${start('colorBox', docked('top', 100), 200, 46)} | ${200} | ${94}  | ${[103, 91, 257, 49]}   | ${'top'}
+    ${'top colours down by 49'}       | ${start('colorBox', docked('top', 100), 200, 46)} | ${200} | ${95}  | ${[100, 73, 263, 71]}   | ${'float'}
+    ${'top colours to the bottom'}    | ${start('colorBox', docked('top', 200), 300, 46)} | ${300} | ${498} | ${[200, 476, 263, 71]}  | ${'float'}
+    ${'tools to column 5'}            | ${start('toolBox', TOOLS, 320, 135)}              | ${26}  | ${135} | ${[5, 136, 59, 271]}    | ${'left'}
+    ${'tools to column 6'}            | ${start('toolBox', TOOLS, 320, 135)}              | ${27}  | ${135} | ${[3, 124, 65, 293]}    | ${'float'}
+    ${'tools past the edge'}          | ${start('toolBox', TOOLS, 320, 135)}              | ${20}  | ${135} | ${[-1, 136, 59, 271]}   | ${'left'}
+    ${'tools to row 496'}             | ${start('toolBox', TOOLS, 320, 135)}              | ${20}  | ${495} | ${[-1, 496, 59, 271]}   | ${'left'}
+    ${'tools to row 497'}             | ${start('toolBox', TOOLS, 320, 135)}              | ${20}  | ${496} | ${[-4, 485, 65, 293]}   | ${'float'}
+    ${'tools to column 736'}          | ${start('toolBox', TOOLS, 320, 135)}              | ${757} | ${135} | ${[733, 124, 65, 293]}  | ${'float'}
+    ${'tools to column 737'}          | ${start('toolBox', TOOLS, 320, 135)}              | ${758} | ${135} | ${[737, 136, 59, 271]}  | ${'right'}
+    ${'tools right to row 496'}       | ${start('toolBox', TOOLS, 320, 135)}              | ${770} | ${495} | ${[749, 496, 59, 271]}  | ${'right'}
+    ${'tools right to row 497'}       | ${start('toolBox', TOOLS, 320, 135)}              | ${770} | ${496} | ${[746, 485, 65, 293]}  | ${'float'}
+    ${'tools moved by the title'}     | ${start('toolBox', TOOLS, 320, 135)}              | ${200} | ${135} | ${[176, 124, 65, 293]}  | ${'float'}
+    ${'tools by the free area'}       | ${start('toolBox', TOOLS, 320, 412)}              | ${20}  | ${412} | ${[-1, 143, 59, 271]}   | ${'left'}
+    ${'tools free area to the right'} | ${start('toolBox', TOOLS, 320, 412)}              | ${770} | ${200} | ${[749, -69, 59, 271]}  | ${'right'}
+    ${'tools by the left frame'}      | ${start('toolBox', TOOLS, 297, 270)}              | ${2}   | ${270} | ${[3, 143, 59, 271]}    | ${'left'}
+    ${'tools by the top frame'}       | ${start('toolBox', TOOLS, 328, 125)}              | ${20}  | ${125} | ${[-9, 126, 59, 271]}   | ${'left'}
+    ${'tools by the bottom frame'}    | ${start('toolBox', TOOLS, 328, 415)}              | ${20}  | ${415} | ${[-9, 143, 59, 271]}   | ${'left'}
+    ${'tools by the right frame'}     | ${start('toolBox', TOOLS, 359, 270)}              | ${770} | ${270} | ${[707, 124, 65, 293]}  | ${'float'}
+    ${'colours to bottom 543'}        | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${494} | ${[200, 483, 263, 71]}  | ${'float'}
+    ${'colours to bottom 544'}        | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${495} | ${[203, 496, 257, 49]}  | ${'bottom'}
+    ${'colours to bottom 545'}        | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${496} | ${[203, 497, 257, 49]}  | ${'bottom'}
+    ${'colours to top 545'}           | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${544} | ${[203, 545, 257, 49]}  | ${'bottom'}
+    ${'colours to top 546'}           | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${545} | ${[203, 546, 257, 49]}  | ${'bottom'}
+    ${'colours to top 547'}           | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${546} | ${[200, 535, 263, 71]}  | ${'float'}
+    ${'colours to row 43'}            | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${42}  | ${[203, 43, 257, 49]}   | ${'top'}
+    ${'colours to row 44'}            | ${start('colorBox', COLORS, 300, 287)}            | ${300} | ${43}  | ${[200, 32, 263, 71]}   | ${'float'}
+    ${'colour cells to bottom 543'}   | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${501} | ${[200, 476, 263, 71]}  | ${'float'}
+    ${'colour cells to bottom 544'}   | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${502} | ${[203, 496, 257, 49]}  | ${'bottom'}
+    ${'colour cells to top 546'}      | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${552} | ${[203, 546, 257, 49]}  | ${'bottom'}
+    ${'colour cells to top 547'}      | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${553} | ${[200, 528, 263, 71]}  | ${'float'}
+    ${'colour cells to row 43'}       | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${49}  | ${[203, 43, 257, 49]}   | ${'top'}
+    ${'colour cells to row 44'}       | ${start('colorBox', COLORS, 300, 301)}            | ${300} | ${50}  | ${[200, 25, 263, 71]}   | ${'float'}
   `('$case', ({ from, x, y, box, dock }) => {
     // Measured: the outlines of these drags, read from the screen (at the
     // screen's edges and over the title bar as far as they showed).
