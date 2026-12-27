@@ -8,6 +8,7 @@ import type { DrawingContext } from '../models/drawing-context';
 import {
   applyEditedColor,
   CELL_ROWS,
+  choosesLetterHere,
   findStartCells,
   getCellOffset,
   getEditColorsRequest,
@@ -283,5 +284,19 @@ describe('getNextCustomCell', () => {
   test('goes on below a cell that was clicked', () => {
     // Measured in Windows 95 Paint: after a click on cell 5, 5 and then 13.
     expect(getNextCustomCell(5)).toBe(13);
+  });
+});
+
+describe('choosesLetterHere', () => {
+  // Measured in Windows 95 Paint: D, C, E and A alone did nothing with the
+  // focus on the basic colors. Not measured: a letter alone on a push
+  // button, which chooses here.
+  test.each([
+    [false, true, false],
+    [true, true, true],
+    [false, false, true],
+    [true, false, true],
+  ])('Alt %p, on the cells %p: %p', (altKey, onCells, chooses) => {
+    expect(choosesLetterHere({ altKey }, onCells)).toBe(chooses);
   });
 });

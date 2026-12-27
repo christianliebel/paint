@@ -473,6 +473,29 @@ describe('Dialogs', () => {
     });
   }
 
+  // Measured in Windows 95 Paint: D without Alt, with the focus on the
+  // basic colors, did not expand Options > Edit Colors; Alt+D did.
+  it('takes no letters alone as underlined ones on the cells of Edit Colors', () => {
+    cy.menu('Options', 'Edit Colors...');
+    cy.dialog('Edit Colors');
+    cy.paintApp()
+      .find('paint-dialog-edit-colors')
+      .should(($dialog) => {
+        const focused = $dialog[0].shadowRoot?.activeElement;
+        expect(focused?.getAttribute('role')).to.equal('listbox');
+      });
+    cy.pressKeys('d');
+    cy.paintApp()
+      .find('paint-dialog-edit-colors')
+      .its('0.expanded')
+      .should('equal', false);
+    cy.pressKeys('Alt+d');
+    cy.paintApp()
+      .find('paint-dialog-edit-colors')
+      .its('0.expanded')
+      .should('equal', true);
+  });
+
   it('closes About Paint with Esc', () => {
     cy.menu('Help', 'About Paint');
     cy.dialog('About Paint');
