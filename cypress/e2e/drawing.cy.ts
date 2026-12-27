@@ -319,9 +319,9 @@ describe('Drawing', () => {
 
   // Measured in Windows 95 Paint (every scene twice): marks A, B and C, two
   // open sides, Undo with the pointer over the picture (C goes, the sides
-  // stay), a Pencil dot recorded over the sides, then a step or a press of
-  // the Polygon tool.
-  describe('sides of a polygon that a step has been recorded over', () => {
+  // stay), mostly a Pencil dot recorded over the sides, then a step or a
+  // press of the Polygon tool.
+  describe('sides of a polygon that Undo left on the screen', () => {
     const marks: Pixel[] = [
       [10, 200],
       [20, 200],
@@ -385,154 +385,170 @@ describe('Drawing', () => {
       // Undo leaves the sides with the pointer over the picture.
       cy.picture().hover();
       cy.pressKeys('Ctrl+Z');
-      cy.selectTool('Pencil');
-      cy.clickPixel(dot);
-      expectHeld(true, true, 2);
     });
 
-    it('gives the sides back at Esc after the release, and Undo keeps them', () => {
+    // Measured in Windows 95 Paint (2 of 2).
+    it('gives them back when Esc cancels the press of the Polygon tool, before a step holds them', () => {
       pressPolygon();
-      expectHeld(false, true, 2);
-      cy.pointer('up', [90, 130]);
-      expectHeld(false, true, 2);
+      expectHeld(false, false, 2);
       cy.pressKeys('Escape');
-      expectHeld(true, true, 2);
-      cy.pressKeys('Ctrl+Z');
+      cy.pointer('up', [90, 130]);
       expectHeld(true, false, 2);
       cy.pressKeys('Ctrl+Z');
       expectHeld(true, false, 1);
-      cy.pressKeys('Ctrl+Z');
-      expectHeld(true, false, 0);
-      cy.pressKeys('F4');
-      cy.pressKeys('F4');
-      cy.pressKeys('F4');
-      expectHeld(true, true, 2);
     });
 
-    it('never gives the sides back once the polygon is closed', () => {
-      pressPolygon();
-      expectHeld(false, true, 2);
-      cy.pointer('up', [90, 130]);
-      cy.clickPixel([90, 180]);
-      cy.clickPixel([60, 180]);
-      // The second click within the double-click time closes the polygon.
-      cy.clickPixel([60, 180], { delay: 100 });
-      expectHeld(false, true, 2);
-      cy.picture()
-        .pixels(60, 130, 31, 51)
-        .should((area) => {
-          expect(pixelAt(area, 60, 130), 'closed polygon').to.equal(BLACK);
-          expect(pixelAt(area, 90, 180), 'closed polygon').to.equal(BLACK);
-        });
-      cy.pressKeys('Ctrl+Z');
-      expectHeld(false, true, 2);
-      cy.picture()
-        .pixels(60, 130, 1, 1)
-        .should((area) => {
-          expect(pixelAt(area, 60, 130), 'closed polygon').to.equal(WHITE);
-        });
-      cy.pressKeys('Ctrl+Z');
-      expectHeld(false, false, 2);
-      cy.pressKeys('Ctrl+Z');
-      expectHeld(false, false, 1);
-    });
+    describe('once a step has been recorded over them', () => {
+      beforeEach(() => {
+        cy.selectTool('Pencil');
+        cy.clickPixel(dot);
+        expectHeld(true, true, 2);
+      });
 
-    it('makes the box of a Brush stroke across them part of the picture', () => {
-      cy.selectTool('Brush');
-      cy.drag([
-        [120, 45],
-        [120, 55],
-      ]);
-      pressPolygon();
-      // x 112 to 128 of the first side.
-      expectSides(17, true, 2);
-      cy.pressKeys('Escape');
-      expectHeld(true, true, 2);
-      cy.pressKeys('Ctrl+Z');
-      expectHeld(true, true, 2);
-    });
+      it('gives the sides back at Esc after the release, and Undo keeps them', () => {
+        pressPolygon();
+        expectHeld(false, true, 2);
+        cy.pointer('up', [90, 130]);
+        expectHeld(false, true, 2);
+        cy.pressKeys('Escape');
+        expectHeld(true, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, false, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, false, 1);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, false, 0);
+        cy.pressKeys('F4');
+        cy.pressKeys('F4');
+        cy.pressKeys('F4');
+        expectHeld(true, true, 2);
+      });
 
-    it('wipes them for good at the press of the Rectangle tool', () => {
-      cy.selectTool('Rectangle');
-      cy.drag([
-        [20, 120],
-        [40, 140],
-      ]);
-      expectHeld(false, true, 2);
-      cy.pressKeys('Ctrl+Z');
-      expectHeld(false, true, 2);
-    });
+      it('never gives the sides back once the polygon is closed', () => {
+        pressPolygon();
+        expectHeld(false, true, 2);
+        cy.pointer('up', [90, 130]);
+        cy.clickPixel([90, 180]);
+        cy.clickPixel([60, 180]);
+        // The second click within the double-click time closes the polygon.
+        cy.clickPixel([60, 180], { delay: 100 });
+        expectHeld(false, true, 2);
+        cy.picture()
+          .pixels(60, 130, 31, 51)
+          .should((area) => {
+            expect(pixelAt(area, 60, 130), 'closed polygon').to.equal(BLACK);
+            expect(pixelAt(area, 90, 180), 'closed polygon').to.equal(BLACK);
+          });
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(false, true, 2);
+        cy.picture()
+          .pixels(60, 130, 1, 1)
+          .should((area) => {
+            expect(pixelAt(area, 60, 130), 'closed polygon').to.equal(WHITE);
+          });
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(false, false, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(false, false, 1);
+      });
 
-    it('gives back the part in the box of an Ellipse across them at its Undo', () => {
-      cy.selectTool('Ellipse');
-      cy.drag([
-        [110, 40],
-        [130, 60],
-      ]);
-      cy.pressKeys('Ctrl+Z');
-      // x 110 to 129 of the first side.
-      expectSides(20, true, 2);
-      cy.pressKeys('Ctrl+Z');
-      expectSides(20, false, 2);
-      cy.pressKeys('F4');
-      expectSides(20, true, 2);
-    });
+      it('makes the box of a Brush stroke across them part of the picture', () => {
+        cy.selectTool('Brush');
+        cy.drag([
+          [120, 45],
+          [120, 55],
+        ]);
+        pressPolygon();
+        // x 112 to 128 of the first side.
+        expectSides(17, true, 2);
+        cy.pressKeys('Escape');
+        expectHeld(true, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, true, 2);
+      });
 
-    it('makes only the part in the box of a text part of the picture', () => {
-      cy.selectTool('Text');
-      cy.drag([
-        [140, 60],
-        [160, 80],
-      ]);
-      cy.paintApp()
-        .find('paint-text-area')
-        .find('textarea')
-        .type('a', { force: true });
-      cy.clickPixel([60, 150]);
-      cy.selectTool('Pencil');
-      cy.pressKeys('Ctrl+Z');
-      expectHeld(true, true, 2);
-      pressPolygon();
-      // y 60 to 79 of the second side.
-      expectSides(20, true, 2);
-    });
+      it('wipes them for good at the press of the Rectangle tool', () => {
+        cy.selectTool('Rectangle');
+        cy.drag([
+          [20, 120],
+          [40, 140],
+        ]);
+        expectHeld(false, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(false, true, 2);
+      });
 
-    it('takes them off the screen in the box of a Free-Form area, and makes the others part of the picture', () => {
-      cy.selectTool('Free-Form Select');
-      cy.drag([
-        [115, 45],
-        [135, 45],
-        [135, 55],
-        [115, 55],
-      ]);
-      // The box of the area and one column more.
-      expectSides(66, true, 2);
-      cy.drag([
-        [125, 50],
-        [125, 150],
-      ]);
-      cy.selectTool('Pencil');
-      expectSides(66, true, 2);
-      pressPolygon();
-      expectSides(66, true, 2);
-      cy.pressKeys('Escape');
-      cy.pressKeys('Ctrl+Z');
-      expectSides(66, true, 2);
-    });
+      it('gives back the part in the box of an Ellipse across them at its Undo', () => {
+        cy.selectTool('Ellipse');
+        cy.drag([
+          [110, 40],
+          [130, 60],
+        ]);
+        cy.pressKeys('Ctrl+Z');
+        // x 110 to 129 of the first side.
+        expectSides(20, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectSides(20, false, 2);
+        cy.pressKeys('F4');
+        expectSides(20, true, 2);
+      });
 
-    it('takes them out for good under a box cleared by Del, and keeps the others on the screen only', () => {
-      cy.selectTool('Select');
-      cy.drag([
-        [110, 40],
-        [130, 60],
-      ]);
-      cy.pressKeys('Delete');
-      // The box and one column beyond it: x 110 to 131 of the first side.
-      expectSides(68, true, 2);
-      cy.pressKeys('Ctrl+Z');
-      expectSides(68, true, 2);
-      pressPolygon();
-      expectHeld(false, true, 2);
+      it('makes only the part in the box of a text part of the picture', () => {
+        cy.selectTool('Text');
+        cy.drag([
+          [140, 60],
+          [160, 80],
+        ]);
+        cy.paintApp()
+          .find('paint-text-area')
+          .find('textarea')
+          .type('a', { force: true });
+        cy.clickPixel([60, 150]);
+        cy.selectTool('Pencil');
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, true, 2);
+        pressPolygon();
+        // y 60 to 79 of the second side.
+        expectSides(20, true, 2);
+      });
+
+      it('takes them off the screen in the box of a Free-Form area, and makes the others part of the picture', () => {
+        cy.selectTool('Free-Form Select');
+        cy.drag([
+          [115, 45],
+          [135, 45],
+          [135, 55],
+          [115, 55],
+        ]);
+        // The box of the area and one column more.
+        expectSides(66, true, 2);
+        cy.drag([
+          [125, 50],
+          [125, 150],
+        ]);
+        cy.selectTool('Pencil');
+        expectSides(66, true, 2);
+        pressPolygon();
+        expectSides(66, true, 2);
+        cy.pressKeys('Escape');
+        cy.pressKeys('Ctrl+Z');
+        expectSides(66, true, 2);
+      });
+
+      it('takes them out for good under a box cleared by Del, and keeps the others on the screen only', () => {
+        cy.selectTool('Select');
+        cy.drag([
+          [110, 40],
+          [130, 60],
+        ]);
+        cy.pressKeys('Delete');
+        // The box and one column beyond it: x 110 to 131 of the first side.
+        expectSides(68, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectSides(68, true, 2);
+        pressPolygon();
+        expectHeld(false, true, 2);
+      });
     });
   });
 });

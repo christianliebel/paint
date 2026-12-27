@@ -83,6 +83,11 @@ export class PolygonTool implements Tool {
    * them, see onPointerDown().
    */
   private hasHiddenHeldSides = false;
+  /**
+   * Whether the press that is held has taken sides off the screen that no
+   * step holds, until its release wipes them, see onPointerDown().
+   */
+  private hasHiddenSides = false;
 
   /**
    * @param now Returns the current time in milliseconds.
@@ -140,10 +145,15 @@ export class PolygonTool implements Tool {
     }
     const { history } = drawingContext;
     this.hasHiddenHeldSides ||= history?.hideHeldPixels() ?? false;
+    // Measured in Windows 95 Paint, with sides that no step holds (2 of 2
+    // each, after View Bitmap, Repeat or Undo of a step before): Esc during
+    // that press gives them back as well, and the press is no step. So the
+    // press only hides them, and its release wipes them.
     this.hasDrawnOnPress =
-      !this.hasHiddenHeldSides && (history?.wipeLeftPixels() ?? false);
+      !this.hasHiddenHeldSides && (history?.hideLeftPixels() ?? false);
     if (this.hasDrawnOnPress) {
       this.hasWiped = true;
+      this.hasHiddenSides = true;
       return;
     }
     if (hasWipedBefore && isDoubleClick) {
@@ -177,7 +187,12 @@ export class PolygonTool implements Tool {
    */
   onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
     if (!this.isSettingCorner) {
-      // The press of this click was the second one of a double click.
+      // The press of this click has wiped the sides, or it was the second
+      // one of a double click.
+      if (this.hasHiddenSides) {
+        this.hasHiddenSides = false;
+        drawingContext.history?.wipeLeftPixels();
+      }
       return this.hasDrawnOnPress;
     }
 
@@ -299,6 +314,12 @@ export class PolygonTool implements Tool {
    * Discards a polygon that is still open.
    */
   onCancel(drawingContext: DrawingContext): boolean {
+    if (this.hasHiddenSides) {
+      this.hasHiddenSides = false;
+      this.hasWiped = false;
+      this.hasDrawnOnPress = false;
+      drawingContext.history?.showLeftPixels();
+    }
     return this.end(drawingContext).length > 0;
   }
 
@@ -375,11 +396,12 @@ export class PolygonTool implements Tool {
    * Rectangle, Ellipse and Rounded Rectangle, also a click that draws
    * nothing: the picture shows without them again, see
    * History.wipeLeftPixels(); once a step holds them, the Undo of a shape
-   * across them gives back the part in its box, see ShapeTool. The press of the Curve takes them out of the
-   * picture as well, for good once the curve is finished; a curve dropped
-   * before brings them back, see CurveTool. A box of the
-   * Select or the Free-Form Select tool takes the part under it when it
-   * ends, see endSelection() in the selection helpers.
+   * across them gives back the part in its box, see ShapeTool. The press
+   * of the Curve takes them out of the picture as well, for good once the
+   * curve is finished; a curve dropped before brings them back, see
+   * CurveTool. A box of the Select or the Free-Form Select tool takes the
+   * part under it when it ends, see endSelection() in the selection
+   * helpers.
    */
   private leaveOnScreen(drawingContext: DrawingContext): void {
     const { color } = this;
