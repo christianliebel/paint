@@ -4,6 +4,11 @@ import {
   getKeptFieldEdit,
   getKeptText,
   getOpenMenuKeyStep,
+  KeyQueue,
+  SETTLE_FRAMES,
+  sendKeptKey,
+  type SettleView,
+  waitsForActivation,
   type DialogHelpKey,
   findHelpPart,
   getHelpLineHeight,
@@ -668,17 +673,231 @@ describe('holdsPress', () => {
 
 /**
  * Returns a key with the given modifiers: "shift", "ctrl", "alt", "meta",
- * "altgr" (Ctrl and Alt), "altgr-meta" (Ctrl, Alt and Meta) or "composing"
- * (while an input method composes).
+ * "altgr" (Ctrl and Alt), "altgr-meta" (Ctrl, Alt and Meta), "ctrl-meta"
+ * (Ctrl and Meta) or "composing" (while an input method composes).
  */
 const keyWith = (key: string, modifiers = ''): KeyInput => ({
   type: 'key',
   key,
   shiftKey: modifiers === 'shift',
-  ctrlKey: ['ctrl', 'altgr', 'altgr-meta'].includes(modifiers),
+  ctrlKey: ['ctrl', 'altgr', 'altgr-meta', 'ctrl-meta'].includes(modifiers),
   altKey: ['alt', 'altgr', 'altgr-meta'].includes(modifiers),
-  metaKey: modifiers === 'meta' || modifiers === 'altgr-meta',
+  metaKey: ['meta', 'altgr-meta', 'ctrl-meta'].includes(modifiers),
   isComposing: modifiers === 'composing',
+});
+
+describe('KeyQueue', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  /**
+   * Returns a queue whose keys each settle 100 ms after they were sent,
+   * with what it did: each key as it was sent and as it settled.
+   */
+  const slowQueue = (): { queue: KeyQueue<string>; events: string[] } => {
+    const events: string[] = [];
+    const queue = new KeyQueue<string>(
+      (key) =>
+        new Promise((resolve) => {
+          events.push(`sent ${key}`);
+          setTimeout(() => {
+            events.push(`settled ${key}`);
+            resolve();
+          }, 100);
+        }),
+    );
+    return { queue, events };
+  };
+
+  // Measured in Windows 95 Paint: released off the question-mark button,
+  // the kept keys acted in the order they came, each where a key pressed
+  // at that moment goes: Esc, Ctrl+E, x then Tab typed "x" into the new
+  // dialog that Ctrl+E opened.
+  it('sends the first key at once and each next one once it settled', async () => {
+    const { queue, events } = slowQueue();
+    queue.add(['Escape', 'e']);
+    expect(events).toEqual(['sent Escape']);
+    await jest.advanceTimersByTimeAsync(99);
+    expect(events).toEqual(['sent Escape']);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(events).toEqual(['sent Escape', 'settled Escape', 'sent e']);
+    await jest.advanceTimersByTimeAsync(100);
+    expect(events).toHaveLength(4);
+  });
+
+  it('lets the keys of a later release wait for those that are sent', async () => {
+    const { queue, events } = slowQueue();
+    queue.add(['x', 'Tab']);
+    await jest.advanceTimersByTimeAsync(50);
+    queue.add(['y']);
+    queue.add(['z']);
+    expect(events).toEqual(['sent x']);
+    await jest.advanceTimersByTimeAsync(400);
+    expect(events.filter((event) => event.startsWith('sent'))).toEqual([
+      'sent x',
+      'sent Tab',
+      'sent y',
+      'sent z',
+    ]);
+  });
+
+  it('sends keys added after the others settled at once', async () => {
+    const { queue, events } = slowQueue();
+    queue.add(['x']);
+    await jest.advanceTimersByTimeAsync(100);
+    queue.add(['y']);
+    expect(events).toEqual(['sent x', 'settled x', 'sent y']);
+  });
+
+  it('drops the keys that wait when a send fails, and takes new ones', async () => {
+    const sent: string[] = [];
+    const failures: unknown[] = [];
+    const queue = new KeyQueue<string>(
+      (key) => {
+        sent.push(key);
+        return key === 'fails'
+          ? Promise.reject(new Error(key))
+          : Promise.resolve();
+      },
+      (error) => failures.push(error),
+    );
+    queue.add(['fails', 'dropped']);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(failures).toEqual([new Error('fails')]);
+    queue.add(['x', 'y']);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual(['fails', 'x', 'y']);
+  });
+
+  it('reports a send that failed as the page reports an error', async () => {
+    const report = jest.fn();
+    const page = globalThis as { reportError?: (error: unknown) => void };
+    const before = page.reportError;
+    page.reportError = report;
+    try {
+      const error = new Error('fails');
+      new KeyQueue<string>(() => Promise.reject(error)).add(['x']);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(report).toHaveBeenCalledTimes(1);
+      expect(report).toHaveBeenCalledWith(error);
+    } finally {
+      page.reportError = before;
+    }
+  });
+});
+
+describe('sendKeptKey', () => {
+  /**
+   * Returns a view whose frames are counted: `opens` gives the dialogs
+   * that come with each frame (from the first one), and the key sent
+   * opens `byKey`.
+   */
+  const viewOf = (
+    open: string[],
+    opens: string[][] = [],
+    byKey: string[] = [],
+  ): { view: SettleView<string>; frames: () => number; send: () => void } => {
+    const dialogs = new Set(open);
+    let frames = 0;
+    return {
+      view: {
+        dialogs: () => new Set(dialogs),
+        frame: () => {
+          (opens[frames] ?? []).forEach((dialog) => dialogs.add(dialog));
+          frames++;
+          return Promise.resolve();
+        },
+        rendered: () => Promise.resolve(),
+      },
+      frames: () => frames,
+      send: () => byKey.forEach((dialog) => dialogs.add(dialog)),
+    };
+  };
+
+  it('waits one frame after a key that opens nothing', async () => {
+    const { view, frames, send } = viewOf(['attributes']);
+    await sendKeptKey(view, send);
+    expect(frames()).toBe(1);
+  });
+
+  // Measured in Windows 95 Paint: Esc, Ctrl+E, x then Tab typed "x" into
+  // the new dialog that Ctrl+E opened, which takes the focus in the frame
+  // after it rendered.
+  it('waits for the frame after a dialog that the key opened', async () => {
+    const { view, frames, send } = viewOf([], [], ['attributes']);
+    await sendKeptKey(view, send);
+    expect(frames()).toBe(2);
+  });
+
+  // Measured in Windows 95 Paint: after Esc on the message about five
+  // characters, it came again, and the keys after Esc went to it.
+  it('waits for a dialog that comes after a promise', async () => {
+    const { view, frames, send } = viewOf(['attributes'], [['message']]);
+    await sendKeptKey(view, send);
+    expect(frames()).toBe(2);
+  });
+
+  it('waits while new dialogs come, at most SETTLE_FRAMES frames', async () => {
+    const chain = (count: number): string[][] =>
+      Array.from({ length: count }, (_, index) => [`dialog ${index}`]);
+    const short = viewOf([], chain(SETTLE_FRAMES - 2));
+    await sendKeptKey(short.view, short.send);
+    expect(short.frames()).toBe(SETTLE_FRAMES - 1);
+    const endless = viewOf([], chain(10));
+    await sendKeptKey(endless.view, endless.send);
+    expect(endless.frames()).toBe(SETTLE_FRAMES);
+  });
+
+  // A key kept while the one before it was still down, as 9 pressed before
+  // the release of the Enter that brought the message about five
+  // characters, needs both frames to go to the message box.
+  it('waits two frames at most', async () => {
+    expect(SETTLE_FRAMES).toBe(2);
+    const { view, frames, send } = viewOf([], [['a'], ['b'], ['c']]);
+    await sendKeptKey(view, send);
+    expect(frames()).toBe(2);
+  });
+
+  it('waits for a new dialog to render before the next frame', async () => {
+    const { view, frames, send } = viewOf([], [], ['attributes']);
+    let rendered = (): void => undefined;
+    view.rendered = () => new Promise<void>((resolve) => (rendered = resolve));
+    let settled = false;
+    const settling = sendKeptKey(view, send).then(() => (settled = true));
+    for (let tick = 0; tick < 10; tick++) {
+      await Promise.resolve();
+    }
+    expect(frames()).toBe(1);
+    expect(settled).toBe(false);
+    rendered();
+    await settling;
+    expect(frames()).toBe(2);
+  });
+});
+
+describe('waitsForActivation', () => {
+  test.each([
+    ['keydown', 'o', 'ctrl', false, true],
+    ['keydown', 'S', 'ctrl', false, true],
+    ['keydown', 'f', 'ctrl', false, true],
+    ['keyup', 'f', 'ctrl', false, false],
+    ['keydown', 'o', 'ctrl', true, false],
+    ['keydown', 'o', 'ctrl', undefined, false],
+    ['keydown', 'p', 'ctrl', false, false],
+    ['keydown', 'e', 'ctrl', false, false],
+    ['keydown', 'o', '', false, false],
+    ['keydown', 'o', 'altgr', false, false],
+    ['keydown', 'o', 'meta', false, false],
+    ['keydown', 'o', 'altgr-meta', false, false],
+    ['keydown', 'o', 'ctrl-meta', false, false],
+  ] as const)(
+    '%p of %p with %p, active %p: %p',
+    (type, key, modifiers, active, waits) => {
+      expect(waitsForActivation(type, keyWith(key, modifiers), active)).toBe(
+        waits,
+      );
+    },
+  );
 });
 
 describe('getKeptText', () => {

@@ -22,10 +22,15 @@ import {
   type HelpState,
   type HelpStep,
   type HelpTarget,
+  type KeptKey,
   type KeyInput,
   getKeptFieldEdit,
   getKeptText,
   getOpenMenuKeyStep,
+  KeyQueue,
+  sendKeptKey,
+  type SettleView,
+  waitsForActivation,
   holdsPress,
   joinBoxes,
   keepsFocusFromMenu,
@@ -431,7 +436,7 @@ export class WindowHelp extends LitElement {
   /**
    * Keeps a key until a release or lets the keys kept act, see keep and
    * replay of HelpStep; they are dropped once the question-mark button is no
-   * longer pressed again.
+   * longer pressed again. See KeyQueue and replayKey().
    */
   private followKeptKeys(input: HelpInput, step: HelpStep) {
     if (step.keep && input.type === 'key') {
@@ -442,12 +447,11 @@ export class WindowHelp extends LitElement {
       this.keptKeys = [];
     }
     if (step.replay) {
-      // Once a kept key has closed the dialog, the rest is not the dialog's.
-      for (const key of kept) {
-        if (!this.replayKey(key)) {
-          break;
-        }
-      }
+      // Released on the button, the keys are the dialog's only.
+      const app = getOwnApp(this);
+      const within =
+        this.helpState === 'question' ? this.getDialogRoot() : undefined;
+      keyQueue.add(kept.map((key) => ({ app, key, within })));
     }
   }
 
@@ -462,38 +466,6 @@ export class WindowHelp extends LitElement {
       return false;
     }
     this.keptKeys.push({ type: 'keyup', input });
-    return true;
-  }
-
-  /**
-   * Lets a key kept until a release act, see getHelpStep(): it is sent again
-   * to what has the focus, so that the help and the dialog hear it as they
-   * hear a key, by the rules of the state the release left. The page cannot
-   * send a key as the user's, so the browser does nothing of its own with
-   * it; what it would do is done here, unless a listener prevented it: a
-   * character is put into the field with the focus as typing does, the
-   * keys of getKeptFieldEdit() change the field, and the space bar chooses
-   * the option button with the focus. Returns whether the dialog still
-   * has the focus to take the next one: a key that closed it leaves the
-   * rest unsent, so that the application does not take them.
-   *
-   * The keys are sent so that they pass the page as keys do, as the
-   * dialog and its help hear the keys on the browser's window; the page
-   * around the application sees them as keys that are not the user's
-   * (isTrusted false), in the order they came, and it saw none of them at
-   * the time they were kept.
-   */
-  private replayKey({ type, input }: KeptKey): boolean {
-    const root = this.getDialogRoot();
-    const target = this.getFocused();
-    if (!root?.host.isConnected || !target || !root.contains(target)) {
-      return false;
-    }
-    const event = toKeyEvent(type, input);
-    target.dispatchEvent(event);
-    if (type === 'keydown' && !event.defaultPrevented) {
-      actAsBrowser(target, input);
-    }
     return true;
   }
 
@@ -820,13 +792,110 @@ const PUSHED_HELP_STATES = new Set<HelpState>([
 ]);
 
 /**
- * A press or a release of a key kept while the question-mark button is
- * pressed again, see keepKeyUp().
+ * A key to let act, see keyQueue: of an application, and, for the keys
+ * kept until a release on the question-mark button, only while the dialog
+ * that they are kept `within` is open.
  */
-interface KeptKey {
-  type: 'keydown' | 'keyup';
-  input: KeyInput;
+interface QueuedKey {
+  app: HTMLElement | null;
+  key: KeptKey;
+  within?: ShadowRoot;
 }
+
+/**
+ * Lets a key kept until a release act, see KeyQueue: it is sent again to
+ * what has the focus at that moment, as a key pressed then goes there: a
+ * field or button of the dialog, of a dialog that a key before it opened,
+ * or the page once a key before it closed the dialog, where the
+ * application's shortcuts hear it. The page cannot send a key as the
+ * user's, so the browser does nothing of its own with it; what it would do
+ * is done here, unless a listener prevented it: a character is put into
+ * the field with the focus as typing does, the keys of getKeptFieldEdit()
+ * change the field, and the space bar chooses the option button with the
+ * focus. Nothing is sent for an application taken off the page, nor for a
+ * key that is the dialog's only once the dialog has closed. What it did
+ * settles in sendKeptKey().
+ *
+ * The keys are sent so that they pass the page as keys do, as the
+ * dialog and its help hear the keys on the browser's window; the page
+ * around the application sees them as keys that are not the user's
+ * (isTrusted false), in the order they came, and it saw none of them at
+ * the time they were kept.
+ *
+ * Known differences: in Windows 95 Paint, Alt+F4 kept until a release off
+ * the button closed the dialog, and Esc then Ctrl+R opened Flip and
+ * Rotate. Pressed directly, these keys reach the browser (which closes
+ * the page or loads it again); kept and sent again, they do nothing. 1
+ * then Ctrl+Z gave "1024" back, selected, there; here the kept Ctrl+Z
+ * does not undo the kept typing, which the page puts into the field
+ * outside the browser's own undo. Open, Save and View Bitmap, which the
+ * browser lets the page do only right after the user's own input (see
+ * waitsForActivation()), do nothing when they are sent after that, where
+ * the original opened them.
+ */
+function replayKey({ app, key: { type, input }, within }: QueuedKey): void {
+  if (!app?.isConnected) {
+    return;
+  }
+  const root = app.getRootNode() as Document | ShadowRoot;
+  const target =
+    getFocusedElement(root) ?? document.activeElement ?? document.body;
+  if (within && !within.host.isConnected) {
+    return;
+  }
+  if (waitsForActivation(type, input, navigator.userActivation?.isActive)) {
+    return;
+  }
+  const event = toKeyEvent(type, input);
+  target.dispatchEvent(event);
+  if (type === 'keydown' && !event.defaultPrevented) {
+    actAsBrowser(target, input);
+  }
+}
+
+/**
+ * The longest wait for a frame, see nextFrame(); a page that is not shown
+ * draws no frames.
+ */
+const FRAME_WAIT = 250;
+
+/**
+ * Returns once the next frame has been drawn, or after FRAME_WAIT.
+ */
+function nextFrame(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, FRAME_WAIT);
+    requestAnimationFrame(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+/**
+ * Returns what sendKeptKey() looks at in an application: its open
+ * dialogs, see showDialog().
+ */
+function settleViewOf(app: HTMLElement | null): SettleView<Element> {
+  return {
+    dialogs: () =>
+      new Set(
+        [...(app?.shadowRoot?.children ?? [])].filter((element) =>
+          element.localName.startsWith('paint-dialog-'),
+        ),
+      ),
+    frame: nextFrame,
+    rendered: (dialog) => (dialog as LitElement).updateComplete,
+  };
+}
+
+/**
+ * The keys kept until a release, let act one after another, see
+ * replayKey() and followKeptKeys().
+ */
+const keyQueue = new KeyQueue<QueuedKey>((item) =>
+  sendKeptKey(settleViewOf(item.app), () => replayKey(item)),
+);
 
 /**
  * Returns a key event like the one of a kept key, see replayKey().
@@ -1076,12 +1145,6 @@ export function detachHelp(window: Window): void {
 }
 
 /**
- * The keys and the mouse are heard before anything else of the page, the
- * dialogs included: they are heard from the start, before any dialog.
- * While the pointer has the question mark, the layer catches the mouse
- * itself.
- */
-/**
  * Returns a key as the help hears it, see HelpInput.
  */
 const keyInputOf = (event: KeyboardEvent, layer: WindowHelp): KeyInput => ({
@@ -1114,6 +1177,12 @@ addEventListener(
   true,
 );
 
+/**
+ * The keys and the mouse are heard before anything else of the page, the
+ * dialogs included: they are heard from the start, before any dialog.
+ * While the pointer has the question mark, the layer catches the mouse
+ * itself.
+ */
 addEventListener(
   'keydown',
   (event) => {
