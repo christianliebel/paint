@@ -12,7 +12,11 @@ import type { HelpTopic } from '../../data/help-topics';
 import { getWindowRoom } from '../../helpers/app-room';
 import { getMnemonicKey, setDefaultButton } from '../../helpers/dialog-keys';
 import { getNextStop } from '../../helpers/get-next-stop';
-import { takesHelpFocus } from '../../helpers/help-focus';
+import {
+  choosesListRow,
+  holdListRowPress,
+  takesHelpFocus,
+} from '../../helpers/help-focus';
 import {
   addTypedLetter,
   findTypedRow,
@@ -447,7 +451,12 @@ export class HelpChooser extends LitElement {
                   id="topic-${index}"
                   role="option"
                   aria-selected="${index === this.selected}"
-                  @pointerdown="${() => (this.selected = index)}"
+                  @pointerdown="${(event: PointerEvent) => {
+                    if (choosesListRow(event.button)) {
+                      this.selected = index;
+                    }
+                  }}"
+                  @mousedown="${holdListRowPress}"
                   @dblclick="${() => this.display()}"
                 >
                   ${topic.title}

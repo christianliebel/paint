@@ -44,7 +44,11 @@ import {
   selectIndexRow,
 } from '../../helpers/help-index';
 import { getSortedTopics } from '../../helpers/help-content';
-import { takesHelpFocus } from '../../helpers/help-focus';
+import {
+  choosesListRow,
+  holdListRowPress,
+  takesHelpFocus,
+} from '../../helpers/help-focus';
 import {
   addTypedLetter,
   getListKeyRow,
@@ -913,7 +917,7 @@ export class HelpTopicsDialog extends LitElement {
   private pressContentsRow(event: MouseEvent, command: ContentsCommand): void {
     const caption = (event.currentTarget as Element).querySelector('.caption');
     const right = caption?.getBoundingClientRect().right ?? Infinity;
-    if (event.clientX < right) {
+    if (event.clientX < right && choosesListRow(event.button)) {
       this.runContents(command);
     }
   }
@@ -934,6 +938,7 @@ export class HelpTopicsDialog extends LitElement {
       aria-expanded="${ifDefined(row.topic ? undefined : String(row.open))}"
       @pointerdown="${(event: PointerEvent) =>
         this.pressContentsRow(event, { click: row.id })}"
+      @mousedown="${holdListRowPress}"
       @dblclick="${(event: MouseEvent) =>
         this.pressContentsRow(event, { doubleClick: row.id })}"
     >
@@ -1240,9 +1245,8 @@ export class HelpTopicsDialog extends LitElement {
    *
    * Measured in Windows 95 Paint: a list box keeps its selection navy
    * without the focus. Not measured: an empty list box, which shows no
-   * scroll bar here, but in the Find tab, see renderScrollBar(). Known
-   * difference: the middle button on a row does nothing in the original,
-   * here a row takes a press of any button, as the tree view's rows do.
+   * scroll bar here, but in the Find tab, see renderScrollBar(). The
+   * middle and the right button on a row do nothing, see choosesListRow().
    */
   private renderList(list: {
     className: string;
@@ -1301,8 +1305,12 @@ export class HelpTopicsDialog extends LitElement {
             id="${list.className}-${index}"
             role="option"
             aria-selected="${selected}"
-            @pointerdown="${(event: PointerEvent) =>
-              list.onPress(index, event)}"
+            @pointerdown="${(event: PointerEvent) => {
+              if (choosesListRow(event.button)) {
+                list.onPress(index, event);
+              }
+            }}"
+            @mousedown="${holdListRowPress}"
             @dblclick="${() => list.onActivate?.()}"
           >
             ${row.text}
