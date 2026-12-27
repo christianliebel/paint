@@ -33,6 +33,7 @@ import {
   TOPIC_WRAP_EXTRA,
 } from './help-windows';
 import { limitFrameDrag } from './sizing-frame';
+import type { Point } from '../models/point';
 
 describe('the help windows', () => {
   // Measured: Ctrl+Tab and Ctrl+Shift+Tab do not wrap.
@@ -465,17 +466,17 @@ describe('the help windows', () => {
       expect(to.height).toBe(36);
     });
 
-    // Measured: the bottom side held 20 lower, Down moved it 9 more, and
+    // Measured: the bottom side held 20 higher, Down moved it 9 lower, and
     // the next move put it back under the pointer.
     it('moves the bottom side until the pointer moves', () => {
       const { hold: next, box: to } = stepTopicFrame(
-        hold('middle', 'bottom', { x: 0, y: 20 }),
+        hold('middle', 'bottom', { x: 0, y: -20 }),
         { x: 0, y: 9 },
         room,
       );
-      expect(to.height).toBe(329);
+      expect(to.height).toBe(289);
       expect(next.start).toEqual({ x: 100, y: 200 });
-      expect(next.by).toEqual({ x: 0, y: 29 });
+      expect(next.by).toEqual({ x: 0, y: -11 });
     });
 
     // Measured: the right side held 20 further, Right moved it 9 more, and
@@ -502,6 +503,184 @@ describe('the help windows', () => {
       expect(next.handle).toEqual({ horizontal: 'right', vertical: 'bottom' });
       expect(next.start).toEqual({ x: 115, y: 200 });
       expect(next.by).toEqual({ x: 0, y: 20 });
+    });
+
+    // Measured: Up and Down moved the bottom side only where its new place
+    // lay at least one row above the row of the press; the left and the
+    // right side have no such limit, and Down at the corner moved as well.
+    it.each`
+      horizontal  | vertical    | drag   | step     | width  | height
+      ${'middle'} | ${'bottom'} | ${0}   | ${DOWN}  | ${281} | ${300}
+      ${'middle'} | ${'bottom'} | ${1}   | ${DOWN}  | ${281} | ${301}
+      ${'middle'} | ${'bottom'} | ${-1}  | ${DOWN}  | ${281} | ${299}
+      ${'middle'} | ${'bottom'} | ${-8}  | ${DOWN}  | ${281} | ${292}
+      ${'middle'} | ${'bottom'} | ${-9}  | ${DOWN}  | ${281} | ${291}
+      ${'middle'} | ${'bottom'} | ${-10} | ${DOWN}  | ${281} | ${299}
+      ${'middle'} | ${'bottom'} | ${-11} | ${DOWN}  | ${281} | ${298}
+      ${'middle'} | ${'bottom'} | ${-30} | ${DOWN}  | ${281} | ${279}
+      ${'middle'} | ${'bottom'} | ${0}   | ${UP}    | ${281} | ${291}
+      ${'middle'} | ${'bottom'} | ${1}   | ${UP}    | ${281} | ${292}
+      ${'middle'} | ${'bottom'} | ${8}   | ${UP}    | ${281} | ${299}
+      ${'middle'} | ${'bottom'} | ${9}   | ${UP}    | ${281} | ${309}
+      ${'middle'} | ${'bottom'} | ${20}  | ${UP}    | ${281} | ${320}
+      ${'right'}  | ${'middle'} | ${0}   | ${RIGHT} | ${290} | ${300}
+      ${'right'}  | ${'middle'} | ${1}   | ${RIGHT} | ${291} | ${300}
+      ${'right'}  | ${'middle'} | ${-9}  | ${RIGHT} | ${281} | ${300}
+      ${'right'}  | ${'middle'} | ${-10} | ${RIGHT} | ${280} | ${300}
+      ${'right'}  | ${'middle'} | ${-1}  | ${RIGHT} | ${289} | ${300}
+      ${'right'}  | ${'middle'} | ${0}   | ${LEFT}  | ${272} | ${300}
+      ${'left'}   | ${'middle'} | ${0}   | ${LEFT}  | ${290} | ${300}
+      ${'left'}   | ${'middle'} | ${0}   | ${RIGHT} | ${272} | ${300}
+      ${'left'}   | ${'middle'} | ${9}   | ${LEFT}  | ${281} | ${300}
+      ${'left'}   | ${'middle'} | ${9}   | ${RIGHT} | ${263} | ${300}
+      ${'left'}   | ${'middle'} | ${-9}  | ${LEFT}  | ${299} | ${300}
+      ${'left'}   | ${'middle'} | ${-9}  | ${RIGHT} | ${281} | ${300}
+      ${'right'}  | ${'bottom'} | ${0}   | ${DOWN}  | ${281} | ${309}
+    `(
+      'steps the $horizontal $vertical frame dragged $drag by an arrow',
+      ({ horizontal, vertical, drag, step, width, height }) => {
+        const way =
+          vertical === 'middle' ? { x: drag, y: 0 } : { x: 0, y: drag };
+        const held = hold(horizontal, vertical, way);
+        const { box: to } = stepTopicFrame(held, step, room);
+        expect([to.width, to.height]).toEqual([width, height]);
+      },
+    );
+
+    // Measured: Down took the bottom back down after Ups, no further than
+    // the pointer had put it; an arrow that joined a corner let Down move
+    // it. The top side moved only where its new place lay at or below the
+    // row of the press, the row itself too, and Up took back the Downs
+    // before it.
+    it.each`
+      vertical    | drag   | steps                   | sides
+      ${'bottom'} | ${0}   | ${[UP, DOWN]}           | ${[350, 359]}
+      ${'bottom'} | ${1}   | ${[UP, DOWN]}           | ${[351, 360]}
+      ${'bottom'} | ${4}   | ${[UP, DOWN]}           | ${[354, 363]}
+      ${'bottom'} | ${8}   | ${[UP, DOWN]}           | ${[358, 367]}
+      ${'bottom'} | ${-30} | ${[UP, DOWN]}           | ${[320, 329]}
+      ${'bottom'} | ${20}  | ${[UP, DOWN]}           | ${[379, 379]}
+      ${'bottom'} | ${0}   | ${[UP, UP, DOWN]}       | ${[350, 341, 350]}
+      ${'bottom'} | ${0}   | ${[UP, UP, DOWN, DOWN]} | ${[350, 341, 350, 359]}
+      ${'bottom'} | ${0}   | ${[UP, DOWN, DOWN]}     | ${[350, 359, 359]}
+      ${'bottom'} | ${0}   | ${[UP, DOWN, UP, DOWN]} | ${[350, 359, 350, 359]}
+      ${'bottom'} | ${0}   | ${[UP, RIGHT, DOWN]}    | ${[350, 350, 359]}
+      ${'bottom'} | ${0}   | ${[UP, LEFT, DOWN]}     | ${[350, 350, 359]}
+      ${'top'}    | ${0}   | ${[UP]}                 | ${[59]}
+      ${'top'}    | ${0}   | ${[DOWN]}               | ${[68]}
+      ${'top'}    | ${-1}  | ${[DOWN]}               | ${[67]}
+      ${'top'}    | ${0}   | ${[DOWN, DOWN, UP, UP]} | ${[68, 77, 68, 59]}
+      ${'top'}    | ${9}   | ${[DOWN, UP]}           | ${[77, 68]}
+      ${'top'}    | ${9}   | ${[UP]}                 | ${[68]}
+      ${'top'}    | ${9}   | ${[DOWN]}               | ${[77]}
+      ${'top'}    | ${-9}  | ${[UP]}                 | ${[50]}
+      ${'top'}    | ${-9}  | ${[DOWN]}               | ${[50]}
+      ${'top'}    | ${0}   | ${[DOWN, UP]}           | ${[68, 59]}
+      ${'top'}    | ${-8}  | ${[DOWN]}               | ${[60]}
+    `(
+      'steps the $vertical side dragged $drag by $steps.length arrows',
+      ({ vertical, drag, steps, sides }) => {
+        let held: FrameHold = hold('middle', vertical, { x: 0, y: drag });
+        const seen: number[] = [];
+        for (const step of steps as Point[]) {
+          // Merged into the hold before, as the window does.
+          const next = stepTopicFrame(held, step, room);
+          held = { ...held, ...next.hold };
+          const { y, height } = next.box;
+          seen.push(vertical === 'top' ? y : y + height);
+        }
+        expect(seen).toEqual(sides);
+      },
+    );
+
+    // Measured: one pointer move of one pixel after the arrows put a top or
+    // a bottom side alone back under the pointer, lost the step, and went
+    // on from the side moved where the step was kept, at the left and the
+    // right side and at a corner. Not measured: the top's mirror of Up,
+    // Right, Down, which gives the top on the row of the press here.
+    it.each`
+      horizontal  | vertical    | drag  | steps                | side
+      ${'middle'} | ${'bottom'} | ${0}  | ${[UP, RIGHT, DOWN]} | ${360}
+      ${'middle'} | ${'bottom'} | ${0}  | ${[UP, LEFT, DOWN]}  | ${360}
+      ${'middle'} | ${'top'}    | ${-1} | ${[DOWN]}            | ${59}
+      ${'middle'} | ${'top'}    | ${-8} | ${[DOWN]}            | ${52}
+      ${'middle'} | ${'top'}    | ${-9} | ${[DOWN]}            | ${51}
+      ${'middle'} | ${'top'}    | ${0}  | ${[DOWN, UP]}        | ${60}
+      ${'middle'} | ${'top'}    | ${9}  | ${[DOWN, UP]}        | ${69}
+      ${'middle'} | ${'top'}    | ${0}  | ${[DOWN, RIGHT, UP]} | ${60}
+      ${'left'}   | ${'middle'} | ${0}  | ${[LEFT]}            | ${502}
+      ${'left'}   | ${'middle'} | ${9}  | ${[RIGHT]}           | ${529}
+      ${'right'}  | ${'middle'} | ${0}  | ${[LEFT]}            | ${783}
+      ${'right'}  | ${'middle'} | ${-1} | ${[RIGHT]}           | ${800}
+    `(
+      'moves the $horizontal $vertical side dragged $drag on after $steps.length arrows',
+      ({ horizontal, vertical, drag, steps, side }) => {
+        const across = vertical === 'middle';
+        const way = across ? { x: drag, y: 0 } : { x: 0, y: drag };
+        let held: FrameHold = hold(horizontal, vertical, way);
+        for (const step of steps as Point[]) {
+          held = { ...held, ...stepTopicFrame(held, step, room).hold };
+        }
+        // The pointer is where the drag left it, then one pixel on.
+        const pointer = {
+          x: 100 + way.x + (across ? 1 : 0),
+          y: 200 + way.y + (across ? 0 : 1),
+        };
+        const by = { x: pointer.x - held.start.x, y: pointer.y - held.start.y };
+        const { x, y, width, height } = resizeTopicWindow(
+          held.box,
+          held.handle,
+          limitFrameDrag(held.box, held.handle, by, room),
+        );
+        const sides = { left: x, right: x + width, top: y, bottom: y + height };
+        const name = (across ? horizontal : vertical) as keyof typeof sides;
+        expect(sides[name]).toBe(side);
+      },
+    );
+
+    // Not measured: a side that joins after the pointer moved along the
+    // side held, and a move of one pixel then; here the joined side goes on
+    // from where the arrows put it, 10 pixels out after two arrows.
+    it.each`
+      horizontal  | vertical    | way               | steps             | name        | side
+      ${'middle'} | ${'bottom'} | ${{ x: 5, y: 0 }} | ${[RIGHT, RIGHT]} | ${'right'}  | ${801}
+      ${'right'}  | ${'middle'} | ${{ x: 0, y: 5 }} | ${[DOWN, DOWN]}   | ${'bottom'} | ${369}
+    `(
+      'moves the $name side joined after a move along on',
+      ({ horizontal, vertical, way, steps, name, side }) => {
+        let held: FrameHold = hold(horizontal, vertical, way);
+        for (const step of steps as Point[]) {
+          held = { ...held, ...stepTopicFrame(held, step, room).hold };
+        }
+        const along = name === 'right';
+        const pointer = {
+          x: 100 + way.x + (along ? 1 : 0),
+          y: 200 + way.y + (along ? 0 : 1),
+        };
+        const by = { x: pointer.x - held.start.x, y: pointer.y - held.start.y };
+        const { x, y, width, height } = resizeTopicWindow(
+          held.box,
+          held.handle,
+          limitFrameDrag(held.box, held.handle, by, room),
+        );
+        expect(along ? x + width : y + height).toBe(side);
+      },
+    );
+
+    // The window's own: a move of the pointer ends what the arrows did, so
+    // the next arrow counts from where the pointer put the side.
+    it('steps the bottom side from where the last move put it', () => {
+      let held: FrameHold = hold('middle', 'bottom');
+      held = { ...held, ...stepTopicFrame(held, UP, room).hold };
+      held = { ...held, by: { x: 0, y: 0 }, pointerBy: undefined };
+      expect(stepTopicFrame(held, DOWN, room).box.height).toBe(300);
+    });
+
+    // Measured: at the least height, dragged past it, Down moved the
+    // bottom 9 pixels.
+    it('moves the bottom side down from the least height', () => {
+      const held = hold('middle', 'bottom', { x: 0, y: -300 });
+      expect(stepTopicFrame(held, DOWN, room).box.height).toBe(36);
     });
 
     // Measured: the bottom right corner dragged to the least size, Right

@@ -586,6 +586,82 @@ describe('the help windows', () => {
     });
   });
 
+  // Measured in Windows 95 Paint: Up and Down moved the bottom side held
+  // only where its new place lay above the row of the press; Down after
+  // Ups took it back, no further than the last move had put it.
+  it('moves the bottom side by an arrow only above the row of the press', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((before) => {
+      const pressBottom = (keys: string[], height: number, dy = 0) =>
+        frameOf(topicWindow).then(($frame) => {
+          const frame = $frame[0];
+          const x = before.left + 100;
+          const y = before.top + before.height - 2;
+          pointAt(frame, 'pointerdown', x, y);
+          if (dy) {
+            pointAt(frame, 'pointermove', x, y + dy);
+          }
+          for (const key of keys) {
+            if (key.startsWith('move')) {
+              const to = y + Number(key.slice(4));
+              cy.wrap(null).then(() => pointAt(frame, 'pointermove', x, to));
+            } else {
+              cy.pressKeys(key);
+            }
+          }
+          // Drawn by then, if it moved.
+          settle();
+          expectBox(topicWindow, (box) => expect(box.height).to.equal(height));
+          cy.pressKeys('Escape');
+          cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+          expectBox(topicWindow, (box) =>
+            expect(box.height).to.equal(before.height),
+          );
+        });
+      pressBottom(['ArrowDown'], before.height);
+      pressBottom(['ArrowUp'], before.height - 9);
+      pressBottom(['ArrowUp', 'ArrowUp', 'ArrowDown'], before.height - 9);
+      pressBottom(['ArrowUp', 'ArrowDown'], before.height);
+      pressBottom(
+        ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown'],
+        before.height,
+      );
+      pressBottom(['ArrowUp', 'move0', 'ArrowDown'], before.height);
+      // Down counts from where the last move put the bottom.
+      pressBottom(['ArrowUp', 'move-5', 'ArrowDown'], before.height - 5, 8);
+      pressBottom(['ArrowUp', 'move5', 'ArrowDown'], before.height + 5, 20);
+      // A move after an arrow that joined the corner goes on from the
+      // bottom where the arrows left it.
+      pressBottom(
+        ['ArrowUp', 'ArrowRight', 'ArrowDown', 'move1'],
+        before.height + 1,
+      );
+      pressBottom(['ArrowDown'], before.height - 9, -9);
+      pressBottom(['ArrowDown'], before.height - 1, -10);
+      pressBottom(['ArrowDown'], before.height - 21, -30);
+    });
+  });
+
+  // Measured in Windows 95 Paint: with the top side held, Up did nothing
+  // and Down moved it 9 pixels down.
+  it('moves the top side by an arrow only below the row of the press', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((before) => {
+      holdFrame(100, 2, 0, 0).then(({ frame, x, y }) => {
+        cy.pressKeys('ArrowUp');
+        settle();
+        expectBox(topicWindow, (box) => expect(box.top).to.equal(before.top));
+        cy.pressKeys('ArrowDown');
+        expectBox(topicWindow, (box) => {
+          expect(box.top).to.equal(before.top + 9);
+          expect(box.height).to.equal(before.height - 9);
+        });
+        cy.pressKeys('Escape');
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+    });
+  });
+
   // The application's own: a hold whose release went unheard ends at the
   // next move of the mouse with no button held, or when the page loses
   // the focus; the keys are the help's again.
