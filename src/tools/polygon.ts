@@ -434,9 +434,10 @@ function isNextTo(a: Point, b: Point, distance: number): boolean {
  * 199 to 300 (204 pixels); at width 3 a full block, rows 99 to 101 from x
  * 199 to 301 (309 pixels), square at the ends where the Line tool's line
  * lacks its four corner pixels; the second side columns 299 to 300 and 299
- * to 301. Not measured: a pixel of another side at the last corner, which
- * stays here; widths 4 and 5, which keep all their pixels here; a press
- * without a move at width 1, which shows no pixel here.
+ * to 301. Measured in Windows 95 Paint as well (2 of 2 each): a last
+ * corner on an earlier side keeps that side's pixel there; widths 4 and 5
+ * keep all their pixels, square at the ends, as width 3; a press without a
+ * move at width 1 shows no pixel, while held nor after the release.
  */
 function getOpenSides(corners: Point[], lineWidth: number): PixelBlock[] {
   const last = corners.at(-1);

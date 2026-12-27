@@ -49,8 +49,9 @@ export class LineTool implements Tool {
    * held or not, and also when the button is released outside of the
    * picture, over the grey or the color box: the part of the line inside
    * the picture is drawn, up to the end outside, and no color is picked.
-   * Not measured: the menu bar, the status bar, the tool box and outside of
-   * the window, a step here as well.
+   * Measured in Windows 95 Paint as well (2 of 2 each): the menu bar, the
+   * status bar and the tool box. Not measured: outside of the window, a
+   * step here as well.
    */
   onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
     const { previewContext, context, canvas, element, lineWidth } =
