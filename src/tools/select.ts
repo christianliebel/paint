@@ -387,12 +387,12 @@ export class SelectTool implements Tool {
    * without a move: a pasted box and one scaled by the plus key are one step,
    * the first Undo takes them back and the second the step before, and Repeat
    * gives the box back as a picture after the steps before it. A box stretched
-   * by Image > Stretch/Skew, in either direction, or skewed vertically is two
-   * steps, as a moved one, and a box skewed horizontally one, see
-   * StretchSkewAction; a flip by Image > Flip/Rotate changes the picture as a
-   * step of its own, see FlipRotateAction. Measured with the Free-Form Select
-   * tool: an area stretched horizontally or skewed horizontally by Image >
-   * Stretch/Skew is one step, stretched or skewed vertically two; an area
+   * or skewed by Image > Stretch/Skew is two steps, as a moved one, while
+   * the Shift before is clear and one while it is set, in either direction,
+   * see StretchSkewAction; a flip by Image > Flip/Rotate changes the picture
+   * as a step of its own, see FlipRotateAction. Measured with the Free-Form
+   * Select tool: an area stretched or skewed by Image > Stretch/Skew is one
+   * step or two, which fits the same rule, see StretchSkewAction; an area
    * scaled by the plus key is none, which is not built, see scaleSelection().
    * Not measured: a pasted or flipped area, which does the same here as a box.
    */

@@ -118,6 +118,7 @@ function createContext(rows: string[]) {
     drawOpaque: true,
     history: { commit },
     selection: null,
+    boxPress: { shift: false },
   } as unknown as DrawingContext;
   return { drawingContext, picture, commit };
 }
@@ -397,56 +398,82 @@ describe('StretchSkewAction', () => {
       expect(drawingContext.selection).toMatchObject({ width: 2 });
     });
 
-    // Measured in Windows 95 Paint: a skew of a box that lies in the picture
-    // is one step, recorded when the box is let go of.
-    test('records no step for a skew', async () => {
-      const { drawingContext, commit } = createSelection();
-      showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
-
-      await action.execute(drawingContext);
-
-      expect(commit).not.toHaveBeenCalled();
-      expect(drawingContext.selection?.pixels).toBeDefined();
-    });
-
-    // A lift without a step marks the box, so that a later press with Shift
-    // records one more step, see SelectTool.beginMove(). A box that floats
-    // already, as after a move, is not marked. Not measured: a stretch and
-    // a skew in the same dialog, whose steps here follow from the two lifts
-    // one after the other.
-    test.each<[string, Partial<StretchSkewResult>, boolean, number, boolean]>([
-      ['skewed horizontally', { degrees: 20 }, false, 0, true],
+    /**
+     * The calls of the dialog that were read on a box only selected, under
+     * both states of the Shift before.
+     */
+    const CALLS: [string, Partial<StretchSkewResult>][] = [
+      ['stretched horizontally', { percent: 200 }],
+      ['stretched vertically', { stretchHorizontal: false, percent: 200 }],
+      ['skewed horizontally', { degrees: 30 }],
+      ['skewed vertically', { skewHorizontal: false, degrees: 30 }],
       [
-        'skewed vertically',
-        { skewHorizontal: false, degrees: 20 },
-        false,
-        1,
-        false,
+        'stretched horizontally and skewed vertically',
+        { percent: 200, skewHorizontal: false, degrees: 30 },
       ],
-      ['stretched', { percent: 150 }, false, 1, false],
       [
-        'stretched and skewed horizontally',
-        { percent: 150, degrees: 20 },
-        false,
-        1,
-        false,
+        'stretched vertically and skewed horizontally',
+        { stretchHorizontal: false, percent: 200, degrees: 30 },
       ],
-      ['floating and skewed horizontally', { degrees: 20 }, true, 0, false],
-    ])(
-      'marks a box %s if no step was recorded',
-      async (_name, values, floats, steps, isMarked) => {
+    ];
+
+    // Measured in Windows 95 Paint: with the Shift before clear, every call
+    // is two steps, the picture before it recorded now and the box let go of
+    // later; with it set, every call is one step, recorded when the box is
+    // let go of. A lift without a step marks the box, so that a later press
+    // with Ctrl or Shift records one more step, see SelectTool.beginMove().
+    test.each(
+      CALLS.flatMap(([name, values]): [string, boolean, typeof values][] => [
+        [name, false, values],
+        [name, true, values],
+      ]),
+    )(
+      'records the steps of a box %s, Shift before: %s',
+      async (_name, shiftBefore, values) => {
         const { drawingContext, commit } = createSelection();
-        if (floats) {
-          liftSelection(drawingContext, false);
-        }
+        drawingContext.boxPress.shift = shiftBefore;
         showDialogMock.mockResolvedValue({ ...RESULT, ...values });
 
         await action.execute(drawingContext);
 
-        expect(commit).toHaveBeenCalledTimes(steps);
-        expect(!!drawingContext.selection?.liftedWithoutStep).toBe(isMarked);
+        const { selection } = drawingContext;
+        expect(commit).toHaveBeenCalledTimes(shiftBefore ? 0 : 1);
+        expect(selection?.pixels).toBeDefined();
+        expect(!!selection?.liftedWithoutStep).toBe(shiftBefore);
+        expect(!!selection?.liftedWithStep).toBe(!shiftBefore);
       },
     );
+
+    // Measured in Windows 95 Paint: OK with 100 % and 0 degrees changes
+    // nothing and is no step, whatever the Shift before; the box is not
+    // lifted.
+    test.each([false, true])(
+      'records nothing for the values the dialog opens with, Shift before: %s',
+      async (shiftBefore) => {
+        const { drawingContext, commit } = createSelection();
+        drawingContext.boxPress.shift = shiftBefore;
+        showDialogMock.mockResolvedValue(RESULT);
+
+        await action.execute(drawingContext);
+
+        expect(commit).not.toHaveBeenCalled();
+        expect(drawingContext.selection?.pixels).toBeUndefined();
+      },
+    );
+
+    // Measured in Windows 95 Paint: a box that floats after a move gets no
+    // step of its own and is not marked.
+    test('marks no box that floats already', async () => {
+      const { drawingContext, commit } = createSelection();
+      liftSelection(drawingContext, false);
+      showDialogMock.mockResolvedValue({ ...RESULT, degrees: 20 });
+
+      await action.execute(drawingContext);
+
+      expect(commit).not.toHaveBeenCalled();
+      expect(drawingContext.selection?.liftedWithoutStep).toBeFalsy();
+      expect(drawingContext.selection?.liftedWithStep).toBeFalsy();
+    });
 
     // Measured in Windows 95 Paint: the skewed box keeps its middle.
     test('skews the box around its middle', async () => {
@@ -584,60 +611,35 @@ describe('StretchSkewAction', () => {
       }
     }
 
-    // Measured in Windows 95 Paint: stretched by 150 % or skewed by 20
-    // degrees, the area is lifted, with the secondary color where it was,
-    // and that is one step, recorded when the area is let go of.
-    test.each([
-      ['stretched', { ...RESULT, percent: 150 }],
-      ['skewed', { ...RESULT, degrees: 20 }],
-    ])('records no step for an area %s', async (_name, result) => {
-      const { drawingContext, picture, commit } = createArea();
-      showDialogMock.mockResolvedValue(result);
-
-      await action.execute(drawingContext);
-
-      expect(commit).not.toHaveBeenCalled();
-      expect(drawingContext.selection?.pixels).toBeDefined();
-      // The diagonal has gone from the place of the area.
-      expect(picture.rows[101][101]).not.toBe('#');
-    });
-
-    // A lift without a step marks the area, so that a later press with
-    // Shift records one more step, see SelectTool.beginMove(). Not
-    // measured: a stretch and a skew in the same dialog, whose steps here
-    // follow from the two lifts one after the other.
-    test.each<[string, Partial<StretchSkewResult>, number, boolean]>([
-      ['stretched horizontally', { percent: 150 }, 0, true],
+    // Measured in Windows 95 Paint: stretched horizontally by 150 % or
+    // skewed horizontally by 20 degrees with the Shift before set, the area
+    // is lifted, with the secondary color where it was, and that is one
+    // step, recorded when the area is let go of; stretched or skewed
+    // vertically with the Shift before clear, it is two steps. Not
+    // measured: the other combinations, which the Shift before decides
+    // here as for a box.
+    test.each<[string, Partial<StretchSkewResult>, boolean]>([
+      ['stretched horizontally', { percent: 150 }, true],
+      ['skewed horizontally', { degrees: 20 }, true],
       [
         'stretched vertically',
         { stretchHorizontal: false, percent: 150 },
-        1,
         false,
       ],
-      ['skewed horizontally', { degrees: 20 }, 0, true],
-      ['skewed vertically', { skewHorizontal: false, degrees: 20 }, 1, false],
-      [
-        'stretched horizontally and skewed vertically',
-        { percent: 150, skewHorizontal: false, degrees: 20 },
-        0,
-        true,
-      ],
-      [
-        'stretched vertically and skewed horizontally',
-        { stretchHorizontal: false, percent: 150, degrees: 20 },
-        1,
-        false,
-      ],
+      ['skewed vertically', { skewHorizontal: false, degrees: 20 }, false],
     ])(
-      'marks an area %s if no step was recorded',
-      async (_name, values, steps, isMarked) => {
-        const { drawingContext, commit } = createArea();
+      'records the steps of an area %s, Shift before: %s',
+      async (_name, values, shiftBefore) => {
+        const { drawingContext, picture, commit } = createArea();
+        drawingContext.boxPress.shift = shiftBefore;
         showDialogMock.mockResolvedValue({ ...RESULT, ...values });
 
         await action.execute(drawingContext);
 
-        expect(commit).toHaveBeenCalledTimes(steps);
-        expect(!!drawingContext.selection?.liftedWithoutStep).toBe(isMarked);
+        expect(commit).toHaveBeenCalledTimes(shiftBefore ? 0 : 1);
+        expect(!!drawingContext.selection?.liftedWithoutStep).toBe(shiftBefore);
+        // The diagonal has gone from the place of the area.
+        expect(picture.rows[101][101]).not.toBe('#');
       },
     );
 
