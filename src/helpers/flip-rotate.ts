@@ -60,8 +60,9 @@ export function flipRotateMask(
  * Measured in Windows 95 Paint: the frame of such an area shows the cut
  * box, and the commands of Image > Flip/Rotate change that box: read at all
  * four edges for the flips and 180 degrees, and at the left and the upper
- * edge for 90 and 270 degrees. Not measured: 90 and 270 degrees at the
- * right and the lower edge, which are cut the same way here.
+ * edge for 90 and 270 degrees. At the right and the lower edge, 90 and
+ * 270 degrees turn the cut box in the same way (90 degrees 2 of 2, 270
+ * degrees one reading at each edge).
  */
 export function getCutArea(
   area: Selection,

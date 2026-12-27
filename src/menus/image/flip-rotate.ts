@@ -78,8 +78,9 @@ export class FlipRotateAction implements MenuAction {
    * in the whole old place, and that is two steps as well. A flip of a box
    * that floats already, moved or pasted, adds no step. Flip horizontal and
    * a rotation by 90 degrees show the box that the other button has left
-   * hidden, changed, see SelectTool.onDragCancel() (not measured: Flip
-   * vertical and 180 degrees, which do the same here).
+   * hidden, changed, see SelectTool.onDragCancel(), and so do Flip
+   * vertical and 180 degrees: let go of afterwards, the first and the
+   * second Undo change nothing that shows (2 of 2 each).
    * A flip or a rotation by 180 degrees that the box had before the plus
    * key while a handle of it was held and the other button stays on the
    * screen, and the first Undo after the box is let go of gives it back.

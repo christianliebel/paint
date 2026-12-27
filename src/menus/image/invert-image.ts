@@ -51,9 +51,9 @@ export class InvertColorsAction implements MenuAction {
         // tool that has not been moved, the whole box of the frame is
         // inverted, also its pixels that are not selected. Once the area
         // has been moved, the pixels it carries along are inverted, see
-        // above. Not measured: its pixels that are not selected, which hold
-        // the secondary color since the lift. They are inverted along here;
-        // that shows when the area is copied or stretched afterwards.
+        // above. Its pixels that are not selected, which hold the secondary
+        // color since the lift, are inverted along: a copy of the area
+        // pasted afterwards shows them inverted (2 of 2).
         context.fillRect(
           selection.x,
           selection.y,

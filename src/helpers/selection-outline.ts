@@ -17,8 +17,8 @@ import type { Box, Selection } from '../models/selection';
  * where their column and row add up to an odd number. With the box
  * (100, 100) to (145, 130), the top row reaches x = 145 and the bottom row
  * stops at x = 143. A box of one column shows no outline at all: its
- * strokes cover each other. Not measured: a box of one row, which shows
- * none either here. Read at normal size, for the handles
+ * strokes cover each other. A box of one row shows none either, and one
+ * of two rows shows both rows (2 of 2). Read at normal size, for the handles
  * at the sides and at the upper left and lower right corner. At 400 %, the
  * outline lies on the outermost pixels of the screen of the box as well,
  * and the two corners that are covered twice have an even sum there at
@@ -75,8 +75,10 @@ export function getShownOutlines(selection: Selection | null): Box[] {
  *
  * Measured in Windows 95 Paint: it goes when the picture is scrolled, by one
  * click on an arrow of a scroll bar, though the outline would still lie in
- * view. Not measured: a scroll by the track or by the thumb of a bar or by
- * the mouse wheel, which takes it away here as well.
+ * view. Measured in Windows 95 Paint as well: a drag of the thumb of a bar
+ * takes it away while the thumb is held (one reading). Not measured: a
+ * scroll by the track or by the mouse wheel, which takes it away here as
+ * well.
  */
 export function forgetLeftOutline({ selection }: DrawingContext): boolean {
   if (!selection?.leftOutline) {
