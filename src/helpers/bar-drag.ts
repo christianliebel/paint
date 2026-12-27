@@ -195,7 +195,7 @@ export function pressDockedBar(
   const { corner } = getDocks(host)[place.side];
   const outline = getDockedOutline(place.side, corner, place.offset);
   const point = { x: event.clientX - outline.x, y: event.clientY - outline.y };
-  if (!isOnBarControl(event) && isInBarDragArea(bar, point)) {
+  if (!isOnBarControl(event) && isInBarDragArea(bar, place.side, point)) {
     startBarDrag(host, bar, event);
   }
 }
