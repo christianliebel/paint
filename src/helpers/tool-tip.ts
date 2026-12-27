@@ -20,6 +20,19 @@ export const TOOL_TIP_DELAY = 1100;
 export const TOOL_TIP_OFFSET = 23;
 
 /**
+ * How far above the pointer's hot spot the tool tip's frame begins where it
+ * does not fit below it, in pixels, see getToolTipPlace().
+ *
+ * Measured in Windows 95 Paint: at the screen's lower edge the frame's top
+ * row lies 28 rows above the hot spot, with the tip moved left at the
+ * right edge or not, read for tips of 17 rows.
+ *
+ * Not measured: tips of another height, as a zoomed page gives them: the
+ * application keeps the same 28 rows.
+ */
+export const TOOL_TIP_OFFSET_ABOVE = 28;
+
+/**
  * What the tool tips do: show, hide and hear the page.
  */
 export interface ToolTipView<T> {
@@ -154,14 +167,18 @@ export class ToolTipTimer<T> {
 /**
  * Returns where a tool tip of the given size lies for the given hot spot of
  * the pointer: its frame's upper left pixel in the hot spot's column,
- * TOOL_TIP_OFFSET rows below it (measured in Windows 95 Paint).
+ * TOOL_TIP_OFFSET rows below it, kept within the given bounds (the
+ * component's box, as far as it is seen), which stand for the screen.
  *
- * Not measured: a tip at the screen's right or bottom edge. It is kept
- * within the given bounds (the component's box, as far as it is seen): moved
- * left so that it ends at their right edge, and, where it would pass their
- * bottom edge, put above the hot spot, so that it does not cover the
- * pointer. Where the bounds are smaller than the tip, it begins at their
- * left or top edge. The place lies on whole pixels.
+ * Measured in Windows 95 Paint: at the screen's right edge the tip is moved
+ * left so that it ends there; where it would pass the screen's lower edge
+ * below the pointer, its frame begins TOOL_TIP_OFFSET_ABOVE rows above the
+ * hot spot instead. The two are independent: at the lower right corner the
+ * tip is moved left and put above. At the left and the top edge nothing
+ * changes. All was read for tips of 17 rows.
+ *
+ * Not measured: bounds smaller than the tip, where it begins at their left
+ * or top edge. The place lies on whole pixels.
  */
 export function getToolTipPlace(
   hotSpot: Point,
@@ -174,7 +191,7 @@ export function getToolTipPlace(
   const x = Math.min(hotSpot.x, bounds.right - width);
   let y = hotSpot.y + TOOL_TIP_OFFSET;
   if (y + height > bounds.bottom) {
-    y = hotSpot.y - height;
+    y = hotSpot.y - TOOL_TIP_OFFSET_ABOVE;
   }
   return {
     x: Math.floor(Math.max(x, bounds.left)),
