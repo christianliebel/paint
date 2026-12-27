@@ -1,6 +1,7 @@
 import type { Box } from '../models/selection';
 import {
   breakHelpText,
+  getKeptFieldEdit,
   getKeptText,
   getOpenMenuKeyStep,
   type DialogHelpKey,
@@ -9,6 +10,7 @@ import {
   getHelpStep,
   getHelpWindowSize,
   type HelpInput,
+  type KeyInput,
   type HelpState,
   type HelpStep,
   holdsPress,
@@ -407,11 +409,11 @@ describe('the question mark', () => {
       title-held | key Escape | title-held swallow
       title-held | release left title-bar | idle swallow
       shown | press left help-window | window-held swallow
-      window-held | release left help-window | idle hide swallow
-      window-held | key Escape | idle hide swallow
+      window-held | release left help-window | idle hide lateClick swallow
+      window-held | key Escape | idle hide lateClick swallow
       window-held | key Enter | idle hide swallow
-      held-again | release left title-bar | idle swallow
-      held-again | release left face | idle swallow (rule)
+      held-again | release left title-bar | idle replay swallow
+      held-again | release left face | idle replay swallow (rule)
       closing | release left face | idle swallow (not measured)
       held-again | key Tab | held-again keep swallow
       held-again | key Enter | held-again keep swallow
@@ -475,7 +477,7 @@ describe('the question mark', () => {
       idle | release right field | idle
       question | release right field | question menu swallow
       shown | key x | idle hide swallow
-      shown | key Escape | idle hide swallow
+      shown | key Escape | idle hide lateClick swallow
       shown | key Control | shown
       shown | key Shift | shown
       shown | key Alt | shown swallow
@@ -664,6 +666,21 @@ describe('holdsPress', () => {
   });
 });
 
+/**
+ * Returns a key with the given modifiers: "shift", "ctrl", "alt", "meta",
+ * "altgr" (Ctrl and Alt), "altgr-meta" (Ctrl, Alt and Meta) or "composing"
+ * (while an input method composes).
+ */
+const keyWith = (key: string, modifiers = ''): KeyInput => ({
+  type: 'key',
+  key,
+  shiftKey: modifiers === 'shift',
+  ctrlKey: ['ctrl', 'altgr', 'altgr-meta'].includes(modifiers),
+  altKey: ['alt', 'altgr', 'altgr-meta'].includes(modifiers),
+  metaKey: modifiers === 'meta' || modifiers === 'altgr-meta',
+  isComposing: modifiers === 'composing',
+});
+
 describe('getKeptText', () => {
   // Measured in Windows 95 Paint: x kept while the question-mark button was
   // pressed again was typed into Width at the release; Tab and Enter typed
@@ -683,17 +700,53 @@ describe('getKeptText', () => {
     ['a', 'composing', undefined],
     ['@', 'altgr-meta', undefined],
   ])('%p with %p: %p', (key, modifiers, text) => {
+    expect(getKeptText(keyWith(key, modifiers))).toBe(text);
+  });
+});
+
+describe('getKeptFieldEdit', () => {
+  // Measured in Windows 95 Paint, in Width with "1024" selected (caret at
+  // its end): Backspace and Delete emptied it, Left put the caret between 2
+  // and 4; after End, Shift+Home selected "1024" (the first four rows). The
+  // other rows follow what a field does; the other keys are not applied.
+  const field = (
+    value: string,
+    start: number,
+    end = start,
+    backward = false,
+  ) => ({ value, start, end, backward });
+  test.each([
+    ['Backspace', '', field('1024', 0, 4), field('', 0)],
+    ['Delete', '', field('1024', 0, 4), field('', 0)],
+    ['ArrowLeft', '', field('1024', 0, 4), field('1024', 3)],
+    ['Home', 'shift', field('1024', 4), field('1024', 0, 4, true)],
+    ['Backspace', '', field('1024', 2), field('124', 1)],
+    ['Delete', '', field('1024', 2), field('104', 2)],
+    ['Backspace', '', field('1024', 0), field('1024', 0)],
+    ['Delete', '', field('1024', 4), field('1024', 4)],
+    ['ArrowLeft', '', field('1024', 0, 4, true), field('1024', 0)],
+    ['Home', 'shift', field('1024', 1, 3, true), field('1024', 0, 3, true)],
+    ['Home', 'shift', field('1024', 1, 3), field('1024', 0, 1, true)],
+    ['Backspace', '', field('1024', 1, 3), field('14', 1)],
+    ['Delete', '', field('1024', 1, 3), field('14', 1)],
+  ])('%s (%p) on %o gives %o', (name, modifier, before, after) => {
+    expect(getKeptFieldEdit(before, keyWith(name, modifier))).toEqual(after);
+  });
+
+  test.each([
+    ['ArrowRight', ''],
+    ['End', ''],
+    ['Home', ''],
+    ['ArrowLeft', 'shift'],
+    ['Backspace', 'ctrl'],
+    ['Backspace', 'alt'],
+    ['Backspace', 'meta'],
+    ['End', 'shift'],
+    ['Tab', ''],
+  ])('leaves %s (%p) alone', (name, modifier) => {
     expect(
-      getKeptText({
-        type: 'key',
-        key,
-        shiftKey: modifiers === 'shift',
-        ctrlKey: ['ctrl', 'altgr', 'altgr-meta'].includes(modifiers),
-        altKey: ['alt', 'altgr', 'altgr-meta'].includes(modifiers),
-        metaKey: modifiers === 'meta' || modifiers === 'altgr-meta',
-        isComposing: modifiers === 'composing',
-      }),
-    ).toBe(text);
+      getKeptFieldEdit(field('1024', 2), keyWith(name, modifier)),
+    ).toBeUndefined();
   });
 });
 
