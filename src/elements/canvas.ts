@@ -66,7 +66,11 @@ import {
   getOutlineStrokes,
   getShownOutlines,
 } from '../helpers/selection-outline';
-import { getPictureOutlineStrokes } from '../helpers/picture-outline';
+import {
+  getPatternPhase,
+  getPictureOutlinePhase,
+  getPictureOutlineStrokes,
+} from '../helpers/picture-outline';
 import type { SelectionMenuRequest } from '../helpers/selection-menu';
 import {
   getSelectionFrame,
@@ -1057,7 +1061,9 @@ export class Canvas extends LitElement {
    * forgetLeftOutline().
    */
   private onScroll(): void {
-    if (forgetLeftOutline(this.drawingContext)) {
+    // The pattern of the outline of the picture is anchored at the view,
+    // see getPictureOutlinePhase().
+    if (forgetLeftOutline(this.drawingContext) || this.pictureDrag?.size) {
       this.requestUpdate();
     }
     this.syncScrollBars();
@@ -1164,7 +1170,12 @@ export class Canvas extends LitElement {
    * Draws the outline of the picture as it will be while one of its handles
    * is dragged, stroke by stroke, see getPictureOutlineStrokes(). Measured
    * in Windows 95 Paint: it lies on the outermost pixels of the size the
-   * picture gets and inverts every second pixel of what lies under it.
+   * picture gets and inverts every second pixel of what lies under it, the
+   * pattern anchored at the view, see getPictureOutlinePhase(). With the
+   * grid shown at 400 %, it is the same, and the pixels of the grid under
+   * it are inverted as well. Not compared: with the grid shown, the area
+   * of the picture is one column and one row larger there, and the
+   * handles lie one pixel further to the right and down.
    */
   private renderPictureOutline(): TemplateResult {
     const size = this.pictureDrag?.size;
@@ -1173,11 +1184,16 @@ export class Canvas extends LitElement {
     }
 
     const { magnifierSize } = this.drawingContext;
+    const { scrollLeft = 0, scrollTop = 0 } = this.scrollContainer ?? {};
     return html`<div class="picture-outline">
       <div class="area" style="${inlineStyle(this.getFrameAreaSize())}">
         ${renderInvertingStrokes(
           getPictureOutlineStrokes(size, magnifierSize),
           PICTURE_MARGIN,
+          ({ x, y }) => ({
+            x: getPictureOutlinePhase(x, scrollLeft),
+            y: getPictureOutlinePhase(y, scrollTop),
+          }),
         )}
       </div>
     </div>`;
@@ -2885,17 +2901,23 @@ function updateScrollBar(
 
 /**
  * Draws the given strokes of an outline, each of which inverts every second
- * pixel of what lies under it, see getInvertingStyle().
+ * pixel of what lies under it, see getInvertingStyle(). The pattern of two
+ * by two pixels begins at an even column and row of the picture, unless the
+ * given function says where it begins for a stroke.
  */
 function renderInvertingStrokes(
   strokes: Box[],
   margin: number,
+  getPhase: (stroke: Box) => Point = ({ x, y }) => ({
+    x: getPatternPhase(x),
+    y: getPatternPhase(y),
+  }),
 ): TemplateResult {
   return html`${strokes.map(
     (stroke) =>
       html`<div
         class="outline-stroke"
-        style="${inlineStyle(getInvertingStyle(stroke, margin))}"
+        style="${inlineStyle(getInvertingStyle(stroke, margin, getPhase(stroke)))}"
       ></div>`,
   )}`;
 }
@@ -2904,18 +2926,19 @@ function renderInvertingStrokes(
  * Returns the place and the size of an element that inverts every second
  * pixel of the given box of the screen, which lies the given number of
  * pixels of the screen after the upper left corner of the area the element
- * is drawn in. The pattern of two by two pixels begins at an even column and
- * row of the picture.
+ * is drawn in. The pattern of two by two pixels is at the given phase at the
+ * box's first column and row, see getPatternPhase().
  */
 function getInvertingStyle(
   { x, y, width, height }: Box,
   margin: number,
+  phase: Point,
 ): Record<string, string> {
   return {
     left: `${x + margin}px`,
     top: `${y + margin}px`,
     width: `${width}px`,
     height: `${height}px`,
-    'background-position': `${-(Math.abs(x) % 2)}px ${-(Math.abs(y) % 2)}px`,
+    'background-position': `${-phase.x}px ${-phase.y}px`,
   };
 }

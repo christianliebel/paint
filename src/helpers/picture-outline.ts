@@ -3,30 +3,28 @@ import type { Box } from '../models/selection';
 /**
  * Returns the strokes that draw the dotted outline of the size the picture
  * gets while one of its handles is dragged, in pixels of the screen counted
- * from the corner of the picture. Each stroke inverts the pixels it covers
- * whose column and row add up to an odd number, and no pixel is covered
- * twice.
+ * from the corner of the picture. Each stroke inverts every second pixel it
+ * covers, see getPictureOutlinePhase(), and no pixel is covered twice.
  *
- * Measured in Windows 95 Paint, at normal size, for the handle at the right,
- * the one at the bottom and the one at the corner, with widths and heights
- * of both parities: a pixel of the outermost columns and rows of the new
- * size is inverted exactly when its column and row of the picture add up to
- * an odd number, the pattern counted from the upper left corner of the
- * picture, EXCEPT the lower right corner, which is never inverted, also
- * where its column and row add up to an odd number. So the upper left
- * corner never shows, the upper right one shows when the width is even and
- * the lower left one when the height is even. The outline of a selected box
- * leaves out its upper left corner as well, see getOutlineStrokes(); this
- * one does not need to, as that corner never shows anyway.
+ * Measured in Windows 95 Paint, for the handle at the right, the one at the
+ * bottom and the one at the corner, with widths and heights of both
+ * parities: the outline is one pixel of the screen wide and lies on the
+ * outermost pixels of the screen of the new size as it shows, at normal
+ * size and at 200, 400 and 800 %. Of those, a pixel is inverted where its
+ * column and row of the screen, counted from the upper left corner of the
+ * view, add up to an odd number, EXCEPT the lower right corner, which is
+ * never inverted, also where its sum is odd. So, in a view that is not
+ * scrolled, the upper left corner never shows, the upper right one shows
+ * when the width is even and the lower left one when the height is even.
+ * The outline of a selected box leaves out its upper left corner as well,
+ * see getOutlineStrokes(); this one does not need to.
  *
- * Measured as well: the outline does not show for a size of one column or
- * one row. Not measured: the lower right corner under the pointer of the
- * corner handle, which hides it there; and any size larger than normal.
- * There the outline lies on the outermost pixels of the screen of the new
- * size, also for one column or row, which is more than one pixel of the
- * screen wide then, and the lower right corner of the screen is left out:
- * its column and row add up to an even number at every size larger than
- * normal, so it would not show either way.
+ * At normal size, the outline does not show for a size of one column or
+ * one row; enlarged, it does, as a ring as wide or as tall as that column
+ * or row shows. Not measured: the lower right corner when the picture is
+ * enlarged, as its sum is even at every such size in a view scrolled by
+ * whole pixels of the picture, so it would not show either way; and that
+ * corner under the pointer of the corner handle, which hides it.
  */
 export function getPictureOutlineStrokes(
   { width, height }: Pick<Box, 'width' | 'height'>,
@@ -48,4 +46,31 @@ export function getPictureOutlineStrokes(
     { x: right, y: 1, width: 1, height: bottom - 1 },
   ];
   return strokes.filter((stroke) => stroke.width > 0 && stroke.height > 0);
+}
+
+/**
+ * Returns where the pattern of the outline of the picture begins for a
+ * stroke that begins at the given column (or row) of the screen, counted
+ * from the corner of the picture, while the view is scrolled by the given
+ * number of pixels of the screen: 1 if the stroke's first pixel lies at an
+ * odd column (row) of the view, counted from where the picture's corner
+ * lies when the view is not scrolled, and 0 otherwise.
+ *
+ * Measured in Windows 95 Paint: the pattern is anchored at the upper left
+ * corner of the view, not at the picture's. With a picture of 1024 x 768
+ * scrolled to its end, 315 columns and 340 rows, every inverted pixel had
+ * an odd sum of its column and row of the view, and so an even sum of its
+ * column and row of the picture. Read at normal size; enlarged, the view
+ * scrolls by whole pixels of the picture there, so the two anchors agree.
+ */
+export function getPictureOutlinePhase(start: number, scroll: number): number {
+  return getPatternPhase(start - scroll);
+}
+
+/**
+ * Returns whether a pattern of two by two pixels that begins at an even
+ * column (or row) is at its odd phase at the given column (row): 1 or 0.
+ */
+export function getPatternPhase(position: number): number {
+  return ((position % 2) + 2) % 2;
 }
