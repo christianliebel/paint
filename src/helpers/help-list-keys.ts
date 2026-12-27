@@ -51,6 +51,19 @@ export function keepRowInView(
 export const TYPED_SEARCH_PAUSE = 1500;
 
 /**
+ * How long, in milliseconds, the tree view of Help Topics' Contents tab
+ * joins letters typed one after the other into one search.
+ *
+ * Measured in Windows 95 Paint's help: two letters about 0.95 seconds
+ * apart were joined, 1.05 seconds apart they were not. Measured in the
+ * same help program showing Windows' own help, with the gaps timed to
+ * about 2 milliseconds: 0.8 to 1 second apart they were joined (3 of 3),
+ * 1.005 seconds and more apart they were not (single readings above 1.05
+ * seconds). The program is the same, so its limit is taken over.
+ */
+export const TREE_TYPED_SEARCH_PAUSE = 1000;
+
+/**
  * The letters a list box searches for, and when the last one was typed.
  */
 export interface TypedSearch {
@@ -60,15 +73,16 @@ export interface TypedSearch {
 
 /**
  * Returns the search after a letter typed at the given time: joined to the
- * search before if that was less than TYPED_SEARCH_PAUSE ago, else a new
- * one.
+ * search before if that was at most the given pause ago (that of Topics
+ * Found, see TYPED_SEARCH_PAUSE, unless another is given), else a new one.
  */
 export function addTypedLetter(
   search: TypedSearch | undefined,
   letter: string,
   time: number,
+  pause = TYPED_SEARCH_PAUSE,
 ): TypedSearch {
-  const joined = search && time - search.time < TYPED_SEARCH_PAUSE;
+  const joined = search && time - search.time <= pause;
   return { text: (joined ? search.text : '') + letter.toLowerCase(), time };
 }
 

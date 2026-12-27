@@ -487,6 +487,30 @@ describe('Help Topics', () => {
       cy.dialog(HELP_TOPICS);
     });
 
+    it('begins a new search in the tree a second after a letter', () => {
+      const selectedRow = () =>
+        helpTopics()
+          .find('[role="treeitem"][aria-selected="true"] .caption')
+          .invoke('text')
+          .invoke('trim');
+      cy.pressKeys('Enter');
+      cy.pressKeys('b');
+      // The page's clock, which the time stamps of its keys count in, once
+      // the b has gone in.
+      let typed = 0;
+      cy.window().then((view) => {
+        typed = view.performance.now();
+      });
+      selectedRow().should('equal', 'Book 1');
+      // Joined to the b for longer, "bt" would begin no row: the t follows
+      // once more than the second of the tree has passed on that clock.
+      cy.window().should((view) => {
+        expect(view.performance.now()).to.be.greaterThan(typed + 1050);
+      });
+      cy.pressKeys('t');
+      selectedRow().should('equal', 'Topic 00');
+    });
+
     it('puts the focus into the page of a clicked tab', () => {
       helpTopics().find('[role="tab"]').contains('Index').click();
       chosenTab().should('equal', 'Index');
