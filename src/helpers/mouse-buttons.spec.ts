@@ -5,6 +5,8 @@ import {
   isIgnoredPress,
   getPressDuringIgnoredButtonTarget,
   isPressDuringIgnoredButton,
+  isLeftReleaseDuringRightButton,
+  isRightPress,
   isRightReleaseDuringOtherButton,
 } from './mouse-buttons';
 
@@ -146,25 +148,66 @@ describe('getPressDuringIgnoredButtonTarget', () => {
   );
 });
 
-describe('isRightReleaseDuringOtherButton', () => {
-  // The browser tells of the release of one button while another one is
-  // still held only by a move that names the released button.
-  test.each<[string, number, number, boolean]>([
-    ['mouse', 2, 4, true],
-    ['mouse', 2, 1, true],
-    ['mouse', 2, 8, true],
-    ['mouse', 2, 0, false],
-    ['mouse', 2, 6, false],
-    ['mouse', -1, 4, false],
-    ['mouse', 0, 4, false],
-    ['mouse', 1, 2, false],
-    ['pen', 2, 1, false],
-  ])(
+// The browser tells of a press or a release of one button while another
+// one is held only by a move that names that button.
+describe.each<
+  [
+    string,
+    (
+      event: Pick<PointerEvent, 'pointerType' | 'button' | 'buttons'>,
+    ) => boolean,
+    [string, number, number, boolean][],
+  ]
+>([
+  [
+    'isRightReleaseDuringOtherButton',
+    isRightReleaseDuringOtherButton,
+    [
+      ['mouse', 2, 4, true],
+      ['mouse', 2, 1, true],
+      ['mouse', 2, 8, true],
+      ['mouse', 2, 0, false],
+      ['mouse', 2, 6, false],
+      ['mouse', -1, 4, false],
+      ['mouse', 0, 4, false],
+      ['mouse', 1, 2, false],
+      ['pen', 2, 1, false],
+    ],
+  ],
+  [
+    // The left button released while the right one (and maybe the middle
+    // one) is held.
+    'isLeftReleaseDuringRightButton',
+    isLeftReleaseDuringRightButton,
+    [
+      ['mouse', 0, 2, true],
+      ['mouse', 0, 6, true],
+      ['mouse', 0, 3, false],
+      ['mouse', 0, 0, false],
+      ['mouse', 0, 4, false],
+      ['mouse', -1, 2, false],
+      ['mouse', 2, 1, false],
+      ['touch', 0, 2, false],
+    ],
+  ],
+  [
+    'isRightPress',
+    isRightPress,
+    [
+      ['mouse', 2, 2, true],
+      ['mouse', 2, 3, true],
+      ['mouse', 2, 1, false],
+      ['mouse', 2, 0, false],
+      ['mouse', 0, 2, false],
+      ['mouse', -1, 2, false],
+      ['pen', 2, 2, false],
+    ],
+  ],
+])('%s', (_name, check, cases) => {
+  test.each(cases)(
     'a %s naming the button %d with the buttons %d: %s',
     (pointerType, button, buttons, result) => {
-      expect(
-        isRightReleaseDuringOtherButton({ pointerType, button, buttons }),
-      ).toBe(result);
+      expect(check({ pointerType, button, buttons })).toBe(result);
     },
   );
 });

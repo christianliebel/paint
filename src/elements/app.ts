@@ -477,6 +477,7 @@ export class App extends LitElement {
       <paint-help class="help"></paint-help>
       <paint-context-menu
         label="Selection"
+        isSelectionMenu
         .entries="${SELECTION_MENU_ENTRIES}"
         .drawingContext="${this.drawingContext}"
         .position="${this.selectionMenuPosition}"

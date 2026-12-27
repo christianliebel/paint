@@ -15,7 +15,11 @@ import {
   MenuKey,
 } from '../helpers/menu-keys';
 import { getMenuMargin, getScale } from '../helpers/menu-on-page';
-import { isRightReleaseDuringOtherButton } from '../helpers/mouse-buttons';
+import {
+  isLeftReleaseDuringRightButton,
+  isRightPress,
+  isRightReleaseDuringOtherButton,
+} from '../helpers/mouse-buttons';
 import { renderMnemonic } from '../helpers/render-mnemonic';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
 
@@ -80,6 +84,23 @@ export class Menu extends LitElement {
    * The highlighted entry of the sub menu that shows, or -1.
    */
   @property({ type: Number }) subHighlighted = -1;
+  /**
+   * Whether a left click while the right button is held makes the right
+   * release choose nothing, as in the menu of a selection, see
+   * followButtons().
+   */
+  @property({ type: Boolean }) leftClickStopsRightChoice = false;
+  /**
+   * Whether the release of the right button that is held now chooses the
+   * entry it happens on, see chooseAtRightRelease(). Each press of the right
+   * button begins with it set, see rightPressListener.
+   */
+  private rightReleaseChooses = true;
+  private readonly rightPressListener = (event: PointerEvent): void => {
+    if (isRightPress(event)) {
+      this.rightReleaseChooses = true;
+    }
+  };
 
   static get styles(): CSSResultGroup {
     return css`
@@ -224,6 +245,54 @@ export class Menu extends LitElement {
     // The menu closes when an entry is chosen, here or in a menu it opens,
     // and the pointer has not left the entry. It opens without a highlight.
     this.addEventListener('action-executed', () => (this.highlighted = -1));
+    // After the entries have heard of it, wherever on the menu it happens.
+    this.addEventListener('pointermove', (event) => this.followButtons(event));
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    // Wherever the right button is pressed, also off the menu.
+    window.addEventListener('pointerdown', this.rightPressListener, true);
+    window.addEventListener('pointermove', this.rightPressListener, true);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    window.removeEventListener('pointerdown', this.rightPressListener, true);
+    window.removeEventListener('pointermove', this.rightPressListener, true);
+  }
+
+  /**
+   * Notes a release of the left button while the right one is held, see
+   * isLeftReleaseDuringRightButton(): the release of that right button
+   * chooses nothing; the next press of the right button chooses again. Only
+   * in the menu of a selection, see leftClickStopsRightChoice: in the menu
+   * of a box for a text the right release chooses as before (not measured
+   * with the left button). Not measured: the left button pressed and
+   * released outside of the menu, which the menu does not hear of; the left
+   * button pressed again and still held at the right release, which chooses
+   * nothing here; the right button released off the menu after such a left
+   * click, and a right click on an entry then, which chooses here.
+   */
+  private followButtons(event: PointerEvent): void {
+    if (
+      this.leftClickStopsRightChoice &&
+      isLeftReleaseDuringRightButton(event)
+    ) {
+      this.rightReleaseChooses = false;
+    }
+  }
+
+  /**
+   * Chooses the entry on which the right button is released, unless the
+   * left button was pressed and released while the right one was held, see
+   * followButtons(): the menu then stays open, see
+   * isLeftReleaseDuringRightButton().
+   */
+  private chooseAtRightRelease(entry: MenuEntry): void {
+    if (this.rightReleaseChooses) {
+      this.execute(entry);
+    }
   }
 
   protected updated(changedProperties: PropertyValues): void {
@@ -490,7 +559,7 @@ export class Menu extends LitElement {
       !this.isFromSubmenu(event) &&
       isRightReleaseDuringOtherButton(event)
     ) {
-      this.execute(entry);
+      this.chooseAtRightRelease(entry);
     }
   }
 
@@ -519,7 +588,7 @@ export class Menu extends LitElement {
     if (this.controlled) {
       this.tell('release', index, event);
     } else if (event.button === 2) {
-      this.execute(entry);
+      this.chooseAtRightRelease(entry);
     }
   }
 
