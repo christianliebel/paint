@@ -44,7 +44,11 @@ import {
   PictureHandle,
   toPictureHandle,
 } from '../helpers/picture-handle';
-import { getPicturePointer } from '../helpers/picture-pointer';
+import {
+  getPictureMarginPointer,
+  getPicturePointer,
+  showsHandlePointers,
+} from '../helpers/picture-pointer';
 import { resizePicture } from '../helpers/resize-picture';
 import {
   getScrollMetrics,
@@ -2442,13 +2446,14 @@ export class Canvas extends LitElement {
         screenPosition,
       );
     }
-    canvas.style.cursor = getPicturePointer({
+    const pointerState = {
       heldHandle: this.pictureDrag && toolCursor,
       cancelled: this.cancelled,
       menuBarActive: this.menuBarActive,
       spotPointer: toolCursor,
       toolPointer: tool.cursor,
-    });
+    };
+    canvas.style.cursor = getPicturePointer(pointerState);
     // While the frame of an open box for a text is held, its pointer shows
     // over the box as well, where the field of the text has its own.
     if (this.textBoxHeld && toolCursor) {
@@ -2460,14 +2465,14 @@ export class Canvas extends LitElement {
     // picture, and a box may leave the picture altogether. The pointer
     // shows there as well what a press does.
     if (this.scrollContainer) {
-      this.scrollContainer.style.cursor = toolCursor ?? '';
+      this.scrollContainer.style.cursor = getPictureMarginPointer(pointerState);
     }
     if (canvas.parentElement) {
       // The handles of the picture show their own pointer only if nothing
       // else decides it.
       canvas.parentElement.classList.toggle(
         'fixed-cursor',
-        !!toolCursor || this.cancelled,
+        !showsHandlePointers(pointerState),
       );
     }
   }

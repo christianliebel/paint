@@ -31,10 +31,11 @@ export interface PicturePointerState {
  * Measured in Windows 95 Paint: while a menu of the menu bar is open, or
  * only the bar is active, the arrow shows over the picture instead of the
  * tool's pointer, and the tool's pointer again once the bar is no longer
- * active. Not measured: a handle of the picture held while the bar becomes
- * active, which keeps its double arrow here, and the handles of the picture
- * and the frame of a selected box outside of the picture, which keep their
- * pointers.
+ * active. With a handle of the picture held, F10 or Alt pressed and
+ * released did not make the bar active, and the pointer stayed the
+ * handle's double arrow, also after a move (two runs each); here the keys
+ * do not reach the bar while a button is held, see isPointerHeld(). For
+ * the handles see getPictureMarginPointer().
  */
 export function getPicturePointer({
   heldHandle,
@@ -50,4 +51,43 @@ export function getPicturePointer({
     return 'default';
   }
   return spotPointer ?? toolPointer ?? 'default';
+}
+
+/**
+ * Returns the pointer next to the picture, where its handles lie and the
+ * frame of a selected box that reaches past the picture, or '' where the
+ * handles show their own double arrows, see showsHandlePointers().
+ *
+ * Measured in Windows 95 Paint, with the picture's corner and right handle
+ * and the right handle of a selected box right of the picture: while the
+ * menu bar is active, the arrow shows over all three instead of the double
+ * arrows; after Esc the double arrows again (two runs of each).
+ */
+export function getPictureMarginPointer({
+  heldHandle,
+  menuBarActive,
+  spotPointer,
+}: Pick<
+  PicturePointerState,
+  'heldHandle' | 'menuBarActive' | 'spotPointer'
+>): string {
+  if (heldHandle) {
+    return heldHandle;
+  }
+  return menuBarActive ? 'default' : (spotPointer ?? '');
+}
+
+/**
+ * Returns whether the handles of the picture show their own double arrows:
+ * only while nothing else decides the pointer, see getPictureMarginPointer().
+ */
+export function showsHandlePointers({
+  cancelled,
+  menuBarActive,
+  spotPointer,
+}: Pick<
+  PicturePointerState,
+  'cancelled' | 'menuBarActive' | 'spotPointer'
+>): boolean {
+  return !spotPointer && !cancelled && !menuBarActive;
 }
