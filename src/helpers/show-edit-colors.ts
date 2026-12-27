@@ -21,19 +21,21 @@ import { updateContext } from './update-context';
  *
  * A box for a text that is open loses the keys until it is clicked,
  * however the dialog was opened and closed (see TextEditing.releaseKeys()).
- * Measured in Windows 95 Paint, two rounds each, with a box with "ab" open:
- * opened by a double click on a well and closed by OK without a change,
- * Cancel, Esc or the close button, opened by two right clicks on a well
- * and closed by Esc, and opened by Options > Edit Colors and closed by OK,
- * the box stayed open with its caret, but a letter typed did not reach
- * it. Typing twice, Tab, a click on Paint's title bar and an Alt tap did
- * not give the keys back, a click into the box did; a click on the picture
- * beside the box ended it, and Esc still ended it. Not measured: OK after
- * the color was changed; the dialog opened from the menu and closed by
- * Cancel, Esc or the close button; opened by two right clicks and closed
- * by OK, Cancel or the close button: the box loses the keys here as well.
- * What Paint's shortcuts do meanwhile is not measured either: they act on
- * the text as after a cancelled Custom Zoom.
+ * Measured in Windows 95 Paint, with a box with "ab" open: opened by a
+ * double click on a well and closed by OK, Cancel, Esc or the close
+ * button, opened by two right clicks on a well and closed by Esc, and
+ * opened by Options > Edit Colors and closed by OK or Cancel, the box kept
+ * its frame and handles but showed no caret over more than a blink period
+ * (three rounds each); a letter typed did not reach it, Left and Home did
+ * nothing, and an Alt tap highlighted File. Typing twice, Tab and a click
+ * on Paint's title bar did not give the keys back either; a click into
+ * the box brought the caret back at once, blinking, and the next letter
+ * was typed. A click on the picture beside the box ended it, and Esc still
+ * ended it. Not measured: OK after the color was changed; the dialog
+ * opened from the menu and closed by Esc or the close button; opened by
+ * two right clicks and closed by OK, Cancel or the close button: the box
+ * loses the keys here as well. What Paint's shortcuts do meanwhile is not
+ * measured either: they act on the text as after a cancelled Custom Zoom.
  */
 export async function showEditColors(
   drawingContext: DrawingContext,
