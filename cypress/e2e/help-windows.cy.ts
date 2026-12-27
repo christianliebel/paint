@@ -207,4 +207,102 @@ describe('the help windows', () => {
       });
     });
   });
+
+  // Measured in Windows 95 Paint: with a pop-up showing, the title pressed
+  // and dragged moves nothing; the pop-up stays while the button is held
+  // and goes at the release, or at Esc.
+  it('keeps a pop-up while the title is held', () => {
+    showTopic(0);
+    topicWindow().find('.term').click();
+    topicWindow().find('.popup').should('exist');
+    boxOf(topicWindow).then((before) => {
+      holdTitle(topicWindow, 80, 0).then(({ x, y }) => {
+        topicWindow().find('.popup').should('exist');
+        movePointer(x, y, 'pointerup');
+      });
+      topicWindow().find('.popup').should('not.exist');
+      topicWindow().find('.term').click();
+      holdTitle(topicWindow, 80, 0).then(({ x, y }) => {
+        cy.pressKeys('Escape');
+        topicWindow().find('.popup').should('not.exist');
+        movePointer(x, y, 'pointerup');
+      });
+      boxOf(topicWindow).should((after) => {
+        expect(after.left).to.equal(before.left);
+        expect(after.top).to.equal(before.top);
+      });
+    });
+  });
+
+  // Measured in Windows 95 Paint: a press on a push button of the bar
+  // while a pop-up shows keeps the pop-up until the release, and does
+  // nothing else. The click of that press is taken only when the browser
+  // made it, which events sent by a test are not: see getFollowStep()
+  // and its tests for which clicks are taken.
+  it('keeps a pop-up while a push button is held', () => {
+    showTopic(0);
+    topicWindow().find('.term').click();
+    topicWindow()
+      .find('.bar button')
+      .first()
+      .then(($button) => {
+        const { left, top } = $button[0].getBoundingClientRect();
+        pointAt($button[0], 'pointerdown', left + 20, top + 8);
+        topicWindow().find('.popup').should('exist');
+        topicWindow().should('have.attr', 'holding-popup');
+        topicWindow().then(($topic) => {
+          pointAt($button[0], 'pointerup', left + 20, top + 8, 0);
+          // At once: a retried assertion would outlast the click's watch.
+          expect($topic).to.not.have.attr('holding-popup');
+        });
+      });
+    topicWindow().find('.popup').should('not.exist');
+    helpTopics().should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: the right button on the topic text while
+  // a pop-up shows keeps the pop-up, also after the release, and opens the
+  // pop-up's menu at the pointer.
+  it('opens the menu of a pop-up by the right button on the text', () => {
+    showTopic(0);
+    topicWindow().find('.term').click();
+    topicWindow()
+      .find('.text')
+      .then(($text) => {
+        const { right, bottom } = $text[0].getBoundingClientRect();
+        const [x, y] = [right - 30, bottom - 10];
+        const press = (type: string) =>
+          $text[0].dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              composed: true,
+              button: 2,
+              buttons: type === 'pointerdown' ? 2 : 0,
+              clientX: x,
+              clientY: y,
+              pointerType: 'mouse',
+              pointerId: 1,
+            }),
+          );
+        press('pointerdown');
+        topicWindow().find('.popup').should('exist');
+        cy.wrap(null).then(() => press('pointerup'));
+        topicWindow().find('.popup').should('exist');
+        topicWindow()
+          .find('.popup-menu')
+          .should(($menu) =>
+            expect(
+              ($menu[0] as HTMLElement & { position?: unknown }).position,
+            ).to.deep.equal({ x, y }),
+          );
+      });
+  });
+
+  // A press on Paint takes the pop-up away at once.
+  it('takes a pop-up away at a press on Paint', () => {
+    showTopic(0);
+    topicWindow().find('.term').click();
+    cy.paintApp().then(($app) => pointAt($app[0], 'pointerdown', 5, 300));
+    topicWindow().find('.popup').should('not.exist');
+  });
 });

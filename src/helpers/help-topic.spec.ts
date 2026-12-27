@@ -2,6 +2,7 @@ import { breakHelpTextAt } from './dialog-help';
 import {
   endTitleDragByKey,
   getPopupBox,
+  getFollowStep,
   getHeldKeyStep,
   getPopupLineWidth,
   getTitleDragKey,
@@ -294,6 +295,27 @@ describe('the topic window', () => {
     expect(window.moveWindow).toHaveBeenCalledTimes(2);
     expect(window.endTitleDrag).not.toHaveBeenCalled();
   });
+
+  // The application's own: the click of a pointer and the browser's menu
+  // follow a press and are taken; a key's click, and what a page makes up,
+  // pass; the next press or key after the release ends the watch.
+  it.each`
+    type             | isTrusted | detail | released | step
+    ${'click'}       | ${true}   | ${1}   | ${true}  | ${'drop'}
+    ${'click'}       | ${true}   | ${0}   | ${true}  | ${'pass'}
+    ${'click'}       | ${false}  | ${1}   | ${true}  | ${'pass'}
+    ${'contextmenu'} | ${true}   | ${0}   | ${false} | ${'drop'}
+    ${'contextmenu'} | ${false}  | ${0}   | ${true}  | ${'pass'}
+    ${'keydown'}     | ${true}   | ${0}   | ${true}  | ${'end'}
+    ${'keydown'}     | ${true}   | ${0}   | ${false} | ${'pass'}
+    ${'pointerdown'} | ${true}   | ${0}   | ${true}  | ${'end'}
+    ${'pointerdown'} | ${true}   | ${0}   | ${false} | ${'pass'}
+  `(
+    'takes a $type, trusted $isTrusted, detail $detail, released $released: $step',
+    ({ type, isTrusted, detail, released, step }) => {
+      expect(getFollowStep({ type, isTrusted, detail }, released)).toBe(step);
+    },
+  );
 
   // The application's own: a hold whose release went unheard ends at the
   // next move of its pointer, or of the mouse, with no button held.
