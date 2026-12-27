@@ -339,6 +339,22 @@ describe('History', () => {
       expect(picture.rows).toEqual(['brr#']);
     });
 
+    // Measured in Windows 95 Paint: Undo of an open polygon right after
+    // Image > Attributes.
+    test('forgets them when the picture changes its size', () => {
+      const { picture, history } = createSteps(['rrrr', 'rrrr']);
+      Object.assign(picture, { height: 1 });
+      history.commit();
+      history.leavePixels([{ x: 1, y: 0, width: 3, height: 1 }], '#000000');
+
+      history.undo();
+
+      expect(picture.rows).toEqual(['brrr', 'rrrr']);
+      expect(history.wipeLeftPixels()).toBe(false);
+      history.redo();
+      expect(picture.rows).toEqual(['brrr']);
+    });
+
     test('leaves what has been drawn over them alone while a press has taken them off the screen', () => {
       const { picture, history } = createLeft();
       history.hideLeftPixels();

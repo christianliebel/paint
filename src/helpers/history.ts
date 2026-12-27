@@ -477,12 +477,21 @@ export class History {
 
   /**
    * Puts back the picture of the step that the history is at. The pixels of
-   * leavePixels() stay over it.
+   * leavePixels() stay over it, unless the picture changes its size.
+   *
+   * Measured in Windows 95 Paint: Undo of an open polygon right after
+   * Image > Attributes has changed the size of the picture takes back that
+   * step as well, and the picture shows at its size before without the
+   * sides. Not measured: Repeat, and other steps that change the size,
+   * which do the same here.
    */
   private restoreEntry(): void {
     const { height, width, imageData } = this.stack[this.stackPointer];
     const { canvas, previewCanvas, context } = this.drawingContext;
     if (canvas && previewCanvas && context) {
+      if (canvas.width !== width || canvas.height !== height) {
+        this.leftPixels = undefined;
+      }
       canvas.height = previewCanvas.height = height;
       canvas.width = previewCanvas.width = width;
       context.putImageData(imageData, 0, 0);
