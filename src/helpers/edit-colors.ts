@@ -53,8 +53,9 @@ export function getCellOffset(index: number): Point {
  * the dots lie where x + y of the screen is odd, around basic cells 1, 19
  * and 40 and custom cell 0 (8 readings). With the frames 25 pixels apart in
  * a row and 22 between the rows, the corner is a dot in the columns 0, 2,
- * 4 and 6. Not measured: a dialog at another place, where the dots keep
- * their place in the dialog here.
+ * 4 and 6. The dots keep their place in the dialog: dragged by (2, 0),
+ * (3, 0) and (3, 1), the whole dialog, its dots included, was the first
+ * picture shifted by as much (3 of 3).
  */
 export function isFocusCornerDot(index: number): boolean {
   return (index % CELL_COLUMNS) % 2 === 0;
@@ -118,8 +119,9 @@ export function findStartCells(
  * basic cell 40, Right 7 times: 47, Right once more: 47, Left: 46, Down:
  * 46, Up: 38; custom cell 0, Right: 1, Down: 9, Down: 9, Up twice: 1, and
  * from 7 Right: 7); Home goes to cell 0 and End to the last cell (47);
- * Left and Up at cell 0 stay. Not measured: End among the custom cells,
- * which goes to their last cell here.
+ * Left and Up at cell 0 stay. Among the custom cells End goes to their
+ * last cell (15) and Home back to 0, and the black frame stays where it was
+ * (2 of 2).
  */
 export function moveCellFocus(
   index: number,
@@ -207,9 +209,10 @@ export function getEditColorsRequest(
  * 200,150,100); what was drawn before keeps its color; Undo does not take
  * the change back, and the picture does not count as changed (File > New
  * asked nothing). OK without a change leaves the wells as they are and
- * makes the well the primary color. Not measured: OK without a change
- * after the menu while the primary color is not the well's (after Pick
- * Color, say); here the well takes the color the dialog started with.
+ * makes the well the primary color. After Pick Color made the primary
+ * another color than the well clicked last, the dialog opened with the
+ * picked color, and OK without a change gave that color to the well
+ * clicked last; the primary stayed it (2 of 2).
  */
 export function applyEditedColor(
   drawingContext: DrawingContext,

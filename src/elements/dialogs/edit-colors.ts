@@ -889,8 +889,10 @@ export class EditColors extends LitElement {
    * Expands the dialog and gives Hue the focus with its text highlighted.
    *
    * Measured in Windows 95 Paint: Define Custom Colors (by a click or
-   * Alt+D) widens the dialog to 453 pixels and greys itself. Not measured:
-   * Enter and the space bar on it, which press it as on any push button.
+   * Alt+D) widens the dialog to 453 pixels and greys itself. Enter and the
+   * space bar on it, with the focus there, expand the dialog as well (2 of 2
+   * each): Enter does not act as OK then, as the focused push button is the
+   * default one.
    */
   private async expand(): Promise<void> {
     if (this.expanded) {
@@ -908,9 +910,9 @@ export class EditColors extends LitElement {
    *
    * Measured in Windows 95 Paint: a click on Add to Custom Colors and
    * Alt+A add the color; the black frame stays where it was, and Alt+A
-   * leaves the focus where it is. After a click on a custom cell (or the
-   * space bar on it, Not measured), that cell is filled next. In black and
-   * white the cell takes the color itself.
+   * leaves the focus where it is. After a click on a custom cell or the
+   * space bar on it (2 of 2), that cell is filled next. In black and white
+   * the cell takes the color itself.
    */
   private addCustomColor(): void {
     const colors = [...this.customColors];
@@ -1024,9 +1026,12 @@ export class EditColors extends LitElement {
    * the bar the same. The matrix and the bar have no keys of their own.
    * While the button is held on the matrix, its cross is not drawn, see
    * showsCross(). Windows 95 Paint also keeps the pointer inside the area
-   * while the button is held, which a page cannot do. Not measured: the
-   * other mouse buttons, which do nothing here (the browser's menu of the
-   * right button included).
+   * while the button is held, which a page cannot do. Measured as well: the
+   * middle button pressed and released on the matrix or the bar does
+   * nothing, the fields keep their numbers; the right button there opens
+   * "What's This?" at the pointer and changes no field, and Esc closes only
+   * the menu (2 of 2 each). Here this press handles neither button; the
+   * right button's menu comes from the dialog's help.
    */
   private onColorsPress(event: PointerEvent, area: ColorsArea): void {
     if (event.button !== 0 || this.dragPointer !== undefined) {
@@ -1104,8 +1109,9 @@ export class EditColors extends LitElement {
   /**
    * Chooses the cell that the left button presses, which gets the dotted
    * frame, and gives its group the focus. A press between the cells does
-   * nothing. Not measured: whether Windows 95 Paint chooses at the press or
-   * at the release; here it is the press.
+   * nothing. Measured in Windows 95 Paint: the cell held with the left
+   * button has the black frame and the dotted frame at the press, and the
+   * release changes nothing more (2 of 2).
    */
   private onCellPress(event: PointerEvent, group: CellGroup): void {
     const cell = (event.target as Element).closest?.<HTMLElement>('.cell');

@@ -40,8 +40,8 @@ export interface FieldInput {
  *
  * Measured in Windows 95 Paint: after a letter or a minus sign the field's
  * whole text was highlighted (Red 1 and a); after a fourth digit nothing
- * was (Red 1234 showed 123). Not measured: where the caret is after the
- * fourth digit; here at the end of the text.
+ * was (Red 1234 showed 123), and the caret stayed at the end of the text
+ * (2 of 2).
  */
 export function getRefusalSelection(
   refused: FieldRefusal | undefined,
@@ -104,9 +104,9 @@ export function getHlsFields(hls: Hls): ColorFields {
  * 24 and then 1 in Hue 239). The other fields follow at each keystroke
  * (Red 1, 12, 128 typed one digit at a time changed Hue, Sat and Lum with
  * each; Hue 4, 40 changed Red, Green and Blue), the typed text stays as
- * typed, and an emptied field changes none of the others. Not measured:
- * text pasted that holds other characters (refused as a whole here, as a
- * character that is not a digit).
+ * typed, and an emptied field changes none of the others. Text pasted that
+ * holds other characters is refused as a whole: "1a2" pasted into Hue
+ * changed nothing, Hue kept its highlighted text (2 of 2).
  */
 export function inputField(
   fields: ColorFields,
