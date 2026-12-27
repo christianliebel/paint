@@ -191,10 +191,10 @@ export class HelpTopicWindow extends LitElement {
    */
   @state() private frameCursor = '';
   /**
-   * The sizing frame while a pointer holds it, see FrameHold, and that
-   * pointer.
+   * The sizing frame while a pointer holds it, see FrameHold, that pointer
+   * and where it lies now.
    */
-  private sizing?: FrameHold & { pointerId: number };
+  private sizing?: FrameHold & { pointerId: number; pointer: Point };
   /**
    * Where the menu of a pop-up opens, while it shows.
    */
@@ -239,6 +239,35 @@ export class HelpTopicWindow extends LitElement {
       :host([plain-pointer]) paint-window,
       :host([plain-pointer]) paint-window * {
         cursor: default !important;
+      }
+
+      /* An arrow joined a corner: its double arrow, see stepFrame(). */
+      :host([frame-pointer]) paint-window * {
+        cursor: inherit !important;
+      }
+
+      /* The frame held, outside the window, see renderHoldRoom(). */
+      .hold-room {
+        position: absolute;
+        top: 0;
+        left: 0;
+        display: none;
+        z-index: calc(var(--z-index-menu) - 2);
+      }
+
+      :host([holding-frame]) .hold-room {
+        display: block;
+      }
+
+      :host([plain-pointer]) .hold-room,
+      :host([text-pointer]) .hold-room {
+        cursor: default !important;
+      }
+
+      /* After an arrow, over the text area: its I-beam, see stepFrame(). */
+      :host([text-pointer]) paint-window,
+      :host([text-pointer]) paint-window * {
+        cursor: text !important;
       }
 
       paint-window {
@@ -1220,11 +1249,13 @@ export class HelpTopicWindow extends LitElement {
     const { width, height } = this.box;
     this.sizing = {
       pointerId: event.pointerId,
+      pointer: { x: event.clientX, y: event.clientY },
       handle,
       start: { x: event.clientX, y: event.clientY },
       box: { ...this.getPlace(), width, height },
       by: { x: 0, y: 0 },
     };
+    this.toggleAttribute('holding-frame', true);
   }
 
   private isOnScrollBar(event: PointerEvent): boolean {
@@ -1277,21 +1308,19 @@ export class HelpTopicWindow extends LitElement {
    * stayed after the press until the pointer moved; from the first move
    * the plain arrow showed while the frame was held, and after the release
    * the double arrow again (2 of 2 each); the other sides and corners are
-   * taken as the same. Right after Right with the bottom side held, the
-   * diagonal double arrow of the corner showed, and after a second arrow
-   * the plain arrow (2 of 2); here the corner's double arrow shows after
-   * any arrow across a side held until the pointer moves or another arrow
-   * comes, then the plain arrow does. Not measured: the pointer after the
-   * other arrows across a side (none was found in the pictures taken of
-   * Left and Up), and after that arrow once the pointer moved; an arrow
-   * along the side held before any move, which shows the plain arrow
-   * here.
+   * taken as the same. After an arrow across the side held, the diagonal
+   * double arrow of the corner held from then on showed until the pointer
+   * moved, then the plain arrow (2 of 2 each, after Left and Right at the
+   * bottom and the top side, Up and Down at the right and the left side),
+   * and after a second arrow along a side the plain arrow (2 of 2); for
+   * the pointer after an arrow along a side, see stepFrame().
    */
   private followFrame(event: PointerEvent): void {
     const { sizing } = this;
     if (sizing) {
       if (event.pointerId === sizing.pointerId) {
-        this.toggleAttribute('plain-pointer', true);
+        sizing.pointer = { x: event.clientX, y: event.clientY };
+        this.showHeldPointer('plain');
         this.sizeBy({
           x: event.clientX - sizing.start.x,
           y: event.clientY - sizing.start.y,
@@ -1344,7 +1373,8 @@ export class HelpTopicWindow extends LitElement {
   private endSizing(event: PointerEvent): void {
     if (event.pointerId === this.sizing?.pointerId) {
       this.sizing = undefined;
-      this.removeAttribute('plain-pointer');
+      this.showHeldPointer(undefined);
+      this.removeAttribute('holding-frame');
       this.showFramePointer(event);
     }
   }
@@ -1355,7 +1385,8 @@ export class HelpTopicWindow extends LitElement {
   private letGoOfFrame(): void {
     const { sizing } = this;
     this.sizing = undefined;
-    this.removeAttribute('plain-pointer');
+    this.showHeldPointer(undefined);
+    this.removeAttribute('holding-frame');
     const window = this.getWindow();
     if (sizing && window?.hasPointerCapture(sizing.pointerId)) {
       window.releasePointerCapture(sizing.pointerId);
@@ -1392,26 +1423,106 @@ export class HelpTopicWindow extends LitElement {
 
   /**
    * Moves the sides of the frame held by an arrow's step, see
-   * stepTopicFrame().
+   * stepTopicFrame(), and shows the pointer for it.
+   *
+   * Measured in Windows 95 Paint: after an arrow across the side held, the
+   * double arrow of the corner held from then on showed, at every side,
+   * until the pointer moved (2 of 2 each). After an arrow along the side
+   * held, the plain arrow showed wherever the pointer lay, on the frame
+   * and also outside the window over Paint's picture, but the I-beam where
+   * it lay over the topic's text area, with the pointer moved before or
+   * not (3 of 3 and 1 reading); at the top and the bottom side the pointer
+   * stayed where it was, at the right side and at a corner the original
+   * put it onto the side it moved, where it showed the plain arrow (3 of 3
+   * at the right side; at the corner 3 of 3 with no move before and 1 of 1
+   * after a move); at the right side the original put it to the column
+   * left of the new side and to twice the row of the press (rows 100 to
+   * 250 gave 200 to 500, 2 of 2 each), and the next moves went on from
+   * there. Why the row doubles was not found. Known differences: the
+   * browser cannot move the pointer, so here the plain arrow shows
+   * wherever it lies then; with the press on row 300, where twice lies
+   * off the screen, Left moved nothing in the original (2 of 2), where it
+   * moves the side 9 pixels here. After an arrow across the side, the
+   * corner's double arrow shows here also over the text and its terms.
+   * Outside the window, the frame held shows the same pointer over the
+   * whole room of the application, Paint's picture too, see
+   * renderHoldRoom(); outside the application the page's own pointer
+   * shows. Not measured: the pointer over a term, Related Topics or the
+   * scroll bar then, the I-beam over the text area here and the plain
+   * arrow over the scroll bar; the left and the top side, taken as the
+   * right and the bottom one.
    */
   private stepFrame(step: Point): void {
     const { sizing } = this;
-    if (sizing) {
-      const { hold, box } = stepTopicFrame(sizing, step, this.room);
-      this.sizing = { ...sizing, ...hold };
-      if (
-        hold.handle.horizontal !== sizing.handle.horizontal ||
-        hold.handle.vertical !== sizing.handle.vertical
-      ) {
-        // A side joined: the frame is held at the corner now, whose double
-        // arrow shows until the pointer moves, see followFrame().
-        this.removeAttribute('plain-pointer');
-        this.frameCursor = getSelectionPointer(hold.handle);
-      } else {
-        this.toggleAttribute('plain-pointer', true);
-      }
-      this.resizeTo(box);
+    if (!sizing) {
+      return;
     }
+    const { hold, box } = stepTopicFrame(sizing, step, this.room);
+    this.sizing = { ...sizing, ...hold };
+    if (
+      hold.handle.horizontal !== sizing.handle.horizontal ||
+      hold.handle.vertical !== sizing.handle.vertical
+    ) {
+      // A side joined: the frame is held at the corner now, whose double
+      // arrow shows until the pointer moves, see followFrame().
+      this.showHeldPointer('frame');
+      this.frameCursor = getSelectionPointer(hold.handle);
+    } else {
+      const stays = hold.handle.horizontal === 'middle';
+      this.showHeldPointer(
+        stays && this.isOverTextAfter(sizing.pointer, box) ? 'text' : 'plain',
+      );
+    }
+    this.resizeTo(box);
+  }
+
+  /**
+   * Returns whether a point lies over the text area once the window has
+   * the given box, which differs from its box now by its top or its
+   * bottom: the text area follows those.
+   */
+  private isOverTextAfter({ x, y }: Point, box: Box): boolean {
+    const area = this.text?.getBoundingClientRect();
+    if (!area) {
+      return false;
+    }
+    const place = this.getPlace();
+    const top = area.top + box.y - place.y;
+    const bottom = area.bottom + box.y + box.height - place.y - this.box.height;
+    return x >= area.left && x < area.right && y >= top && y < bottom;
+  }
+
+  /**
+   * Shows the pointer that the frame held shows all over the window: the
+   * plain arrow, the I-beam, or the pointers of the parts again.
+   */
+  private showHeldPointer(
+    pointer: 'plain' | 'text' | 'frame' | undefined,
+  ): void {
+    this.toggleAttribute('plain-pointer', pointer === 'plain');
+    this.toggleAttribute('text-pointer', pointer === 'text');
+    this.toggleAttribute('frame-pointer', pointer === 'frame');
+  }
+
+  /**
+   * Renders the cover of the application's room that shows the pointer of
+   * the frame held where the pointer lies outside the window, see
+   * stepFrame(): only while the frame is held, below the window, and
+   * never beyond the application. The application's own: as it lies over
+   * the picture, the wheel does nothing there while a frame is held; the
+   * original has no wheel.
+   */
+  private renderHoldRoom(): TemplateResult {
+    const { x, y, width, height } = this.room;
+    return html`<div
+      class="hold-room"
+      style="${inlineStyle({
+        transform: `translate(${x}px, ${y}px)`,
+        width: `${width}px`,
+        height: `${height}px`,
+        cursor: this.frameCursor || 'default',
+      })}"
+    ></div>`;
   }
 
   // ------------------------------------------------------------- options
@@ -1633,7 +1744,7 @@ export class HelpTopicWindow extends LitElement {
     );
     const scroll = getTopicScroll(this.textHeight, visible, TEXT_BELOW);
     const place = this.getPlace();
-    return html`<paint-window
+    return html`${this.renderHoldRoom()}<paint-window
         modeless
         sizable
         minimize

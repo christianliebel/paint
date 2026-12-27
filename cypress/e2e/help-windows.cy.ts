@@ -796,6 +796,95 @@ describe('the help windows', () => {
       // The window is 20 wider now, the pointer at its corner.
       hoverFrame(box, x + 20, y + 20, 'pointerup');
       expectCursor((cursor) => expect(cursor).to.contain('nwse-resize'));
+      topicWindow().find('.hold-room').should('have.css', 'display', 'none');
+    });
+  });
+
+  // Measured in Windows 95 Paint: after an arrow along the side held, the
+  // I-beam showed where the pointer lay over the text area, else the plain
+  // arrow, on the frame and outside the window; a move showed the plain
+  // arrow again.
+  it('shows the I-beam after an arrow moves the side past the pointer', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((box) => {
+      holdFrame(100, box.height - 2, 0, -60).then(({ frame, x, y }) => {
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.pressKeys('ArrowDown');
+        expectCursor((cursor) => expect(cursor).to.equal('text'));
+        cy.pressKeys('ArrowUp');
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.pressKeys('ArrowDown');
+        expectCursor((cursor) => expect(cursor).to.equal('text'));
+        cy.wrap(null).then(() => pointAt(frame, 'pointermove', x, y + 1));
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.pressKeys('ArrowUp');
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.pressKeys('Escape');
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+      expectCursor((cursor) => expect(cursor).to.not.equal('text'));
+      // Taken as the same: the top side, here moved past the bar.
+      // The fifth Up takes the text area's top above the pointer.
+      holdFrame(100, 2, 0, 60).then(({ frame, x, y }) => {
+        for (let step = 0; step < 4; step++) {
+          cy.pressKeys('ArrowUp');
+        }
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.pressKeys('ArrowUp');
+        expectCursor((cursor) => expect(cursor).to.equal('text'));
+        cy.pressKeys('Escape');
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+      // At the left and the right side the original puts the pointer onto
+      // the side, where the plain arrow shows.
+      holdFrame(1, 200, 60, 0).then(({ frame, x, y }) => {
+        cy.pressKeys('ArrowLeft');
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.pressKeys('Escape');
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+    });
+  });
+
+  /**
+   * Yields the pointer shown over a part of the topic window's own.
+   */
+  const cursorOver = ($topic: JQuery<HTMLElement>, selector: string) => {
+    const part = $topic[0].shadowRoot?.querySelector(selector);
+    return part ? getComputedStyle(part) : undefined;
+  };
+
+  // Measured in Windows 95 Paint: after an arrow across the side held, the
+  // corner's double arrow showed; the plain arrow over Paint's picture
+  // after a move. Here the cover of the room shows the frame's pointer.
+  it("shows the frame held's pointer over the text and the room", () => {
+    showTopic(1);
+    topicWindow().should(($topic) =>
+      expect(cursorOver($topic, '.hold-room')?.display).to.equal('none'),
+    );
+    boxOf(topicWindow).then((box) => {
+      holdFrame(100, box.height - 2, 0, -60).then(({ frame, x, y }) => {
+        topicWindow().should(($topic) => {
+          const room = cursorOver($topic, '.hold-room');
+          expect(room?.display).to.equal('block');
+          expect(room?.cursor).to.equal('default');
+        });
+        cy.pressKeys('ArrowDown');
+        expectCursor((cursor) => expect(cursor).to.equal('text'));
+        cy.pressKeys('ArrowRight');
+        topicWindow().should(($topic) => {
+          expect(cursorOver($topic, '.text')?.cursor).to.contain('nwse-resize');
+          expect(cursorOver($topic, '.hold-room')?.cursor).to.contain(
+            'nwse-resize',
+          );
+        });
+        cy.pressKeys('Escape');
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+    });
+    topicWindow().should(($topic) => {
+      expect(cursorOver($topic, '.hold-room')?.display).to.equal('none');
+      expect(cursorOver($topic, '.text')?.cursor).to.equal('text');
     });
   });
 
