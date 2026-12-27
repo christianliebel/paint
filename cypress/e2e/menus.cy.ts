@@ -89,13 +89,18 @@ describe('Menus', () => {
    * Tells an element of a menu that the pointer has left it, for the given
    * element if there is one.
    */
-  function leave($element: JQuery, onto?: Element): void {
+  function leave(
+    $element: JQuery,
+    onto?: Element,
+    at?: { clientX: number; clientY: number },
+  ): void {
     const view = $element[0].ownerDocument.defaultView as Window &
       typeof globalThis;
     $element[0].dispatchEvent(
       new view.PointerEvent('pointerleave', {
         pointerType: 'mouse',
         relatedTarget: onto,
+        ...at,
       }),
     );
   }
@@ -179,6 +184,27 @@ describe('Menus', () => {
       );
     menuBar().find('paint-menu.submenu').should('not.exist');
     viewEntry('Zoom').should('not.have.class', 'highlighted');
+  });
+
+  it('keeps a sub menu when the pointer leaves the menu by its border', () => {
+    restOnZoom(true);
+    menuBar()
+      .find('paint-menu:not(.submenu)')
+      .find('div.frame')
+      .first()
+      .then(($frame) =>
+        viewEntry('Zoom').then(($entry) => {
+          // One pixel left of the entry, on the frame's room and border.
+          const frame = $frame[0].getBoundingClientRect();
+          const entry = $entry[0].children[1].getBoundingClientRect();
+          leave($entry, $frame[0], {
+            clientX: frame.left + 1,
+            clientY: entry.top + entry.height / 2,
+          });
+        }),
+      );
+    menuBar().find('paint-menu.submenu').should('be.visible');
+    viewEntry('Zoom').should('have.class', 'highlighted');
   });
 
   it('keeps a sub menu at Enter after the pointer left it, Left highlighting', () => {
