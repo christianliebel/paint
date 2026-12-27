@@ -542,8 +542,8 @@ export class EditColors extends LitElement {
 
   /**
    * Gives the focus back to what had it before the dialog opened, however
-   * it closes. A box for a text that was open may lose the keys afterwards,
-   * see releasesTextKeys().
+   * it closes. A box for a text that was open loses the keys afterwards,
+   * see showEditColors().
    */
   disconnectedCallback(): void {
     super.disconnectedCallback();
