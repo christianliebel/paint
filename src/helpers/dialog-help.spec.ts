@@ -333,8 +333,7 @@ describe('the question mark', () => {
    * field), "key a - composing" (in a field, while an input method
    * composes), "key Space - button" (the space bar on a push button or an
    * option button), "key Space - cells" (on the colour cells of Edit
-   * Colors), "release right title-bar from-title" (pressed on the title
-   * bar as well).
+   * Colors).
    */
   const toInput = ([type, a, b, c]: string[]): HelpInput =>
     type === 'key'
@@ -350,12 +349,7 @@ describe('the question mark', () => {
           inCells: c === 'cells',
           isComposing: c === 'composing',
         }
-      : ({
-          type,
-          button: a,
-          target: b,
-          fromTitle: c === 'from-title',
-        } as HelpInput);
+      : ({ type, button: a, target: b } as HelpInput);
 
   /**
    * Reads a step: the state, then "show:<what>", "menu", "close" and
@@ -434,8 +428,7 @@ describe('the question mark', () => {
       question | release right part | question menu swallow
       question | release right face | question swallow
       question | press right title-bar | question swallow
-      question | release right title-bar from-title | idle titleMenu swallow
-      question | release right title-bar | question swallow (not measured)
+      question | release right title-bar | idle titleMenu swallow
       shown | press middle part | idle hide keepFocus
       shown | press middle field | idle hide keepFocus
       shown | press middle face | idle hide keepFocus
@@ -459,7 +452,7 @@ describe('the question mark', () => {
       idle | press middle title-bar | idle keepFocus
       idle | release middle part | idle
       idle | press middle outside | idle (not measured)
-      question | release right face from-title | question swallow (rule)
+      question | press right face | question swallow
       question | key Escape | idle swallow
       question | key Tab | question swallow
       question | key h | question swallow
@@ -467,7 +460,6 @@ describe('the question mark', () => {
       idle | release right part | idle menu swallow
       idle | release right face | idle
       idle | release right title-bar | idle (rule)
-      idle | release right title-bar from-title | idle (rule)
       idle | key F1 shift | shown show:focused swallow
       idle | key F1 ctrl | shown show:focused swallow
       idle | key x | idle

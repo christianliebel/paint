@@ -105,11 +105,6 @@ export class WindowHelp extends LitElement {
   private focusBeforeMenu: Element | null = null;
   private stopFollowingActivity?: () => void;
   /**
-   * Whether the last press with the question mark was one of the right
-   * button on the title bar.
-   */
-  private rightPressOnTitle = false;
-  /**
    * The finger or pen whose press the layer took and that has not been
    * lifted yet, see endTap().
    */
@@ -544,13 +539,11 @@ export class WindowHelp extends LitElement {
       this.tapPointer = event.pointerId;
     }
     if (event.button === 0 || event.button === 2) {
-      const target = this.getTarget(pointOf(event));
-      this.rightPressOnTitle = event.button === 2 && target === 'title-bar';
       this.handle(
         {
           type: 'press',
           button: event.button === 0 ? 'left' : 'right',
-          target,
+          target: this.getTarget(pointOf(event)),
         },
         pointOf(event),
       );
@@ -568,7 +561,6 @@ export class WindowHelp extends LitElement {
           type: 'release',
           button: event.button === 0 ? 'left' : 'right',
           target: this.getTarget(pointOf(event)),
-          fromTitle: this.rightPressOnTitle,
         },
         pointOf(event),
       );

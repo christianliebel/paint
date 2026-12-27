@@ -301,11 +301,6 @@ export type HelpInput =
       type: 'press' | 'release';
       button: 'left' | 'right' | 'middle';
       target: HelpTarget;
-      /**
-       * Whether the press of this release, one of the right button, lay on
-       * the title bar.
-       */
-      fromTitle?: boolean;
     }
   | {
       type: 'key';
@@ -406,7 +401,9 @@ const isPart = (target: HelpTarget): boolean =>
  * - With the question mark, the right button pressed on the title bar
  *   changes nothing (the question-mark button stays pushed, the pointer
  *   keeps the question mark); its release there ends the question mark and
- *   opens the menu of the title bar at the pointer.
+ *   opens the menu of the title bar at the pointer. So does its release on
+ *   the title bar after a press on the dialog's face, which changed
+ *   nothing either.
  * - The middle button, which Windows 95 hears (an inactive dialog became
  *   active at a middle press on its face), presses and chooses nothing,
  *   with the question mark and without it: on OK, Cancel, Default, an
@@ -421,8 +418,8 @@ const isPart = (target: HelpTarget): boolean =>
  *   press on a field while a help window shows (it goes here as well).
  *
  * Not measured: the right button released on the title bar with the
- * question mark after a press elsewhere (nothing here, as the menu of the
- * title bar opens only for a press there too).
+ * question mark after a press on a part or outside of the dialog, which
+ * opens the menu of the title bar here as well.
  */
 export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   if (input.type === 'key') {
@@ -583,10 +580,10 @@ function getMiddleButtonStep(
  */
 function getRightButtonStep(
   state: HelpState,
-  { type, target, fromTitle }: ButtonInput,
+  { type, target }: ButtonInput,
 ): HelpStep {
   const question = state === 'question';
-  if (type === 'release' && question && target === 'title-bar' && fromTitle) {
+  if (type === 'release' && question && target === 'title-bar') {
     return { state: 'idle', titleMenu: true, swallow: true };
   }
   if (type === 'press') {
