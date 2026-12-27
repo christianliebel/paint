@@ -210,9 +210,12 @@ const DROPPING_ALT_ARROWS = new Set(['ArrowUp', 'ArrowDown']);
  * Attributes, Shift showed OK at rest at once and the releases pressed
  * nothing; Shift+Left and Ctrl+Left showed OK at rest and moved the focus
  * to Default (not built: an arrow moves no focus between the push buttons
- * of a dialog here), and the release pressed nothing. Not measured: the Command key, taken as Ctrl; Ctrl alone and
- * Alt+Up and Alt+Down in the dialogs; Alt+Left and Alt+Right, which keep
- * the hold here.
+ * of a dialog here), and the release pressed nothing. Not measured: the
+ * Command key, taken as Ctrl; Ctrl alone and Alt+Up and Alt+Down in the
+ * dialogs; Shift and Ctrl in the other dialogs (Flip and Rotate, Stretch
+ * and Skew, Custom Zoom, Edit Colors, About Paint), which let go of the
+ * held button here as in Image > Attributes; Alt+Left and Alt+Right,
+ * which keep the hold here.
  */
 export function dropsHeldButton({
   key,

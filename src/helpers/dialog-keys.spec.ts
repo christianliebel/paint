@@ -355,6 +355,8 @@ describe('dropsHeldButton', () => {
     ['ArrowLeft', true, false, false],
     ['ArrowUp', false, false, false],
     [' ', false, false, false],
+    ['CapsLock', false, false, false],
+    ['Alt', false, false, false],
   ])('%p, Alt %p, repeat %p: %p', (key, altKey, repeat, drops) => {
     expect(dropsHeldButton({ key, altKey, repeat })).toBe(drops);
   });
