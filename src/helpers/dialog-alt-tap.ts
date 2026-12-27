@@ -78,18 +78,17 @@ const PASSED_OVER_ALONE = new Set(['F3', 'F4', 'F5', 'F6']);
  * Returns whether a dialog that waits passes a key over: it does nothing,
  * and the dialog still waits. The context-menu key, Shift+F1, Ctrl+F1,
  * Ctrl+Tab, Left, Right and F2 alone, with Ctrl or with Shift, and F3 to
- * F6 alone.
+ * F6 alone. Not measured: the Command key with any of them, which leaves
+ * the context-menu key, Shift+F1, Ctrl+F1 and Ctrl+Tab passed over here and
+ * ends the waiting with the others.
  */
 function isPassedOver({ key, ctrlKey, shiftKey, metaKey }: AltTapKey): boolean {
-  if (metaKey) {
-    return false;
-  }
   return (
     key === 'ContextMenu' ||
     (key === 'F1' && (!!shiftKey || !!ctrlKey)) ||
     (key === 'Tab' && !!ctrlKey) ||
-    PASSED_OVER_KEYS.has(key) ||
-    (PASSED_OVER_ALONE.has(key) && !shiftKey && !ctrlKey)
+    (!metaKey && PASSED_OVER_KEYS.has(key)) ||
+    (!metaKey && !shiftKey && !ctrlKey && PASSED_OVER_ALONE.has(key))
   );
 }
 
