@@ -21,6 +21,7 @@ import {
   isRightReleaseDuringOtherButton,
 } from '../helpers/mouse-buttons';
 import { renderMnemonic } from '../helpers/render-mnemonic';
+import { isOnSeparator } from '../helpers/menu-separator';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
 
 /**
@@ -368,6 +369,8 @@ export class Menu extends LitElement {
     // which of them is highlighted while the menu has the focus.
     return html` <div
       class="frame"
+      @pointermove="${(event: PointerEvent) => this.onFramePointerMove(event)}"
+      @pointerleave="${() => (this.onSeparator = false)}"
       role="menu"
       tabindex="-1"
       aria-label="${this.label ?? nothing}"
@@ -564,42 +567,58 @@ export class Menu extends LitElement {
   }
 
   /**
-   * Returns whether the pointer that leaves an entry of the bar's menu is on
-   * one of its separators: the line or the room above and below it, which
-   * belongs to the frame. The frame's border and the rest of its room count
-   * as outside of the menu.
+   * Whether the pointer was on a separator of the bar's menu at its last
+   * move inside of the frame, see onFramePointerMove().
    */
-  private isOntoSeparator(event: PointerEvent): boolean {
-    const onto = event.relatedTarget as Element | null;
-    if (this.level || !onto) {
-      return false;
-    }
-    if (onto.localName === 'paint-ruler') {
-      return true;
-    }
-    if (!onto.classList.contains('frame')) {
-      return false;
+  private onSeparator = false;
+
+  /**
+   * Tells the bar that no entry is highlighted when the pointer comes onto
+   * a separator of the bar's menu, see highlightMenuBarEntry(): the moves
+   * inside of the frame decide by where the pointer is, once on each
+   * arrival. A pointer that an entry holds (a finger) stays with that
+   * entry. Measured only on the way from an entry onto the separator; not
+   * measured: the separator reached from outside of the menu on the left
+   * or the right, from the frame's room next to it, and from the sub menu
+   * over the frame's room on the right; and a menu opened by keys with the
+   * pointer resting on the separator, where the bar does not count the
+   * first move (see isResting() of the menu bar), so that after Alt+V the
+   * moves along the separator keep the highlight, and after F10, Right,
+   * Right, Down the first move takes it away.
+   */
+  private onFramePointerMove(event: PointerEvent): void {
+    const target = event.target as Element;
+    if (
+      !this.controlled ||
+      this.level ||
+      this.isFromSubmenu(event) ||
+      target.hasPointerCapture?.(event.pointerId)
+    ) {
+      return;
     }
     const { clientX: x, clientY: y } = event;
-    const rulers = this.shadowRoot?.querySelectorAll('paint-ruler') ?? [];
-    return Array.from(rulers).some((ruler) => {
-      const { left, right, top, bottom } = ruler.getBoundingClientRect();
+    const rulers = this.renderRoot.querySelectorAll('paint-ruler');
+    const on = Array.from(rulers).some((ruler) => {
       const { marginTop, marginBottom } = getComputedStyle(ruler);
-      return (
-        x >= left &&
-        x < right &&
-        y >= top - parseFloat(marginTop) &&
-        y < bottom + parseFloat(marginBottom)
-      );
+      const { left, right, top, bottom } = ruler.getBoundingClientRect();
+      return isOnSeparator(x, y, {
+        left,
+        right,
+        top,
+        bottom,
+        marginTop: Number.parseFloat(marginTop),
+        marginBottom: Number.parseFloat(marginBottom),
+      });
     });
+    if (on && !this.onSeparator) {
+      this.tell('highlight', -1, event);
+    }
+    this.onSeparator = on;
   }
 
   private onPointerLeave(event: PointerEvent): void {
     if (this.controlled) {
-      // A separator of the bar's menu tells the bar that no entry is
-      // highlighted, see highlightMenuBarEntry().
-      const toSeparator = this.isOntoSeparator(event);
-      this.tell(toSeparator ? 'highlight' : 'leave', -1, event);
+      this.tell('leave', -1, event);
     } else {
       this.highlight(-1);
     }
