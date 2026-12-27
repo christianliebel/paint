@@ -22,6 +22,7 @@ import {
 import { hasUnsavedChanges } from '../helpers/handle-unsaved-changes';
 import { isDialogOpen } from '../helpers/dialog';
 import { History } from '../helpers/history';
+import { isHotkeyHeard } from '../helpers/hotkeys-filter';
 import { inlineStyle } from '../helpers/inline-style';
 import { isHelpKey } from '../helpers/help-keys';
 import { isPointerHeld } from '../helpers/is-pointer-held';
@@ -366,6 +367,13 @@ export class App extends LitElement {
 
     registerDragDrop(this);
 
+    // Which keys the shortcuts hear, see isHotkeyHeard(): those of the box
+    // for a text and of the Fonts window, not those of a field of the page
+    // or of an edit control of a dialog. The filter holds for every
+    // application on the page: it looks at nothing but the event, so it is
+    // the same for each one that sets it, and stays right when one is taken
+    // off the page.
+    hotkeys.filter = isHotkeyHeard;
     this.registerHotkeys(menus);
   }
 

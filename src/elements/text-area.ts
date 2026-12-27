@@ -344,8 +344,9 @@ export class TextArea extends LitElement implements TextEditing {
         event.preventDefault();
         element.releaseTextBox?.();
       } else if (event.key === 'Escape' && element?.endsTextBox) {
-        // The shortcuts of the application do not hear the keys of the
-        // field. See Canvas.textEnd.
+        // The application's shortcuts hear this Esc as well, after it: the
+        // canvas then finds the press cancelled and does nothing more, see
+        // Canvas.onEscape(). See Canvas.textEnd.
         element.cancel?.();
       } else if (event.key === 'Escape' && this.mayDiscardOnEscape()) {
         this.discardTextBox();

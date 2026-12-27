@@ -98,6 +98,44 @@ describe('Dialogs', () => {
     expectSize(30, 20);
   });
 
+  it('leaves the editing keys of an edit control to it', () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes')
+      .find('input[name="width"]')
+      .focus()
+      .then(($field) => {
+        const field = $field[0];
+        const view = field.ownerDocument.defaultView as Window &
+          typeof globalThis;
+        const keys = [
+          { key: 'Delete', code: 'Delete', keyCode: 46, ctrlKey: false },
+          { key: 'z', code: 'KeyZ', keyCode: 90, ctrlKey: true },
+          { key: 'x', code: 'KeyX', keyCode: 88, ctrlKey: true },
+          { key: 'v', code: 'KeyV', keyCode: 86, ctrlKey: true },
+        ];
+        // The keys that something kept from the field.
+        const taken = keys.filter(({ keyCode, ...init }) => {
+          const send = (type: 'keydown' | 'keyup'): KeyboardEvent => {
+            const event = new view.KeyboardEvent(type, {
+              ...init,
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            });
+            Object.defineProperty(event, 'keyCode', { get: () => keyCode });
+            Object.defineProperty(event, 'which', { get: () => keyCode });
+            field.dispatchEvent(event);
+            return event;
+          };
+          const down = send('keydown');
+          send('keyup');
+          return down.defaultPrevented;
+        });
+        expect(taken.map(({ key }) => key)).to.deep.equal([]);
+      });
+    cy.paintApp().find('paint-dialog-attributes').should('exist');
+  });
+
   it('flips the picture by Image > Flip/Rotate', () => {
     setSize(40, 30, 'OK');
     dotAt([2, 3]);

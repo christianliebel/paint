@@ -1,4 +1,10 @@
 /**
+ * The class of every edit control (a text field of a dialog), see
+ * renderEditControl().
+ */
+export const EDIT_CONTROL_CLASS = 'edit-control';
+
+/**
  * The width of an edit control's sunken frame, in pixels on every side.
  *
  * Measured in Windows 95 Paint, in Image > Attributes and Stretch and Skew:

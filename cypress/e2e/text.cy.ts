@@ -189,6 +189,21 @@ function expectCaret(isShown: boolean): void {
     .should(($caret) => expect($caret[0].hidden).to.equal(!isShown));
 }
 
+/**
+ * Expects the field of the box for a text to have the focus: the keys
+ * pressed next are sent from there, as a real key is.
+ */
+function expectFocusInTextField(): void {
+  cy.paintApp()
+    .find('paint-text-area')
+    .find('textarea')
+    .should(($field) =>
+      expect(($field[0].getRootNode() as ShadowRoot).activeElement).to.equal(
+        $field[0],
+      ),
+    );
+}
+
 describe('Text', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -246,6 +261,32 @@ describe('Text', () => {
       .find('paint-dialog-message-box')
       .find('#prompt')
       .should('contain.text', 'Save changes to untitled?');
+  });
+
+  it('lets a shortcut act from the field of a box', () => {
+    typeIntoBox();
+    expectFocusInTextField();
+    cy.pressKeys('Ctrl+T');
+    cy.paintApp().find('paint-tool-box').should('not.exist');
+    expectBox([20, 20, 120, 40]);
+    cy.pressKeys('Ctrl+T');
+    cy.paintApp().find('paint-tool-box').should('be.visible');
+  });
+
+  it('takes back a drag of the frame of a box by Esc from its field', () => {
+    typeIntoBox();
+    // The frame line above the box lies two rows above it. The frame lies
+    // over the picture: the events are sent to the picture straight away.
+    cy.tick(1000);
+    sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
+    sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+    expectBox([50, 50, 120, 40]);
+    expectFocusInTextField();
+    cy.pressKeys('Escape');
+    expectBox([20, 20, 120, 40]);
+    sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
+    expectBox([20, 20, 120, 40]);
+    expectText('preview', true);
   });
 
   it('marks the picture changed by a click next to an empty box only', () => {
