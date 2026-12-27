@@ -22,12 +22,6 @@ export interface DialogKeyOptions extends DialogKeyActions {
    */
   onOtherKey?: (event: KeyboardEvent) => void;
   /**
-   * Whether Alt pressed and released alone leaves the dialog waiting for
-   * the next key, see getAltTapKeyDownStep(); unless told otherwise, it
-   * does.
-   */
-  waitsAfterAlt?: boolean;
-  /**
    * The menu of the dialog's title bar: Down opens it while the dialog
    * waits after Alt, and Alt released while it is open leaves the dialog
    * not waiting.
@@ -66,7 +60,7 @@ const dialogKeys = new WeakMap<Element, DialogKeys>();
 
 /**
  * Makes a dialog wait as after Alt pressed and released alone, see
- * getAltTapKeyDownStep(), if it waits after Alt at all.
+ * getAltTapKeyDownStep().
  */
 export function waitAsAfterAlt(dialog: Element | undefined): void {
   if (dialog) {
@@ -241,14 +235,12 @@ export class DialogKeys implements ReactiveController {
 
   hostConnected(): void {
     window.addEventListener('keydown', this.keyDownListener, true);
-    if (this.options.waitsAfterAlt !== false) {
-      dialogKeys.set(this.host, this);
-      window.addEventListener('keyup', this.keyUpListener, true);
-      window.addEventListener('blur', this.windowBlurListener);
-      POINTER_EVENTS.forEach((type) =>
-        this.host.addEventListener(type, this.pointerListener, true),
-      );
-    }
+    dialogKeys.set(this.host, this);
+    window.addEventListener('keyup', this.keyUpListener, true);
+    window.addEventListener('blur', this.windowBlurListener);
+    POINTER_EVENTS.forEach((type) =>
+      this.host.addEventListener(type, this.pointerListener, true),
+    );
     this.host.renderRoot.addEventListener('focusin', this.focusListener);
     this.host.renderRoot.addEventListener('focusout', this.blurListener);
     this.stopFollowingActivity = onActiveAppChange(() => {
@@ -341,9 +333,6 @@ export class DialogKeys implements ReactiveController {
    * whether the key does nothing else.
    */
   private takesAltTapKey(event: KeyboardEvent): boolean {
-    if (this.options.waitsAfterAlt === false) {
-      return false;
-    }
     const step = getAltTapKeyDownStep(this.altTap, event);
     this.setAltTap(step.state);
     if (step.takes) {
