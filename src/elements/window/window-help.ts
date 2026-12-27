@@ -23,6 +23,7 @@ import {
   type HelpStep,
   type HelpTarget,
   type KeyInput,
+  getKeptFieldEdit,
   getKeptText,
   getOpenMenuKeyStep,
   holdsPress,
@@ -201,6 +202,8 @@ export class WindowHelp extends LitElement {
         !isActiveApp(this) &&
         (this.helpState === 'question' || this.helpState === 'shown')
       ) {
+        // The application's own: no option button acts late then.
+        this.deferredClick = undefined;
         this.handle({ type: 'key', key: 'Escape', shiftKey: false });
       }
     });
@@ -396,6 +399,9 @@ export class WindowHelp extends LitElement {
     if (step.hide) {
       this.hide();
     }
+    if (step.lateClick) {
+      this.sendDeferredClick();
+    }
     if (step.close) {
       this.window?.onClose();
     }
@@ -442,36 +448,25 @@ export class WindowHelp extends LitElement {
 
   /**
    * Lets a key kept until a release act, see getHelpStep(). The page cannot
-   * send a key again as the user's, so a character that the field with the
-   * focus would get is put into it here, as typing does.
+   * send a key again as the user's, so what the key would do is done here:
+   * a character is put into the field with the focus as typing does, the
+   * keys of getKeptFieldEdit() change the field, and the space bar presses
+   * the push button with the focus.
    */
   private replayKey(input: KeyInput, point?: Point): void {
-    const step = this.handle(input, point);
-    const text = getKeptText(input);
-    const field = this.getFocused();
-    if (
-      step.swallow ||
-      !text ||
-      !(field instanceof HTMLInputElement) ||
-      field.type !== 'text' ||
-      field.disabled
-    ) {
+    if (this.handle(input, point).swallow) {
       return;
     }
-    field.setRangeText(
-      text,
-      field.selectionStart ?? field.value.length,
-      field.selectionEnd ?? field.value.length,
-      'end',
-    );
-    field.dispatchEvent(
-      new InputEvent('input', {
-        bubbles: true,
-        composed: true,
-        inputType: 'insertText',
-        data: text,
-      }),
-    );
+    const focused = this.getFocused();
+    if (input.key === ' ' && focused?.localName === 'paint-button') {
+      (focused as HTMLElement).click();
+    } else if (
+      focused instanceof HTMLInputElement &&
+      focused.type === 'text' &&
+      !focused.disabled
+    ) {
+      replayInField(focused, input);
+    }
   }
 
   /**
@@ -601,10 +596,10 @@ export class WindowHelp extends LitElement {
   }
 
   /**
-   * Sends the option button of the help window that Esc took away its late
+   * Sends the option button of the help window that went last its late
    * click, see DEFERRED_CLICK.
    */
-  sendDeferredClick(): void {
+  private sendDeferredClick(): void {
     this.endedClick?.dispatchEvent(
       new CustomEvent(DEFERRED_CLICK, { bubbles: true }),
     );
@@ -795,6 +790,49 @@ const PUSHED_HELP_STATES = new Set<HelpState>([
   'held-again',
   'held-ending',
 ]);
+
+/**
+ * Lets a key kept until a release act on a field, see replayKey().
+ */
+function replayInField(field: HTMLInputElement, input: KeyInput): void {
+  const text = getKeptText(input);
+  const start = field.selectionStart ?? field.value.length;
+  const end = field.selectionEnd ?? field.value.length;
+  if (text) {
+    field.setRangeText(text, start, end, 'end');
+  } else {
+    const edit = getKeptFieldEdit(
+      {
+        value: field.value,
+        start,
+        end,
+        backward: field.selectionDirection === 'backward',
+      },
+      input,
+    );
+    if (!edit) {
+      return;
+    }
+    const changed = edit.value !== field.value;
+    field.value = edit.value;
+    field.setSelectionRange(
+      edit.start,
+      edit.end,
+      edit.backward ? 'backward' : 'forward',
+    );
+    if (!changed) {
+      return;
+    }
+  }
+  field.dispatchEvent(
+    new InputEvent('input', {
+      bubbles: true,
+      composed: true,
+      inputType: text ? 'insertText' : 'deleteContent',
+      data: text ?? null,
+    }),
+  );
+}
 
 const pointOf = ({ clientX, clientY }: MouseEvent): Point => ({
   x: clientX,
@@ -1017,9 +1055,6 @@ addEventListener(
     if (step.show && heldPointer !== undefined) {
       watchRestOfPress(heldPointer);
       layer.deferClick(heldControl);
-    }
-    if (step.hide && event.key === 'Escape') {
-      layer.sendDeferredClick();
     }
   },
   true,

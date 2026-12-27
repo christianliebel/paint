@@ -295,6 +295,7 @@ export class Attributes extends LitElement {
             <div
               class="options"
               @paint-deferred-click="${this.onDeferredClick}"
+              @click="${this.onUnitClick}"
             >
               ${this.units.map(({ value, label, mnemonic }) =>
                 renderOptionButton({
@@ -420,13 +421,18 @@ export class Attributes extends LitElement {
 
   /**
    * Shows the size in the unit of an option button whose click came late,
-   * while the dot stays where it is, see DEFERRED_CLICK. Not measured: with
-   * a typed text of more than five characters, which brings the message
-   * here as a click does; a click on the option button with the dot
-   * afterwards, which does nothing here (the browser reports no change for
-   * an option button already chosen), so the fields keep the late unit;
-   * and OK afterwards, which takes the fields in the unit they show and
-   * keeps that unit, so the dialog opens with it next time here.
+   * while the dot stays where it is, see DEFERRED_CLICK. The unit of the
+   * dialog is then the late one: measured in Windows 95 Paint after Inches
+   * acted late with the dot on Pels, a click on Pels showed pixels again,
+   * Cm and then Pels showed their units as usual, and OK took the size
+   * without a message and kept Inches, so that the dialog opened again
+   * with Inches chosen (also after Paint was started again). Not measured:
+   * with a typed text of more than five characters, which brings the
+   * message here as a click does; the space bar on the option button with
+   * the dot, which keeps the late unit here (only a click shows the dot's
+   * unit again, see onUnitClick()); and the arrow keys afterwards, which
+   * choose the next option button from the focused one and show its unit
+   * here, as without the late click.
    */
   private onDeferredClick(event: Event): void {
     const { target } = event;
@@ -436,6 +442,23 @@ export class Attributes extends LitElement {
     );
     if (unit) {
       void this.chooseUnit(unit.value, false, this.dotUnit ?? this.fields.unit);
+    }
+  }
+
+  /**
+   * Shows the size in the unit of the option button with the dot, clicked
+   * while the fields show another unit, see onDeferredClick(); the browser
+   * reports no change for an option button that is already chosen.
+   */
+  private onUnitClick(event: Event): void {
+    const { target } = event;
+    if (
+      this.dotUnit &&
+      target instanceof HTMLInputElement &&
+      target.name === 'unit' &&
+      target.value === this.dotUnit
+    ) {
+      void this.chooseUnit(this.dotUnit);
     }
   }
 

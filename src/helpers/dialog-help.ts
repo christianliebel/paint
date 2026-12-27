@@ -369,6 +369,11 @@ export interface HelpStep {
    */
   replay?: true;
   /**
+   * Lets the option button whose press a help window interrupted act late,
+   * see DEFERRED_CLICK.
+   */
+  lateClick?: true;
+  /**
    * Keeps the input from the dialog and from the application.
    */
   swallow: boolean;
@@ -426,9 +431,10 @@ const isPart = (target: HelpTarget): boolean =>
  *   message box and About without a help window. Not measured: a middle
  *   press on a field while a help window shows (it goes here as well).
  *
- * Not measured: the right button released on the title bar with the
- * question mark after a press on a part or outside of the dialog, which
- * opens the menu of the title bar here as well.
+ * With the question mark, the right button pressed on Width's field, on
+ * Inches or outside of the dialog and released on the title bar does the
+ * same: the press does nothing, the release ends the question mark and
+ * opens the menu of the title bar at the pointer.
  */
 export function getHelpStep(state: HelpState, input: HelpInput): HelpStep {
   if (input.type === 'key') {
@@ -511,7 +517,10 @@ function getShownStep(input: ButtonInput): HelpStep {
  * button pressed again with the question mark and released on it keeps the
  * question mark, after Esc its release ends it; moved off onto the title
  * bar, it comes up, and its release there ends the question mark (a click
- * on Inches afterwards chose Inches). The close button pressed
+ * on Inches afterwards chose Inches); moved off and back on, it is pushed
+ * again, and its release keeps the question mark. The keys typed
+ * meanwhile act at the release, wherever it is, see getKeyStep(). The
+ * close button pressed
  * with the question mark closes the dialog at its release on it (as Cancel
  * does, as without the question mark: the size typed was not taken;
  * nothing under it acted, with Close over a tool, a colour and the
@@ -553,15 +562,17 @@ function getHeldStep(
     case 'close-held':
       return { state: 'idle', swallow: false };
     case 'held-again':
-      return target === 'help-button'
-        ? { state: 'question', replay: true, swallow: true }
-        : { state: 'idle', swallow: true };
+      return {
+        state: target === 'help-button' ? 'question' : 'idle',
+        replay: true,
+        swallow: true,
+      };
     case 'closing':
       return target === 'close-button'
         ? { state: 'idle', close: true, swallow: true }
         : { state: 'idle', swallow: true };
     case 'window-held':
-      return { state: 'idle', hide: true, swallow: true };
+      return { state: 'idle', hide: true, lateClick: true, swallow: true };
     default:
       return { state: 'idle', swallow: true };
   }
@@ -879,20 +890,25 @@ function keepsHelpWindow({
  * Topics, Alt+F4 closed Paint). Here the keys do nothing.
  *
  * On the question-mark button pressed again with the question mark,
- * measured the same way, x, Tab and Enter did nothing at once and were
- * kept until the release on the button, which kept the question mark; then
- * they acted by its rules: x was typed into Width, Tab and Enter did
- * nothing. So a key is kept until the release here, and a typed character
- * goes into the field that has the focus then, see getKeptText(). Not
- * measured: several keys while it is held, which act one after the other
- * here; a key that a field handles otherwise (Backspace, an arrow, Ctrl
- * with a letter) and the keys of the colour cells, which the page cannot
- * send again and so do nothing here; the space bar on a push button or an
- * option button, which ends the question mark here and presses nothing; a
- * dead key, which is kept as such and does nothing here, while the letter
- * after it is kept and typed as the browser reports it (the base letter
- * when nothing was composed); and the keys before a release off the
- * button, which ends the question mark, and which do nothing here.
+ * measured the same way, a key does nothing at once and is kept until the
+ * release; then the keys act one after the other by the rules of the
+ * question mark, or, released off the button, which ends it, as without
+ * it. Released on the button: x was typed into Width, 1 and 2 typed as
+ * "12", Tab and Enter did nothing, Backspace and Delete emptied the
+ * selected field, Left moved the caret, Shift+Home selected to the start
+ * (see getKeptFieldEdit()), and the space bar on OK or Default pressed it
+ * and ended the question mark. Released off it, 1 and 2 were typed. The
+ * page cannot send a key again, so the application does what these keys
+ * do itself, see getKeptText() and getKeptFieldEdit(). Not measured: the
+ * other keys, which do nothing here (the other arrows, Home and End
+ * otherwise, Ctrl with a letter, the keys of the colour cells); the space
+ * bar on an option button, which ends the question mark here and chooses
+ * nothing; the keys other than characters released off the button, which
+ * act as on it here (Shift+F1 shows the help window of the focused part,
+ * Shift+F10 opens its menu "What's This?"); a dead key, which is kept as such
+ * and does nothing here, while the letter after it is kept and typed as
+ * the browser reports it (the base letter when nothing was composed), and
+ * what an input method composes.
  *
  * Not measured: with the left button held, the other keys on the help
  * window (as without the button here); and the keys on the title bar
@@ -904,8 +920,11 @@ function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
     if (MODIFIER_KEYS.has(key)) {
       return { state, swallow: false };
     }
-    return keepsHelpWindow(input)
-      ? { state, swallow: true }
+    if (keepsHelpWindow(input)) {
+      return { state, swallow: true };
+    }
+    return key === 'Escape'
+      ? { state: 'idle', hide: true, lateClick: true, swallow: true }
       : { state: 'idle', hide: true, swallow: true };
   }
   if (state === 'question') {
@@ -978,6 +997,63 @@ export function getKeptText({
 }
 
 /**
+ * The text of a field with its selection, from `start` to `end`; `backward`
+ * when the caret lies at its start.
+ */
+export interface FieldText {
+  value: string;
+  start: number;
+  end: number;
+  backward: boolean;
+}
+
+/**
+ * Returns the field after a key kept until a release, see getKeyStep(), or
+ * nothing for a key that is not applied here.
+ *
+ * Measured in Windows 95 Paint, in Width with "1024" selected: Backspace and
+ * Delete emptied it; Left put the caret between 2 and 4, one left of the
+ * caret at the end of the selection; after End, Shift+Home selected
+ * "1024". Backspace and Delete without a selection delete the character
+ * before and after the caret, as a field does (not read this way).
+ */
+export function getKeptFieldEdit(
+  field: FieldText,
+  { key, shiftKey, ctrlKey, altKey, metaKey }: KeyInput,
+): FieldText | undefined {
+  if (ctrlKey || altKey || metaKey) {
+    return undefined;
+  }
+  const { value, start, end, backward } = field;
+  const caret = backward ? start : end;
+  const anchor = backward ? end : start;
+  const at = (position: number, text = value): FieldText => ({
+    value: text,
+    start: position,
+    end: position,
+    backward: false,
+  });
+  if (shiftKey) {
+    return key === 'Home'
+      ? { value, start: 0, end: anchor, backward: true }
+      : undefined;
+  }
+  switch (key) {
+    case 'Backspace':
+    case 'Delete': {
+      const from = start < end || key === 'Delete' ? start : start - 1;
+      const to = start < end || key === 'Backspace' ? end : end + 1;
+      const [cut, upTo] = [Math.max(0, from), Math.min(value.length, to)];
+      return at(cut, value.slice(0, cut) + value.slice(upTo));
+    }
+    case 'ArrowLeft':
+      return at(Math.max(0, caret - 1));
+    default:
+      return undefined;
+  }
+}
+
+/**
  * The event that the help sends to an option button whose press the help
  * window of Shift+F1 interrupted, at the Esc that takes the window away.
  *
@@ -989,11 +1065,14 @@ export function getKeptText({
  * Cancel does (opened again, it showed Pels and 1024 by 768). This is
  * Windows 95 Paint's own result: the dialog hears the click of the option
  * button late, and the button itself does not take it. Held on Cancel and
- * Default the same way, nothing happened at that Esc. Not measured: Cm,
- * the option buttons of the other dialogs and of Colors (nothing listens
- * to it there), and the help window taken away otherwise than by Esc
- * (nothing happens then here); the press released off Inches, and Esc
- * before the release, after which the fields turn to Inches here as well.
+ * Default the same way, nothing happened at that Esc. The same with the
+ * press released off Inches, with Esc before the release (the fields
+ * changed at the Esc, the release changed nothing), and with the help
+ * window taken away by a click on it. Held on Cm, the fields turned to Cm
+ * with the dot on Pels; held on Black and white, nothing changed. Not
+ * measured: the option buttons of the other dialogs (nothing listens to
+ * it there), and the help window taken away otherwise (nothing happens
+ * then here).
  */
 export const DEFERRED_CLICK = 'paint-deferred-click';
 
