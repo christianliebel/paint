@@ -10,6 +10,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { getAppRoom } from '../../helpers/app-room';
 import { leavesMenuToBrowser } from '../../helpers/dialog-help';
 import { stopAtPageEdge } from '../../helpers/page-edge';
+import { leavesTitleDragBox } from '../../helpers/title-drag';
 import type { Point } from '../../models/point';
 import type { PointerPosition } from '../../models/pointer-position';
 import type { Box } from '../../models/selection';
@@ -75,6 +76,12 @@ export class Window extends LitElement {
    * Where the window lay when its title was taken, see getRestingPlace().
    */
   private pressPlace: Point | null = null;
+  /**
+   * Whether the window has moved since its title was taken: it does not
+   * until the pointer leaves the box around the press, see
+   * leavesTitleDragBox().
+   */
+  private titleMoved = false;
 
   pointerUpListener: (event: PointerEvent) => void;
   pointerMoveListener: (event: PointerEvent) => void;
@@ -381,6 +388,7 @@ export class Window extends LitElement {
     event.preventDefault();
     event.stopImmediatePropagation();
     this.mousePosition = null;
+    this.titleMoved = false;
     this.position = { ...this.pressPlace };
     this.pressPlace = null;
     this.moveWindow();
@@ -504,6 +512,8 @@ export class Window extends LitElement {
    * Moves the window with the pointer while its title is held. The pointer
    * is taken to stop at the edge of the application's part of the view, see
    * stopAtPageEdge() and getAppRoom(), as at the screen's edge in Windows 95.
+   * The window stays where it is until the pointer leaves the box around the
+   * press, see leavesTitleDragBox(), and then jumps to follow it.
    */
   onPointerMove({
     clientX,
@@ -515,6 +525,13 @@ export class Window extends LitElement {
         { x: clientX, y: clientY },
         getAppRoom(this),
       ));
+      if (!this.titleMoved) {
+        const { clientX: x, clientY: y } = this.mousePosition;
+        if (!leavesTitleDragBox({ x, y }, { x: clientX, y: clientY })) {
+          return;
+        }
+        this.titleMoved = true;
+      }
       const deltaX = clientX - this.mousePosition.clientX;
       const deltaY = clientY - this.mousePosition.clientY;
       this.position.x = this.position.x + deltaX;
@@ -527,6 +544,7 @@ export class Window extends LitElement {
   onPointerUp({ pointerId }: Pick<PointerEvent, 'pointerId'>): void {
     if (pointerId === this.dragPointerId) {
       this.mousePosition = null;
+      this.titleMoved = false;
       this.dragPointerId = undefined;
       this.pressPlace = null;
     }
@@ -554,6 +572,7 @@ export class Window extends LitElement {
       this.moveWindow();
     }
     this.mousePosition = null;
+    this.titleMoved = false;
     this.dragPointerId = undefined;
     this.pressPlace = null;
     return true;
