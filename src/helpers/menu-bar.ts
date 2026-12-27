@@ -455,13 +455,15 @@ export function highlightMenuBarEntry(
  * picture and back onto Zoom, the sub menu opened by keys with the pointer
  * through Zoom and the sub menu out onto the picture, and with the pointer
  * never in the sub menu: the first Esc closes it. Not measured, decided
- * here by that rule alone: the pointer in the sub menu after it came onto
- * Zoom from outside (Esc highlights the first entry); into the sub menu,
- * straight back onto Zoom and then out of the menu to the left (the first
- * Esc highlights the first entry); the sub menu opened by keys, the
- * pointer onto Zoom, into the sub menu and straight back (the first Esc
- * closes it); the sub menu opened by keys and a click on Zoom (the first
- * Esc highlights the first entry); and more turns than these.
+ * here by that rule alone: the pointer back in the sub menu after it came
+ * from the picture onto Zoom (the first Esc closes it); the pointer in a
+ * sub menu opened by keys after it came onto Zoom (the first Esc
+ * highlights the first entry); into the sub menu, straight back onto Zoom
+ * and then out of the menu to the left (the first Esc highlights the first
+ * entry); the sub menu opened by keys, the pointer onto Zoom, into the sub
+ * menu and straight back (the first Esc closes it); the sub menu opened by
+ * keys and a click on Zoom (the first Esc highlights the first entry); and
+ * more turns than these.
  */
 function backOnSubMenuEntry(state: MenuBarState): MenuBarState {
   const { subActive, subLeft, subPointerAway } = state;
