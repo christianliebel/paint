@@ -7,6 +7,12 @@ import type { ToolColor } from '../models/tool';
 import { FreehandTool } from './freehand';
 
 /**
+ * How many pixels the part of the picture that a stroke changes reaches
+ * beyond the stroke on every side, see getStepBox().
+ */
+const STEP_BOX_MARGIN = 2;
+
+/**
  * Measured in Windows 95 Paint: the Pencil draws like the Line tool. Where it
  * is pressed, it leaves the dot of a click with the Line tool. Every position
  * the pointer reaches is connected with the one before by the line that the
@@ -17,6 +23,44 @@ import { FreehandTool } from './freehand';
  */
 export class PencilTool extends FreehandTool {
   protected readonly isLockedByShift = true;
+  /**
+   * The box around the pixels that the stroke has drawn so far.
+   */
+  private strokeBox?: {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  };
+
+  onPointerDown(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+  ): void {
+    this.strokeBox = undefined;
+    super.onPointerDown(x, y, drawingContext, color);
+  }
+
+  /**
+   * Returns the box around the stroke, two pixels wider on every side.
+   * Measured in Windows 95 Paint (every scene twice): a stroke of the
+   * Pencil at size 1 from (250, 90) down to (250, 110) across a side that
+   * Undo left on the screen makes x 248 to 252 of that side part of the
+   * picture. Not measured: other sizes, which take the same margin here.
+   */
+  getStepBox(): PixelBlock | undefined {
+    const box = this.strokeBox;
+    return (
+      box && {
+        x: box.left - STEP_BOX_MARGIN,
+        y: box.top - STEP_BOX_MARGIN,
+        width: box.right - box.left + 2 * STEP_BOX_MARGIN,
+        height: box.bottom - box.top + 2 * STEP_BOX_MARGIN,
+      }
+    );
+  }
 
   protected getStroke(
     from: Point,
@@ -38,6 +82,13 @@ export class PencilTool extends FreehandTool {
     drawingContext: DrawingContext,
   ): void {
     const { context, pencilSize } = drawingContext;
+    for (const { x, y, width, height } of blocks) {
+      const box = (this.strokeBox ??= { left: x, top: y, right: x, bottom: y });
+      box.left = Math.min(box.left, x);
+      box.top = Math.min(box.top, y);
+      box.right = Math.max(box.right, x + width);
+      box.bottom = Math.max(box.bottom, y + height);
+    }
     if (context) {
       context.fillStyle = getLineColor(
         stroke.value,

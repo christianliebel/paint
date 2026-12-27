@@ -20,7 +20,10 @@ export class LineTool implements Tool {
     color: ToolColor,
   ): void {
     // Measured in Windows 95 Paint: the press wipes the sides of a polygon
-    // that Undo or Repeat left, see PolygonTool.
+    // that Undo or Repeat left, see PolygonTool, also once a Pencil dot has
+    // been recorded over them (every scene twice): Undo of the line then
+    // gives back the dot without them. Not measured: Esc during the press,
+    // which leaves them wiped here.
     drawingContext.history?.wipeLeftPixels();
     const { previewContext, context, element, lineWidth } = drawingContext;
     if (previewContext && context) {

@@ -7,8 +7,12 @@ import {
   readPolygons,
   ToolStage,
 } from '../testing/win95-shapes';
+import { cancelDrag } from '../helpers/cancel-drag';
+import { History } from '../helpers/history';
 import type { PixelBlock } from '../helpers/wide-line';
-import type { ToolColor } from '../models/tool';
+import type { DrawingContext } from '../models/drawing-context';
+import type { DragCancelCause, ToolColor } from '../models/tool';
+import { Picture } from '../testing/picture';
 import { PolygonTool } from './polygon';
 
 const polygons = readPolygons(join(__dirname, '__fixtures__'), [
@@ -480,6 +484,7 @@ describe('PolygonTool', () => {
             stage.context.fillRect(x, y, width, height),
           );
         },
+        hideHeldPixels: () => false,
         wipeLeftPixels: () => {
           const wasLeft = isLeft;
           isLeft = false;
@@ -606,6 +611,254 @@ describe('PolygonTool', () => {
     });
   });
 
+  // Measured in Windows 95 Paint (every scene twice): marks A, B and C as
+  // steps, two open sides, Undo with the pointer over the picture (C goes,
+  // the sides stay), a Pencil dot, then a press of the Polygon tool.
+  describe('on sides that a step has been recorded over', () => {
+    const black: ToolColor = {
+      stroke: { key: 'primary', value: '#000000' },
+      fill: { key: 'secondary', value: '#ffffff' },
+    };
+    // The two open sides as Undo leaves them, the dot below them, and the
+    // marks A, B and C in the bottom row.
+    const sides = [
+      '...........',
+      '...######..',
+      '........#..',
+      '........#..',
+      '...........',
+      '...........',
+    ];
+    let picture: Picture;
+    let history: History;
+    let drawingContext: DrawingContext;
+
+    /**
+     * The picture: with the sides or without them, with the dot or without
+     * it, and with the given number of marks.
+     */
+    function rows(
+      withSides: boolean,
+      withDot: boolean,
+      marks: number,
+    ): string[] {
+      return [
+        ...(withSides ? sides : sides.map((row) => row.replaceAll('#', '.'))),
+        withDot ? '.....g.....' : '...........',
+        '#'.repeat(marks).padEnd(11, '.'),
+      ];
+    }
+
+    /**
+     * Draws a dot as the Pencil does, as a step of the dot's box two pixels
+     * wider on every side.
+     */
+    function paint(x: number, y: number, fillStyle: string): void {
+      picture.fillStyle = fillStyle;
+      picture.fillRect(x, y, 1, 1);
+      history.commit({ x: x - 2, y: y - 2, width: 5, height: 5 });
+    }
+
+    function press(x: number, y: number): void {
+      clock.time += 1000;
+      polygon().onPointerDown(x, y, drawingContext, black);
+    }
+
+    function cancel(cause: DragCancelCause): void {
+      cancelDrag(polygon(), drawingContext, cause);
+    }
+
+    beforeEach(() => {
+      picture = new Picture(Array<string>(8).fill('...........'));
+      drawingContext = {
+        ...stage.drawingContext,
+        canvas: picture,
+        context: picture,
+        previewCanvas: {},
+        document: { dirty: false },
+        element: {
+          ...stage.drawingContext.element,
+          isPointerOverPicture: true,
+        },
+      } as unknown as DrawingContext;
+      history = new History(drawingContext);
+      drawingContext.history = history;
+      history.commit();
+      [0, 1, 2].forEach((x) => paint(x, 7, '#000000'));
+      press(3, 1);
+      polygon().onPointerUp(8, 1, drawingContext);
+      press(8, 4);
+      polygon().onPointerUp(8, 4, drawingContext);
+      expect(polygon().onUndo(drawingContext)).toBe(false);
+      history.undo();
+      paint(5, 6, '#00ff00');
+      expect(picture.rows).toEqual(rows(true, true, 2));
+    });
+
+    test('takes them out at the press, leaves the dot and starts a polygon', () => {
+      press(2, 5);
+
+      expect(picture.rows).toEqual(rows(false, true, 2));
+      expect(polygon().isOpen()).toBe(true);
+    });
+
+    /**
+     * Expects the sides through Undo of the dot, B and A, and through
+     * Repeat of all three again.
+     */
+    function expectSidesThroughUndoAndRepeat(): void {
+      expect(picture.rows).toEqual(rows(true, true, 2));
+      history.undo();
+      expect(picture.rows).toEqual(rows(true, false, 2));
+      history.undo();
+      expect(picture.rows).toEqual(rows(true, false, 1));
+      history.undo();
+      expect(picture.rows).toEqual(rows(true, false, 0));
+      history.redo();
+      history.redo();
+      history.redo();
+      expect(picture.rows).toEqual(rows(true, true, 2));
+    }
+
+    test('gives them back for the other button during the press, and Undo keeps them', () => {
+      press(2, 5);
+      polygon().onPointerMove(4, 5, drawingContext);
+      cancel('other-button');
+      polygon().onPointerUp(4, 5, drawingContext);
+      polygon().onCancel(drawingContext);
+
+      expectSidesThroughUndoAndRepeat();
+    });
+
+    test('gives them back for Esc during the press', () => {
+      press(2, 5);
+      polygon().onPointerMove(4, 5, drawingContext);
+      cancel('escape');
+      polygon().onPointerUp(4, 5, drawingContext);
+
+      expectSidesThroughUndoAndRepeat();
+    });
+
+    test('keeps them out after the release, and gives them back at Esc', () => {
+      press(1, 5);
+      polygon().onPointerMove(6, 5, drawingContext);
+      polygon().onPointerUp(6, 5, drawingContext);
+      expect(picture.rows).toEqual(rows(false, true, 2));
+
+      expect(polygon().onCancel(drawingContext)).toBe(true);
+
+      expectSidesThroughUndoAndRepeat();
+    });
+
+    test('keeps them out while further corners are set', () => {
+      press(2, 4);
+      polygon().onPointerUp(5, 4, drawingContext);
+      press(5, 5);
+      polygon().onPointerUp(5, 5, drawingContext);
+
+      expect(picture.rows).toEqual(rows(false, true, 2));
+      polygon().onCancel(drawingContext);
+      expect(picture.rows).toEqual(rows(true, true, 2));
+    });
+
+    test('never gives them back once the polygon is closed', () => {
+      press(2, 4);
+      polygon().onPointerUp(5, 4, drawingContext);
+      press(5, 5);
+      polygon().onPointerUp(5, 5, drawingContext);
+      clock.time += 100;
+      polygon().onPointerDown(5, 5, drawingContext, black);
+      expect(polygon().onPointerUp(5, 5, drawingContext)).toBe(true);
+      history.commit();
+      expect(picture.rows).toEqual([
+        ...rows(false, true, 2).slice(0, 4),
+        '..####.....',
+        '....##.....',
+        ...rows(false, true, 2).slice(6),
+      ]);
+
+      history.undo();
+      expect(picture.rows).toEqual(rows(false, true, 2));
+      history.undo();
+      expect(picture.rows).toEqual(rows(false, false, 2));
+      history.undo();
+      expect(picture.rows).toEqual(rows(false, false, 1));
+    });
+
+    const other: ToolColor = {
+      stroke: { key: 'secondary', value: '#ffffff' },
+      fill: { key: 'primary', value: '#000000' },
+    };
+
+    /**
+     * Draws the first side of a new polygon and presses the other button:
+     * on sides that are not off the screen, that sets a corner.
+     */
+    function expectCornerForOtherButton(): void {
+      press(1, 2);
+      polygon().onPointerUp(4, 2, drawingContext);
+      clock.time += 1000;
+      polygon().onPointerDown(4, 3, drawingContext, other);
+
+      expect(polygon().isOpen()).toBe(true);
+    }
+
+    test('starts afresh once the polygon is closed', () => {
+      press(2, 4);
+      polygon().onPointerUp(5, 4, drawingContext);
+      press(5, 5);
+      polygon().onPointerUp(5, 5, drawingContext);
+      clock.time += 100;
+      polygon().onPointerDown(5, 5, drawingContext, black);
+      polygon().onPointerUp(5, 5, drawingContext);
+
+      expectCornerForOtherButton();
+    });
+
+    test('starts afresh once Esc has given them back', () => {
+      press(1, 5);
+      polygon().onPointerUp(6, 5, drawingContext);
+      polygon().onCancel(drawingContext);
+      history.wipeLeftPixels();
+
+      expectCornerForOtherButton();
+    });
+
+    test('sets a corner for the other button once the polygon has more sides', () => {
+      press(2, 4);
+      polygon().onPointerUp(5, 4, drawingContext);
+      press(5, 5);
+      polygon().onPointerUp(5, 5, drawingContext);
+      clock.time += 1000;
+      polygon().onPointerDown(4, 5, drawingContext, other);
+
+      expect(polygon().isOpen()).toBe(true);
+      expect(picture.rows).toEqual(rows(false, true, 2));
+    });
+
+    test('leaves only its own side at Undo, which the next press wipes', () => {
+      press(1, 5);
+      polygon().onPointerUp(6, 5, drawingContext);
+      expect(polygon().onUndo(drawingContext)).toBe(false);
+      expect(picture.rows).toEqual([
+        ...rows(false, true, 2).slice(0, 5),
+        '.#####.....',
+        ...rows(false, true, 2).slice(6),
+      ]);
+      history.undo();
+      expect(picture.rows).toEqual([
+        ...rows(false, false, 2).slice(0, 5),
+        '.#####.....',
+        ...rows(false, false, 2).slice(6),
+      ]);
+
+      press(2, 3);
+
+      expect(polygon().isOpen()).toBe(false);
+      expect(picture.rows).toEqual(rows(false, false, 2));
+    });
+  });
+
   test('leaves the last step to Undo when no polygon is open', () => {
     expect(stage.tool.onUndo?.(stage.drawingContext)).toBe(false);
     expect(stage.tool.onRepeat?.(stage.drawingContext)).toBe(false);
@@ -615,6 +868,7 @@ describe('PolygonTool', () => {
     stage.drawingContext.history = {
       commit: jest.fn(),
       canUndo: () => true,
+      hideHeldPixels: () => false,
       wipeLeftPixels: () => false,
     } as unknown as typeof stage.drawingContext.history;
     stage.press(triangle[0]);
@@ -634,6 +888,33 @@ describe('PolygonTool', () => {
     expect(stage.drag(triangle[2], triangle[2])).toBe(false);
     clock.time += 100;
     expect(stage.drag(triangle[2], triangle[2])).toBe(true);
+  });
+
+  // Measured in Windows 95 Paint, on a picture that never had sides: a
+  // click without a move draws nothing and is a step (3 of 3).
+  test('reports a step for a click without a move', () => {
+    expect(stage.drag(triangle[0], triangle[0])).toBe(true);
+    expect(stage.context.pixels.size).toBe(0);
+    expect(polygon().isOpen()).toBe(false);
+  });
+
+  // Measured in Windows 95 Paint: two such clicks, at the same place or at
+  // two places, are two steps, and the second draws no side (2 of 2 each).
+  test.each([
+    ['at the same place', triangle[0]],
+    ['at another place', triangle[1]],
+  ])('starts anew for a second click without a move %s', (_, second) => {
+    stage.drag(triangle[0], triangle[0]);
+    clock.time += 1000;
+
+    expect(stage.drag(second, second)).toBe(true);
+    expect(stage.context.pixels.size).toBe(0);
+    expect(polygon().isOpen()).toBe(false);
+  });
+
+  test('reports no step for a first side that ends next to its start', () => {
+    expect(stage.drag(triangle[0], [11, 6])).toBe(false);
+    expect(polygon().isOpen()).toBe(false);
   });
 
   test('reports a change when a corner next to the start closes the polygon', () => {

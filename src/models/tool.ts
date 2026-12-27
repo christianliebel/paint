@@ -1,3 +1,4 @@
+import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from './drawing-context';
 import type { Point } from './point';
 
@@ -65,6 +66,11 @@ export interface Tool {
     color?: ToolColor,
     screenPosition?: Point,
   ): boolean | void;
+  /**
+   * Returns the part of the picture that the step of the last release has
+   * changed, see History.commit(). Without an answer, the whole picture.
+   */
+  getStepBox?(): PixelBlock | undefined;
   /**
    * Returns whether the tool is in the middle of something that Undo takes
    * back, like a selected box that has been moved. Undo is offered for it

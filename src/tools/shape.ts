@@ -33,7 +33,10 @@ export abstract class ShapeTool implements Tool {
   ): void {
     // Measured in Windows 95 Paint: the press wipes the sides of a polygon
     // that Undo or Repeat left, see PolygonTool, also a click that draws
-    // nothing and is no step.
+    // nothing and is no step. Measured with the Rectangle tool (every scene
+    // twice): also once a Pencil dot has been recorded over them, and its
+    // Undo does not bring them back. Not measured there: the Ellipse and the
+    // Rounded Rectangle, which wipe them as well here.
     history?.wipeLeftPixels();
     this.startPosition = { x, y };
     dispatchAreaEvent(this.startPosition, { x, y }, element, true);

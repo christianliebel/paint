@@ -35,3 +35,19 @@ export function subtractBox(
     return parts.filter(({ width, height }) => width > 0 && height > 0);
   });
 }
+
+/**
+ * Returns the parts of the given blocks that lie inside the given box.
+ */
+export function intersectBox(
+  blocks: PixelBlock[],
+  box: PixelBlock,
+): PixelBlock[] {
+  return blocks.flatMap((block) => {
+    const x = Math.max(block.x, box.x);
+    const y = Math.max(block.y, box.y);
+    const width = Math.min(block.x + block.width, box.x + box.width) - x;
+    const height = Math.min(block.y + block.height, box.y + box.height) - y;
+    return width > 0 && height > 0 ? [{ x, y, width, height }] : [];
+  });
+}

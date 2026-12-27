@@ -1891,7 +1891,7 @@ export class Canvas extends LitElement {
     // that draws nothing, like Pick Color. Tools that do not tell get a
     // step if the picture is not as it was.
     if (hasChanged) {
-      this.drawingContext.history?.commit();
+      this.drawingContext.history?.commit(this.tool?.getStepBox?.());
     } else if (hasChanged !== false) {
       this.drawingContext.history?.commitIfChanged();
     }

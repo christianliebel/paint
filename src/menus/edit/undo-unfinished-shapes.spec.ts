@@ -142,7 +142,8 @@ class Scene {
     tool?.onPointerDown?.(...from, drawingContext, black);
     tool?.onPointerMove?.(...to, drawingContext, black);
     if (tool?.onPointerUp?.(...to, drawingContext, black)) {
-      drawingContext.history?.commit();
+      // As the canvas does, with the part of the picture the step changed.
+      drawingContext.history?.commit(tool.getStepBox?.());
     }
   }
 
@@ -458,7 +459,7 @@ describe('the sides of a polygon left by Undo', () => {
     tool.onPointerMove?.(...to, drawingContext, color);
     const hasChanged = tool.onPointerUp?.(...to, drawingContext, color);
     if (hasChanged) {
-      drawingContext.history?.commit();
+      drawingContext.history?.commit(tool.getStepBox?.());
     } else if (hasChanged !== false) {
       drawingContext.history?.commitIfChanged();
     }
@@ -507,6 +508,9 @@ describe('the sides of a polygon left by Undo', () => {
     'Curve 4,6-7,6 then Curve 5,8 then Curve 6,8: AB +4#; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -, F4 = A, F4 = AB, F4 = AB +4#',
     'Rectangle 5,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = -, F4 = A, F4 = AB, F4 = ABC',
     'Rectangle 4,5-7,7: AB +6#; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -, F4 = A, F4 = AB, F4 = AB +6#',
+    // Measured in Windows 95 Paint (every scene twice): also once a Pencil
+    // dot has been recorded over the sides.
+    'Pencil 0,9 then Rectangle 4,5-7,7: AB +7#; Repeat grey; Ctrl+Z = AB +1#, Ctrl+Z = AB, Ctrl+Z = A, F4 = AB, F4 = AB +1#, F4 = AB +7#',
     'Ellipse 5,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = -, F4 = A, F4 = AB, F4 = ABC',
     'Ellipse 4,5-7,7: AB +6#; Repeat grey; Ctrl+Z = AB, Ctrl+Z = A, Ctrl+Z = -, F4 = A, F4 = AB, F4 = AB +6#',
     'RoundedRectangle 5,6: AB; Repeat enabled; Ctrl+Z = A, Ctrl+Z = -, Ctrl+Z = -, F4 = A, F4 = AB, F4 = ABC',
@@ -531,13 +535,16 @@ describe('the sides of a polygon left by Undo', () => {
   });
 
   // Measured in Windows 95 Paint: the press of the Polygon tool on sides
-  // that show and no later step holds wipes them and draws nothing. Not
-  // measured: sides that the Curve took out of the picture, that a later
-  // step holds, or that a box took whole, where the press starts a polygon.
+  // that show and no step has been recorded over wipes them and draws
+  // nothing; once a step such as a Pencil dot has been recorded over them,
+  // it takes them off the screen, the dot stays, and the press starts a
+  // polygon. Not
+  // measured: sides that the Curve took out of the picture, or that a box
+  // took whole, where the press starts a polygon.
   test.each([
     'Polygon 0,9-4,9: AB; Repeat grey; polygon closed, 0 pixels shown',
     'Curve 4,6-7,6 then Curve 5,8 then Curve 5,8 then Polygon 0,9-4,9: AB +4#; Repeat grey; polygon open, 4 pixels shown',
-    'Pencil 0,9 then Polygon 0,8-4,8: AB sides +1#; Repeat grey; polygon open, 4 pixels shown',
+    'Pencil 0,9 then Polygon 0,8-4,8: AB +1#; Repeat grey; polygon open, 4 pixels shown',
     'Select All then Esc then Polygon 0,9-4,9: AB; Repeat enabled; polygon open, 4 pixels shown',
     'Select All then Esc then Ctrl+Z then Polygon 0,9-4,9: A; Repeat enabled; polygon open, 4 pixels shown',
   ])('%s', (row) => {
