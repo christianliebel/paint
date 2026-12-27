@@ -61,11 +61,34 @@ const frameOf = (owner: () => Cypress.Chainable<JQuery<HTMLElement>>) =>
     cy.wrap($owner[0].shadowRoot?.querySelector('paint-window') as HTMLElement),
   );
 
+interface FrameBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const frameBox = ($owner: JQuery<HTMLElement>): FrameBox => {
+  const frame = $owner[0].shadowRoot?.querySelector('paint-window');
+  const { left, top, width, height } = frame?.getBoundingClientRect() ?? {
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  };
+  return { left, top, width, height };
+};
+
 const boxOf = (owner: () => Cypress.Chainable<JQuery<HTMLElement>>) =>
-  frameOf(owner).then(($frame) => {
-    const { left, top, width, height } = $frame[0].getBoundingClientRect();
-    return { left, top, width, height };
-  });
+  owner().then(frameBox);
+
+/**
+ * Checks the frame of a help window until the check passes.
+ */
+const expectBox = (
+  owner: () => Cypress.Chainable<JQuery<HTMLElement>>,
+  check: (box: FrameBox) => void,
+) => owner().should(($owner) => check(frameBox($owner)));
 
 /**
  * Sends a pointer event of the given kind at a place, on the given element
@@ -173,7 +196,7 @@ describe('the help windows', () => {
         movePointer(x, y + 30);
         movePointer(x, y + 30, 'pointerup');
       });
-      boxOf(helpTopics).should((after) => {
+      expectBox(helpTopics, (after) => {
         expect(after.left).to.equal(before.left + 80);
         expect(after.top).to.equal(before.top);
       });
@@ -192,7 +215,7 @@ describe('the help windows', () => {
         movePointer(x + 30, y + 30);
         movePointer(x + 30, y + 30, 'pointerup');
       });
-      boxOf(topicWindow).should((after) => {
+      expectBox(topicWindow, (after) => {
         expect(after.left).to.equal(before.left);
         expect(after.top).to.equal(before.top);
       });
@@ -201,7 +224,7 @@ describe('the help windows', () => {
         movePointer(x, y + 30);
         movePointer(x, y + 30, 'pointerup');
       });
-      boxOf(topicWindow).should((after) => {
+      expectBox(topicWindow, (after) => {
         expect(after.left).to.equal(before.left + 80);
         expect(after.top).to.equal(before.top);
       });
@@ -227,7 +250,7 @@ describe('the help windows', () => {
         topicWindow().find('.popup').should('not.exist');
         movePointer(x, y, 'pointerup');
       });
-      boxOf(topicWindow).should((after) => {
+      expectBox(topicWindow, (after) => {
         expect(after.left).to.equal(before.left);
         expect(after.top).to.equal(before.top);
       });
@@ -304,5 +327,57 @@ describe('the help windows', () => {
     topicWindow().find('.term').click();
     cy.paintApp().then(($app) => pointAt($app[0], 'pointerdown', 5, 300));
     topicWindow().find('.popup').should('not.exist');
+  });
+
+  /**
+   * Shows the next topic of the book in the same topic window, from Help
+   * Topics, which opens on the row of the topic shown.
+   */
+  const shownTopic = ($topic: JQuery<HTMLElement>) =>
+    ($topic[0] as unknown as { topic?: { id: string } }).topic?.id;
+
+  const showNextTopic = () => {
+    topicWindow().then(($topic) => {
+      const before = shownTopic($topic);
+      cy.pressKeys('t');
+      cy.dialog(HELP_TOPICS);
+      cy.pressKeys('ArrowDown');
+      cy.pressKeys('Enter');
+      // The window shows the next topic before its height is looked at.
+      topicWindow().should(($next) =>
+        expect(shownTopic($next)).to.not.equal(before),
+      );
+    });
+    expectFitted();
+  };
+
+  // Measured in Windows 95 Paint: a topic displayed into the moved window
+  // leaves it where it lies, its height fitted down to the same bottom as
+  // at its own place; moved afterwards, it keeps its height.
+  it('fits a topic into the moved topic window from where it lies', () => {
+    showTopic(0);
+    cy.window().then((window) => {
+      boxOf(topicWindow).then((before) => {
+        const dy = window.innerHeight - 150 - before.top;
+        holdTitle(topicWindow, -40, dy).then(({ x, y }) =>
+          movePointer(x, y, 'pointerup'),
+        );
+        showNextTopic();
+        expectBox(topicWindow, (after) => {
+          expect(after.left).to.equal(before.left - 40);
+          expect(after.top).to.equal(window.innerHeight - 150);
+          expect(after.width).to.equal(281);
+          expect(after.height).to.equal(150);
+        });
+        holdTitle(topicWindow, 0, -100).then(({ x, y }) =>
+          movePointer(x, y, 'pointerup'),
+        );
+        topicWindow().find('.text').click();
+        expectBox(topicWindow, (after) => {
+          expect(after.top).to.equal(window.innerHeight - 250);
+          expect(after.height).to.equal(150);
+        });
+      });
+    });
   });
 });

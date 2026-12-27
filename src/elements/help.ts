@@ -133,17 +133,23 @@ export class HelpElement extends LitElement {
   private readonly topicWindow?: HelpTopicWindow;
 
   /**
-   * Where Help Topics was left, also in an earlier session, and where the
-   * topic window lies while it is open.
+   * Where Help Topics was left, also in an earlier session.
    *
    * Measured in Windows 95 Paint: Help Topics opens where it was dragged
-   * or pushed to, see getPushedHelpTopicsPlace(), also in the next session (4 of 4) and after Paint was started
-   * again (2 of 2), see getStoredHelpTopicsPlace(); the topic window opens
-   * at its own place each time, not where it was dragged to (2 of 2), and
-   * fitted to its text, not with a height it was dragged to.
+   * or pushed to, see getPushedHelpTopicsPlace(), also in the next
+   * session (4 of 4) and after Paint was started again (2 of 2), see
+   * getStoredHelpTopicsPlace(); the topic window opens at its own place
+   * each time, not where it was dragged to (2 of 2, and 5 of 5 beyond the
+   * screen's edges), and fitted to its text, not with a height it was
+   * dragged to.
    */
   private topicsPlace?: Point;
-  private topicPlace?: Point;
+  /**
+   * How high the topic window may be for the topic it shows: the room
+   * below the place it lay at when the topic was displayed, see
+   * getTopicWindowHeight().
+   */
+  private topicRoom?: number;
   /**
    * Where Help Topics opened this time, to tell whether it was moved.
    */
@@ -220,8 +226,7 @@ export class HelpElement extends LitElement {
   private endIfClosed(): void {
     if (!this.topicsOpen && this.topic === undefined) {
       this.session = undefined;
-      this.topicPlace = undefined;
-      this.maximized = undefined;
+      this.forgetTopicWindow();
       this.related = undefined;
       this.setActive(undefined);
     }
@@ -246,9 +251,8 @@ export class HelpElement extends LitElement {
   showTopics(): void {
     this.getSession();
     if (this.topic !== undefined) {
-      this.topicPlace = undefined;
       this.topic = undefined;
-      this.maximized = undefined;
+      this.forgetTopicWindow();
     }
     this.openTopics();
   }
@@ -297,6 +301,7 @@ export class HelpElement extends LitElement {
       this.topicsOpen = false;
     }
     this.topic = topic;
+    this.topicRoom = this.getTopicRoom();
     this.topicBehind = false;
     this.related = undefined;
     this.setActive('topic');
@@ -305,8 +310,7 @@ export class HelpElement extends LitElement {
 
   private closeTopic(): void {
     this.topic = undefined;
-    this.topicPlace = undefined;
-    this.maximized = undefined;
+    this.forgetTopicWindow();
     this.related = undefined;
     if (this.topicsOpen && !this.topicsBehind) {
       this.setActive('topics');
@@ -409,11 +413,20 @@ export class HelpElement extends LitElement {
    */
   private toggleMaximized(): void {
     if (this.maximized) {
-      this.topicPlace = this.maximized;
+      this.topicWindow?.setPlace(this.maximized);
       this.maximized = undefined;
     } else {
-      this.maximized = this.topicWindow?.getPlace() ?? this.getTopicPlace();
+      this.maximized = this.getTopicPlace();
     }
+  }
+
+  /**
+   * Forgets what the topic window was given as it closes: the next one
+   * opens at its own place.
+   */
+  private forgetTopicWindow(): void {
+    this.maximized = undefined;
+    this.topicRoom = undefined;
   }
 
   /**
@@ -552,9 +565,18 @@ export class HelpElement extends LitElement {
     }
   }
 
+  /**
+   * Returns where the topic window lies: where it was moved to while it is
+   * open, else at its own place, see TOPIC_WINDOW.
+   *
+   * Measured in Windows 95 Paint: a topic displayed into the topic window
+   * leaves it where it was moved to, also beyond the screen's edges (2 of
+   * 2 at the right and the bottom, 1 at the left).
+   */
   private getTopicPlace(): Point {
-    if (this.topicPlace) {
-      return this.topicPlace;
+    const lies = this.topicWindow?.getPlace();
+    if (lies) {
+      return lies;
     }
     const room = this.getRoom();
     const place = fromScreen(TOPIC_WINDOW.place);
@@ -574,15 +596,33 @@ export class HelpElement extends LitElement {
     if (this.maximized) {
       return room;
     }
-    const place = this.getTopicPlace();
     return {
-      ...place,
+      ...this.getTopicPlace(),
       width: TOPIC_WINDOW.width,
       height: getTopicWindowHeight(
         this.textHeight,
-        room.y + room.height - place.y,
+        this.topicRoom ?? this.getTopicRoom(),
       ),
     };
+  }
+
+  /**
+   * Returns the room below the place where the topic window lies, which
+   * its height is kept in as a topic is displayed, see display().
+   *
+   * Measured in Windows 95 Paint: with the window moved, the fitted height
+   * of a topic displayed into it ends at the same row as at its own place,
+   * 5 rows above the task bar, from where it lies: 308 at a top of 259 for
+   * the topics higher than that (7 of 7), 108 at 459 (4 of 4); one moved
+   * afterwards keeps its height, also past the screen's bottom. Known
+   * difference: a taller topic displayed while the window shows a scroll
+   * bar is not fitted in the original but gets a height between the old
+   * one and the fitted one (22 readings), which follows no rule that was
+   * found; it is fitted here.
+   */
+  private getTopicRoom(): number {
+    const room = this.getRoom();
+    return room.y + room.height - this.getTopicPlace().y;
   }
 
   render(): TemplateResult {
