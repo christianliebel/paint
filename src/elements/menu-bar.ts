@@ -506,13 +506,14 @@ export class MenuBar extends LitElement {
       this.heldFromBar = event.button === 0;
       return;
     }
-    if (isMenuBarHoldingRightButton(this.state, event.button)) {
+    const inApp = event.composedPath().includes(this.getApp());
+    if (isMenuBarHoldingRightButton(this.state, event.button, inApp)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.keepsContextMenu = true;
       return;
     }
-    this.setState(pressOutsideMenuBar(this.state, event.button));
+    this.setState(pressOutsideMenuBar(this.state, event.button, inApp));
   }
 
   private onPagePointerUp(event: PointerEvent): void {
