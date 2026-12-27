@@ -109,6 +109,55 @@ describe('Help Topics', () => {
     cy.paintApp().find('paint-dialog-help-topics').should('not.exist');
   });
 
+  // Measured in Windows 95 Paint: plus of the keypad on a closed book that
+  // the scroll bar's down arrow had moved above the view opened the book,
+  // the view did not scroll and the book stayed selected out of view.
+  it('keeps the view for plus on a book above it', () => {
+    const book = (title: string, from: number, count: number) => ({
+      title,
+      entries: Array.from({ length: count }, (_, index) => ({
+        topic: `t${from + index}`,
+      })),
+    });
+    cy.paintApp()
+      .find('paint-help')
+      .then(($help) => {
+        ($help[0] as HTMLElement & { content: unknown }).content = {
+          ...CONTENT,
+          books: [
+            book('First', 0, 6),
+            book('Second', 0, 0),
+            book('Third', 6, 14),
+          ],
+        };
+      });
+    cy.pressKeys('F1');
+    cy.dialog(HELP_TOPICS);
+    const topRow = () =>
+      helpTopics()
+        .find('[role="treeitem"] .caption')
+        .first()
+        .invoke('text')
+        .invoke('trim');
+    cy.pressKeys('ArrowDown');
+    cy.pressKeys('ArrowDown');
+    cy.pressKeys('NumpadAdd');
+    cy.pressKeys('ArrowUp');
+    cy.pressKeys('ArrowUp');
+    topRow().should('equal', 'First');
+    helpTopics().find('.tree paint-scroll-bar').click('bottom');
+    helpTopics().find('.tree paint-scroll-bar').click('bottom');
+    topRow().should('equal', 'Third');
+    cy.pressKeys('NumpadAdd');
+    topRow().should('equal', 'Topic 01');
+    helpTopics()
+      .find('[role="treeitem"][aria-selected="true"]')
+      .should('not.exist');
+    helpTopics().find('.tree').should('not.have.attr', 'aria-activedescendant');
+    cy.pressKeys('ArrowDown');
+    topRow().should('equal', 'Topic 00');
+  });
+
   /**
    * Sends a pointer event of the given kind and pointer at a place.
    */

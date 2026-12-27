@@ -206,20 +206,37 @@ function keepShown(index: number, top: number, count: number): number {
 }
 
 /**
+ * How the view follows a book that was opened, see showOpened(): `book`
+ * keeps the book in view, `end` ends the view at the book's last entry
+ * whatever it hides, see openAllBooks(), and `plus` is as `book` but keeps
+ * the view wherever the book's last entry shows, the book above it too.
+ */
+type OpenedView = 'book' | 'end' | 'plus';
+
+/**
  * Returns the first row to show after a book was opened: its last entry
- * shows if it can, but the book itself stays in view, unless `toEnd`
- * says that the view ends at that entry whatever it hides, see
- * openAllBooks().
+ * shows if it can, but the book itself stays in view, unless `view` says
+ * otherwise, see OpenedView.
  *
  * Measured in Windows 95 Paint: Enter on the sixth row opened a book of
  * eight topics, and the list scrolled so that the last of them was the
- * bottom row (the book on the sixth row from the top).
+ * bottom row (the book on the sixth row from the top). Plus of the keypad
+ * on a closed book of six topics that lay above the view, selected and
+ * scrolled out of it by two clicks on the scroll bar's down arrow, opened
+ * it and the view did not scroll: its second topic stayed the top row, its
+ * last topic showing, and the book stayed selected out of view (2 of 2).
+ * That reading had the book two rows above the view; one row above, or
+ * any other place above where its last entry shows, keeps the view here
+ * as well, which was not measured. Not measured either, and making the
+ * book the top row here: plus on a book above the view whose last entry
+ * does not show then, and Enter, Right or the Open push button's
+ * underlined letter on a book above the view.
  */
 function showOpened(
   rows: ContentsRow[],
   bookIndex: number,
   top: number,
-  toEnd = false,
+  view: OpenedView = 'book',
 ): number {
   const level = rows[bookIndex].level;
   let lastChild = bookIndex;
@@ -227,7 +244,12 @@ function showOpened(
     lastChild++;
   }
   const wanted = keepShown(lastChild, top, rows.length);
-  return toEnd ? wanted : Math.min(wanted, bookIndex);
+  // Where the last entry shows already, the view stays after plus, also
+  // where that leaves the book above it.
+  if (view === 'end' || (view === 'plus' && wanted === top)) {
+    return wanted;
+  }
+  return Math.min(wanted, bookIndex);
 }
 
 /**
@@ -243,7 +265,7 @@ function settle(
     button?: 'row' | ContentsButton;
     topicLine?: boolean;
     opened?: string;
-    toEnd?: boolean;
+    view?: OpenedView;
   },
 ): ContentsState {
   const expanded = change.expanded ?? state.expanded;
@@ -264,7 +286,7 @@ function settle(
     : -1;
   const top =
     opened >= 0
-      ? showOpened(rows, opened, state.top, change.toEnd)
+      ? showOpened(rows, opened, state.top, change.view)
       : keepShown(index, state.top, rows.length);
   return {
     expanded,
@@ -486,14 +508,14 @@ function openBooks(
   row: ContentsRow,
   ids: string[],
   button?: ContentsButton,
-  toEnd = false,
+  view: OpenedView = 'book',
 ): ContentsStep {
   return {
     state: settle(content, state, {
       expanded: withBook(state.expanded, ids, true),
       button,
       opened: row.id,
-      toEnd,
+      view,
     }),
   };
 }
@@ -596,8 +618,7 @@ function getBookStep(
  * fit; a closed book without books inside and with more entries than the
  * view shows, which becomes the top row here, as after plus; a star that
  * opens only the book while the book lies below the view, which goes as
- * after plus here; plus on a book above the view, which becomes the top
- * row here.
+ * after plus here.
  */
 function openAllBooks(
   content: HelpContent,
@@ -619,7 +640,7 @@ function openAllBooks(
     book,
     [book.id, ...inner],
     undefined,
-    opensInner || above,
+    opensInner || above ? 'end' : 'book',
   );
 }
 
@@ -635,7 +656,9 @@ function getToggleStep(
 ): ContentsStep | undefined {
   switch (command) {
     case 'plus':
-      return book.open ? undefined : openBooks(content, state, book, [book.id]);
+      return book.open
+        ? undefined
+        : openBooks(content, state, book, [book.id], undefined, 'plus');
     case 'star':
       return openAllBooks(content, state, book);
     case 'minus':
