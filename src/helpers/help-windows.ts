@@ -163,13 +163,124 @@ export function storeHelpTab(
 
 /**
  * Where Topics Found lies on Help Topics, from the corner of Help Topics'
- * frame to the corner of its own.
+ * frame to the corner of its own, and its least size.
  *
- * Measured in Windows 95 Paint: its frame at (227, 176), 294 by 238
- * pixels, with Help Topics at (200, 50) (one reading).
+ * Measured in Windows 95: its frame at (227, 176) with Help Topics at
+ * (200, 50), also with Help Topics at (300, 50); 238 rows high for 2 to
+ * about 82 topics, and 294 pixels wide at the least, see
+ * getTopicsFoundWidth().
  */
 export const TOPICS_FOUND_OFFSET: Readonly<Point> = { x: 27, y: 126 };
 export const TOPICS_FOUND_SIZE: Readonly<Size> = { width: 294, height: 238 };
+
+/**
+ * How much wider Topics Found's frame is than the longest of its topics'
+ * titles, in pixels.
+ */
+const TOPICS_FOUND_TITLE_ROOM = 54;
+
+/**
+ * Returns the width of Topics Found's frame for the advance width of the
+ * longest of its topics' titles, in the font of its list: 54 pixels more,
+ * but at least 294. The title's text begins 18 pixels from the frame's
+ * left edge, and the room of the list's vertical scroll bar is kept
+ * whether the bar shows or not.
+ *
+ * Measured in Windows 95, in the help of Windows itself (46 keywords;
+ * every reopening gave the same frame): 294 where the longest title's ink
+ * was 179 to 233 pixels wide, 296 for 240, and 299, 302, 309, 311, 318 up
+ * to 415 and 460 (ink 404) for longer ones, in no steps; the same width
+ * with and without the scroll bar for equally long titles (2 and 32
+ * topics). Of 20 widths foretold by the rule from the titles' ink, 17 were
+ * read as foretold and 3 one pixel wider, as their last character left
+ * two columns empty. The titles of Paint's own help are short:
+ * there it was always 294. No title was cut and no horizontal scroll bar
+ * showed. Not measured: the advance widths themselves (the rule was found
+ * from the last column of ink, 37 or 38 pixels before the frame's right
+ * edge, as the last character leaves one or two columns empty), and a
+ * largest width, the widest read being 460. A width that is not whole, as
+ * in a font of the browser, is rounded up here, so that no title is cut.
+ */
+export function getTopicsFoundWidth(longestTitle: number): number {
+  return Math.max(
+    TOPICS_FOUND_SIZE.width,
+    Math.ceil(longestTitle) + TOPICS_FOUND_TITLE_ROOM,
+  );
+}
+
+/**
+ * The parts of Topics Found that follow its width, in pixels from its
+ * frame's left edge: the width of the list box, and the left edges of
+ * Display and Cancel.
+ */
+export interface TopicsFoundLayout {
+  list: number;
+  display: number;
+  cancel: number;
+}
+
+/**
+ * Returns the parts of Topics Found that follow its width, see
+ * getTopicsFoundWidth(): the list box grows and the push buttons move by
+ * as much as the frame is wider than 295 pixels.
+ *
+ * Measured in Windows 95: at the least width, 294, the list box is 267
+ * pixels wide from x 14, Display's outer black edge at x 125 and Cancel's
+ * left edge at 206 (Paint's help and Windows' own); at 296 the list box is
+ * 268 wide, Display at 126 and Cancel at 207. Read from the pictures of
+ * 23 greater widths, 299 to 460: Display's left edge 170 pixels and
+ * Cancel's right edge 15 pixels before the frame's right edge (Cancel
+ * taken as wide as Display, 75 pixels); the list box 28 pixels narrower
+ * than the frame (the right edge checked at 302, 357, 367 and 460). So
+ * at every greater width everything lies one pixel less to the right than
+ * at 294. Not measured: a width of 295, which none of about 90 keywords
+ * gave.
+ */
+export function getTopicsFoundLayout(width: number): TopicsFoundLayout {
+  const grown = Math.max(0, width - 295);
+  return { list: 267 + grown, display: 125 + grown, cancel: 206 + grown };
+}
+
+/**
+ * Returns where Topics Found's frame begins on the room: at the given
+ * place, moved left as far as needed for its right edge to stay inside
+ * the room, but never past the room's left edge, which wins for a window
+ * wider than the room, and moved up as far as needed for its lower edge
+ * to stay inside it, but never above the room's top, which wins for a
+ * room lower than the window, so that its title bar can be reached.
+ *
+ * The room's lower edge stands for row 568 of Windows 95's screen, four
+ * rows above the task bar, the row that the help keeps its windows above,
+ * as for Help Topics, see getHelpTopicsPlace(): the window's last row is
+ * the room's last one. The dialogs map the room otherwise, see
+ * OFFSET_DIALOG_GAP: there its lower edge stands for the task bar's
+ * first row, and a dialog that keeps four rows from the task bar ends
+ * four rows above the room's last row.
+ *
+ * Measured in Windows 95, on a screen of 800 by 600 pixels: with Help
+ * Topics at (400, 50), Topics Found 460 pixels wide opened at x 340, its
+ * right edge on the screen's last column (2 readings); with Help Topics
+ * at (-50, 50) at x 0; with Help Topics at (200, 250) and (200, 205) at y
+ * 330, its lowest row 567, and at (200, 195) at y 321, as without the
+ * edge (2 of 2 each); with Help Topics at (-300, -18) at (0, 108). The
+ * upper edge cannot be reached there: Help Topics' top stays at -18 at the
+ * highest, whether moved by the mouse or the keyboard, so that Topics
+ * Found opens at 108 at the highest. Keeping it below the room's top is
+ * the application's own, as for its other windows, see
+ * keepHelpWindowInRoom(). Not measured: a window wider than the screen.
+ */
+export function getTopicsFoundPlace(
+  place: Point,
+  width: number,
+  room: Box,
+): Point {
+  const right = room.x + room.width - width;
+  const bottom = room.y + room.height - TOPICS_FOUND_SIZE.height;
+  return {
+    x: Math.max(room.x, Math.min(place.x, right)),
+    y: Math.max(room.y, Math.min(place.y, bottom)),
+  };
+}
 
 /**
  * The topic window: its place on Windows 95's screen, its width, its

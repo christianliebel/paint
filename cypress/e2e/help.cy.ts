@@ -64,6 +64,28 @@ const focusedPart = () =>
     return active?.getAttribute('data-part') ?? active?.localName;
   });
 
+/**
+ * Gives the help the given content, opens Help Topics on its Index and
+ * types the given word into its field.
+ */
+const typeInIndex = (content: unknown, word: string) => {
+  cy.paintApp()
+    .find('paint-help')
+    .then(($help) => {
+      ($help[0] as HTMLElement & { content: unknown }).content = content;
+    });
+  cy.pressKeys('F1');
+  cy.dialog(HELP_TOPICS);
+  cy.pressKeys('Ctrl+Tab');
+  helpTopics()
+    .find('input')
+    .then(($input) => {
+      const input = $input[0] as HTMLInputElement;
+      input.value = word;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+};
+
 describe('Help Topics', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -187,6 +209,241 @@ describe('Help Topics', () => {
       .find('paint-dialog-help-topics')
       .should('not.have.attr', 'hidden');
     chosenTab().should('equal', 'Contents');
+  });
+
+  it('keeps Topics Found in the room at the left and at the bottom', () => {
+    cy.paintApp()
+      .find('paint-help')
+      .then(($help) => {
+        ($help[0] as HTMLElement & { content: unknown }).content = CONTENT;
+      });
+    cy.pressKeys('F1');
+    cy.dialog(HELP_TOPICS);
+    cy.pressKeys('Ctrl+Tab');
+    // Help Topics moved partly out of the room, as a drag can leave it.
+    helpTopics().then(($topics) => {
+      const window = $topics[0].shadowRoot!.querySelector(
+        'paint-window',
+      ) as unknown as { position: { x: number; y: number } };
+      const view = $topics[0].ownerDocument.defaultView!;
+      window.position = { x: -100, y: view.innerHeight - 200 };
+    });
+    helpTopics()
+      .find('input')
+      .then(($input) => {
+        const input = $input[0] as HTMLInputElement;
+        input.value = 'shared';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    cy.pressKeys('Enter');
+    helpTopics()
+      .find('paint-dialog-help-chooser')
+      .should(($chooser) => {
+        const frame = $chooser[0]
+          .shadowRoot!.querySelector('paint-window')!
+          .getBoundingClientRect();
+        const view = $chooser[0].ownerDocument.defaultView!;
+        expect([frame.left, frame.bottom]).to.deep.equal([0, view.innerHeight]);
+      });
+  });
+
+  it('fits Topics Found to the topics of another entry chosen meanwhile', () => {
+    const long =
+      'A title of a topic that is long enough to widen the window of the ' +
+      'topics found';
+    cy.paintApp()
+      .find('paint-help')
+      .then(($help) => {
+        ($help[0] as HTMLElement & { content: unknown }).content = {
+          ...CONTENT,
+          topics: CONTENT.topics.map((topic, index) => {
+            if (index < 18) {
+              return topic;
+            }
+            const keywords = [...topic.keywords, { entry: 'shared wide' }];
+            return index === 19
+              ? { ...topic, title: long, keywords }
+              : { ...topic, keywords };
+          }),
+        };
+      });
+    cy.pressKeys('F1');
+    cy.dialog(HELP_TOPICS);
+    cy.pressKeys('Ctrl+Tab');
+    helpTopics()
+      .find('input')
+      .then(($input) => {
+        const input = $input[0] as HTMLInputElement;
+        input.value = 'shared';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    cy.pressKeys('Enter');
+    const frame = () =>
+      helpTopics()
+        .find('paint-dialog-help-chooser')
+        .then(($chooser) =>
+          $chooser[0]
+            .shadowRoot!.querySelector('paint-window')!
+            .getBoundingClientRect(),
+        );
+    helpTopics()
+      .find('paint-dialog-help-chooser')
+      .find('.row')
+      .should('have.length', 10);
+    frame().its('width').should('equal', 294);
+    // Topics Found dragged by its title to the right.
+    let dragged = { left: 0, top: 0 };
+    helpTopics()
+      .find('paint-dialog-help-chooser')
+      .find('div.title-bar')
+      .then(($title) => {
+        const title = $title[0];
+        const page = title.ownerDocument.documentElement;
+        const { left, top } = title.getBoundingClientRect();
+        pointAt(title, 'pointerdown', { x: left + 40, y: top + 4 });
+        cy.tick(1000);
+        cy.wrap(null).then(() => {
+          pointAt(page, 'pointermove', { x: left + 540, y: top + 44 });
+          pointAt(page, 'pointerup', { x: left + 540, y: top + 44 });
+        });
+      });
+    frame().then((box) => {
+      dragged = { left: box.left, top: box.top };
+      expect(box.left).to.be.greaterThan(600);
+    });
+    // Help Topics takes presses while Topics Found is open.
+    helpTopics()
+      .find('.index-list .row')
+      .contains('shared wide')
+      .then(($row) => {
+        const row = $row[0];
+        const view = row.ownerDocument.defaultView!;
+        const init = { bubbles: true, composed: true, button: 0 };
+        row.dispatchEvent(
+          new view.PointerEvent('pointerdown', { ...init, pointerId: 1 }),
+        );
+        row.dispatchEvent(new view.MouseEvent('dblclick', init));
+      });
+    helpTopics()
+      .find('paint-dialog-help-chooser')
+      .should(($chooser) => {
+        const root = $chooser[0].shadowRoot!;
+        expect(root.querySelectorAll('.row')).to.have.length(2);
+        const style = getComputedStyle(root.querySelector('.list-inside')!);
+        const context = $chooser[0].ownerDocument
+          .createElement('canvas')
+          .getContext('2d')!;
+        context.font = [
+          style.fontStyle,
+          style.fontWeight,
+          style.fontSize,
+          style.fontFamily,
+        ].join(' ');
+        const width = Math.ceil(context.measureText(long).width) + 54;
+        expect(width).to.be.greaterThan(296);
+        const box = root.querySelector('paint-window')!.getBoundingClientRect();
+        const view = $chooser[0].ownerDocument.defaultView!;
+        expect(box.width).to.equal(width);
+        // Kept in the room from where it was dragged.
+        expect(box.left).to.equal(
+          Math.min(dragged.left, view.innerWidth - width),
+        );
+        expect(box.top).to.equal(dragged.top);
+      });
+  });
+
+  // Lower than the window, and lower than the list too.
+  for (const height of [220, 150]) {
+    it(`opens Topics Found in a view ${height} high without moving the page`, () => {
+      cy.viewport(600, height);
+      typeInIndex(CONTENT, 'shared');
+      cy.pressKeys('Enter');
+      helpTopics()
+        .find('paint-dialog-help-chooser')
+        .should(($chooser) => {
+          const root = $chooser[0].shadowRoot!;
+          expect(root.activeElement).to.have.class('list-frame');
+          const doc = $chooser[0].ownerDocument;
+          expect(doc.defaultView!.scrollY).to.equal(0);
+          expect(doc.documentElement.scrollTop).to.equal(0);
+          const box = root
+            .querySelector('paint-window')!
+            .getBoundingClientRect();
+          expect(box.top).to.be.at.least(0);
+        });
+    });
+  }
+
+  it('widens Topics Found for its longest title', () => {
+    const long =
+      'A title of a topic that is long enough to widen the window of the ' +
+      'topics found beyond the room on its right';
+    cy.paintApp()
+      .find('paint-help')
+      .then(($help) => {
+        ($help[0] as HTMLElement & { content: unknown }).content = {
+          ...CONTENT,
+          topics: CONTENT.topics.map((topic, index) =>
+            index === 3 ? { ...topic, title: long } : topic,
+          ),
+        };
+      });
+    // Help Topics at the right edge: Topics Found would leave the room.
+    cy.window().then((window) =>
+      window.localStorage.setItem(
+        'paint.helpTopicsPlace',
+        JSON.stringify({ x: 5000, y: 50 }),
+      ),
+    );
+    cy.pressKeys('F1');
+    cy.dialog(HELP_TOPICS);
+    cy.pressKeys('Ctrl+Tab');
+    helpTopics()
+      .find('input')
+      .then(($input) => {
+        const input = $input[0] as HTMLInputElement;
+        input.value = 'shared';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    cy.pressKeys('Enter');
+    const chooser = () => helpTopics().find('paint-dialog-help-chooser');
+    const fitsTitle = (least: number) =>
+      chooser().should(($chooser) => {
+        const root = $chooser[0].shadowRoot!;
+        const box = (selector: string) =>
+          root.querySelector(selector)!.getBoundingClientRect();
+        const style = getComputedStyle(root.querySelector('.list-inside')!);
+        const context = $chooser[0].ownerDocument
+          .createElement('canvas')
+          .getContext('2d')!;
+        context.font = [
+          style.fontStyle,
+          style.fontWeight,
+          style.fontSize,
+          style.fontFamily,
+        ].join(' ');
+        // The frame is 54 pixels wider than the title; the list and the
+        // buttons follow its right edge, which stays in the room.
+        const width = Math.ceil(context.measureText(long).width) + 54;
+        expect(width).to.be.greaterThan(least);
+        const frame = box('paint-window');
+        expect(frame.width).to.equal(width);
+        expect(frame.right).to.equal(
+          $chooser[0].ownerDocument.defaultView!.innerWidth,
+        );
+        expect(box('.list-frame').width).to.equal(width - 28);
+        const [display, cancel] = [
+          ...root.querySelectorAll('paint-button'),
+        ].map((button) => button.getBoundingClientRect().left - frame.left);
+        expect([display, cancel]).to.deep.equal([width - 170, width - 89]);
+      });
+    fitsTitle(407);
+    // Measured again when fonts arrive, in the font the rows have then.
+    cy.paintApp().then(($app) => {
+      $app[0].style.fontSize = '14px';
+      $app[0].ownerDocument.fonts.dispatchEvent(new Event('loadingdone'));
+    });
+    fitsTitle(520);
   });
 
   describe('with content', () => {

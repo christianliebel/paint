@@ -14,6 +14,9 @@ import {
   getStoredHelpTopicsPlace,
   getTopicBarRows,
   getTopicTextTop,
+  getTopicsFoundLayout,
+  getTopicsFoundPlace,
+  getTopicsFoundWidth,
   getTopicWindowHeight,
   goBack,
   HELP_TAB_KEY,
@@ -540,4 +543,93 @@ describe('the help windows', () => {
     expect(TOPIC_TEXT_RIGHT).toBe(10);
     expect(TOPIC_WRAP_EXTRA).toBe(10);
   });
+  // Measured in Windows' own help: the longest title's advance width is
+  // taken as its ink from the text's start plus the empty columns after
+  // its last character (one; two for keyword 13), see the doc comment.
+  it.each`
+    longest  | width  | keyword
+    ${180}   | ${294} | ${44}
+    ${234}   | ${294} | ${36}
+    ${242}   | ${296} | ${33}
+    ${245}   | ${299} | ${11}
+    ${248}   | ${302} | ${6}
+    ${268}   | ${322} | ${13}
+    ${328}   | ${382} | ${23}
+    ${361}   | ${415} | ${12}
+    ${406}   | ${460} | ${15}
+    ${241.3} | ${296} | ${'not measured'}
+  `(
+    'makes Topics Found $width wide for $longest (keyword $keyword)',
+    ({ longest, width }) => {
+      expect(getTopicsFoundWidth(longest)).toBe(width);
+    },
+  );
+
+  // Measured: list box, Display and Cancel at the least width and wider.
+  it.each`
+    width  | list   | display | cancel
+    ${294} | ${267} | ${125}  | ${206}
+    ${296} | ${268} | ${126}  | ${207}
+    ${302} | ${274} | ${132}  | ${213}
+    ${357} | ${329} | ${187}  | ${268}
+    ${460} | ${432} | ${290}  | ${371}
+  `('lays out Topics Found $width wide', ({ width, list, display, cancel }) => {
+    expect(getTopicsFoundLayout(width)).toEqual({ list, display, cancel });
+  });
+
+  // Measured on Windows 95's screen, the help kept above row 568: Help
+  // Topics at (300, 50), (400, 50), (-50, 50), (200, 195), (200, 205),
+  // (200, 250) and (-300, -18); the same moved by a room that does not
+  // start at 0. The row before the last is not measured: a window wider
+  // than the room.
+  it.each`
+    left    | top    | width   | x      | y
+    ${327}  | ${176} | ${302}  | ${327} | ${176}
+    ${327}  | ${176} | ${460}  | ${327} | ${176}
+    ${427}  | ${176} | ${460}  | ${340} | ${176}
+    ${-23}  | ${176} | ${294}  | ${0}   | ${176}
+    ${227}  | ${321} | ${294}  | ${227} | ${321}
+    ${227}  | ${331} | ${294}  | ${227} | ${330}
+    ${227}  | ${376} | ${294}  | ${227} | ${330}
+    ${327}  | ${176} | ${2454} | ${0}   | ${176}
+    ${-273} | ${108} | ${294}  | ${0}   | ${108}
+  `(
+    'opens Topics Found $width wide from ($left, $top) at ($x, $y)',
+    ({ left, top, width, x, y }) => {
+      const at = (dx: number, dy: number) => ({
+        room: { x: dx, y: dy, width: 800, height: 568 },
+        place: { x: left + dx, y: top + dy },
+      });
+      for (const [dx, dy] of [
+        [0, 0],
+        [40, 30],
+      ]) {
+        const { room, place } = at(dx, dy);
+        expect(getTopicsFoundPlace(place, width, room)).toEqual({
+          x: x + dx,
+          y: y + dy,
+        });
+      }
+    },
+  );
+
+  // The upper edge cannot be reached in the original. A room lower than
+  // the window keeps its top in the room, as the application's other
+  // windows do.
+  it.each`
+    top    | height | y
+    ${-18} | ${220} | ${10}
+    ${158} | ${220} | ${10}
+    ${-40} | ${568} | ${10}
+    ${20}  | ${568} | ${20}
+  `(
+    'opens Topics Found from $top in a room $height high at $y',
+    ({ top, height, y }) => {
+      const room = { x: 5, y: 10, width: 600, height };
+      expect(getTopicsFoundPlace({ x: 30, y: top }, 294, room)).toEqual({
+        x: 30,
+        y,
+      });
+    },
+  );
 });

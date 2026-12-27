@@ -9,6 +9,7 @@ import {
 import { customElement, property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import type { HelpTopic } from '../../data/help-topics';
+import { getWindowRoom } from '../../helpers/app-room';
 import { getMnemonicKey, setDefaultButton } from '../../helpers/dialog-keys';
 import { getNextStop } from '../../helpers/get-next-stop';
 import { takesHelpFocus } from '../../helpers/help-focus';
@@ -20,9 +21,15 @@ import {
   type TypedSearch,
 } from '../../helpers/help-list-keys';
 import { scrollByWheel } from '../../helpers/help-wheel';
-import { TOPICS_FOUND_SIZE } from '../../helpers/help-windows';
+import {
+  getTopicsFoundLayout,
+  getTopicsFoundPlace,
+  getTopicsFoundWidth,
+  TOPICS_FOUND_SIZE,
+} from '../../helpers/help-windows';
 import { inlineStyle } from '../../helpers/inline-style';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
+import { getWidestText } from '../../helpers/widest-text';
 import type { Point } from '../../models/point';
 import type { Window } from '../window/window';
 import { helpListStyles } from './help-list-styles';
@@ -44,19 +51,33 @@ const TOPICS_FOUND_ROWS = 10;
 const TOPICS_FOUND_PAGE = 9;
 
 /**
+ * How far the window's inside begins from its frame's left edge, in
+ * pixels: what the places of its parts, given from the frame, are moved
+ * by.
+ */
+const INSIDE_LEFT = 3;
+
+/**
  * Topics Found: the topics of an index keyword that has several, to choose
  * one of them. It closes with a "help-choose" event, whose detail is the
  * chosen topic's id, or nothing for Cancel.
  *
- * Measured in Windows 95 Paint: 294 by 238 pixels, titled "Topics Found"
- * with a question-mark button and a close button; a line of text, a list
- * from (14, 55) of its frame, 267 by 135 pixels, of rows of 13 pixels with
- * the topics in alphabetical order and the first one selected; the push
+ * Measured in Windows 95 Paint's help, and for the width and the place in
+ * Windows' own help, which the same program shows: 238 pixels high and as
+ * wide as the longest title asks for, see getTopicsFoundWidth() (294
+ * pixels with the titles of Paint's help), titled "Topics Found" with a
+ * question-mark button and a close button; a line of text, a list from
+ * (14, 55) of its frame, 135 pixels high, of rows of 13 pixels with the
+ * topics in alphabetical order and the first one selected; the push
  * buttons Display (the default one, D underlined) and Cancel, 23 rows high
- * from 201, at 125 and 206. Tab goes from the list to Display and Cancel;
- * the list keeps its navy selection without the focus; Esc goes back to
- * the Index tab as it was. Down and Up move the selection by a row, PgDn
- * and PgUp by nine, Home and End to the first and the last topic, all
+ * from 201; the list's width and the buttons' places follow the frame's
+ * width, see getTopicsFoundLayout(). It opens at the place it is given,
+ * moved left where its right edge would leave the room, see
+ * getTopicsFoundPlace(); the width is measured in the font that the list
+ * shows its rows in. Tab goes from the list to Display and Cancel; the
+ * list keeps its navy selection without the focus; Esc goes back to the
+ * Index tab as it was. Down and Up move the selection by a row, PgDn and
+ * PgUp by nine, Home and End to the first and the last topic, all
  * stopping at the ends; a letter to the first topic beginning with it,
  * the same letter again to the next one (see findTypedRow()); a double
  * click on a row shows its topic. With more than ten topics the list has
@@ -74,10 +95,18 @@ export class HelpChooser extends LitElement {
   @state() private selected = 0;
   @state() private top = 0;
   /**
+   * The width of the frame, see getTopicsFoundWidth().
+   */
+  @state() private width = TOPICS_FOUND_SIZE.width;
+  /**
    * What the wheel has not scrolled yet, see scrollByWheel().
    */
   private wheelLeft = 0;
   private search?: TypedSearch;
+  /**
+   * The titles the window was last fitted to, see fitTitles().
+   */
+  private measuredTitles?: string;
 
   static get styles(): CSSResultGroup {
     return [
@@ -109,7 +138,6 @@ export class HelpChooser extends LitElement {
         .list-frame {
           left: 11px;
           top: 33px;
-          width: 267px;
           height: 135px;
         }
 
@@ -129,16 +157,101 @@ export class HelpChooser extends LitElement {
     ];
   }
 
+  connectedCallback(): void {
+    super.connectedCallback();
+    document.fonts?.addEventListener('loadingdone', this.measureLater);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    document.fonts?.removeEventListener('loadingdone', this.measureLater);
+  }
+
+  /**
+   * Measures the titles again when fonts of the page have arrived: the
+   * window may have been measured in another one. It is kept in the room
+   * from where it lies then; one that a wider font moved left does not go
+   * back right after a narrower one (the application's own).
+   */
+  private readonly measureLater = (): void => {
+    const window = this.shadowRoot?.querySelector<Window>('paint-window');
+    if (window) {
+      this.fitTitles(window, window.position);
+      // The window's place is drawn from this element's own style.
+      this.requestUpdate();
+    }
+  };
+
+  /**
+   * Returns the frame's width for the titles in the font of the list's
+   * rows, see getTopicsFoundWidth().
+   */
+  private measureWidth(): number {
+    const inside = this.shadowRoot?.querySelector('.list-inside');
+    return getTopicsFoundWidth(
+      inside
+        ? getWidestText(
+            inside,
+            this.topics.map((topic) => topic.title),
+          )
+        : 0,
+    );
+  }
+
+  /**
+   * Gives the window the width its titles ask for and puts it at the
+   * given place, kept in the room for that width, see
+   * getTopicsFoundPlace(). Not handled: a font that the page changes
+   * otherwise while the window is open.
+   */
+  private fitTitles(window: Window, place: Point): void {
+    this.measuredTitles = this.topics.map((topic) => topic.title).join('\n');
+    this.width = this.measureWidth();
+    window.position = getTopicsFoundPlace(
+      place,
+      this.width,
+      getWindowRoom(this),
+    );
+  }
+
   protected firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     const window = this.shadowRoot?.querySelector<Window>('paint-window');
     if (window) {
-      // Before the window draws itself for the first time, at its place.
-      window.position = { ...this.place };
-      // The list shows once the window has drawn its slot.
-      void window.updateComplete.then(() =>
-        this.shadowRoot?.querySelector<HTMLElement>('.list-frame')?.focus(),
-      );
+      // The list shows once the window has drawn its slot, and its rows
+      // have their font only then.
+      void window.updateComplete.then(async () => {
+        this.fitTitles(window, this.place);
+        // The window's place is drawn from this element's own style: the
+        // list takes the focus once it is drawn there, and without moving
+        // the page, which would carry the window out of the view.
+        this.requestUpdate();
+        await this.updateComplete;
+        this.shadowRoot
+          ?.querySelector<HTMLElement>('.list-frame')
+          ?.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  /**
+   * Fits the window to other topics given while it is open, as Help
+   * Topics, which takes presses meanwhile, gives them for another entry,
+   * kept in the room from where it lies. The titles are measured on a
+   * canvas in the font of the rows drawn before, so this needs no
+   * rendering first.
+   */
+  protected willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    const window = this.shadowRoot?.querySelector<Window>('paint-window');
+    const titles = this.topics.map((topic) => topic.title).join('\n');
+    if (
+      changed.has('topics') &&
+      this.measuredTitles !== undefined &&
+      titles !== this.measuredTitles &&
+      window
+    ) {
+      this.fitTitles(window, window.position);
     }
   }
 
@@ -271,7 +384,9 @@ export class HelpChooser extends LitElement {
   }
 
   render(): TemplateResult {
-    const { width, height } = TOPICS_FOUND_SIZE;
+    const { width } = this;
+    const { height } = TOPICS_FOUND_SIZE;
+    const layout = getTopicsFoundLayout(width);
     const place =
       this.shadowRoot?.querySelector<Window>('paint-window')?.position ??
       this.place;
@@ -300,6 +415,7 @@ export class HelpChooser extends LitElement {
         <div class="line">Click a topic, then click Display.</div>
         <div
           class="list-frame"
+          style="${inlineStyle({ width: `${layout.list}px` })}"
           role="listbox"
           aria-label="Topics Found"
           aria-activedescendant="${ifDefined(
@@ -330,13 +446,13 @@ export class HelpChooser extends LitElement {
           ${this.renderScrollBar()}
         </div>
         <paint-button
-          style="${inlineStyle({ left: '122px' })}"
+          style="${inlineStyle({ left: `${layout.display - INSIDE_LEFT}px` })}"
           tabindex="0"
           @click="${() => this.display()}"
           >${renderMnemonic('Display', 'D')}</paint-button
         >
         <paint-button
-          style="${inlineStyle({ left: '203px' })}"
+          style="${inlineStyle({ left: `${layout.cancel - INSIDE_LEFT}px` })}"
           tabindex="0"
           @click="${() => this.close()}"
           >Cancel</paint-button
