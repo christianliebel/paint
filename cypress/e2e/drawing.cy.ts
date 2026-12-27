@@ -16,7 +16,7 @@ import {
   type SymbolPicture,
   withMargin,
 } from '../support/pixels';
-import { fixturePath, selectFillStyle } from '../support/paint';
+import { fixturePath, selectFillStyle, setSize } from '../support/paint';
 
 /**
  * Where the strokes begin: far enough from the picture's edges for every
@@ -78,6 +78,69 @@ function expectShape(
       '.': WHITE,
     });
   });
+}
+
+/**
+ * Draws an open polygon of two sides, 100 black pixels, in a white picture
+ * of 300 x 200 pixels.
+ */
+function drawOpenPolygon(): void {
+  setSize(300, 200, 'OK');
+  cy.selectTool('Polygon');
+  cy.drag([
+    [40, 40],
+    [100, 40],
+  ]);
+  cy.clickPixel([100, 80]);
+}
+
+/**
+ * Expects the picture to have the given size.
+ */
+function expectSize(width: number, height: number): void {
+  cy.picture().should(($picture) => {
+    expect($picture[0].width, 'width').to.equal(width);
+    expect($picture[0].height, 'height').to.equal(height);
+  });
+}
+
+/**
+ * Expects the given number of black pixels in the picture or on the
+ * preview canvas above it, within the given size.
+ */
+function expectBlack(
+  canvas: 'picture' | 'preview',
+  width: number,
+  height: number,
+  count: number,
+): void {
+  const subject =
+    canvas === 'picture'
+      ? cy.picture()
+      : cy.paintApp().find('paint-canvas').find('canvas.preview');
+  subject
+    .pixels(0, 0, width, height)
+    .should((area) => expect(countColor(area, BLACK)).to.equal(count));
+}
+
+/**
+ * Presses the corner handle of the picture, drags it by 10 pixels to the
+ * right and down, runs the given steps while it is held there and then
+ * releases it.
+ */
+function holdCornerHandle(
+  whileHeld: (handle: Cypress.Chainable<JQuery>, x: number, y: number) => void,
+): void {
+  cy.paintApp()
+    .find('paint-handle[data-handle="corner"]')
+    .then(($handle) => {
+      const { left, top } = $handle[0].getBoundingClientRect();
+      const [x, y] = [left + 2, top + 2];
+      cy.wrap($handle).pointerAt('down', x, y);
+      cy.wrap($handle).pointerAt('move', x + 10, y + 10);
+      whileHeld(cy.wrap($handle), x + 10, y + 10);
+      cy.wrap($handle).pointerAt('up', x + 10, y + 10);
+    });
 }
 
 describe('Drawing', () => {
@@ -168,6 +231,130 @@ describe('Drawing', () => {
         INK,
       );
     });
+  });
+
+  it('keeps a Polygon open while the picture gets another size', () => {
+    drawOpenPolygon();
+    cy.paintApp().find('paint-handle[data-handle="corner"]').dragBy(10, 10);
+    expectSize(311, 211);
+    // Measured in Windows 95 Paint: the next click adds a third side, and
+    // choosing another tool closes the polygon.
+    cy.clickPixel([150, 150]);
+    cy.selectTool('Pencil');
+    expectBlack('picture', 311, 211, 279);
+  });
+
+  it('leaves an open Polygon as it is after a release of a handle at the old size', () => {
+    drawOpenPolygon();
+    cy.paintApp().find('paint-handle[data-handle="corner"]').dragBy(0, 0);
+    // Measured in Windows 95 Paint: no step, and the polygon stays open
+    // with its sides on the preview canvas; the next click adds a side.
+    expectSize(300, 200);
+    expectBlack('picture', 300, 200, 0);
+    cy.clickPixel([150, 150]);
+    cy.selectTool('Pencil');
+    expectBlack('picture', 300, 200, 279);
+  });
+
+  it('gives back the picture with the open Polygon by Undo after a new size', () => {
+    drawOpenPolygon();
+    cy.paintApp().find('paint-handle[data-handle="corner"]').dragBy(10, 10);
+    // Measured in Windows 95 Paint: with the pointer on the handle, off the
+    // picture, the first Undo closes the polygon as a step and takes that
+    // back, which changes nothing that shows; Repeat brings the polygon
+    // back closed. The next Undo gives back the old size with the sides.
+    cy.pressKeys('Ctrl+Z');
+    expectBlack('picture', 311, 211, 100);
+    cy.pressKeys('F4');
+    expectBlack('picture', 311, 211, 160);
+    cy.pressKeys('Ctrl+Z');
+    cy.pressKeys('Ctrl+Z');
+    expectSize(300, 200);
+    expectBlack('picture', 300, 200, 100);
+    // The polygon is closed: a click adds no side.
+    cy.clickPixel([150, 150]);
+    expectBlack('picture', 300, 200, 100);
+  });
+
+  (['Esc', 'the other button'] as const).forEach((cancel) => {
+    it(`keeps a Polygon open after ${cancel} during the drag of a handle of the picture`, () => {
+      drawOpenPolygon();
+      holdCornerHandle((handle, x, y) => {
+        if (cancel === 'Esc') {
+          cy.pressKeys('Escape');
+        } else {
+          handle.pointerAt('move', x, y, { button: 2, buttons: 3 });
+        }
+        // Measured in Windows 95 Paint: the other button takes the sides
+        // off the screen at once, Esc leaves them.
+        expectBlack('preview', 300, 200, cancel === 'Esc' ? 100 : 0);
+      });
+      expectSize(300, 200);
+      // Measured in Windows 95 Paint: the polygon stays open; the next
+      // click draws its sides with the new one, and choosing another tool
+      // closes it.
+      cy.clickPixel([150, 150]);
+      expectBlack('preview', 300, 200, 170);
+      cy.selectTool('Pencil');
+      expectBlack('picture', 300, 200, 279);
+    });
+  });
+
+  it('takes the shape of the Brush off the screen while a handle of the picture is dragged', () => {
+    setSize(300, 200, 'OK');
+    cy.selectTool('Brush');
+    cy.pointer('move', [150, 100]);
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('canvas.preview')
+      .pixels(0, 0, 300, 200)
+      .should((area) => expect(countColor(area, BLACK)).to.be.greaterThan(0));
+    holdCornerHandle(() => expectBlack('preview', 300, 200, 0));
+  });
+
+  it('ends an open box for a text when a handle of the picture is dragged', () => {
+    setSize(300, 200, 'OK');
+    cy.selectTool('Text');
+    cy.drag([
+      [20, 20],
+      [140, 60],
+    ]);
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .type('abc', { scrollBehavior: false });
+    holdCornerHandle(() => {
+      cy.paintApp()
+        .find('paint-text-area')
+        .should('have.css', 'display', 'none');
+      cy.picture()
+        .pixels(20, 20, 120, 40)
+        .should((area) =>
+          expect(countColor(area, BLACK)).to.be.greaterThan(10),
+        );
+    });
+    expectSize(312, 212);
+  });
+
+  it('keeps a Curve unfinished while the picture gets another size', () => {
+    setSize(300, 200, 'OK');
+    cy.selectTool('Curve');
+    cy.drag([
+      [40, 40],
+      [100, 40],
+    ]);
+    cy.paintApp().find('paint-handle[data-handle="corner"]').dragBy(10, 10);
+    // Measured in Windows 95 Paint: the next two drags bend the curve, and
+    // the line stays in the picture under it.
+    cy.drag([
+      [70, 40],
+      [70, 70],
+    ]);
+    cy.drag([
+      [90, 40],
+      [90, 20],
+    ]);
+    expectBlack('picture', 311, 211, 118);
   });
 
   it('draws a Curve like Windows 95 Paint', () => {

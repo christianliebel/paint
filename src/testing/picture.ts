@@ -69,13 +69,11 @@ export class Picture {
    * How many pixels have been read from the picture so far.
    */
   pixelsRead = 0;
-  readonly width: number;
-  readonly height: number;
-  private readonly data: Uint8ClampedArray;
+  private size: { width: number; height: number };
+  private data: Uint8ClampedArray;
 
   constructor(rows: string[]) {
-    this.width = rows[0].length;
-    this.height = rows.length;
+    this.size = { width: rows[0].length, height: rows.length };
     this.data = new Uint8ClampedArray(4 * this.width * this.height);
     rows.forEach((row, y) => {
       [...row].forEach((symbol, x) => {
@@ -84,6 +82,43 @@ export class Picture {
         }
       });
     });
+  }
+
+  get width(): number {
+    return this.size.width;
+  }
+
+  /**
+   * Gives the picture another width, see resize().
+   */
+  set width(width: number) {
+    this.resize(width, this.height);
+  }
+
+  get height(): number {
+    return this.size.height;
+  }
+
+  /**
+   * Gives the picture another height, see resize().
+   */
+  set height(height: number) {
+    this.resize(this.width, height);
+  }
+
+  /**
+   * Gives the picture another size. Unlike a canvas, it keeps the pixels
+   * that lie within the new size; new ones have no paint.
+   */
+  private resize(width: number, height: number): void {
+    const data = new Uint8ClampedArray(4 * width * height);
+    const columns = Math.min(width, this.width);
+    for (let y = 0; y < Math.min(height, this.height); y++) {
+      const start = 4 * y * this.width;
+      data.set(this.data.subarray(start, start + 4 * columns), 4 * y * width);
+    }
+    this.size = { width, height };
+    this.data = data;
   }
 
   /**
