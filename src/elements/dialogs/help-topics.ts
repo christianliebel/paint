@@ -20,6 +20,7 @@ import {
   getBookTopics,
   getContentsRows,
   getContentsStep,
+  showContentsAgain,
 } from '../../helpers/help-contents';
 import {
   FIND_DELAY,
@@ -742,7 +743,8 @@ export class HelpTopicsDialog extends LitElement {
    * once the Find tab is shown, and keeps that size until it closes, see
    * openHelpTopics(). Back on the Index tab from another one, its list
    * has no selection and shows its top, the edit control keeps its text,
-   * selected (one reading).
+   * selected (one reading). Back on the Contents tab, a selected book above
+   * the view was the top row, see showContentsAgain().
    */
   chooseTab(tab: HelpTab, focus = true): void {
     if (tab === this.session.tab) {
@@ -754,6 +756,12 @@ export class HelpTopicsDialog extends LitElement {
     }
     if (tab === 'index') {
       this.session.index = leaveIndexRows(this.session.index);
+    }
+    if (tab === 'contents') {
+      this.session.contents = showContentsAgain(
+        this.content,
+        this.session.contents,
+      );
     }
     storeHelpTab(tab);
     this.requestUpdate();

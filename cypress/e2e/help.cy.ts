@@ -111,7 +111,8 @@ describe('Help Topics', () => {
 
   // Measured in Windows 95 Paint: plus of the keypad on a closed book that
   // the scroll bar's down arrow had moved above the view opened the book,
-  // the view did not scroll and the book stayed selected out of view.
+  // the view did not scroll and the book stayed selected out of view; a
+  // click on the Index tab and back on Contents made it the top row.
   it('keeps the view for plus on a book above it', () => {
     const book = (title: string, from: number, count: number) => ({
       title,
@@ -154,8 +155,14 @@ describe('Help Topics', () => {
       .find('[role="treeitem"][aria-selected="true"]')
       .should('not.exist');
     helpTopics().find('.tree').should('not.have.attr', 'aria-activedescendant');
-    cy.pressKeys('ArrowDown');
-    topRow().should('equal', 'Topic 00');
+    helpTopics().find('[role="tab"]').contains('Index').click();
+    helpTopics().find('[role="tab"]').contains('Contents').click();
+    topRow().should('equal', 'First');
+    helpTopics()
+      .find('[role="treeitem"][aria-selected="true"] .caption')
+      .invoke('text')
+      .invoke('trim')
+      .should('equal', 'First');
   });
 
   /**
