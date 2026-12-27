@@ -30,6 +30,21 @@ import {
 } from '../tools/all';
 import { Tool } from './tool';
 
+/**
+ * Returns the pointer's hot spot: the pixel of the page it lies in. The
+ * tool tips place themselves by it and take a pointer message at another
+ * such pixel for a move, see ToolTipTimer; a move within the same pixel,
+ * as fractional coordinates give it, is none (the application's own).
+ * Another difference of the application's own: the browser merges the
+ * moves of one frame into one pointer message, so moves that end at
+ * another pixel and then back at the kept one within a frame begin no new
+ * wait, where Windows 95 Paint begins one at every message. The merged
+ * moves (coalesced events) are not read.
+ */
+function getHotSpot(event: PointerEvent): Point {
+  return { x: Math.floor(event.clientX), y: Math.floor(event.clientY) };
+}
+
 @customElement('paint-tool-box')
 export class ToolBox extends LitElement {
   @property() drawingContext = DRAWING_CONTEXT;
@@ -45,7 +60,9 @@ export class ToolBox extends LitElement {
   constructor() {
     super();
     this.addEventListener('pointermove', (event) => this.onPointerMove(event));
-    this.addEventListener('pointerleave', () => this.toolTips.leave(false));
+    this.addEventListener('pointerleave', (event) =>
+      this.toolTips.leave(false, getHotSpot(event)),
+    );
     this.addEventListener('pointerdown', (event) => this.onPointerDown(event), {
       capture: true,
     });
@@ -227,10 +244,7 @@ export class ToolBox extends LitElement {
     // release does not reach the button below it.
     const tool = this.getToolAt(event.clientX, event.clientY);
     if (tool) {
-      this.toolTips.move(tool, {
-        x: Math.floor(event.clientX),
-        y: Math.floor(event.clientY),
-      });
+      this.toolTips.move(tool, getHotSpot(event));
     }
   };
 
@@ -272,13 +286,13 @@ export class ToolBox extends LitElement {
         this.toolTips.drag(button?.tool);
       }
     } else if (button) {
-      this.toolTips.move(button.tool, {
-        x: Math.floor(event.clientX),
-        y: Math.floor(event.clientY),
-      });
+      this.toolTips.move(button.tool, getHotSpot(event));
     } else {
       const options = this.renderRoot.querySelector('paint-inset-container');
-      this.toolTips.leave(!!options && path.includes(options));
+      this.toolTips.leave(
+        !!options && path.includes(options),
+        getHotSpot(event),
+      );
     }
   }
 

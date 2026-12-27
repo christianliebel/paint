@@ -64,23 +64,34 @@ export function bringsToolTips(pointerType: string): boolean {
  * When the tool tips of the tool box show and go, for the buttons of type T.
  *
  * Measured in Windows 95 Paint:
- * - A tip shows when the pointer has been on a button for TOOL_TIP_DELAY,
- *   placed by the pointer's hot spot, and stays while the pointer rests
- *   (still after 32 seconds).
- * - A move within the button keeps the tip where it is.
+ * - The tool box keeps the place it last saw the pointer at over a tool
+ *   button or over the options box below the buttons. A pointer message
+ *   over a button at another place begins a full wait of TOOL_TIP_DELAY;
+ *   one at the same place does nothing. So every move within a button,
+ *   even of 1 pixel and also 1 pixel away and back, begins the wait again,
+ *   and the tip shows TOOL_TIP_DELAY after the last move, placed by the
+ *   pointer's hot spot. It stays while the pointer rests (still after 32
+ *   and after 90 seconds).
+ * - Moves within the button keep a shown tip where it is (1 pixel, and
+ *   moves of 1 pixel for 2 seconds).
  * - A move to another button while a tip shows brings that button's tip at
- *   once, placed by the new pointer.
- * - The wait that begins when the pointer comes onto a button runs on while
- *   the pointer is off the buttons. Back on the same button before it ends,
- *   the tip shows when it ends, counted from the first arrival; if it ended
- *   while the pointer was off, no tip showed and a full wait begins at the
- *   return. Another button always begins a full wait. (Off was read on the
- *   picture.)
- * - A move off the buttons onto the picture, the colour box or the tool
- *   box's empty part removes a shown tip at once; back on a button, the full
- *   delay applies again (after 0.14, 0.34, 1.5 and 3 seconds outside). Onto
- *   the options box below the buttons, the tip goes as well, but back on a
- *   button its tip shows at once (after 2 and 3.1 seconds there).
+ *   once, placed by the new pointer. Without a shown tip, another button
+ *   always begins a full wait.
+ * - Moves over the picture, the colour box and the tool box's empty part
+ *   do not change the kept place, and a wait runs on there: back on the
+ *   button at exactly the pixel left, the tip shows when the wait ends;
+ *   back at another pixel (1 or 5 pixels away), a full wait begins. If the
+ *   wait ended while the pointer was off, no tip showed, and back on the
+ *   button, at the same pixel or not, a full wait begins. A shown tip goes
+ *   at once on the picture; over the colour box and the empty part it was
+ *   often still there in the first picture and gone by 0.10 to 0.18
+ *   seconds, which is not built: here it goes at once there as well. Back
+ *   on a button, the full delay applies again (after 0.14, 0.34, 1.5 and 3
+ *   seconds outside).
+ * - Moves over the options box change the kept place: back on the button
+ *   from there, at the same pixel or not, a full wait begins. A shown tip
+ *   goes there as well, but back on a button its tip shows at once (after
+ *   2 and 3.1 seconds there).
  * - A key (Shift, Ctrl, x) removes a shown tip, and it stays away while the
  *   pointer rests. A move within the same button, onto another one or off
  *   the buttons and back brings a tip again after the full delay, placed by
@@ -88,31 +99,38 @@ export function bringsToolTips(pointerType: string): boolean {
  *   restarts the delay: the tip comes at its time.
  * - A press of the mouse button on a tool button, before or after its tip
  *   showed, removes the tip or stops its wait; after the release, no tip
- *   comes while the pointer rests on the button or moves within it. A move
- *   from there onto another button brings that button's tip at once; a move
- *   off the buttons onto the picture and then onto another button, the full
- *   delay. Held onto another button and released there, the button counts
- *   as the pressed one: no tip comes, also after a move within it.
+ *   comes while the pointer rests on the button or moves within it. Held
+ *   onto another button and released there, that button counts as the
+ *   pressed one: no tip comes, also after a move within it. From there, a
+ *   move onto another button brings that button's tip at once, also after
+ *   10 seconds of rest; a move off the buttons onto the picture ends that:
+ *   back on a button, the full delay.
  *
  * Not measured:
- * - Whether the tip goes after some time longer than 32 seconds: it stays.
- * - Whether a move within the button begins the wait again: it does not,
- *   as a return onto the button does not.
- * - The options box, the colour box and the tool box's empty part before
- *   a tip showed: they count like the picture. After a press, the options
- *   box keeps the tips at once as well.
- * - After a press and a drag held onto another button, a move onto a
- *   third one: its tip shows at once. A drag held off the buttons does not
- *   count.
+ * - Whether the tip goes after some time longer than 90 seconds: it stays.
+ * - Rests longer than 10 seconds after a press: the next button's tip
+ *   still shows at once.
+ * - That no tip shows while the pointer keeps moving within a button
+ *   follows from the rule above; it was read only at the moves' end.
+ * - The options box, the colour box and the empty part after a press, and
+ *   the options box before a tip showed apart from the place: the options
+ *   box keeps the tips at once after a press as well, the others end it;
+ *   a wait runs on over all of them.
+ * - A drag held off the buttons does not count, and moves while a button
+ *   is held do not change the kept place.
  * - A press on the tool box beside the buttons counts like one on a button.
  * - A scroll of the page or of a part of it that holds the tool box, which
  *   moves the buttons under the tip, and a resize of the page: they remove
- *   the tip and forget its wait (see reset()). Other scrolls do nothing.
+ *   the tip, forget its wait and the kept place (see reset()). Other
+ *   scrolls do nothing. Known gap: buttons that move under a resting
+ *   pointer in other ways, without a pointer message, still show the tip
+ *   of the button the pointer was over.
  */
 export class ToolTipTimer<T> {
   /** The button under the pointer, if any. */
   private button?: T;
-  private hotSpot?: Point;
+  /** The place last seen over a button or the options box. */
+  private place?: Point;
   private shown = false;
   /** Set after a press on the button: a move within it brings no tip. */
   private blocked = false;
@@ -133,15 +151,16 @@ export class ToolTipTimer<T> {
    */
   move(button: T | undefined, hotSpot: Point): void {
     if (button === undefined) {
-      this.leave(false);
+      this.leave(false, hotSpot);
       return;
     }
 
     const arrives = button !== this.button;
+    const moved = !this.isKeptPlace(hotSpot);
     this.button = button;
-    this.hotSpot = hotSpot;
+    this.place = hotSpot;
     if (!arrives) {
-      if (!this.shown && !this.blocked && this.timer === undefined) {
+      if (moved && !this.shown && !this.blocked) {
         this.wait(button);
       }
       return;
@@ -152,21 +171,25 @@ export class ToolTipTimer<T> {
       this.showsAtOnce = false;
       this.stopTimer();
       this.show(button, hotSpot);
-    } else if (this.waitsFor !== button || this.timer === undefined) {
+    } else if (moved || this.waitsFor !== button || !this.timer) {
       this.wait(button);
     }
   }
 
   /**
-   * The pointer has left the buttons: onto the options box if told so,
-   * otherwise onto a part that ends the tips at once. A shown tip goes; a
-   * wait runs on.
+   * The pointer has left the buttons for the given place: onto the options
+   * box if told so, otherwise onto a part that ends the tips at once and
+   * keeps the place last seen on a button. A shown tip goes; a wait runs
+   * on.
    */
-  leave(toOptions: boolean): void {
+  leave(toOptions: boolean, hotSpot: Point): void {
     const up = this.shown || this.showsAtOnce;
     this.button = undefined;
     this.blocked = false;
     this.showsAtOnce = toOptions && up;
+    if (toOptions) {
+      this.place = hotSpot;
+    }
     this.hide();
   }
 
@@ -210,6 +233,7 @@ export class ToolTipTimer<T> {
   reset(): void {
     this.stopTimer();
     this.button = undefined;
+    this.place = undefined;
     this.blocked = false;
     this.showsAtOnce = false;
     this.hide();
@@ -221,13 +245,17 @@ export class ToolTipTimer<T> {
     this.waitsFor = button;
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      if (this.button === button && this.hotSpot && !this.blocked) {
-        this.show(button, this.hotSpot);
+      if (this.button === button && this.place && !this.blocked) {
+        this.show(button, this.place);
       } else {
         this.hear(false);
       }
     }, TOOL_TIP_DELAY);
     this.hear(true);
+  }
+
+  private isKeptPlace(hotSpot: Point): boolean {
+    return this.place?.x === hotSpot.x && this.place.y === hotSpot.y;
   }
 
   private show(button: T, hotSpot: Point): void {
