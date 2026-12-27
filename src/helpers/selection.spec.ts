@@ -33,6 +33,7 @@ function createStage(drawOpaque = true): {
     drawOpaque,
     selection: { x: 1, y: 1, width: 3, height: 2 },
     history: { revert: jest.fn(), leaveOutPixels: jest.fn() },
+    lastLift: {},
   } as unknown as DrawingContext;
   return { picture, preview, drawingContext };
 }
@@ -456,6 +457,7 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
         { x: 3, y: 3 },
         { x: 1, y: 3 },
       ]),
+      lastLift: {},
     } as unknown as DrawingContext;
     stretchSelection(drawingContext, { x: 0, y: 0, width: 10, height: 5 });
     return { picture, preview, drawingContext };

@@ -44,6 +44,14 @@ export function liftSelection(
   selection.pixels = takePixels(context, selection, colors.secondary);
   if (!keepsPixels) {
     fillSelection(context, selection, colors.secondary);
+    const { x, y, width, height } = selection;
+    selection.hole = { x, y, width, height };
+    // Measured in Windows 95 Paint for a drag, see keepStaleHole(). Not
+    // measured: a handle, read only for the box's own rectangle, and the
+    // commands of the Image menu, which count as a lift here. Del and Cut
+    // of a box only selected lift nothing here, nor do the plus and the
+    // minus key and a drag with Ctrl, which keep the pixels.
+    drawingContext.lastLift.box = selection.hole;
   }
 }
 
@@ -153,6 +161,16 @@ export function stampSelection(drawingContext: DrawingContext): void {
 }
 
 /**
+ * Draws the floating box into the picture where it lies, as letting go of
+ * it does, unless it has been emptied, see Selection.emptied.
+ */
+export function putDownSelection(drawingContext: DrawingContext): void {
+  if (!drawingContext.selection?.emptied) {
+    stampSelection(drawingContext);
+  }
+}
+
+/**
  * Shows the floating box above the picture, in place of what was shown
  * there before. A box whose pixels are hidden shows nothing.
  */
@@ -200,7 +218,7 @@ export function letGoOfSelection(drawingContext: DrawingContext): boolean {
     if (selection.copiedWithCtrl) {
       restoreStaleCopyPlace(drawingContext, selection);
     }
-    stampSelection(drawingContext);
+    putDownSelection(drawingContext);
     clearContext(drawingContext.previewContext);
   }
   endSelection(drawingContext);

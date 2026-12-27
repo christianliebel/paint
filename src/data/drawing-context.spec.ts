@@ -42,6 +42,17 @@ describe('the drawing context at the start', () => {
     expect(second.boxPress.shift).toBe(false);
   });
 
+  // The last box lifted belongs to one application, see keepStaleHole().
+  test('has no box lifted, for each application', () => {
+    const first = createDrawingContext();
+    const second = createDrawingContext();
+    expect(first.lastLift.box).toBeUndefined();
+
+    first.lastLift.box = { x: 1, y: 2, width: 3, height: 4 };
+
+    expect(second.lastLift.box).toBeUndefined();
+  });
+
   // Measured in Windows 95 Paint: closed with the thumbnail showing, Paint
   // started with it turned on (it showed with the first Ctrl+PgDn).
   test.each([

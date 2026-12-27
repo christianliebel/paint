@@ -45,6 +45,7 @@ export function createDrawingContext(): DrawingContext {
     shiftKey: false,
     ctrlKey: false,
     boxPress: { shift: false },
+    lastLift: {},
     selection: null,
     view: {
       statusBar: true,

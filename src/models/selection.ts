@@ -93,10 +93,35 @@ export interface Selection extends Box {
   before?: StaleBox;
 
   /**
+   * Where the box was lifted off the picture, leaving its hole in the
+   * secondary color, see liftSelection().
+   */
+  hole?: Box;
+
+  /**
+   * The pixels of the picture at the hole of an emptied box, see hole,
+   * when a drag with Shift began to leave its trail, one column and one
+   * row larger than the hole: Del afterwards records them, see
+   * ClearSelectionAction.
+   */
+  staleHole?: StaleBox;
+
+  /**
    * Whether the box floats as the copy that a drag with Ctrl has left,
    * see restoreStaleCopyPlace().
    */
   copiedWithCtrl?: boolean;
+
+  /**
+   * Whether a press with Shift that did not put the floating box down has
+   * taken its pixels, released without a move, see SelectTool.emptyBox():
+   * a pasted box or another one. The box keeps them and stays hidden until
+   * a drag or a command shows them again, see SelectTool.beginMove(), and
+   * letting go of it puts nothing down unless a drag showed it, see
+   * putDownSelection(). Whether it was pasted counts for Del and Cut, see
+   * recordsEmptiedStep().
+   */
+  emptied?: 'paste' | 'box';
 
   /**
    * Whether the box was pasted and floats since: it is not a step yet, and

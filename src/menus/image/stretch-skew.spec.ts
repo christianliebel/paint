@@ -119,6 +119,7 @@ function createContext(rows: string[]) {
     history: { commit },
     selection: null,
     boxPress: { shift: false },
+    lastLift: {},
   } as unknown as DrawingContext;
   return { drawingContext, picture, commit };
 }

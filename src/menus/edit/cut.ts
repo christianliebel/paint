@@ -23,6 +23,6 @@ export class CutAction implements MenuAction {
     }
 
     await this.copy.execute(drawingContext);
-    this.clearSelection.execute(drawingContext);
+    this.clearSelection.execute(drawingContext, true);
   }
 }

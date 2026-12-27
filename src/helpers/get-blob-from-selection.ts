@@ -16,14 +16,16 @@ import { toBlob } from './to-blob';
  * color out. Of a stretched area, the clipboard holds the stretched box,
  * also where the area itself is not drawn, see stretchSelection(). The box
  * of a right click of that tool takes the pixels of its own list from the
- * picture, see Selection.copyMask.
+ * picture, see Selection.copyMask. Which pixels are copied, see
+ * getCopiedPixels().
  */
 export async function getBlobFromSelection(
   context: CanvasRenderingContext2D,
-  { x, y, width, height, pixels, mask, copyMask }: Selection,
+  selection: Selection,
   background: string,
 ): Promise<Blob> {
-  const selectionData = pixels ?? context.getImageData(x, y, width, height);
+  const { width, height } = selection;
+  const selectionData = getCopiedPixels(context, selection);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -31,8 +33,8 @@ export async function getBlobFromSelection(
   const image = target?.createImageData(width, height);
   if (target && image) {
     image.data.set(selectionData.data);
-    const copied = copyMask ?? mask;
-    if (copied && !pixels) {
+    const copied = getCopiedMask(selection);
+    if (copied) {
       const { r, g, b } = colorToRgb(background);
       copied.forEach((isSelected, index) => {
         if (!isSelected) {
@@ -43,4 +45,31 @@ export async function getBlobFromSelection(
     target.putImageData(image, 0, 0);
   }
   return toBlob(canvas);
+}
+
+/**
+ * Returns the pixels that Copy takes of the selected box: those it carries
+ * along if it floats, and those of the picture under its frame otherwise.
+ *
+ * Measured in Windows 95 Paint: of an emptied box, see Selection.emptied,
+ * a paste and another box, Copy takes the pixels the box carries along,
+ * not the picture under its frame.
+ */
+export function getCopiedPixels(
+  context: CanvasRenderingContext2D,
+  { x, y, width, height, pixels }: Selection,
+): ImageData {
+  return pixels ?? context.getImageData(x, y, width, height);
+}
+
+/**
+ * Returns which pixels of the box copied from the picture are selected,
+ * see getBlobFromSelection(): those of the list of a right click of the
+ * Free-Form Select tool, else those of the area. Pixels that the box
+ * carries along have the secondary color already where they are not
+ * selected.
+ */
+export function getCopiedMask(selection: Selection): Uint8Array | undefined {
+  const { copyMask, mask, pixels } = selection;
+  return pixels ? undefined : (copyMask ?? mask);
 }

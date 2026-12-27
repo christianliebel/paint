@@ -114,3 +114,81 @@ export function restoreStaleBox(
 function getSize({ pixels }: StaleBox): { width: number; height: number } {
   return { width: pixels.width, height: pixels.height };
 }
+
+/**
+ * Keeps the pixels of the picture at the last box lifted off the picture,
+ * see DrawingContext.lastLift, when the drag with Shift of an emptied box
+ * begins, see Selection.staleHole, one column and one row larger than that
+ * box. They need not have anything to do with the emptied box.
+ *
+ * Measured in Windows 95 Paint, for the emptied box that is no paste, a box
+ * stretched by its right handle: Del after its drag with Shift leaves the
+ * trail and records one step more, whose Undo gives back the trail with
+ * the hole's rectangle as it was before the trail, one column and one row
+ * larger than the hole, though the trail covered it. The pixels stay kept
+ * through a further drag without a key or with Ctrl and through the plus
+ * key, and Cut records them as Del does. The rectangle is where the box
+ * was lifted, also for a box that was moved, put down by a click with
+ * Shift and emptied by a second one. For that box, its own lift and the
+ * last lift are the same, as far as measured.
+ *
+ * Measured in Windows 95 Paint, for the emptied paste: with no box lifted
+ * by a drag since the application started, Del and Cut after its drag
+ * with Shift record nothing that shows, and the first Undo takes the whole
+ * trail. After a box lifted anywhere before, also before File > New, they
+ * record the rectangle of that box, one column and one row larger, as for
+ * the box that is no paste, though it is not where the paste was. The
+ * flag of the press before plays no part, and the drag with Shift of a
+ * box only selected is no lift.
+ *
+ * Not measured: the drags without a key and with Ctrl of the emptied box,
+ * which keep nothing here; a handle and the commands of the Image menu
+ * after the trail, which forget the pixels kept here, but not the last
+ * lift; a drag with Ctrl, which copies the box and is no lift here; a
+ * box that is no paste with another box lifted after its own,
+ * where the last one counts here; whether the plus and minus keys and the
+ * commands count as a lift: here the commands of the Image menu do, the
+ * keys do not, see liftSelection(); a box that is no paste emptied without
+ * a hole of its own, such as one scaled by the plus key or copied with
+ * Ctrl and then clicked twice with Shift, where Del after its trail gives
+ * back the rectangle of a box lifted before, by the rule for the paste;
+ * the right and the bottom edge of the rectangle for other boxes than one
+ * of 40 by 30 pixels; a Free-Form area.
+ */
+export function keepStaleHole(
+  { context, lastLift }: DrawingContext,
+  selection: Selection,
+): void {
+  const hole = lastLift.box;
+  if (!context || !hole) {
+    return;
+  }
+  const { x, y, width, height } = hole;
+  selection.staleHole = {
+    x,
+    y,
+    pixels: context.getImageData(x, y, width + 1, height + 1),
+  };
+}
+
+/**
+ * Records the picture with the pixels kept at the hole of an emptied box,
+ * see keepStaleHole(), as a step of its own, and shows the picture as it is
+ * again. Returns whether there were such pixels.
+ */
+export function commitStaleHole({
+  context,
+  history,
+  selection,
+}: DrawingContext): boolean {
+  const stale = selection?.staleHole;
+  if (!context || !stale) {
+    return false;
+  }
+  const { x, y, pixels } = stale;
+  const now = context.getImageData(x, y, pixels.width, pixels.height);
+  context.putImageData(pixels, x, y);
+  history?.commit();
+  context.putImageData(now, x, y);
+  return true;
+}

@@ -43,6 +43,7 @@ describe('NewAction', () => {
       },
       view: { thumbnail: false },
       colors: { primary: '#000000', secondary: '#FFFFFF' },
+      lastLift: { box: { x: 60, y: 30, width: 30, height: 20 } },
     } as unknown as DrawingContext;
 
     resizePictureMock.mockReset();
@@ -58,6 +59,19 @@ describe('NewAction', () => {
 
   afterEach(() => {
     Reflect.deleteProperty(globalThis, 'screen');
+  });
+
+  // Measured in Windows 95 Paint: the rectangle of the last box lifted
+  // counts for a later picture as well, see keepStaleHole().
+  test('keeps the last lift', async () => {
+    await new NewAction().execute(drawingContext);
+
+    expect(drawingContext.lastLift.box).toEqual({
+      x: 60,
+      y: 30,
+      width: 30,
+      height: 20,
+    });
   });
 
   // Measured in Windows 95: File > New closes an open polygon in the current

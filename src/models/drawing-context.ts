@@ -156,6 +156,20 @@ export interface DrawingContext {
   boxPress: { shift: boolean };
 
   /**
+   * The rectangle of the last box lifted off the picture, see
+   * liftSelection(). Measured in Windows 95 Paint: File > New leaves it as it
+   * is, see keepStaleHole(). Not measured: File > Open, a change of the tool
+   * and a new selection, which leave it as it is here; an Undo of the lift
+   * itself, which leaves it as well; a rectangle that lies wholly or partly
+   * outside of a picture made smaller since, where Del records a step that
+   * changes nothing that shows or only the part inside; the application
+   * taken off the page and put back, which keeps it here. It lasts as long
+   * as the application, and it is an object of its own for the same reason
+   * as boxPress.
+   */
+  lastLift: { box?: Box };
+
+  /**
    * Contains information about the current selection, if present.
    */
   selection: Selection | null;

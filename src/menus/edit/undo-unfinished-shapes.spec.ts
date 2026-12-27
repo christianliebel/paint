@@ -75,6 +75,7 @@ class Scene {
     previewColor: null,
     selection: null,
     boxPress: { shift: false },
+    lastLift: {},
   } as unknown as DrawingContext;
   private time = 0;
   /**
