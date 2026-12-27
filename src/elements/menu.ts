@@ -563,15 +563,42 @@ export class Menu extends LitElement {
     }
   }
 
+  /**
+   * Returns whether the pointer that leaves an entry of the bar's menu is on
+   * one of its separators: the line or the room above and below it, which
+   * belongs to the frame. The frame's border and the rest of its room count
+   * as outside of the menu.
+   */
+  private isOntoSeparator(event: PointerEvent): boolean {
+    const onto = event.relatedTarget as Element | null;
+    if (this.level || !onto) {
+      return false;
+    }
+    if (onto.localName === 'paint-ruler') {
+      return true;
+    }
+    if (!onto.classList.contains('frame')) {
+      return false;
+    }
+    const { clientX: x, clientY: y } = event;
+    const rulers = this.shadowRoot?.querySelectorAll('paint-ruler') ?? [];
+    return Array.from(rulers).some((ruler) => {
+      const { left, right, top, bottom } = ruler.getBoundingClientRect();
+      const { marginTop, marginBottom } = getComputedStyle(ruler);
+      return (
+        x >= left &&
+        x < right &&
+        y >= top - parseFloat(marginTop) &&
+        y < bottom + parseFloat(marginBottom)
+      );
+    });
+  }
+
   private onPointerLeave(event: PointerEvent): void {
     if (this.controlled) {
-      // A separator of the bar's menu, or the room around it, tells the bar
-      // that no entry is highlighted, see highlightMenuBarEntry().
-      const onto = event.relatedTarget as Element | null;
-      const toSeparator =
-        !this.level &&
-        !!onto &&
-        (onto.localName === 'paint-ruler' || onto.classList?.contains('frame'));
+      // A separator of the bar's menu tells the bar that no entry is
+      // highlighted, see highlightMenuBarEntry().
+      const toSeparator = this.isOntoSeparator(event);
       this.tell(toSeparator ? 'highlight' : 'leave', -1, event);
     } else {
       this.highlight(-1);
