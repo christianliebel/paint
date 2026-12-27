@@ -14,6 +14,7 @@ import {
   blockRestOfPress,
 } from '../../helpers/block-next-click';
 import {
+  DEFERRED_CLICK,
   type DialogHelpKey,
   findHelpPart,
   getHelpStep,
@@ -115,6 +116,12 @@ export class WindowHelp extends LitElement {
    * getHelpStep().
    */
   private keptKeys: KeyInput[] = [];
+  /**
+   * The option button whose press the help window that shows interrupted,
+   * and the one of the help window that went last, see DEFERRED_CLICK.
+   */
+  private deferredClick?: Element;
+  private endedClick?: Element;
   /**
    * The finger or pen whose press the layer took and that has not been
    * lifted yet, see endTap().
@@ -578,6 +585,30 @@ export class WindowHelp extends LitElement {
       this.window.inactive = this.wasInactive;
     }
     this.shown = undefined;
+    this.endedClick = this.deferredClick;
+    this.deferredClick = undefined;
+  }
+
+  /**
+   * Remembers the option button held while the help window was shown, see
+   * DEFERRED_CLICK.
+   */
+  deferClick(control: Element | undefined): void {
+    this.deferredClick =
+      control instanceof HTMLInputElement && control.type === 'radio'
+        ? control
+        : undefined;
+  }
+
+  /**
+   * Sends the option button of the help window that Esc took away its late
+   * click, see DEFERRED_CLICK.
+   */
+  sendDeferredClick(): void {
+    this.endedClick?.dispatchEvent(
+      new CustomEvent(DEFERRED_CLICK, { bubbles: true }),
+    );
+    this.endedClick = undefined;
   }
 
   get isMenuOpen(): boolean {
@@ -786,6 +817,7 @@ let lastPointer: Point | undefined;
  * a push button, an option button or a check box, see onButton().
  */
 let heldPointer: number | undefined;
+let heldControl: Element | undefined;
 
 const isControl = (target: EventTarget): boolean =>
   target instanceof Element &&
@@ -984,6 +1016,10 @@ addEventListener(
     // difference.
     if (step.show && heldPointer !== undefined) {
       watchRestOfPress(heldPointer);
+      layer.deferClick(heldControl);
+    }
+    if (step.hide && event.key === 'Escape') {
+      layer.sendDeferredClick();
     }
   },
   true,
@@ -1002,9 +1038,8 @@ const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
   if (type === 'press') {
     layers.forEach((layer) => layer.endStalePress());
     if (event.button === 0) {
-      heldPointer = event.composedPath().some(isControl)
-        ? event.pointerId
-        : undefined;
+      heldControl = event.composedPath().find(isControl) as Element | undefined;
+      heldPointer = heldControl ? event.pointerId : undefined;
     }
   } else {
     if (event.pointerId === heldPointer) {
