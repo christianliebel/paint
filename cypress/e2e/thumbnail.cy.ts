@@ -607,4 +607,38 @@ describe('Thumbnail view', () => {
     edge().rightclick(2, 40);
     expectMenu(true);
   });
+
+  it('shows the line of a new free-form box while it is drawn', () => {
+    /**
+     * Expects at least the given number of black pixels in the view.
+     */
+    const expectBlackInView = (least: number): void => {
+      thumbnail()
+        .find<HTMLCanvasElement>('canvas')
+        .should(($canvas) => {
+          const { width, height } = $canvas[0];
+          const area = readArea($canvas[0], 0, 0, width, height);
+          expect(countColor(area, BLACK)).to.be.at.least(least);
+        });
+    };
+    cy.selectTool('Free-Form Select');
+    cy.picture().then(($canvas) => {
+      const { left, top } = $canvas[0].getBoundingClientRect();
+      let x = left + 200;
+      let y = top + 200;
+      cy.picture().pointerAt('down', x, y);
+      for (let step = 0; step < 25; step++) {
+        x += 4;
+        y += 2;
+        cy.picture().pointerAt('move', x, y);
+      }
+      for (let step = 0; step < 25; step++) {
+        y -= 2;
+        cy.picture().pointerAt('move', x, y);
+      }
+      // The path's line is black on the white picture.
+      expectBlackInView(26);
+      cy.picture().pointerAt('up', x, y);
+    });
+  });
 });

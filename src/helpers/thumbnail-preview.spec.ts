@@ -22,9 +22,9 @@ function createContext(
 }
 
 describe('showsPreviewInThumbnail', () => {
-  // Measured in Windows 95 Paint, except the Free-Form Select tool: the
-  // tool, whether the button was held, whether a box was selected, and
-  // whether the thumbnail showed what the main view drew over the picture.
+  // Measured in Windows 95 Paint: the tool, whether the button was held,
+  // whether a box was selected, and whether the thumbnail showed what the
+  // main view drew over the picture.
   test.each<
     [string, DrawingContext['tool'], boolean, Selection | null, boolean]
   >([
@@ -32,7 +32,7 @@ describe('showsPreviewInThumbnail', () => {
     ['the Brush without a button', BRUSH, false, null, true],
     ['a selected box being moved', SELECT, true, BOX, true],
     ['a new box being dragged', SELECT, true, null, false],
-    ['a new free-form box being drawn', FREE_FORM_SELECT, true, null, false],
+    ['a new free-form box being drawn', FREE_FORM_SELECT, true, null, true],
     ['the Select tool without a button', SELECT, false, null, true],
   ])('%s', (_case, tool, held, selection, shows) => {
     expect(showsPreviewInThumbnail(createContext(tool, held, selection))).toBe(
