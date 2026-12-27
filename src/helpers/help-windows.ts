@@ -2,6 +2,8 @@ import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
 import type { ContentsButton } from './help-contents';
+import type { FrameHandle } from './selection-frame';
+import { hitSizingFrame, limitFrameDrag, resizeByFrame } from './sizing-frame';
 import { getLocalStorage } from './stored-canvas-size';
 
 /**
@@ -202,12 +204,249 @@ export const TOPIC_WINDOW = {
 export function getTopicWindowHeight(
   textHeight: number,
   roomHeight: number = Number.POSITIVE_INFINITY,
+  barRows = 1,
 ): number {
-  const fitted = TOPIC_WINDOW.textTop + textHeight + TOPIC_WINDOW.textBottom;
+  const around = getTopicTextTop(barRows) + TOPIC_WINDOW.textBottom;
   return Math.max(
-    TOPIC_WINDOW.textTop + TOPIC_WINDOW.textBottom,
-    Math.min(fitted, TOPIC_WINDOW.maxHeight, roomHeight),
+    around,
+    Math.min(around + textHeight, TOPIC_WINDOW.maxHeight, roomHeight),
   );
+}
+
+/**
+ * How wide a push button of the topic window's bar is, how far the bar
+ * keeps its buttons from the frame's sides, and how high a row of it is,
+ * in pixels.
+ */
+const BAR_BUTTON = 65;
+const BAR_SIDE = 6;
+export const TOPIC_BAR_ROW = 21;
+
+/**
+ * Returns in how many rows the topic window's bar shows its three push
+ * buttons in a window of the given width.
+ *
+ * Measured in Windows 95 Paint, with the window narrowed by its frame: the
+ * buttons are 65 pixels wide, the first at 6 pixels from the frame's left
+ * edge, the next ones joined to it; a button stays in its row while its
+ * last column lies at least 6 columns left of the frame's last one, else
+ * it starts a new row at the left. One row from 207 pixels on (2 of 2),
+ * two rows from 142 to 206 (2 of 2 at 142; one reading each at 206 and
+ * 205), three below (2 of 2 at 141; one each at 140, 120, 119, 116 and
+ * 113); the first button never moves down.
+ */
+export function getTopicBarRows(width: number): number {
+  const perRow = Math.max(1, Math.floor((width - 2 * BAR_SIDE) / BAR_BUTTON));
+  return Math.ceil(3 / perRow);
+}
+
+/**
+ * Returns how far below the topic window's top its text begins, for a bar
+ * of the given number of rows.
+ *
+ * Measured in Windows 95 Paint: each row of the bar is 21 pixels high; the
+ * text begins 46, 67 and 88 rows below the frame's top for one, two and
+ * three rows.
+ */
+export function getTopicTextTop(barRows: number): number {
+  return TOPIC_WINDOW.textTop + TOPIC_BAR_ROW * (barRows - 1);
+}
+
+/**
+ * The least size of the topic window, and how far the corners of its
+ * sizing frame reach along its sides, in pixels.
+ *
+ * Measured in Windows 95 Paint: dragged smaller, the window stops at 112
+ * by 27 pixels, its frame and title bar only, no bar and no text (2 of 2).
+ * The sizing frame is the window's outer 4 pixels exactly, at every side
+ * and corner (3 pixels in sizes, 4 shows the arrow, also diagonally at
+ * the corners); each of the four corners reaches 22 pixels from the
+ * window's outer corner along both of its sides (2 of 2 at each bound).
+ */
+const TOPIC_WINDOW_LEAST: Readonly<Size> = { width: 112, height: 27 };
+const TOPIC_WINDOW_CORNER = 22;
+
+/**
+ * Returns where the sizing frame of the topic window is taken hold of at
+ * the given pixel of the window, see TOPIC_WINDOW_LEAST.
+ */
+export function hitTopicWindowFrame(
+  point: Point,
+  size: Size,
+): FrameHandle | undefined {
+  return hitSizingFrame(point, size, TOPIC_WINDOW_CORNER);
+}
+
+/**
+ * Returns the topic window's box after its sizing frame was dragged by the
+ * given number of pixels at the given handle, see resizeByFrame().
+ *
+ * Measured in Windows 95 Paint: a side moves alone (the left one 60 pixels
+ * to the left: (450, 59), 341 wide from (510, 59), 281 wide; the bottom one
+ * 60 up and down), and the window is drawn at its new size while the frame
+ * is held, its text wrapped anew; it stops at its least size, see
+ * TOPIC_WINDOW_LEAST.
+ */
+export function resizeTopicWindow(
+  box: Box,
+  handle: FrameHandle,
+  by: Point,
+): Box {
+  return resizeByFrame(box, handle, by, TOPIC_WINDOW_LEAST);
+}
+
+/**
+ * What an arrow key does to the frame of the topic window while it is
+ * held: which sides are held afterwards, how far the sides held move at
+ * once, and on which axes that step is kept for the moves of the pointer
+ * that follow, see getFrameKeyStep().
+ */
+export interface FrameKeyStep {
+  handle: FrameHandle;
+  by: Point;
+  kept: { x: boolean; y: boolean };
+}
+
+/**
+ * Returns what an arrow key does to the frame of the topic window while
+ * it is held, see FrameKeyStep: an arrow along a side held moves it by the
+ * step; an arrow across a side held moves nothing, but the side it points
+ * to is held as well from then on, as at a corner.
+ *
+ * Measured in Windows 95 Paint, each arrow moved the side held 9 pixels at
+ * once: Left and Right at the left or the right side, and both arrows at
+ * each corner, for good, the moves of the pointer that followed keeping
+ * the step; Up and Down at the top or the bottom side until the pointer
+ * moved again, which put the side back under it. Right or Left with the
+ * bottom side held, or Up or Down with the right side held, moved
+ * nothing, and the side it points to followed the pointer from then on,
+ * the window sized at that corner (2 of 2 each). After Right with the
+ * bottom side held, a second Right or Left moved the side joined 9 pixels
+ * its way (2 of 2 each); after the other arrows across a side, taken as
+ * the same. The bottom side held at the least height, Up did nothing and
+ * Down moved it 9 pixels at once until the next move (2 of 2); the other
+ * sides there are taken as the same. With the bottom side dragged to the
+ * greatest size, Down and a further move changed nothing (2 of 2), as
+ * here; the original draws the window there over the task bar, where the
+ * room stops it earlier here, see limitFrameDrag(). Not measured: the
+ * other arrows across a side, taken as the same.
+ */
+export function getFrameKeyStep(
+  handle: FrameHandle,
+  step: Point,
+): FrameKeyStep {
+  const { horizontal, vertical } = handle;
+  const corner = horizontal !== 'middle' && vertical !== 'middle';
+  const across = {
+    x: step.x !== 0 && horizontal === 'middle',
+    y: step.y !== 0 && vertical === 'middle',
+  };
+  return {
+    handle: {
+      horizontal: across.x ? getSideTo(step.x, 'left', 'right') : horizontal,
+      vertical: across.y ? getSideTo(step.y, 'top', 'bottom') : vertical,
+    },
+    by: { x: across.x ? 0 : step.x, y: across.y ? 0 : step.y },
+    kept: { x: horizontal !== 'middle', y: corner },
+  };
+}
+
+function getSideTo<T>(step: number, before: T, after: T): T {
+  return step < 0 ? before : after;
+}
+
+/**
+ * Returns how far the sides held have moved from one box of the window to
+ * another, by axis.
+ */
+export function getFrameDelta(from: Box, to: Box, handle: FrameHandle): Point {
+  const side = (
+    held: string,
+    start: number,
+    length: number,
+    toStart: number,
+    toLength: number,
+  ): number => {
+    if (held === 'left' || held === 'top') {
+      return toStart - start;
+    }
+    if (held === 'right' || held === 'bottom') {
+      return toStart + toLength - start - length;
+    }
+    return 0;
+  };
+  return {
+    x: side(handle.horizontal, from.x, from.width, to.x, to.width),
+    y: side(handle.vertical, from.y, from.height, to.y, to.height),
+  };
+}
+
+/**
+ * The frame of the topic window while a pointer holds it: the sides held,
+ * where the pointer took hold, the window's box then, and how far the
+ * sides held have moved since.
+ */
+export interface FrameHold {
+  handle: FrameHandle;
+  start: Point;
+  box: Box;
+  by: Point;
+}
+
+/**
+ * Returns the frame held and the window's new box after an arrow key, see
+ * getFrameKeyStep(). A side that joins starts from where the pointer is,
+ * so nothing jumps; on an axis with no side held, the pointer's way so far
+ * is kept for that. A step counts only as far as the side moved: at the
+ * least size, or at the room's edge, nothing moves, so the arrow back
+ * moves the side at once, as measured for the bottom side, see
+ * getFrameKeyStep(). Not measured: the same for a step that is kept, at
+ * the left or the right side or a corner. Not measured either: at
+ * a corner, an arrow along one axis takes the other axis's side to where
+ * it lies, so that side follows the pointer from there at once when it
+ * stopped at the least size or the room's edge before.
+ */
+export function stepTopicFrame(
+  hold: FrameHold,
+  step: Point,
+  room: Box,
+): { hold: FrameHold; box: Box } {
+  const { handle, by, kept } = getFrameKeyStep(hold.handle, step);
+  const joined = {
+    x: handle.horizontal !== hold.handle.horizontal,
+    y: handle.vertical !== hold.handle.vertical,
+  };
+  const start = {
+    x: hold.start.x + (joined.x ? hold.by.x : 0),
+    y: hold.start.y + (joined.y ? hold.by.y : 0),
+  };
+  const before = { x: joined.x ? 0 : hold.by.x, y: joined.y ? 0 : hold.by.y };
+  const box = resizeTopicWindow(
+    hold.box,
+    handle,
+    limitFrameDrag(
+      hold.box,
+      handle,
+      { x: before.x + by.x, y: before.y + by.y },
+      room,
+    ),
+  );
+  const moved = getFrameDelta(hold.box, box, handle);
+  return {
+    hold: {
+      handle,
+      box: hold.box,
+      by: {
+        x: handle.horizontal === 'middle' ? hold.by.x : moved.x,
+        y: handle.vertical === 'middle' ? hold.by.y : moved.y,
+      },
+      start: {
+        x: start.x - (kept.x ? moved.x - before.x : 0),
+        y: start.y - (kept.y ? moved.y - before.y : 0),
+      },
+    },
+    box,
+  };
 }
 
 /**

@@ -8,8 +8,8 @@ import { keepHelpWindowInRoom } from './help-windows';
  * What the topic window asks its owner for: to close, to go back, to show
  * Help Topics or the related topics, to copy or print the topic (or copy
  * the given text, a pop-up's), to be
- * minimized or maximized, and the height of its text, which its height
- * follows.
+ * minimized or maximized, the size its frame was dragged to, and the
+ * height of its text, which its height follows.
  */
 export type TopicRequest =
   | { kind: 'close' }
@@ -20,6 +20,7 @@ export type TopicRequest =
   | { kind: 'print' }
   | { kind: 'minimize' }
   | { kind: 'maximize' }
+  | { kind: 'size'; width: number; height: number }
   | { kind: 'text-height'; height: number };
 
 /**
@@ -82,31 +83,32 @@ export function getTopicKey(
 }
 
 /**
- * How far an arrow key moves a help window whose title is held, in
- * pixels.
+ * How far an arrow key moves a help window whose title is held, or the
+ * side of the topic window whose frame is held, in pixels.
  */
 export const HELD_KEY_STEP = 9;
 
 /**
- * What a key does while the title of a help window is held: put the
- * window back, end the move where it is, move the window by a step, or
- * nothing at all.
+ * What a key does while the title or the sizing frame of a help window is
+ * held: put the window back, or give it its size back; end the move or
+ * the sizing where it is; move the window, or the side held, by a step;
+ * or nothing at all.
  */
 export type HeldKey = 'back' | 'end' | 'drop' | 'move';
 
 /**
- * Returns what a key does to the help window whose title is held by the
- * pointer, see HeldKey.
+ * Returns what a key does to the help window whose title or sizing frame
+ * is held by the pointer, see HeldKey.
  *
  * Measured in Windows 95 Paint, on Help Topics and the topic window, with
  * the title dragged 80 pixels to the right: Esc put the window back at
  * once, and it stayed open (3 of 3 each); Enter ended the move at the new
  * place (2 of 2 and 3 of 3), and on Help Topics it pressed no push button
  * (the book stayed closed). Either way the pointer moved the window no
- * more, and the release did nothing. With the topic window's title held,
- * Tab, the letter of a push button, Alt with a letter and F1 did nothing,
- * also not at the release, and the move went on (2 of 2); with Help
- * Topics' title held, Tab and a letter did nothing
+ * more, and the release did nothing. With the topic window's title or
+ * frame held, Tab, the letter of a push button, Alt with a letter and F1
+ * did nothing, also not at the release, and the move or the sizing went
+ * on (2 of 2); with Help Topics' title held, Tab and a letter did nothing
  * (2 of 2). With the topic window's title held, each arrow moved the
  * window 9 pixels its way at once, and the drag went on from there (top
  * 59, 68 after Down, 98 after the pointer moved 30 more; 2 of 2 each);
@@ -119,7 +121,8 @@ export type HeldKey = 'back' | 'end' | 'drop' | 'move';
  * (2 of 2). Not measured: the other keys, which do nothing here; seen
  * once and not explained, after such an Enter the release over the
  * Options button opened its menu, which it does not here, the press
- * having been on the title.
+ * having been on the title. For the arrows on the frame, see
+ * getFrameKeyStep().
  */
 export function getTitleDragKey(key: string): HeldKey {
   const keys: Partial<Record<string, HeldKey>> = {
@@ -150,9 +153,9 @@ export function getHeldKeyStep(key: string): Point {
 /**
  * Returns whether a key belongs to the browser rather than to the help:
  * with Ctrl or the Command key, F5 and F12, a modifier alone, and a key
- * that an input method composes. While a help window's title is held
- * such a key does nothing in the help either, but the browser still does
- * with it what it does.
+ * that an input method composes. While a help window's title or frame is
+ * held such a key does nothing in the help either, but the browser still
+ * does with it what it does.
  */
 export function isBrowserKey(
   event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'isComposing'>,
@@ -175,8 +178,8 @@ export function isBrowserKey(
 }
 
 /**
- * Takes a key away from the help while the title of one of its windows
- * is held, and returns what the key does then, see
+ * Takes a key away from the help while the title or the frame of one of
+ * its windows is held, and returns what the key does then, see
  * getTitleDragKey(): nothing for a key of the browser's, see
  * isBrowserKey(), which keeps what the browser does with it.
  */
@@ -256,7 +259,7 @@ export function getFollowStep(
 }
 
 /**
- * Returns whether the pointer that holds a title has been let
+ * Returns whether the pointer that holds a title or a frame has been let
  * go without its release being heard: by the next move of the same
  * pointer, or of the mouse, with no button held. The application's own,
  * as the drag of a bar: a finger that holds a title ends its hold when the

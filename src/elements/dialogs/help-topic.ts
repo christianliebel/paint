@@ -34,15 +34,29 @@ import { isFingerOn, pressesAtFingerRelease } from '../../helpers/finger-press';
 import {
   endTitleDragByKey,
   getPopupBox,
+  getHeldKeyStep,
   getPopupLineWidth,
   getTopicKey,
   getTopicScroll,
   getFollowStep,
   PRESS_FOLLOWS,
+  takeHeldKey,
   type TopicRequest,
   watchLostHold,
 } from '../../helpers/help-topic';
 import { IDENTITY_FRAME } from '../../helpers/app-room';
+import {
+  type FrameHold,
+  getTopicBarRows,
+  getTopicTextTop,
+  hitTopicWindowFrame,
+  resizeTopicWindow,
+  stepTopicFrame,
+  TOPIC_BAR_ROW,
+  TOPIC_WINDOW,
+} from '../../helpers/help-windows';
+import { limitFrameDrag } from '../../helpers/sizing-frame';
+import { getSelectionPointer } from '../../helpers/pointers';
 import { inlineStyle } from '../../helpers/inline-style';
 import { getOwnApp } from '../../helpers/own-app';
 import { getWindowFrame, toWindowFrameBox } from '../../helpers/window-frame';
@@ -102,13 +116,16 @@ interface Popup {
  * raised square button of 12 by 12 pixels with "Related Topics" beside it,
  * for a topic that has related topics. The title scrolls with the text.
  *
+ * The frame sizes the window, see pressFrame(); a narrower window shows
+ * the push buttons in two or three rows, see getTopicBarRows().
+ *
  * Not built: Options > Annotate... (a note of one's own for each topic),
  * Font and Keep Help on Top (see getOptionsEntries()) and Use System
  * Colors (the colours of Windows instead of the topic's), which are grey
- * here; the inline pictures of the tools in the text; a
- * frame that can be dragged to size the window (its look is there). The
- * help of Windows 95 is a program of its own; this window belongs to the
- * application instead, see HelpElement.
+ * here; the inline pictures of the tools in the text; sizing and moving
+ * the window by the keys of its title bar's menu. The help of Windows 95
+ * is a program of its own; this window belongs to the application
+ * instead, see HelpElement.
  */
 @customElement('paint-dialog-help-topic')
 export class HelpTopicWindow extends LitElement {
@@ -145,6 +162,15 @@ export class HelpTopicWindow extends LitElement {
   @state() private popup?: Popup;
   @state() private menuPosition?: Point;
   /**
+   * The pointer that the sizing frame shows where the pointer lies on it.
+   */
+  @state() private frameCursor = '';
+  /**
+   * The sizing frame while a pointer holds it, see FrameHold, and that
+   * pointer.
+   */
+  private sizing?: FrameHold & { pointerId: number };
+  /**
    * Where the menu of a pop-up opens, while it shows.
    */
   @state() private popupMenuPosition?: Point;
@@ -175,6 +201,12 @@ export class HelpTopicWindow extends LitElement {
         display: flex;
       }
 
+      /* The frame held and moved shows the arrow, see followFrame(). */
+      :host([plain-pointer]) paint-window,
+      :host([plain-pointer]) paint-window * {
+        cursor: default !important;
+      }
+
       paint-window {
         position: absolute;
         top: 0;
@@ -182,6 +214,12 @@ export class HelpTopicWindow extends LitElement {
         box-sizing: border-box;
         /* Below the menus, which open over it, as the thumbnail. */
         z-index: calc(var(--z-index-menu) - 1);
+        /*
+         * A finger sizes the window by its frame, see pressFrame(), as that
+         * of the thumbnail: the browser does not take its moves to scroll
+         * or zoom the page.
+         */
+        touch-action: none;
       }
 
       /*
@@ -193,6 +231,7 @@ export class HelpTopicWindow extends LitElement {
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
+        overflow: hidden;
         box-shadow:
           inset -1px -1px var(--button-light),
           inset 1px 1px var(--button-dark),
@@ -206,7 +245,8 @@ export class HelpTopicWindow extends LitElement {
        */
       .bar {
         display: flex;
-        height: 20px;
+        flex-wrap: wrap;
+        align-content: flex-start;
         flex: none;
         border-bottom: 1px solid var(--button-darker);
         background-color: var(--button-face);
@@ -539,10 +579,12 @@ export class HelpTopicWindow extends LitElement {
     super.connectedCallback();
     document.fonts?.addEventListener('loadingdone', this.measureLater);
     this.stopListening = listenToPresses(this, (event) => this.onPress(event));
-    // A title let go unheard, see watchLostHold().
     this.stopWatchingHold = watchLostHold(
-      () => this.getWindow()?.getTitlePointer(),
-      () => this.getWindow()?.endTitleDrag(false),
+      () => this.sizing?.pointerId ?? this.getWindow()?.getTitlePointer(),
+      () => {
+        this.letGoOfFrame();
+        this.getWindow()?.endTitleDrag(false);
+      },
     );
     // Put back into the page, the window follows its text again.
     if (this.hasUpdated && this.body) {
@@ -592,9 +634,19 @@ export class HelpTopicWindow extends LitElement {
     // Heard before the parts of the window, which have keys of their own.
     this.addEventListener(
       'keydown',
-      (event) => endTitleDragByKey(event, this.getWindow()),
+      (event) =>
+        this.endSizingByKey(event) ||
+        endTitleDragByKey(event, this.getWindow()),
       { capture: true },
     );
+    // The application's own: a press of another button while the frame is
+    // held, which the browser takes to put the focus elsewhere, leaves the
+    // keys with the window, see pressFrame().
+    this.addEventListener('focusout', () => {
+      if (this.sizing) {
+        void this.takeFocus();
+      }
+    });
   }
 
   protected firstUpdated(changed: PropertyValues): void {
@@ -1044,6 +1096,256 @@ export class HelpTopicWindow extends LitElement {
     }
   }
 
+  // -------------------------------------------------------- sizing frame
+
+  /**
+   * Takes hold of the sizing frame where the left button presses it, see
+   * hitTopicWindowFrame(), with the mouse, a pen or a finger, as the
+   * thumbnail window's frame. A press on the frame while a pop-up shows
+   * sizes nothing, see holdPopup().
+   *
+   * Measured in Windows 95 Paint: the maximized window shows the arrow at
+   * every edge and corner, nothing sizes it, and its title dragged moves
+   * nothing (2 of 2). Not measured: a press of another button while the
+   * frame is held, which neither ends nor cancels the sizing here and
+   * leaves the keys with the window; a finger taken away by the browser
+   * (touchcancel), which leaves the size it had reached here.
+   *
+   * A press that the browser gives to the scroll bar, as it may do with a
+   * finger next to it, is the scroll bar's alone: the frame takes no hold
+   * then, so that one press has one owner. The mouse presses the frame
+   * where the scroll bar is not; a finger near the scroll bar cannot size
+   * the window by its right side.
+   */
+  private pressFrame(event: PointerEvent): void {
+    const window = this.getWindow();
+    if (this.maximized && this.isOnOwnTitle(event)) {
+      // Nor does its title move it.
+      event.stopPropagation();
+      return;
+    }
+    if (
+      event.button !== 0 ||
+      this.maximized ||
+      this.sizing ||
+      !window ||
+      this.isOnScrollBar(event)
+    ) {
+      return;
+    }
+    const handle = hitTopicWindowFrame(
+      this.getPointInWindow(event, window),
+      this.box,
+    );
+    if (!handle) {
+      return;
+    }
+    event.preventDefault();
+    // The keys come to the window, as at a press on its title: without the
+    // mouse's events, which the prevented press no longer brings.
+    if (!this.shadowRoot?.activeElement) {
+      this.text?.focus({ preventScroll: true });
+    }
+    // A pointer that a page makes up by script cannot be captured.
+    if (event.isTrusted) {
+      window.setPointerCapture(event.pointerId);
+    }
+    const { width, height } = this.box;
+    this.sizing = {
+      pointerId: event.pointerId,
+      handle,
+      start: { x: event.clientX, y: event.clientY },
+      box: { ...this.getPlace(), width, height },
+      by: { x: 0, y: 0 },
+    };
+  }
+
+  private isOnScrollBar(event: PointerEvent): boolean {
+    return event
+      .composedPath()
+      .some(
+        (target) =>
+          target instanceof Element && target.localName === 'paint-scroll-bar',
+      );
+  }
+
+  /**
+   * Returns whether a press lies on the window's own title, its buttons
+   * left out.
+   */
+  private isOnOwnTitle(event: PointerEvent): boolean {
+    const title = this.getWindow()?.shadowRoot?.querySelector('.title-bar');
+    const path = event.composedPath();
+    return (
+      !!title &&
+      path.includes(title) &&
+      !path.some(
+        (target) =>
+          target instanceof Element &&
+          target.localName === 'paint-window-title-bar-button',
+      )
+    );
+  }
+
+  private getPointInWindow(
+    { clientX, clientY }: PointerEvent,
+    window: Window,
+  ): Point {
+    const { left, top } = window.getBoundingClientRect();
+    return { x: clientX - left, y: clientY - top };
+  }
+
+  /**
+   * Sizes the window while its frame is held, see resizeTopicWindow(), and
+   * shows the sizing pointer over the frame. A side that moves stops at
+   * the edge of the room, see limitFrameDrag(): the application's own,
+   * not measured (in a browser the pointer can leave the page).
+   *
+   * Measured in Windows 95 Paint: the double arrow in the direction the
+   * frame moves, from left to right at the left and right sides, up and
+   * down at the top and the bottom, from top left to bottom right at those
+   * corners and from top right to bottom left at the other two (2 of 2
+   * each); the application's own pictures of these pointers show here.
+   * At the right side and the bottom right corner held, the double arrow
+   * stayed after the press until the pointer moved; from the first move
+   * the plain arrow showed while the frame was held, and after the release
+   * the double arrow again (2 of 2 each); the other sides and corners are
+   * taken as the same. Right after Right with the bottom side held, the
+   * diagonal double arrow of the corner showed, and after a second arrow
+   * the plain arrow (2 of 2); here the corner's double arrow shows after
+   * any arrow across a side held until the pointer moves or another arrow
+   * comes, then the plain arrow does. Not measured: the pointer after the
+   * other arrows across a side (none was found in the pictures taken of
+   * Left and Up), and after that arrow once the pointer moved; an arrow
+   * along the side held before any move, which shows the plain arrow
+   * here.
+   */
+  private followFrame(event: PointerEvent): void {
+    const { sizing } = this;
+    if (sizing) {
+      if (event.pointerId === sizing.pointerId) {
+        this.toggleAttribute('plain-pointer', true);
+        this.sizeBy({
+          x: event.clientX - sizing.start.x,
+          y: event.clientY - sizing.start.y,
+        });
+      }
+      return;
+    }
+    this.showFramePointer(event);
+  }
+
+  /**
+   * Shows the sizing pointer of the frame where the pointer lies on it.
+   */
+  private showFramePointer(event: PointerEvent): void {
+    const window = this.getWindow();
+    const handle =
+      window && !this.maximized
+        ? hitTopicWindowFrame(this.getPointInWindow(event, window), this.box)
+        : undefined;
+    this.frameCursor = handle ? getSelectionPointer(handle) : '';
+  }
+
+  /**
+   * Sizes the window by the frame held, moved by the given distance.
+   */
+  private sizeBy(by: Point): void {
+    const { sizing } = this;
+    if (sizing) {
+      sizing.by = by;
+      this.resizeTo(
+        resizeTopicWindow(
+          sizing.box,
+          sizing.handle,
+          limitFrameDrag(sizing.box, sizing.handle, by, this.room),
+        ),
+      );
+    }
+  }
+
+  /**
+   * Gives the window a new box: it moves itself, and its owner keeps the
+   * size, see TopicRequest.
+   */
+  private resizeTo({ x, y, width, height }: Box): void {
+    this.setPlace({ x, y });
+    this.request({ kind: 'size', width, height });
+  }
+
+  private endSizing(event: PointerEvent): void {
+    if (event.pointerId === this.sizing?.pointerId) {
+      this.sizing = undefined;
+      this.removeAttribute('plain-pointer');
+      this.showFramePointer(event);
+    }
+  }
+
+  /**
+   * Ends the sizing where it is, the frame let go.
+   */
+  private letGoOfFrame(): void {
+    const { sizing } = this;
+    this.sizing = undefined;
+    this.removeAttribute('plain-pointer');
+    const window = this.getWindow();
+    if (sizing && window?.hasPointerCapture(sizing.pointerId)) {
+      window.releasePointerCapture(sizing.pointerId);
+    }
+  }
+
+  /**
+   * Ends the sizing with Esc or Enter while the frame is held, moves the
+   * side held with an arrow, see getFrameKeyStep(), and drops any other
+   * key then, see takeHeldKey(). Returns whether the frame was held: then
+   * the key does nothing else.
+   *
+   * Measured in Windows 95 Paint, with the bottom edge dragged 60 pixels
+   * down or up: Esc gave the window its size from before at once, Enter
+   * ended the sizing at the new size; further moves sized nothing, and the
+   * release changed nothing (2 of 2 each).
+   */
+  private endSizingByKey(event: KeyboardEvent): boolean {
+    const { sizing } = this;
+    if (!sizing) {
+      return false;
+    }
+    const does = takeHeldKey(event);
+    if (does === 'move') {
+      this.stepFrame(getHeldKeyStep(event.key));
+    } else if (does !== 'drop') {
+      this.letGoOfFrame();
+      if (does === 'back') {
+        this.resizeTo(sizing.box);
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Moves the sides of the frame held by an arrow's step, see
+   * stepTopicFrame().
+   */
+  private stepFrame(step: Point): void {
+    const { sizing } = this;
+    if (sizing) {
+      const { hold, box } = stepTopicFrame(sizing, step, this.room);
+      this.sizing = { ...sizing, ...hold };
+      if (
+        hold.handle.horizontal !== sizing.handle.horizontal ||
+        hold.handle.vertical !== sizing.handle.vertical
+      ) {
+        // A side joined: the frame is held at the corner now, whose double
+        // arrow shows until the pointer moves, see followFrame().
+        this.removeAttribute('plain-pointer');
+        this.frameCursor = getSelectionPointer(hold.handle);
+      } else {
+        this.toggleAttribute('plain-pointer', true);
+      }
+      this.resizeTo(box);
+    }
+  }
+
   // ------------------------------------------------------------- options
 
   private openOptions(): void {
@@ -1256,7 +1558,11 @@ export class HelpTopicWindow extends LitElement {
 
   render(): TemplateResult {
     const { topic, box } = this;
-    const visible = Math.max(0, box.height - 52);
+    const rows = getTopicBarRows(box.width);
+    const visible = Math.max(
+      0,
+      box.height - getTopicTextTop(rows) - TOPIC_WINDOW.textBottom,
+    );
     const scroll = getTopicScroll(this.textHeight, visible, TEXT_BELOW);
     const place = this.getPlace();
     return html`<paint-window
@@ -1272,7 +1578,16 @@ export class HelpTopicWindow extends LitElement {
           transform: `translate(${place.x}px, ${place.y}px)`,
           width: `${box.width}px`,
           height: `${box.height}px`,
+          cursor: this.frameCursor,
         })}"
+        @pointerdown="${{
+          handleEvent: (event: PointerEvent) => this.pressFrame(event),
+          capture: true,
+        }}"
+        @pointermove="${this.followFrame}"
+        @pointerup="${this.endSizing}"
+        @pointercancel="${this.endSizing}"
+        @lostpointercapture="${this.endSizing}"
         @close="${() => this.request({ kind: 'close' })}"
         @minimize="${() => this.request({ kind: 'minimize' })}"
         @maximize="${() => this.request({ kind: 'maximize' })}"
@@ -1289,6 +1604,7 @@ export class HelpTopicWindow extends LitElement {
         >
           <div
             class="bar"
+            style="${inlineStyle({ height: `${TOPIC_BAR_ROW * rows - 1}px` })}"
             @pointerdown="${this.pressBarByFinger}"
             @pointermove="${this.followBarFinger}"
             @pointerup="${this.releaseBarFinger}"

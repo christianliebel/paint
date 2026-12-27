@@ -122,3 +122,38 @@ function resizeSpan(
   }
   return [start, length];
 }
+
+/**
+ * Returns how far the sizing frame of a window is dragged, given how far
+ * the pointer moved, so that a side that moves does not go past the room's
+ * edge, or no further past it than where it already lay. A side that does
+ * not move is not held back.
+ */
+export function limitFrameDrag(
+  box: Box,
+  { horizontal, vertical }: FrameHandle,
+  by: Point,
+  room: Box,
+): Point {
+  return {
+    x: limitSpan(box.x, box.width, horizontal, by.x, room.x, room.width),
+    y: limitSpan(box.y, box.height, vertical, by.y, room.y, room.height),
+  };
+}
+
+function limitSpan(
+  start: number,
+  length: number,
+  side: string,
+  by: number,
+  roomStart: number,
+  roomLength: number,
+): number {
+  if (side === 'left' || side === 'top') {
+    return Math.max(by, Math.min(0, roomStart - start));
+  }
+  if (side === 'right' || side === 'bottom') {
+    return Math.min(by, Math.max(0, roomStart + roomLength - start - length));
+  }
+  return by;
+}

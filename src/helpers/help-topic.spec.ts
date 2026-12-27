@@ -178,9 +178,10 @@ describe('the topic window', () => {
     );
   });
 
-  // Measured: with the title held, Esc put the window back and Enter
-  // ended the move; Tab, a push button's letter, Alt with a letter and F1
-  // did nothing; an arrow moved the window 9 pixels its way.
+  // Measured: with the title or the frame held, Esc put the window back
+  // and Enter ended the move or the sizing; Tab, a push button's letter,
+  // Alt with a letter and F1 did nothing; with the title held, an arrow
+  // moved the window 9 pixels its way.
   it.each`
     key            | does
     ${'Escape'}    | ${'back'}
