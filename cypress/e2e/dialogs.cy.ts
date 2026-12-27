@@ -177,6 +177,21 @@ function inAttributes(selector: string): Cypress.Chainable<JQuery> {
   return cy.paintApp().find('paint-dialog-attributes').find(selector);
 }
 
+/**
+ * Presses the question-mark button of Image > Attributes again with the
+ * question mark, sends the keys and releases it, on it or moved off.
+ */
+function keysWhileHelpHeld(keys: string[], off = false): void {
+  clickHelpButton('Attributes');
+  helpButtonOf('Attributes').then(($button) => {
+    const [x, y] = middleOf($button[0]);
+    sendToCatcher('pointerdown', [x, y]);
+    keys.forEach((name) => cy.pressKeys(name));
+    helpState().should('equal', 'held-again');
+    sendToCatcher('pointerup', off ? [x - 40, y] : [x, y]);
+  });
+}
+
 describe('Dialogs', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -819,6 +834,78 @@ describe('Dialogs', () => {
     inAttributes('input[value="inches"]').should('not.be.checked');
     cy.pressKeys('Escape');
     cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: after the late click of Inches, the unit
+  // is Inches with the dot on Pels, and a click on Pels shows pixels again.
+  it('shows pixels again at a click on Pels after a late click of Inches', () => {
+    // Smaller than the view, see the scene before.
+    setSize(192, 96, 'OK');
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[value="inches"]').then(($inches) => {
+      const inches = $inches[0] as HTMLInputElement;
+      const [x, y] = middleOf(inches);
+      inches.focus();
+      sendPointer(inches, 'pointerdown', x, y);
+      cy.pressKeys('Shift+F1');
+      cy.then(() => sendPointer(inches, 'pointerup', x, y));
+    });
+    cy.pressKeys('Escape');
+    inAttributes('input[name="width"]').should('have.value', '2');
+    inAttributes('label.pels').click();
+    inAttributes('input[name="width"]').should('have.value', '192');
+    inAttributes('input[name="height"]').should('have.value', '96');
+    inAttributes('input[value="pels"]').should('be.checked');
+  });
+
+  // Measured in Windows 95 Paint: the space bar kept while the question-mark
+  // button is pressed again presses the focused push button at the release.
+  it('presses OK for a space bar kept until the release', () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes')
+      .find('paint-button')
+      .first()
+      .then(($ok) => $ok[0].focus());
+    keysWhileHelpHeld(['space']);
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: Backspace kept until the release empties
+  // the selected field and the question mark stays; keys kept until a
+  // release off the button are typed and the question mark ends.
+  it('applies the keys kept until the release to the field', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => {
+      const field = $field[0] as HTMLInputElement;
+      field.focus();
+      field.select();
+    });
+    keysWhileHelpHeld(['Backspace']);
+    helpState().should('equal', 'question');
+    inAttributes('input[name="width"]').should('have.value', '');
+    keysWhileHelpHeld(['1', '2'], true);
+    helpState().should('equal', 'idle');
+    inAttributes('input[name="width"]').should('have.value', '12');
+  });
+
+  // Measured in Windows 95 Paint: with the question mark, the right button
+  // pressed on a field and released on the title bar opens its menu.
+  it("opens the title bar's menu after a right press on a field", () => {
+    cy.menu('Image', 'Attributes...');
+    clickHelpButton('Attributes');
+    inAttributes('input[name="width"]').then(($field) =>
+      sendToCatcher('pointerdown', middleOf($field[0]), 2),
+    );
+    helpState().should('equal', 'question');
+    cy.dialog('Attributes').then(($window) =>
+      sendToCatcher('pointerup', middleOf(titleOf($window[0])), 2),
+    );
+    helpState().should('equal', 'idle');
+    cy.paintApp()
+      .find('paint-window-title-menu')
+      .find('paint-context-menu')
+      .its('0.position')
+      .should('exist');
   });
 
   it('closes About Paint with Esc', () => {
