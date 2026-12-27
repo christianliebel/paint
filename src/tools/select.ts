@@ -7,9 +7,10 @@ import {
 import { drawAreaRectangle } from '../helpers/draw-area-rectangle';
 import {
   discardSelection,
-  keepLeftOutOnMove,
   letGoOfSelection,
   liftSelection,
+  moveScaledSelection,
+  pressScaledSelection,
   putDownSelection,
   showSelection,
   stampSelection,
@@ -244,6 +245,7 @@ export class SelectTool implements Tool {
         this.shiftAtPress = drawingContext.shiftKey && !drawingContext.ctrlKey;
         this.shiftAtBoxPressBefore = drawingContext.boxPress.shift;
         drawingContext.boxPress.shift = this.shiftAtPress;
+        pressScaledSelection(selection, drawingContext.drawOpaque);
         this.pressBox(drawingContext, selection);
         this.hideAtPress(drawingContext, selection);
       } else {
@@ -1032,7 +1034,7 @@ export class SelectTool implements Tool {
     selection.hiddenWhileHeld = undefined;
     if (!selection.moving) {
       this.beginMove(drawingContext, selection);
-      keepLeftOutOnMove(selection, drawingContext.drawOpaque);
+      moveScaledSelection(selection);
       // The frame goes, and there is something for Undo to take back.
       updateContext(element);
     }

@@ -387,6 +387,18 @@ describe('StretchSkewAction', () => {
       ]);
     });
 
+    // Not measured: a box stretched by the command, which leaves out only
+    // the secondary color with the transparent option, as a moved box does.
+    test('lets the stretched box keep its light pixels', async () => {
+      const { drawingContext } = createSelection();
+      showDialogMock.mockResolvedValue({ ...RESULT, percent: 200 });
+
+      await action.execute(drawingContext);
+
+      expect(drawingContext.selection?.width).toBe(8);
+      expect(drawingContext.selection?.leftOutLight).toBeUndefined();
+    });
+
     // A box that floats already has its step, see SelectTool.lift().
     test('records no step for a box that floats already', async () => {
       const { drawingContext, commit } = createSelection();
