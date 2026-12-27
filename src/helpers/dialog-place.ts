@@ -36,12 +36,17 @@ export type DialogKind = 'centred' | 'offset';
  * the last row of the room, the others 4 rows above it (the application's
  * own mapping).
  *
- * Not measured: the top, which Paint's window cannot be moved high enough
- * to reach: here a dialog begins at the room's first row at the earliest;
- * and a dialog larger than the room: here it begins at the room's first
- * column or row, or, where it would then reach past the browser's view, as
- * far before it as lets it end there, but not before the view's first
- * column or row; the rest reaches past the right or the lower edge.
+ * At the top a centred dialog or message box begins at row 0 at the
+ * earliest, read with the thumbnail active above the screen's top, see
+ * getActiveThumbnail().
+ *
+ * Not measured: the top for the others, which neither Paint's window nor
+ * the thumbnail could be moved high enough to reach: here they begin at
+ * the room's first row at the earliest as well; and a dialog larger than
+ * the room: here it begins at the room's first column or row, or, where it
+ * would then reach past the browser's view, as far before it as lets it
+ * end there, but not before the view's first column or row; the rest
+ * reaches past the right or the lower edge.
  */
 export const OFFSET_DIALOG_GAP = 4;
 
@@ -547,6 +552,48 @@ export function holdsView(view: Box, box: Size): boolean {
 }
 
 /**
+ * How far the client area of the thumbnail window begins from the upper
+ * left corner of its frame, in pixels: the corner that the dialogs at a
+ * fixed offset count from while the thumbnail is active, see
+ * placeBelowMenuBar().
+ *
+ * Measured in Windows 95 Paint: inside the window's frame of 4 pixels, its
+ * title bar and its sunken edge of 2 pixels: with the frame at (75, 56),
+ * the dialogs opened as from (81, 78). The application's thumbnail window
+ * has its client area at the same place.
+ */
+export const THUMBNAIL_CLIENT_CORNER: Readonly<Point> = { x: 6, y: 22 };
+
+/**
+ * Returns the window of the dialog's application's thumbnail while it is
+ * the active window, that is while its title shows active, or undefined.
+ *
+ * Measured in Windows 95 Paint: the dialogs and the message boxes are
+ * placed from the ACTIVE window of Paint when the command runs, its own or
+ * the thumbnail, see placeBelowMenuBar() and centreOnActiveWindow(). A
+ * command by keys leaves the thumbnail active; a click on Paint's menu bar
+ * makes Paint's window active, so that Attributes, Flip/Rotate,
+ * Stretch/Skew, View > Zoom > Custom, Edit Colors, File > New and File >
+ * Exit chosen by the mouse are placed from Paint's window, as a press
+ * outside of the thumbnail makes it inactive here; so are the next
+ * dialogs after Options > Draw Opaque, View > Tool Box, Help > About
+ * Paint or View > Zoom > Normal Size chosen by the mouse. The thumbnail
+ * stops counting when it goes away, as after File > New answered No,
+ * which shows the new picture at 100 %.
+ *
+ * Not measured: the Fonts window or a floating tool box or colour box
+ * active, where the dialogs are placed from Paint's window; the file
+ * dialogs.
+ */
+function getActiveThumbnail(dialog: HTMLElement): Element | undefined {
+  const thumbnail = (dialog.getRootNode() as ParentNode).querySelector?.(
+    'paint-dialog-thumbnail',
+  );
+  const window = thumbnail?.shadowRoot?.querySelector('paint-window');
+  return window && !window.hasAttribute('inactive') ? window : undefined;
+}
+
+/**
  * Where Image > Flip/Rotate opens: the upper left corner of its frame, in
  * pixels from the lower left corner of the menu bar, see
  * placeBelowMenuBar().
@@ -568,8 +615,10 @@ export const CUSTOM_ZOOM_PLACE: Readonly<Point> = { x: 24, y: 26 };
 
 /**
  * Places the window of a dialog at a fixed offset from the lower left
- * corner of its application's menu bar: `place` is where the upper left
- * corner of the window's frame goes, in pixels from that corner. The
+ * corner of its application's menu bar, or, while the thumbnail is the
+ * active window, from the corner of its client area, see
+ * THUMBNAIL_CLIENT_CORNER: `place` is where the upper left corner of the
+ * window's frame goes, in pixels from that corner. The
  * dialog lies over its application with its upper left corner at the
  * application's. The window is kept on the page, see keepDialogOnPage(),
  * as if it were `width` pixels wide where that is given.
@@ -580,7 +629,16 @@ export const CUSTOM_ZOOM_PLACE: Readonly<Point> = { x: 24, y: 26 };
  * lies at (4, 42) of the window, below its frame, its title bar and the
  * menu bar's 20 rows, as the application's lies at (0, 20) of its box, see
  * PAINT_WINDOW_EDGES: an offset (x, y) from the window's corner is the
- * offset (x - 4, y - 42) from the menu bar's corner.
+ * offset (x - 4, y - 42) from the menu bar's corner. The corner is that of
+ * the client area of Paint's window: while the thumbnail is active, the
+ * dialogs open at the same offsets from the corner of its client area
+ * (Flip and Rotate, Stretch and Skew, Custom Zoom and Edit Colors with the
+ * thumbnail at (75, 56); Flip and Rotate and Stretch and Skew with it at
+ * (-85, -6), there kept at column 0), and are kept on the screen as
+ * elsewhere.
+ *
+ * Not measured: Custom Zoom and Edit Colors with the thumbnail off the
+ * screen's edges, and a thumbnail further off than (-85, -6).
  */
 export function placeBelowMenuBar(
   dialog: HTMLElement,
@@ -588,19 +646,11 @@ export function placeBelowMenuBar(
   place: Point,
   width?: number,
 ): void {
-  const menuBar = (dialog.getRootNode() as ParentNode).querySelector?.(
-    'paint-menu-bar',
-  );
-  if (!window || !menuBar) {
+  const frame = getDialogFrame(dialog);
+  const corner = window && getClientCorner(dialog, frame);
+  if (!window || !corner) {
     return;
   }
-
-  const frame = getDialogFrame(dialog);
-  const bar = menuBar.getBoundingClientRect();
-  const corner = frame?.toOwn(bar.left, bar.bottom) ?? {
-    x: bar.left - dialog.getBoundingClientRect().left,
-    y: bar.bottom - dialog.getBoundingClientRect().top,
-  };
   moveOnPage(
     window,
     frame,
@@ -608,6 +658,40 @@ export function placeBelowMenuBar(
     'offset',
     width,
   );
+}
+
+/**
+ * Returns the corner that the dialogs at a fixed offset count from, in
+ * pixels of the dialog, see placeBelowMenuBar(): that of the active
+ * thumbnail's client area, else the lower left corner of the menu bar, or
+ * undefined without either.
+ */
+function getClientCorner(
+  dialog: HTMLElement,
+  frame: DialogFrame | undefined,
+): Point | undefined {
+  const toOwn = (x: number, y: number): Point =>
+    frame?.toOwn(x, y) ?? {
+      x: x - dialog.getBoundingClientRect().left,
+      y: y - dialog.getBoundingClientRect().top,
+    };
+  const thumbnail = getActiveThumbnail(dialog);
+  if (thumbnail) {
+    const { left, top } = thumbnail.getBoundingClientRect();
+    const corner = toOwn(left, top);
+    return {
+      x: corner.x + THUMBNAIL_CLIENT_CORNER.x,
+      y: corner.y + THUMBNAIL_CLIENT_CORNER.y,
+    };
+  }
+  const menuBar = (dialog.getRootNode() as ParentNode).querySelector?.(
+    'paint-menu-bar',
+  );
+  if (!menuBar) {
+    return undefined;
+  }
+  const bar = menuBar.getBoundingClientRect();
+  return toOwn(bar.left, bar.bottom);
 }
 
 /**
@@ -647,6 +731,49 @@ export function centreOnApp(
   dialog: HTMLElement,
   window: PlacedWindow | undefined,
   over?: Element,
+): void {
+  centreOn(dialog, window, over);
+}
+
+/**
+ * Centres the window of a dialog as centreOnApp() does, but on the
+ * thumbnail window in place of Paint's while the thumbnail is the active
+ * window, see getActiveThumbnail(): for Image > Attributes and the message
+ * boxes. A message box of a dialog that stays open is still centred on
+ * that dialog.
+ *
+ * Measured in Windows 95 Paint: with the thumbnail active, the question
+ * whether to save the changes (after File > New and File > Exit by keys)
+ * and Image > Attributes (by Ctrl+E) are centred on the thumbnail's
+ * frame, then kept on the screen: with the thumbnail at (75, 56), off
+ * the screen's left, top, right and lower edge and at (-85, -6), the
+ * question at column 0 and row 0 at the earliest and ending at the
+ * screen's last column and at the row above the task bar; Attributes at
+ * (0, 27) and (0, 0) with the thumbnail at (75, 56) and (-85, -6). After
+ * the question is closed by Esc or by a click on Cancel, or Attributes by
+ * Cancel, OK, Enter or Esc, also after it was dragged, the next question
+ * and Attributes are still centred on the thumbnail, at the same place
+ * again. Chosen by the mouse from Paint's menu bar, which makes Paint's
+ * window active, they are centred on Paint's window.
+ *
+ * Help > About Paint is centred on Paint's window also while the
+ * thumbnail is active, by keys and by the mouse, see centreOnApp().
+ *
+ * Not measured: the other message boxes with the thumbnail active, which
+ * follow the same rule here; a thumbnail further off than (-85, -6).
+ */
+export function centreOnActiveWindow(
+  dialog: HTMLElement,
+  window: PlacedWindow | undefined,
+  over?: Element,
+): void {
+  centreOn(dialog, window, over ?? getActiveThumbnail(dialog));
+}
+
+function centreOn(
+  dialog: HTMLElement,
+  window: PlacedWindow | undefined,
+  over: Element | undefined,
 ): void {
   const frame = getDialogFrame(dialog);
   const rect = window?.getBoundingClientRect?.();

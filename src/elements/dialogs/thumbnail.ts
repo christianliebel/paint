@@ -9,6 +9,7 @@ import {
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import { setToolWindowActive } from '../../helpers/active-window';
+import { isDialogOpen } from '../../helpers/dialog';
 import {
   getWindowRoom,
   IDENTITY_FRAME,
@@ -122,7 +123,37 @@ export class ThumbnailDialog extends LitElement {
     this.face = getComputedStyle(this).getPropertyValue('--button-face');
   };
 
+  /**
+   * Makes the window inactive at a press outside of it, as a press on
+   * Paint's window or its menu bar does. Every press anywhere on the page
+   * while a dialog of the application is open leaves it as it is.
+   *
+   * Measured in Windows 95 Paint: a click on the menu bar or the title
+   * makes Paint's window active. Image > Attributes opened by keys while
+   * the thumbnail is active leaves the thumbnail as the window that the
+   * next dialog and message box are placed from, see
+   * centreOnActiveWindow(), whether it is closed by a click on Cancel or
+   * OK, by Enter, or by Esc after a click into an edit control, on its
+   * title, a drag of its title or a click on its "?" button; so does the
+   * question to save closed by a click on Cancel. Presses on Paint's
+   * title and picture while Attributes is open change nothing. Opened by
+   * the mouse from Paint's window, it leaves Paint's window active.
+   *
+   * Not built: after such a dialog closes, neither title shows active in
+   * Windows 95 Paint; here the thumbnail's does, and it does while the
+   * dialog shows as well. In that state a click on the thumbnail's title
+   * alone does not make it active there, only one after a click on
+   * Paint's title.
+   *
+   * Not measured: a press on a message box over a dialog, and a press
+   * outside of the application while its dialog is open, as on another
+   * application on the same page, which leaves this thumbnail's title
+   * active as well.
+   */
   private readonly pressElsewhere = (event: PointerEvent): void => {
+    if (isDialogOpen(this)) {
+      return;
+    }
     const { window } = this;
     // The menu of the window's title bar keeps it active, see
     // isTitleMenuOpenFor().
