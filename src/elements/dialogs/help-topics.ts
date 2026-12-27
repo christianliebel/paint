@@ -1401,7 +1401,10 @@ export class HelpTopicsDialog extends LitElement {
       case 'contents': {
         const row = this.getSelectedContentsRow();
         if (row) {
-          this.runContents(row.topic ? 'Enter' : { doubleClick: row.id });
+          // Measured in Windows 95 Paint: the push button on a book out of
+          // view opens or closes it as Enter does, not scrolling it into
+          // view first.
+          this.runContents('Enter');
         }
         break;
       }

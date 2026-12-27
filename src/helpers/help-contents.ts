@@ -206,37 +206,31 @@ function keepShown(index: number, top: number, count: number): number {
 }
 
 /**
- * How the view follows a book that was opened, see showOpened(): `book`
- * keeps the book in view, `end` ends the view at the book's last entry
- * whatever it hides, see openAllBooks(), and `plus` is as `book` but keeps
- * the view wherever the book's last entry shows, the book above it too.
- */
-type OpenedView = 'book' | 'end' | 'plus';
-
-/**
  * Returns the first row to show after a book was opened: its last entry
- * shows if it can, but the book itself stays in view, unless `view` says
- * otherwise, see OpenedView.
+ * shows if it can, but the book itself stays in view, unless `toEnd`
+ * says that the view ends at that entry whatever it hides, see
+ * openAllBooks(). Where the last entry shows already, the view stays,
+ * also where that leaves the book above it.
  *
  * Measured in Windows 95 Paint: Enter on the sixth row opened a book of
  * eight topics, and the list scrolled so that the last of them was the
- * bottom row (the book on the sixth row from the top). Plus of the keypad
- * on a closed book of six topics that lay above the view, selected and
- * scrolled out of it by two clicks on the scroll bar's down arrow, opened
- * it and the view did not scroll: its second topic stayed the top row, its
- * last topic showing, and the book stayed selected out of view (2 of 2).
- * That reading had the book two rows above the view; one row above, or
- * any other place above where its last entry shows, keeps the view here
- * as well, which was not measured. Not measured either, and making the
- * book the top row here: plus on a book above the view whose last entry
- * does not show then, and Enter, Right or the Open push button's
- * underlined letter on a book above the view.
+ * bottom row (the book on the sixth row from the top). A closed book of
+ * six topics two rows above the view, selected and scrolled out of it by
+ * the scroll bar's down arrow: plus of the keypad, Right, Enter, the Open
+ * push button and its underlined letter opened it and the view did not
+ * scroll, its second topic on the top row, the book selected out of view
+ * (2 of 2 each). The last book, of one topic, selected below the view:
+ * each of them, and star, opened it and the view scrolled to its end, the
+ * topic on the last whole row (2 of 2 each). Not measured, and as this
+ * rule says here: a book one row above the view, or above it where its
+ * last entry does not show then, which becomes the top row; a book below
+ * the view with more entries or not at the end of the list.
  */
 function showOpened(
   rows: ContentsRow[],
   bookIndex: number,
   top: number,
-  view: OpenedView = 'book',
+  toEnd = false,
 ): number {
   const level = rows[bookIndex].level;
   let lastChild = bookIndex;
@@ -244,12 +238,7 @@ function showOpened(
     lastChild++;
   }
   const wanted = keepShown(lastChild, top, rows.length);
-  // Where the last entry shows already, the view stays after plus, also
-  // where that leaves the book above it.
-  if (view === 'end' || (view === 'plus' && wanted === top)) {
-    return wanted;
-  }
-  return Math.min(wanted, bookIndex);
+  return toEnd || wanted === top ? wanted : Math.min(wanted, bookIndex);
 }
 
 /**
@@ -285,7 +274,7 @@ function settle(
     button?: 'row' | ContentsButton;
     topicLine?: boolean;
     opened?: string;
-    view?: OpenedView;
+    toEnd?: boolean;
   },
 ): ContentsState {
   const expanded = change.expanded ?? state.expanded;
@@ -306,7 +295,7 @@ function settle(
     : -1;
   const top =
     opened >= 0
-      ? showOpened(rows, opened, state.top, change.view)
+      ? showOpened(rows, opened, state.top, change.toEnd)
       : keepShown(index, state.top, rows.length);
   return {
     expanded,
@@ -352,6 +341,26 @@ function getMovedIndex(
 }
 
 /**
+ * Returns the state of the Contents tab as Help Topics shows it again
+ * after the selected topic was shown: a topic above the view becomes the
+ * top row, and the line above the tree speaks of books.
+ *
+ * Measured in Windows 95 Paint: Enter or the Display push button's
+ * underlined letter on a topic two rows above the view, then Help Topics
+ * shown again by the topic window's push button: the topic on the top
+ * row, the line of books (2 of 2 each). Whether the list had scrolled
+ * before Help Topics hid could not be told; it does at once here. Not
+ * measured: a topic in view or below it, where nothing changes here.
+ */
+function showTopicAgain(
+  content: HelpContent,
+  state: ContentsState,
+): ContentsState {
+  const shown = showContentsAgain(content, state);
+  return shown === state ? state : { ...shown, topicLine: false };
+}
+
+/**
  * Opens or closes the selected book with Enter or a double click, or shows
  * the selected topic.
  */
@@ -361,7 +370,7 @@ function toggleOrDisplay(
   row: ContentsRow,
 ): ContentsStep {
   if (row.topic) {
-    return { state, display: row.topic };
+    return { state: showTopicAgain(content, state), display: row.topic };
   }
   const open = !row.open;
   return {
@@ -398,8 +407,11 @@ function toggleOrDisplay(
  * "Close". Enter, Alt+O and Alt+L set it anew. Alt+O opens and Alt+L
  * closes the selected book, but only while the button shows that word.
  * The line above the tree speaks of topics while a topic is selected, and
- * after Enter opened a book until something else is done; else of books
- * (after Alt+O as well).
+ * after Enter or the Open push button opened a book until something else
+ * is done; else of books: after Alt+O on a book in view as well (one
+ * reading), but after Alt+O on a book above the view of topics (2 of 2),
+ * as here. Not measured: Alt+O on a book below the view, which gives the
+ * line of books here.
  *
  * Measured as well: Home and End select the first and the last row, PgDn
  * and PgUp move by 14 rows, one less than the tree shows, and stop at the
@@ -527,17 +539,30 @@ function openBooks(
   state: ContentsState,
   row: ContentsRow,
   ids: string[],
-  button?: ContentsButton,
-  view: OpenedView = 'book',
+  how: { button?: ContentsButton; topicLine?: boolean; toEnd?: boolean } = {},
 ): ContentsStep {
   return {
     state: settle(content, state, {
       expanded: withBook(state.expanded, ids, true),
-      button,
       opened: row.id,
-      view,
+      ...how,
     }),
   };
+}
+
+/**
+ * Returns whether the given row lies above the view.
+ */
+function isAboveView(
+  content: HelpContent,
+  state: ContentsState,
+  row: ContentsRow,
+): boolean {
+  return (
+    getContentsRows(content, state.expanded).findIndex(
+      (candidate) => candidate.id === row.id,
+    ) < state.top
+  );
 }
 
 /**
@@ -636,9 +661,11 @@ function getBookStep(
  * stays here. Not measured: a book larger than the view whose last entry
  * already shows; a star that opens only the book where its open entries
  * fit; a closed book without books inside and with more entries than the
- * view shows, which becomes the top row here, as after plus; a star that
- * opens only the book while the book lies below the view, which goes as
- * after plus here.
+ * view shows, which becomes the top row here, as after plus. Measured in
+ * Windows 95 Paint: star on a closed book of six topics two rows above the
+ * view kept the view, the book selected out of view, and on the last book,
+ * of one topic, below the view it scrolled the view to its end, as plus
+ * does (2 of 2 each), see showOpened().
  */
 function openAllBooks(
   content: HelpContent,
@@ -650,18 +677,9 @@ function openAllBooks(
   if (book.open && !opensInner) {
     return undefined;
   }
-  const above =
-    getContentsRows(content, state.expanded).findIndex(
-      (row) => row.id === book.id,
-    ) < state.top;
-  return openBooks(
-    content,
-    state,
-    book,
-    [book.id, ...inner],
-    undefined,
-    opensInner || above ? 'end' : 'book',
-  );
+  return openBooks(content, state, book, [book.id, ...inner], {
+    toEnd: opensInner || isAboveView(content, state, book),
+  });
 }
 
 /**
@@ -676,16 +694,17 @@ function getToggleStep(
 ): ContentsStep | undefined {
   switch (command) {
     case 'plus':
-      return book.open
-        ? undefined
-        : openBooks(content, state, book, [book.id], undefined, 'plus');
+      return book.open ? undefined : openBooks(content, state, book, [book.id]);
     case 'star':
       return openAllBooks(content, state, book);
     case 'minus':
       return book.open ? closeBook(content, state, book) : undefined;
     case 'open':
       return state.button === 'Open'
-        ? openBooks(content, state, book, [book.id], 'Close')
+        ? openBooks(content, state, book, [book.id], {
+            button: 'Close',
+            topicLine: isAboveView(content, state, book) || undefined,
+          })
         : undefined;
     case 'close':
       return state.button === 'Close'

@@ -210,24 +210,76 @@ describe('the Contents tab', () => {
     },
   );
 
-  // Measured (the first row only): a book of six topics two rows above the
-  // view, scrolled by the scroll bar, with a book of fourteen topics open
-  // below it: plus opened it and the view stayed, the book selected out of
-  // view. Not measured: the same book one row above the view, which keeps
-  // the view here as well; the other rows, where the book becomes the top
-  // row here.
+  // Measured, with a book of eight topics open below: a closed book of six
+  // topics two rows above the view (a), the last book, of one topic, below
+  // the view (b), the open book above the view (o, and e where Enter opened
+  // it), a topic of it above the view (t). The push button does what Enter
+  // does here.
+  const PAINT_LIKE = {
+    books: [6, 0, 8, 0, 0, 0, 0, 0, 1].map((count, index) => ({
+      title: `Book ${index + 1}`,
+      entries: Array.from({ length: count }, () => ({ topic: 't' })),
+    })),
+    topics: [],
+  };
+  const SET_UPS: Record<string, [ContentsCommand[], number]> = {
+    a: [['Home'], 2],
+    b: [['End'], 0],
+    o: [['Home', 'plus'], 2],
+    e: [['Home', 'Enter'], 2],
+    t: [['Home', 'plus', 'ArrowDown'], 2],
+  };
   it.each`
-    command         | topics | scroll | top
-    ${'plus'}       | ${6}   | ${2}   | ${2}
-    ${'plus'}       | ${6}   | ${1}   | ${1}
-    ${'plus'}       | ${20}  | ${2}   | ${0}
-    ${'plus'}       | ${1}   | ${2}   | ${0}
-    ${'Enter'}      | ${6}   | ${2}   | ${0}
-    ${'ArrowRight'} | ${6}   | ${2}   | ${0}
-    ${'open'}       | ${6}   | ${2}   | ${0}
+    setUp  | command         | top  | selected | open     | button       | line
+    ${'a'} | ${'plus'}       | ${2} | ${'0'}   | ${true}  | ${'Open'}    | ${'book'}
+    ${'a'} | ${'ArrowRight'} | ${2} | ${'0'}   | ${true}  | ${'Open'}    | ${'book'}
+    ${'a'} | ${'star'}       | ${2} | ${'0'}   | ${true}  | ${'Open'}    | ${'book'}
+    ${'a'} | ${'Enter'}      | ${2} | ${'0'}   | ${true}  | ${'Close'}   | ${'topic'}
+    ${'a'} | ${'open'}       | ${2} | ${'0'}   | ${true}  | ${'Close'}   | ${'topic'}
+    ${'b'} | ${'plus'}       | ${3} | ${'8'}   | ${true}  | ${'Open'}    | ${'book'}
+    ${'b'} | ${'ArrowRight'} | ${3} | ${'8'}   | ${true}  | ${'Open'}    | ${'book'}
+    ${'b'} | ${'star'}       | ${3} | ${'8'}   | ${true}  | ${'Open'}    | ${'book'}
+    ${'b'} | ${'Enter'}      | ${3} | ${'8'}   | ${true}  | ${'Close'}   | ${'topic'}
+    ${'b'} | ${'open'}       | ${3} | ${'8'}   | ${true}  | ${'Close'}   | ${'book'}
+    ${'o'} | ${'minus'}      | ${0} | ${'0'}   | ${false} | ${'Open'}    | ${'book'}
+    ${'o'} | ${'ArrowLeft'}  | ${0} | ${'0'}   | ${false} | ${'Open'}    | ${'book'}
+    ${'o'} | ${'Enter'}      | ${0} | ${'0'}   | ${false} | ${'Open'}    | ${'book'}
+    ${'o'} | ${'close'}      | ${2} | ${'0'}   | ${true}  | ${'Open'}    | ${'book'}
+    ${'t'} | ${'Enter'}      | ${1} | ${'0.0'} | ${true}  | ${'Display'} | ${'book'}
   `(
-    'shows row $top on top after $command on a book of $topics above the view at $scroll',
-    ({ command, topics, scroll, top }) => {
+    'shows row $top on top after $command in set-up $setUp',
+    ({ setUp, command, top, selected, open, button, line }) => {
+      const [steps, scroll] = SET_UPS[setUp as string];
+      let state = getFirstContentsState(PAINT_LIKE);
+      const all: ContentsCommand[] = ['ArrowDown', 'ArrowDown', 'plus'];
+      for (const step of [...all, ...steps]) {
+        state = getContentsStep(PAINT_LIKE, state, step).state;
+      }
+      state = getContentsStep(
+        PAINT_LIKE,
+        { ...state, top: scroll },
+        command,
+      ).state;
+      expect(describeState(state)).toMatchObject({
+        top,
+        selected,
+        button,
+        line,
+      });
+      expect(state.expanded.has(selected.split('.')[0])).toBe(open);
+    },
+  );
+
+  // Not measured: a book one row above the view, or one whose last entry
+  // does not show then, or lies above the view, which becomes the top row.
+  it.each`
+    topics | scroll | top
+    ${6}   | ${1}   | ${1}
+    ${20}  | ${2}   | ${0}
+    ${1}   | ${2}   | ${0}
+  `(
+    'shows row $top on top after plus on a book of $topics above the view at $scroll',
+    ({ topics, scroll, top }) => {
       const book = (title: string, count: number) => ({
         title,
         entries: Array.from({ length: count }, () => ({ topic: 't' })),
@@ -240,13 +292,8 @@ describe('the Contents tab', () => {
       for (const step of ['ArrowDown', 'ArrowDown', 'plus', 'Home'] as const) {
         state = getContentsStep(content, state, step).state;
       }
-      state = getContentsStep(
-        content,
-        { ...state, top: scroll },
-        command,
-      ).state;
+      state = getContentsStep(content, { ...state, top: scroll }, 'plus').state;
       expect(state).toMatchObject({ selected: '0', top });
-      expect(state.expanded.has('0')).toBe(true);
     },
   );
 
