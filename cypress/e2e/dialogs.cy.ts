@@ -477,6 +477,33 @@ describe('Dialogs', () => {
       .should((area) => expect(countColor(area, BLACK)).to.equal(1));
   });
 
+  // Measured in Windows 95 Paint: in the question to save, after Alt
+  // pressed and released alone, Right was passed over (the second Esc
+  // cancelled), Tab and N ended the waiting without moving the focus or
+  // pressing anything (the first Esc cancelled).
+  for (const [key, code, escapes] of [
+    ['ArrowRight', 'ArrowRight', 2],
+    ['Tab', 'Tab', 1],
+    ['n', 'KeyN', 1],
+  ] as const) {
+    it(`ends the waiting of a message box after Alt at Esc ${escapes} after ${key}`, () => {
+      askToSave();
+      cy.pressKeys('Alt');
+      sendKey('keydown', key, code);
+      sendKey('keyup', key, code);
+      focusedButtonOfMessageBox().should('contain.text', 'Yes');
+      for (let escape = 1; escape < escapes; escape++) {
+        cy.pressKeys('Escape');
+        cy.paintApp().find('paint-dialog-message-box').should('exist');
+      }
+      cy.pressKeys('Escape');
+      cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+      cy.picture()
+        .pixels(10, 10, 1, 1)
+        .should((area) => expect(countColor(area, BLACK)).to.equal(1));
+    });
+  }
+
   // Measured in Windows 95 Paint: with the space bar held on No of the
   // question to save, Shift let go of No; Shift+Up and Ctrl+Left only moved
   // the focus to Yes, and the release of the space bar pressed nothing.

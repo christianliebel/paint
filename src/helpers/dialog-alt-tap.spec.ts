@@ -246,6 +246,25 @@ describe('the mode after Alt', () => {
       ['Control', 'F2', 'i'],
       ['waiting', 'waiting!', 'off!'],
     ],
+    // Measured in Windows 95 Paint: Shift+Left and Shift+Right on Pels,
+    // Shift+F2, F3, F4, F5 and F6 in Width did nothing, and the dialog
+    // still waited.
+    [
+      ['Shift', 'ArrowLeft'],
+      ['waiting', 'waiting!'],
+    ],
+    [
+      ['Shift', 'ArrowRight'],
+      ['waiting', 'waiting!'],
+    ],
+    [
+      ['Shift', 'F2'],
+      ['waiting', 'waiting!'],
+    ],
+    [['F3'], ['waiting!']],
+    [['F4'], ['waiting!']],
+    [['F5'], ['waiting!']],
+    [['F6'], ['waiting!']],
   ])('passes %p over', (keys, expected) => {
     expect(play(keys, 'waiting')).toEqual(expected);
   });
@@ -289,19 +308,27 @@ describe('the mode after Alt', () => {
   // it.
   test.each([
     ['F1', 'off'],
-    ['F3', 'off'],
+    ['F7', 'off'],
+    ['F12', 'off'],
     ['Delete', 'off'],
     ['Shift', 'waiting'],
   ])('takes %p while waiting: %p', (key, expected) => {
     expect(play([key], 'waiting')).toEqual([expected]);
   });
 
-  // Not measured: Shift or the Command key with Left, Right or F2, which
-  // end the mode here and act anyway.
+  // Measured in Windows 95 Paint: F10 ended the waiting (one Esc closed the
+  // dialog).
+  test('ends the mode with F10', () => {
+    expect(play(['F10'], 'waiting')).toEqual(['off!']);
+  });
+
+  // Not measured: the Command key with Left, Right or F2, Shift or Ctrl
+  // with F3 to F6, which end the mode here and act anyway.
   test.each([
-    ['Shift', 'ArrowLeft'],
-    ['Shift', 'F2'],
     ['Meta', 'ArrowRight'],
+    ['Meta', 'F2'],
+    ['Shift', 'F3'],
+    ['Control', 'F5'],
   ])('ends the mode with %p and %p', (modifier, key) => {
     expect(play([modifier, key], 'waiting')).toEqual(['waiting', 'off']);
   });
