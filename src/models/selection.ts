@@ -132,9 +132,19 @@ export interface Selection extends Box {
   pasted?: boolean;
 
   /**
-   * Whether the box is hidden because the other mouse button has taken back
+   * Whether the box was hidden by the other mouse button, which took back
    * its paste, see SelectTool.onDragCancel(). It is no paste any more, but
-   * Del drops it without a step, see ClearSelectionAction.
+   * Del and Cut drop it without a step, see ClearSelectionAction.
+   *
+   * Measured in Windows 95 Paint: a pasted box whose handle is held, moved
+   * and scaled by the plus key, then the other button: the box hides. Del
+   * of it records no step, and neither does Cut, whose clipboard holds the
+   * box scaled by the key (80 by 60 pixels from a box of 40 by 30, pasted
+   * again). Shown again by Image > Flip/Rotate, Del records no step either:
+   * after the click outside, the first Undo takes back the step before the
+   * paste each time. Not measured: the box shown again by a move, a handle,
+   * Invert Colors or Stretch/Skew, which Del and Cut drop without a step
+   * here as well, as a pasted box that was moved.
    */
   revertedPaste?: boolean;
 

@@ -383,28 +383,39 @@ describe('Selection', () => {
 
   // Measured in Windows 95 Paint: Del of a paste that the other button has
   // hidden records no step, so Undo takes back the step before the paste.
-  it('records no step for Del of a paste hidden by the other button', () => {
-    useMemoryClipboard();
-    cy.selectTool('Pencil');
-    cy.clickPixel([60, 60]);
-    selectAroundBlock();
-    cy.pressKeys('Ctrl+C');
-    cy.pressKeys('Ctrl+V');
-    cy.paintApp()
-      .its('0.drawingContext.selection')
-      .should('include', { x: 0, y: 0, width: 12, height: 10 });
-    cy.pointer('down', [13, 5]);
-    cy.pointer('move', [18, 5]);
-    cy.pressKeys('NumpadAdd');
-    pressOtherButton([18, 5]);
-    cy.pointer('up', [18, 5]);
-    cy.paintApp()
-      .its('0.drawingContext.selection')
-      .should('include', { hidden: true });
-    cy.menu('Edit', 'Clear Selection');
-    cy.clickPixel([100, 80]);
-    cy.pressKeys('Ctrl+Z');
-    expectRows(60, 60, ['.']);
-    expectRows(20, 20, BLOCK);
+  // Measured in Windows 95 Paint: Del or Cut of a paste that the other
+  // button has hidden records no step, so Undo takes back the step before
+  // the paste; Paste after Cut gives the box as the key has scaled it.
+  (['Clear Selection', 'Cut'] as const).forEach((command) => {
+    it(`records no step for ${command} of a paste hidden by the other button`, () => {
+      useMemoryClipboard();
+      cy.selectTool('Pencil');
+      cy.clickPixel([60, 60]);
+      selectAroundBlock();
+      cy.pressKeys('Ctrl+C');
+      cy.pressKeys('Ctrl+V');
+      cy.paintApp()
+        .its('0.drawingContext.selection')
+        .should('include', { x: 0, y: 0, width: 12, height: 10 });
+      cy.pointer('down', [13, 5]);
+      cy.pointer('move', [18, 5]);
+      cy.pressKeys('NumpadAdd');
+      pressOtherButton([18, 5]);
+      cy.pointer('up', [18, 5]);
+      cy.paintApp()
+        .its('0.drawingContext.selection')
+        .should('include', { hidden: true });
+      cy.menu('Edit', command);
+      cy.clickPixel([100, 80]);
+      cy.pressKeys('Ctrl+Z');
+      expectRows(60, 60, ['.']);
+      expectRows(20, 20, BLOCK);
+      if (command === 'Cut') {
+        cy.menu('Edit', 'Paste');
+        cy.paintApp()
+          .its('0.drawingContext.selection')
+          .should('include', { x: 0, y: 0, width: 24, height: 20 });
+      }
+    });
   });
 });
