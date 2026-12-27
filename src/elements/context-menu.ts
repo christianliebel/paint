@@ -62,6 +62,12 @@ export class ContextMenu extends LitElement {
    */
   @property({ attribute: false }) position?: Point;
   /**
+   * Whether this is the menu of a selection, which follows rules of the
+   * mouse buttons that were measured there only, see
+   * Menu.leftClickStopsRightChoice.
+   */
+  @property({ type: Boolean }) isSelectionMenu = false;
+  /**
    * Where the menu lies, once it is known whether it fits there.
    */
   @state() private place?: Point;
@@ -140,6 +146,7 @@ export class ContextMenu extends LitElement {
     // menu opens without a highlighted entry.
     const menu = html`<paint-menu
       ?hideShortcuts="${!this.showShortcuts}"
+      ?leftClickStopsRightChoice="${this.isSelectionMenu}"
       .highlighted="${this.highlight}"
       .label="${this.label}"
       .entries="${this.entries}"

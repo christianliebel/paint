@@ -178,12 +178,12 @@ export function getPressDuringIgnoredButtonTarget(
  * Measured in Windows 95 Paint: a menu that opens with the press of the
  * right button inside of a selection chooses the entry the right button is
  * released on, see paint-menu, also while the middle button is still held,
- * and closes as without it. A press and release of the left button
- * meanwhile changes nothing, and the right release on the menu's corner
- * then leaves the menu open. Not measured: the right release on an entry
- * after the left button was pressed and released meanwhile, or while the
- * left button is still held, and the fourth and the fifth button; they
- * choose the entry the same way here.
+ * and closes as without it. With the left button pressed meanwhile and
+ * still held at the right release, the entry is chosen as well, and the
+ * left release afterwards changes nothing. A press and release of the left
+ * button meanwhile changes nothing, but the right release afterwards
+ * chooses nothing, see isLeftReleaseDuringRightButton(). Not measured: the
+ * fourth and the fifth button, which choose the entry the same way here.
  */
 export function isRightReleaseDuringOtherButton({
   pointerType,
@@ -196,4 +196,42 @@ export function isRightReleaseDuringOtherButton({
     (buttons & 2) === 0 &&
     buttons !== 0
   );
+}
+
+/**
+ * Returns whether a move of the pointer tells of the release of the left
+ * mouse button while the right button is still held: the browser sends no
+ * release of the pointer then.
+ *
+ * Measured in Windows 95 Paint, in the menu of a selection that the press
+ * of the right button opened: with the left button pressed and released
+ * meanwhile, at the menu's corner, the right button moved onto an entry
+ * (Invert Colors, highlighted) and released there chooses nothing, and the
+ * menu stays open (two runs). Without such a left click, and with the left
+ * button still held at the right release, the entry is chosen.
+ */
+export function isLeftReleaseDuringRightButton({
+  pointerType,
+  button,
+  buttons,
+}: ButtonChange): boolean {
+  return (
+    pointerType === 'mouse' &&
+    button === 0 &&
+    (buttons & 1) === 0 &&
+    (buttons & 2) !== 0
+  );
+}
+
+/**
+ * Returns whether a pointer's event tells of a press of the right mouse
+ * button: its press, or a move that names it while it is held now, as the
+ * browser tells of a press while another button is held.
+ */
+export function isRightPress({
+  pointerType,
+  button,
+  buttons,
+}: ButtonChange): boolean {
+  return pointerType === 'mouse' && button === 2 && (buttons & 2) !== 0;
 }
