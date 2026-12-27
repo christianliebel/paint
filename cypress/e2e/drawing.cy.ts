@@ -319,9 +319,9 @@ describe('Drawing', () => {
 
   // Measured in Windows 95 Paint (every scene twice): marks A, B and C, two
   // open sides, Undo with the pointer over the picture (C goes, the sides
-  // stay), a Pencil dot recorded over the sides, then a press of the Polygon
-  // tool.
-  describe('a Polygon pressed on sides that a step has been recorded over', () => {
+  // stay), a Pencil dot recorded over the sides, then a step or a press of
+  // the Polygon tool.
+  describe('sides of a polygon that a step has been recorded over', () => {
     const marks: Pixel[] = [
       [10, 200],
       [20, 200],
@@ -330,10 +330,10 @@ describe('Drawing', () => {
     const dot: Pixel = [125, 110];
 
     /**
-     * Expects the open sides to show or not, the dot to show or not, and
-     * that many of the marks.
+     * Expects that many black pixels where the open sides lie, the dot to
+     * show or not, and that many of the marks.
      */
-    function expectHeld(sides: boolean, hasDot: boolean, count: number): void {
+    function expectSides(sides: number, hasDot: boolean, count: number): void {
       cy.picture()
         .pixels(0, 0, 160, 210)
         .should((area) => {
@@ -345,7 +345,7 @@ describe('Drawing', () => {
           const black = sidePixels.filter(
             ([x, y]) => pixelAt(area, x, y) === BLACK,
           ).length;
-          expect(black, 'side pixels').to.equal(sides ? sidePixels.length : 0);
+          expect(black, 'side pixels').to.equal(sides);
           expect(pixelAt(area, ...dot), 'dot').to.equal(hasDot ? BLACK : WHITE);
           marks.forEach(([x, y], index) =>
             expect(pixelAt(area, x, y), `mark ${index + 1}`).to.equal(
@@ -353,6 +353,24 @@ describe('Drawing', () => {
             ),
           );
         });
+    }
+
+    /**
+     * Expects the open sides to show or not, the dot to show or not, and
+     * that many of the marks.
+     */
+    function expectHeld(sides: boolean, hasDot: boolean, count: number): void {
+      expectSides(sides ? 90 : 0, hasDot, count);
+    }
+
+    /**
+     * Presses the Polygon tool and moves the pointer: the sides that are not
+     * part of the picture go.
+     */
+    function pressPolygon(): void {
+      cy.selectTool('Polygon');
+      cy.pointer('down', [60, 130]);
+      cy.pointer('move', [90, 130]);
     }
 
     beforeEach(() => {
@@ -370,13 +388,11 @@ describe('Drawing', () => {
       cy.selectTool('Pencil');
       cy.clickPixel(dot);
       expectHeld(true, true, 2);
-      cy.selectTool('Polygon');
-      cy.pointer('down', [60, 130]);
-      cy.pointer('move', [90, 130]);
-      expectHeld(false, true, 2);
     });
 
     it('gives the sides back at Esc after the release, and Undo keeps them', () => {
+      pressPolygon();
+      expectHeld(false, true, 2);
       cy.pointer('up', [90, 130]);
       expectHeld(false, true, 2);
       cy.pressKeys('Escape');
@@ -394,6 +410,8 @@ describe('Drawing', () => {
     });
 
     it('never gives the sides back once the polygon is closed', () => {
+      pressPolygon();
+      expectHeld(false, true, 2);
       cy.pointer('up', [90, 130]);
       cy.clickPixel([90, 180]);
       cy.clickPixel([60, 180]);
@@ -417,6 +435,47 @@ describe('Drawing', () => {
       expectHeld(false, false, 2);
       cy.pressKeys('Ctrl+Z');
       expectHeld(false, false, 1);
+    });
+
+    it('makes the box of a Brush stroke across them part of the picture', () => {
+      cy.selectTool('Brush');
+      cy.drag([
+        [120, 45],
+        [120, 55],
+      ]);
+      pressPolygon();
+      // x 112 to 128 of the first side.
+      expectSides(17, true, 2);
+      cy.pressKeys('Escape');
+      expectHeld(true, true, 2);
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(true, true, 2);
+    });
+
+    it('wipes them for good at the press of the Rectangle tool', () => {
+      cy.selectTool('Rectangle');
+      cy.drag([
+        [20, 120],
+        [40, 140],
+      ]);
+      expectHeld(false, true, 2);
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(false, true, 2);
+    });
+
+    it('takes them out for good under a box cleared by Del, and keeps the others on the screen only', () => {
+      cy.selectTool('Select');
+      cy.drag([
+        [110, 40],
+        [130, 60],
+      ]);
+      cy.pressKeys('Delete');
+      // The box and one column beyond it: x 110 to 131 of the first side.
+      expectSides(68, true, 2);
+      cy.pressKeys('Ctrl+Z');
+      expectSides(68, true, 2);
+      pressPolygon();
+      expectHeld(false, true, 2);
     });
   });
 });
