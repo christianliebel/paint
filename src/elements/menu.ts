@@ -29,7 +29,7 @@ import type { MenuEntry, MenuSeparator } from '../models/menu';
  * see Menu.controlled.
  */
 export interface MenuPointerDetail {
-  type: 'highlight' | 'leave' | 'release' | 'click';
+  type: 'highlight' | 'leave' | 'release' | 'click' | 'separator';
   level: 0 | 1;
   index: number;
   button: number;
@@ -370,13 +370,12 @@ export class Menu extends LitElement {
     return html` <div
       class="frame"
       @pointermove="${(event: PointerEvent) => this.onFramePointerMove(event)}"
-      @pointerleave="${() => (this.onSeparator = false)}"
       role="menu"
       tabindex="-1"
       aria-label="${this.label ?? nothing}"
-      aria-activedescendant="${this.highlighted < 0
-        ? nothing
-        : `entry-${this.highlighted}`}"
+      aria-activedescendant="${this.isEntry(this.highlighted)
+        ? `entry-${this.highlighted}`
+        : nothing}"
     >
       ${this.entries.map((entry, index) => this.getMenuEntry(entry, index))}
     </div>`;
@@ -567,24 +566,19 @@ export class Menu extends LitElement {
   }
 
   /**
-   * Whether the pointer was on a separator of the bar's menu at its last
-   * move inside of the frame, see onFramePointerMove().
+   * Returns whether the index is that of an entry, not of a separator.
    */
-  private onSeparator = false;
+  private isEntry(index: number): boolean {
+    const entry = this.entries[index];
+    return !!entry && !('separator' in entry);
+  }
 
   /**
-   * Tells the bar that no entry is highlighted when the pointer comes onto
-   * a separator of the bar's menu, see highlightMenuBarEntry(): the moves
-   * inside of the frame decide by where the pointer is, once on each
-   * arrival. A pointer that an entry holds (a finger) stays with that
-   * entry. Measured only on the way from an entry onto the separator; not
-   * measured: the separator reached from outside of the menu on the left
-   * or the right, from the frame's room next to it, and from the sub menu
-   * over the frame's room on the right; and a menu opened by keys with the
-   * pointer resting on the separator, where the bar does not count the
-   * first move (see isResting() of the menu bar), so that after Alt+V the
-   * moves along the separator keep the highlight, and after F10, Right,
-   * Right, Down the first move takes it away.
+   * Tells the bar when the pointer is on a separator of the bar's menu that
+   * is not its current place yet, see reachMenuBarSeparator(): the moves
+   * inside of the frame decide by where the pointer is, from whichever
+   * side it comes. A pointer that an entry holds (a finger) stays with that
+   * entry.
    */
   private onFramePointerMove(event: PointerEvent): void {
     const target = event.target as Element;
@@ -596,9 +590,21 @@ export class Menu extends LitElement {
     ) {
       return;
     }
-    const { clientX: x, clientY: y } = event;
-    const rulers = this.renderRoot.querySelectorAll('paint-ruler');
-    const on = Array.from(rulers).some((ruler) => {
+    const index = this.getSeparatorAt(event.clientX, event.clientY);
+    if (index >= 0 && index !== this.highlighted) {
+      this.tell('separator', index, event);
+    }
+  }
+
+  /**
+   * Returns the index of the separator at a point, or -1.
+   */
+  private getSeparatorAt(x: number, y: number): number {
+    const rulers = Array.from(this.renderRoot.querySelectorAll('paint-ruler'));
+    const indexes = this.entries.flatMap((entry, index) =>
+      'separator' in entry ? [index] : [],
+    );
+    const at = rulers.findIndex((ruler) => {
       const { marginTop, marginBottom } = getComputedStyle(ruler);
       const { left, right, top, bottom } = ruler.getBoundingClientRect();
       return isOnSeparator(x, y, {
@@ -610,14 +616,19 @@ export class Menu extends LitElement {
         marginBottom: Number.parseFloat(marginBottom),
       });
     });
-    if (on && !this.onSeparator) {
-      this.tell('highlight', -1, event);
-    }
-    this.onSeparator = on;
+    return at < 0 ? -1 : (indexes[at] ?? -1);
   }
 
   private onPointerLeave(event: PointerEvent): void {
     if (this.controlled) {
+      // On to another entry of the bar's menu, the highlight of that entry
+      // follows; a sub menu stays until the delay has passed. A finger that
+      // Zoom holds and that is lifted over the frame leaves Zoom here, and
+      // its sub menu closes: the application's own choice.
+      const onto = event.relatedTarget as Element | null;
+      if (!this.level && onto?.closest('.menu-entry')) {
+        return;
+      }
       this.tell('leave', -1, event);
     } else {
       this.highlight(-1);
@@ -683,7 +694,7 @@ export class Menu extends LitElement {
    * for none), see controlled.
    */
   private tell(
-    type: 'highlight' | 'leave' | 'release' | 'click',
+    type: MenuPointerDetail['type'],
     index: number,
     event: MouseEvent,
   ): void {
