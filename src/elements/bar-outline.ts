@@ -20,11 +20,23 @@ import type { Box } from '../models/selection';
  * silver turned grey; here every colour is inverted, as by the other
  * outlines of the application. The outline is placed in the frame of the
  * application's windows, see getWindowFrame(), where its owner puts it.
+ *
+ * The dotted outline, of a drag that takes the docked thumbnail window off,
+ * is one pixel wide on all four sides and inverts the same checker of
+ * pixels. Read from pictures of Windows 95 Paint at True Color: white
+ * turned black (000000) and dfdfdf 202020 on every other pixel, black
+ * stayed black, the other pixels were unchanged; the inverted ones were
+ * those whose column and row on the screen add up to an odd number,
+ * wherever the outline lay; over a red picture red turned cyan (00ffff)
+ * on those pixels.
+ * The application's own mapping: the screen's pixels are counted here
+ * from the upper left corner of the frame the outline is placed in.
  */
 @customElement('paint-bar-outline')
 export class BarOutline extends LitElement {
   @property({ type: Object }) box?: Box;
   @property({ type: Boolean, reflect: true }) thin = false;
+  @property({ type: Boolean, reflect: true }) dotted = false;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -36,7 +48,8 @@ export class BarOutline extends LitElement {
         mix-blend-mode: difference;
       }
 
-      :host([thin]) {
+      :host([thin]),
+      :host([dotted]) {
         --width: 1px;
       }
 
@@ -55,6 +68,36 @@ export class BarOutline extends LitElement {
 
       :host([thin]) div {
         background: white;
+      }
+
+      /* The same checker, counted from the frame's upper left corner: each
+         side is moved back by its own place in that frame. */
+      :host([dotted]) div {
+        background-attachment: scroll;
+        background-position: calc(-1px * var(--x)) calc(-1px * var(--y));
+      }
+
+      :host([dotted]) .top,
+      :host([dotted]) .left {
+        --x: var(--left);
+      }
+
+      :host([dotted]) .top {
+        --y: var(--top);
+      }
+
+      :host([dotted]) .left,
+      :host([dotted]) .right {
+        --y: calc(var(--top) + 1);
+      }
+
+      :host([dotted]) .right {
+        --x: calc(var(--left) + var(--box-width) - 1);
+      }
+
+      :host([dotted]) .bottom {
+        --x: var(--left);
+        --y: calc(var(--top) + var(--box-height) - 1);
       }
 
       .top,
@@ -97,6 +140,10 @@ export class BarOutline extends LitElement {
     style.setProperty('top', `${box?.y ?? 0}px`);
     style.setProperty('width', `${box?.width ?? 0}px`);
     style.setProperty('height', `${box?.height ?? 0}px`);
+    style.setProperty('--left', `${Math.round(box?.x ?? 0)}`);
+    style.setProperty('--top', `${Math.round(box?.y ?? 0)}`);
+    style.setProperty('--box-width', `${Math.round(box?.width ?? 0)}`);
+    style.setProperty('--box-height', `${Math.round(box?.height ?? 0)}`);
   }
 
   render(): TemplateResult {

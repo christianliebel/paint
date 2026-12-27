@@ -55,6 +55,10 @@ export class Window extends LitElement {
   @property({ type: Boolean }) minimize = false;
   @property({ type: Boolean }) maximize = false;
   @property({ type: Boolean }) maximized = false;
+  /**
+   * Hides the title bar, for a tool window that is docked.
+   */
+  @property({ type: Boolean, reflect: true }) untitled = false;
 
   position: Point = { x: 100, y: 50 };
   /**
@@ -72,6 +76,10 @@ export class Window extends LitElement {
    * on the page does not move the window.
    */
   private dragPointerId?: number;
+  /**
+   * The kind of that pointer: a mouse, a pen or a finger.
+   */
+  private dragPointerType = '';
   /**
    * Where the window lay when its title was taken, see getRestingPlace().
    */
@@ -134,6 +142,10 @@ export class Window extends LitElement {
          * browser does not take its moves to scroll or zoom the page.
          */
         touch-action: none;
+      }
+
+      :host([untitled]) div.title-bar {
+        display: none;
       }
 
       :host([inactive]) div.title-bar {
@@ -365,6 +377,7 @@ export class Window extends LitElement {
       this.pressPlace ??= { ...this.position };
       this.mousePosition = { clientX: event.clientX, clientY: event.clientY };
       this.dragPointerId = event.pointerId;
+      this.dragPointerType = event.pointerType;
     }
   }
 
@@ -525,12 +538,8 @@ export class Window extends LitElement {
         { x: clientX, y: clientY },
         getAppRoom(this),
       ));
-      if (!this.titleMoved) {
-        const { clientX: x, clientY: y } = this.mousePosition;
-        if (!leavesTitleDragBox({ x, y }, { x: clientX, y: clientY })) {
-          return;
-        }
-        this.titleMoved = true;
+      if (!this.titleMoved && !this.startTitleMove(clientX, clientY)) {
+        return;
       }
       const deltaX = clientX - this.mousePosition.clientX;
       const deltaY = clientY - this.mousePosition.clientY;
@@ -541,12 +550,54 @@ export class Window extends LitElement {
     }
   }
 
+  /**
+   * Tells whether the first move of a title drag moves the window: not while
+   * the pointer stays in the box around the press, see leavesTitleDragBox(),
+   * and not when the window's owner keeps it from moving.
+   *
+   * The owner hears of that first move with a "title-drag-start" event,
+   * whose detail holds the place the move puts the window at and the kind
+   * of the pointer; when it cancels the event, the drag ends and the window
+   * stays where it lay at the press, see endTitleDrag(). A "title-drag-end"
+   * event tells when a drag that moved the window ends.
+   */
+  private startTitleMove(clientX: number, clientY: number): boolean {
+    const press = this.mousePosition;
+    if (
+      !press ||
+      !leavesTitleDragBox(
+        { x: press.clientX, y: press.clientY },
+        { x: clientX, y: clientY },
+      )
+    ) {
+      return false;
+    }
+    const place = {
+      x: this.position.x + clientX - press.clientX,
+      y: this.position.y + clientY - press.clientY,
+    };
+    const started = new CustomEvent('title-drag-start', {
+      cancelable: true,
+      detail: { place, pointerType: this.dragPointerType },
+    });
+    if (!this.dispatchEvent(started)) {
+      this.endTitleDrag(true);
+      return false;
+    }
+    this.titleMoved = true;
+    return true;
+  }
+
   onPointerUp({ pointerId }: Pick<PointerEvent, 'pointerId'>): void {
     if (pointerId === this.dragPointerId) {
+      const moved = this.titleMoved;
       this.mousePosition = null;
       this.titleMoved = false;
       this.dragPointerId = undefined;
       this.pressPlace = null;
+      if (moved) {
+        this.dispatchEvent(new CustomEvent('title-drag-end'));
+      }
     }
   }
 

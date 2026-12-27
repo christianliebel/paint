@@ -9,6 +9,7 @@ import {
   resizeByFrame,
   SIZING_FRAME_WIDTH,
 } from './sizing-frame';
+import { THUMBNAIL_TITLE_HEIGHT } from './thumbnail-dock';
 import { PICTURE_MARGIN } from './visible-picture';
 
 /**
@@ -59,19 +60,25 @@ const FIRST_PLACE: Readonly<Point> = { x: 9, y: 9 };
 
 /**
  * Returns the size of the part of the thumbnail window that shows the
- * picture, for a window of the given size.
+ * picture, for a window of the given size, floating or docked.
  *
  * Measured in Windows 95 Paint: a frame of 4 pixels, a title bar of 15 rows,
  * one row below it, and a sunken edge of 2 pixels around the view. A window
  * of 120 by 120 pixels has a view of 108 by 92 pixels, one of 270 by 220
  * pixels a view of 258 by 192 pixels, the smallest one of 64 by 64 pixels a
  * view of 52 by 36 pixels. The window is never smaller, see
- * THUMBNAIL_MIN_SIZE.
+ * THUMBNAIL_MIN_SIZE. Docked, it has neither the title bar nor the row
+ * below it, see THUMBNAIL_TITLE_HEIGHT: docked at (20, -1), 112 by 96
+ * pixels, its view reached from (26, 5) to (125, 88), 100 by 84 pixels.
  */
-export function getThumbnailViewSize({ width, height }: Size): Size {
+export function getThumbnailViewSize(
+  { width, height }: Size,
+  docked = false,
+): Size {
+  const title = docked ? 0 : THUMBNAIL_TITLE_HEIGHT;
   return {
     width: width - 2 * (SIZING_FRAME_WIDTH + 2),
-    height: height - 2 * (SIZING_FRAME_WIDTH + 2) - 16,
+    height: height - 2 * (SIZING_FRAME_WIDTH + 2) - title,
   };
 }
 
