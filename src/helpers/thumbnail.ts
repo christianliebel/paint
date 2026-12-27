@@ -277,3 +277,32 @@ export function resizeThumbnailWindow(
 ): Box {
   return resizeByFrame(box, handle, by, THUMBNAIL_MIN_SIZE);
 }
+
+/**
+ * How many pixels the sunken edge around the thumbnail's view is wide.
+ */
+const SUNKEN_EDGE_WIDTH = 2;
+
+/**
+ * Returns whether a press of the right button at the given point of the
+ * page opens the menu of the floating thumbnail window, given the box of
+ * its sunken edge on the page (the edge included): only inside the edge.
+ *
+ * Measured in Windows 95 Paint, the window at (75, 56), 120 by 120 pixels,
+ * its sunken edge on the columns 79, 80, 189 and 190 and the rows 76, 77,
+ * 170 and 171: the right button on both pixels of the edge at every side
+ * ((79, 120), (80, 120), (120, 76), (120, 77), (190, 120), (189, 120),
+ * (120, 171), (120, 170)) and on its eight corner pixels ((79, 76),
+ * (80, 77), (190, 76), (189, 77), (79, 171), (80, 170), (190, 171),
+ * (189, 170)) opened no menu, only the window's title turned active; on the
+ * first pixel inside the edge at every side ((81, 120), (120, 78),
+ * (188, 120), (120, 169)) and further in it opened the menu. Not measured:
+ * the docked window, see onContextMenu().
+ */
+export function opensThumbnailMenu(point: Point, edge: Box): boolean {
+  const inside = (at: number, start: number, length: number): boolean =>
+    at >= start + SUNKEN_EDGE_WIDTH && at < start + length - SUNKEN_EDGE_WIDTH;
+  return (
+    inside(point.x, edge.x, edge.width) && inside(point.y, edge.y, edge.height)
+  );
+}

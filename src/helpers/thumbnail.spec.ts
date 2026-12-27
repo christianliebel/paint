@@ -6,6 +6,7 @@ import {
   getOwnThumbnailPlace,
   getThumbnailWindow,
   hitThumbnailFrame,
+  opensThumbnailMenu,
   resizeThumbnailWindow,
   THUMBNAIL_FIRST_SIZE,
   THUMBNAIL_MIN_SIZE,
@@ -306,5 +307,45 @@ describe('resizeThumbnailWindow', () => {
         { x: by[0], y: by[1] },
       ),
     ).toEqual(toBox(expected));
+  });
+});
+
+describe('opensThumbnailMenu', () => {
+  // The sunken edge of the window at (75, 56), 120 by 120 pixels: its view
+  // of 108 by 92 pixels and the edge around it, from (79, 76).
+  const EDGE = { x: 79, y: 76, width: 112, height: 96 };
+
+  // Measured in Windows 95 Paint: right clicks at these pixels.
+  test.each<[number, number, boolean]>([
+    [79, 120, false],
+    [80, 120, false],
+    [79, 150, false],
+    [80, 150, false],
+    [120, 76, false],
+    [120, 77, false],
+    [150, 76, false],
+    [190, 120, false],
+    [189, 120, false],
+    [120, 171, false],
+    [120, 170, false],
+    [79, 76, false],
+    [80, 77, false],
+    [190, 76, false],
+    [189, 77, false],
+    [79, 171, false],
+    [80, 170, false],
+    [190, 171, false],
+    [189, 170, false],
+    [81, 120, true],
+    [81, 130, true],
+    [120, 78, true],
+    [188, 120, true],
+    [120, 169, true],
+    [84, 120, true],
+    [120, 81, true],
+    [120, 120, true],
+    [150, 130, true],
+  ])('at (%i, %i): %s', (x, y, opens) => {
+    expect(opensThumbnailMenu({ x, y }, EDGE)).toBe(opens);
   });
 });

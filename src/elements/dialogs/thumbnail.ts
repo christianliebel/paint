@@ -35,6 +35,7 @@ import {
   getThumbnailViewSize,
   getThumbnailWindow,
   hitThumbnailFrame,
+  opensThumbnailMenu,
   resizeThumbnailWindow,
   THUMBNAIL_FIRST_SIZE,
   type ThumbnailPlaces,
@@ -936,14 +937,21 @@ export class ThumbnailDialog extends LitElement {
    *
    * Measured in Windows 95 Paint: at the pointer, with its upper left corner
    * there. On the title the right button opens another menu (see
-   * onPointerDown()), on the frame none. Not measured: the sunken
-   * edge around the view, which counts as part of it here.
+   * onPointerDown()), on the frame none, and on the sunken edge around the
+   * view of the floating window none either, see opensThumbnailMenu(). Not
+   * measured: the sunken edge of the docked window, which counts as part of
+   * the view here.
    */
   private onContextMenu(event: MouseEvent): void {
     event.preventDefault();
     const { edge } = this;
-    if (!this.undock && edge && event.composedPath().includes(edge)) {
-      this.menuPosition = { x: event.clientX, y: event.clientY };
+    if (this.undock || !edge || !event.composedPath().includes(edge)) {
+      return;
+    }
+    const point = { x: event.clientX, y: event.clientY };
+    const { x, y, width, height } = edge.getBoundingClientRect();
+    if (this.getDock() || opensThumbnailMenu(point, { x, y, width, height })) {
+      this.menuPosition = point;
     }
   }
 
