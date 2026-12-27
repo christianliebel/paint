@@ -132,6 +132,13 @@ export class TextArea extends LitElement implements TextEditing {
    */
   private hasHeldText = false;
 
+  /**
+   * Whether the box has held a text since it was made, see commitTextBox().
+   */
+  get heldText(): boolean {
+    return this.hasHeldText;
+  }
+
   @property() drawingContext = DRAWING_CONTEXT;
 
   @query('textarea') textarea?: HTMLTextAreaElement;

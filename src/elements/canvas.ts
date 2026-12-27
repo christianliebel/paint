@@ -148,6 +148,18 @@ export class Canvas extends LitElement {
   }
 
   /**
+   * Whether an open box for a text holds no text, but has held one since it
+   * was made: a text that was typed and deleted again.
+   */
+  get holdsDeletedText(): boolean {
+    return (
+      this.drawingContext.text.active &&
+      !!this.textArea?.heldText &&
+      !this.textArea.textarea?.value
+    );
+  }
+
+  /**
    * Whether Enter has ended the drag of the frame of an open box for a text
    * while the button is still held, see releaseTextBox().
    */
