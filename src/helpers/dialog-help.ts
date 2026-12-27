@@ -465,8 +465,11 @@ export function holdsPress(state: HelpState): boolean {
  * open on Pels, the right button pressed on Inches closed the menu at the
  * press, and its release opened "What's This?" at Inches; Width kept the
  * focus with its text selected, and Pels stayed chosen. A click on Cancel
- * closed the menu and the dialog. Not measured: the right button on the
- * other parts, which keep the focus here as Inches does.
+ * closed the menu and the dialog. Measured as well, with the focus on
+ * Pels after Shift+F10: the right button pressed and released on OK or
+ * Default closed the menu and opened "What's This?" there, and after Esc
+ * the focus was still on Pels; on Width it opened the field's own menu,
+ * and Width had the focus with its text selected (2 of 2 each).
  */
 export function keepsFocusFromMenu(input: HelpInput): boolean {
   return !!getHelpStep('idle', input).keepFocus;
