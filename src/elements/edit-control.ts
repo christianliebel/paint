@@ -1,6 +1,7 @@
 import { css, html, TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import {
+  EDIT_CONTROL_CLASS,
   getEditControlPadding,
   ignoresKey,
   isOnEditControlFrame,
@@ -104,7 +105,7 @@ export function renderEditControl({
   const padding = getEditControlPadding(height);
   return html`<input
     type="text"
-    class="edit-control ${className}"
+    class="${EDIT_CONTROL_CLASS} ${className}"
     name="${name}"
     aria-label="${ifDefined(label)}"
     style="${inlineStyle({
