@@ -81,6 +81,19 @@ describe('Menus', () => {
       tip().should('be.visible').and('contain.text', text);
     };
 
+    /**
+     * Expects no tip once the tool box has drawn what its timers did: a
+     * check right after the clock moved could see the box before that.
+     */
+    const hidden = (): void => {
+      toolBox().then(
+        ($box) =>
+          ($box[0] as HTMLElement & { updateComplete: Promise<boolean> })
+            .updateComplete,
+      );
+      tip().should('not.be.visible');
+    };
+
     const restOn = (name: string): void => {
       button(name).hover();
       cy.tick(delay);
@@ -124,7 +137,7 @@ describe('Menus', () => {
         });
       });
       cy.tick(delay - 1);
-      tip().should('not.be.visible');
+      hidden();
       cy.tick(1);
       shows('Fill With Color');
     });
@@ -139,10 +152,10 @@ describe('Menus', () => {
       cy.tick(delay - 600);
       shows('Fill With Color');
       cy.pressKeys('Shift');
-      tip().should('not.be.visible');
+      hidden();
       atButton('Fill With Color', (x, y) => moveTo(x + 2, y));
       cy.tick(delay - 1);
-      tip().should('not.be.visible');
+      hidden();
       cy.tick(1);
       shows('Fill With Color');
     });
@@ -155,11 +168,11 @@ describe('Menus', () => {
       atButton('Pencil', (x, y) => {
         toolBox().pointerAt('down', x, y);
         toolBox().pointerAt('up', x, y);
-        tip().should('not.be.visible');
+        hidden();
         moveTo(x + 2, y);
       });
       cy.tick(3000);
-      tip().should('not.be.visible');
+      hidden();
       atButton('Brush', moveTo);
       shows('Brush');
     });
@@ -194,9 +207,14 @@ describe('Menus', () => {
 
     /**
      * Sends a pointer event to the named tool button at once, without
-     * moving the clock.
+     * moving the clock, at its centre or the given pixels right of it.
      */
-    const sendTo = (name: string, type: string, init: PointerEventInit) => {
+    const sendTo = (
+      name: string,
+      type: string,
+      init: PointerEventInit,
+      dx = 0,
+    ) => {
       button(name).then(($button) => {
         const element = $button[0];
         const rect = element.getBoundingClientRect();
@@ -207,7 +225,7 @@ describe('Menus', () => {
             bubbles: true,
             cancelable: true,
             composed: true,
-            clientX: rect.left + rect.width / 2,
+            clientX: rect.left + rect.width / 2 + dx,
             clientY: rect.top + rect.height / 2,
             pointerId: 1,
             pointerType: 'mouse',
@@ -233,16 +251,30 @@ describe('Menus', () => {
     };
 
     // Measured in Windows 95 Paint: the wait begun on a button runs on while
-    // the pointer is on the picture; back on the button before it ends, the
-    // tip shows when it ends, counted from the first arrival.
-    it('lets the wait run on while the pointer is off the buttons', () => {
+    // the pointer is on the picture; back on the button at exactly the pixel
+    // left before it ends, the tip shows when it ends.
+    it('lets the wait run on back at the same pixel', () => {
       button('Fill With Color').hover();
       cy.tick(550);
       leaveToPicture();
       cy.tick(100);
       sendTo('Fill With Color', 'pointermove', { button: -1, buttons: 0 });
       cy.tick(delay - 651);
-      tip().should('not.be.visible');
+      hidden();
+      cy.tick(1);
+      shows('Fill With Color');
+    });
+
+    // Measured in Windows 95 Paint: back 5 pixels away, a full wait from the
+    // return.
+    it('begins a full wait back 5 pixels away', () => {
+      button('Fill With Color').hover();
+      cy.tick(550);
+      leaveToPicture();
+      cy.tick(100);
+      sendTo('Fill With Color', 'pointermove', { button: -1, buttons: 0 }, 5);
+      cy.tick(delay - 1);
+      hidden();
       cy.tick(1);
       shows('Fill With Color');
     });
@@ -256,7 +288,7 @@ describe('Menus', () => {
       sendTo('Brush', 'pointerup', { button: 0, buttons: 0 });
       sendTo('Brush', 'pointermove', { button: -1, buttons: 0 });
       cy.tick(3000);
-      tip().should('not.be.visible');
+      hidden();
     });
 
     // Measured in Windows 95 Paint: a click on the button before its tip
@@ -267,7 +299,7 @@ describe('Menus', () => {
       sendTo('Pencil', 'pointerdown', { button: 0, buttons: 1 });
       sendTo('Pencil', 'pointerup', { button: 0, buttons: 0 });
       cy.tick(3000);
-      tip().should('not.be.visible');
+      hidden();
       sendTo('Brush', 'pointermove', { button: -1, buttons: 0 });
       shows('Brush');
     });
@@ -282,7 +314,7 @@ describe('Menus', () => {
           const rect = $options[0].getBoundingClientRect();
           moveTo(rect.left + rect.width / 2, rect.top + rect.height / 2);
         });
-      tip().should('not.be.visible');
+      hidden();
       cy.tick(2000);
       sendTo('Pencil', 'pointermove', { button: -1, buttons: 0 });
       shows('Pencil');
