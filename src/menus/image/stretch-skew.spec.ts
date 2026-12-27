@@ -387,17 +387,25 @@ describe('StretchSkewAction', () => {
       ]);
     });
 
-    // Not measured: a box stretched by the command, which leaves out only
-    // the secondary color with the transparent option, as a moved box does.
-    test('lets the stretched box keep its light pixels', async () => {
-      const { drawingContext } = createSelection();
-      showDialogMock.mockResolvedValue({ ...RESULT, percent: 200 });
+    // Measured in Windows 95 Paint at True Color: a box stretched by the
+    // command leaves out its light pixels, horizontally and vertically.
+    test.each([true, false])(
+      'lets the stretched box leave out its light pixels, horizontally: %p',
+      async (stretchHorizontal) => {
+        const { drawingContext } = createSelection();
+        showDialogMock.mockResolvedValue({
+          ...RESULT,
+          stretchHorizontal,
+          percent: 200,
+        });
 
-      await action.execute(drawingContext);
+        await action.execute(drawingContext);
 
-      expect(drawingContext.selection?.width).toBe(8);
-      expect(drawingContext.selection?.leftOutLight).toBeUndefined();
-    });
+        expect(drawingContext.selection?.leftOutLight).toMatchObject({
+          light: true,
+        });
+      },
+    );
 
     // A box that floats already has its step, see SelectTool.lift().
     test('records no step for a box that floats already', async () => {

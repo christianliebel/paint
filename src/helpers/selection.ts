@@ -75,48 +75,49 @@ export function liftSelection(
  * reaches them, which it does when the box gets smaller. The plus and the
  * minus key stretch an area by the same rules, see scaleSelection().
  *
- * Measured in Windows 95 Paint at True Color: a scaled selection draws only
- * its dark pixels, those with red + 2 green + blue below 508 (see
- * becomesWhite()), and leaves out every lighter one, so that the picture
- * below shows there: a stretched picture in colors loses its light parts.
- * This is Windows 95 Paint's own result, copied as it is. It holds for an
- * area of the Free-Form Select tool with either option, stretched by a
- * handle, by Image > Stretch/Skew horizontally and by the plus key, and for
- * a box stretched by a handle with the transparent option; a box with the
- * opaque option draws every pixel. 507 is drawn and 508 left out (red,
- * blue, (100,150,100), (126,126,126), (255,0,252) drawn; (127,127,127),
- * (255,0,255), (130,130,130), (200,200,200), yellow and white left out).
- * The secondary color plays no part: with the transparent option a dark
- * secondary color is drawn too, a light one left out like any light color.
- * The colors count as they are when the selection is scaled: after Invert
- * Colors, the inverted ones. Read twice: an area stretched by a handle with
- * either option and with white, a dark or a light secondary color, and a
- * box with white; once: a box with a dark and with a light secondary
- * color, an area stretched by Image > Stretch/Skew, one scaled by the plus
- * key, and one flipped or inverted before. Not measured: the minus key, which an
- * area follows as the plus key here, and a box stretched by Image >
- * Stretch/Skew or by a key, which draws as a moved box does here: every
- * pixel, or with the transparent option all but those of the secondary
- * color.
+ * Measured in Windows 95 Paint at True Color: a scaled selection draws only its
+ * dark pixels, those with red + 2 green + blue below 508 (see becomesWhite()),
+ * and leaves out every lighter one, so that the picture below shows there: a
+ * stretched picture in colors loses its light parts. This is Windows 95 Paint's
+ * own result, copied as it is. It holds for an area of the Free-Form Select
+ * tool with either option and for a box with the transparent option, stretched
+ * by a handle, by Image > Stretch/Skew and by the plus and the minus key, also
+ * for a pasted box; a box with the opaque option draws every pixel. 507 is
+ * drawn and 508 left out (red, blue, (100,150,100), (126,126,126), (255,0,252)
+ * drawn; (127,127,127), (255,0,255), (130,130,130), (200,200,200), yellow and
+ * white left out). The secondary color plays no part: a dark one is drawn too,
+ * a light one left out like any light color, also black and yellow. The colors
+ * count as they are when the selection is scaled: after Invert Colors, the
+ * inverted ones. Read twice: an area stretched by a handle with either option
+ * and with white, a dark or a light secondary color, and a box with white; read
+ * once: a box with a dark and with a light secondary color, with black and with
+ * yellow, an area with black and with yellow, an area and a box stretched by
+ * Image > Stretch/Skew, a box scaled by the plus key once and twice and by the
+ * minus key, an area scaled by the plus key, a pasted box, and an area flipped
+ * or inverted before. Not measured: 508 for a box scaled by a key, an area
+ * scaled by the minus key, which follow the same rule here.
  *
- * Measured in Windows 95 Paint at True Color: the stretched pixels keep
- * their light colors; they are only hidden while the stretch is the last
- * that was done with the selection, also a second stretch and one after a
- * move. Copy takes them. With the transparent option, the next press of
- * the left button inside of the selection ends the hiding, see
- * pressScaledSelection(): from then on only the secondary color is left
- * out, as for a moved box. They show as soon as the selection moves, and
- * the copy that a drag with Ctrl leaves and the trail of one with Shift
- * have them; after a press without a move they still do not show, but
- * letting go of the selection draws them. A selection let go of without
- * such a press, by a click outside of it or by Esc, leaves them out. With
- * the opaque option an area goes on hiding them through moves and the
- * copies of Ctrl. Read twice: a move and let go by a click outside or by
- * Esc; once: the press without a move, Ctrl, Shift, a move before the
- * stretch, a second stretch after a move, Copy, each with white as the
- * secondary color. Not measured: the opaque option with the press without
- * a move, with Shift, with a second stretch and with Copy, which go on
- * hiding them here, and other secondary colors.
+ * Measured in Windows 95 Paint at True Color: the stretched pixels keep their
+ * light colors; they are only hidden while the last that was done with the
+ * selection is a scale or a flip after it, also a second stretch and one after
+ * a move. Copy takes them. With the transparent option, the next press of the
+ * left button inside of the selection ends the hiding, see
+ * pressScaledSelection(): from then on only the secondary color is left out, as
+ * for a moved box. They show as soon as the selection moves, and the copy that
+ * a drag with Ctrl leaves and the trail of one with Shift have them; after a
+ * press without a move they still do not show, but letting go of the selection
+ * draws them. A selection let go of without such a press, by a click outside of
+ * it or by Esc, leaves them out. Invert Colors ends the hiding of a box, see
+ * InvertColorsAction. With the opaque option an area goes on hiding them
+ * through a press without a move, moves, the trail of Shift, the copies of Ctrl
+ * and a second stretch, and a paste of its copy draws them. Read twice: a move
+ * and let go by a click outside or by Esc; read once: the rest.
+ *
+ * Not measured: a turn after the stretch, Invert Colors of a stretched area,
+ * which goes on hiding them here, a press after a flip, a skew, the picture
+ * enlarged, and pictures in black and white, where a stretched area leaves out
+ * only its white pixels, and with the transparent option the secondary color as
+ * well, and a box draws its pixels as a moved box does.
  *
  * Measured in Windows 95 Paint: a stretched area draws its hidden pixels
  * again as soon as a secondary color is chosen, see chooseSecondaryColor(),
@@ -131,7 +132,8 @@ export function liftSelection(
  * Measured in Windows 95 Paint: an area stretched vertically by Image >
  * Stretch/Skew draws its white pixels at once; the caller tells by the last
  * argument that no light pixels are left out. Not measured: its other
- * light colors, which are drawn too.
+ * light colors, which are drawn too. A box stretched vertically leaves them
+ * out, read once.
  *
  * Where the area was when it was lifted, the picture keeps the secondary
  * color of that moment: it is not filled again when the area is let go.
@@ -145,18 +147,6 @@ export function liftSelection(
  * shrunk to a single column or row, and a box that is stretched a second
  * time; they take the same rules here. Not measured either: a box in a
  * picture that was put back into colors, which takes the rules in colors.
- *
- * Not measured: an area whose colors were inverted after the stretch, for
- * the light pixels it has afterwards. They are left out here.
- *
- * Not measured for the light colors: pictures in black and white, a pasted
- * box, the picture enlarged, a flip after the stretch, and near the
- * threshold a stretch after a skew and one after a turn by 90 degrees (read
- * with black, red, blue, grey, yellow and white). A picture in black and white leaves
- * out only the white pixels of a stretched area here, and with the
- * transparent option the secondary color as well; a box there, and a
- * pasted box that floats since the paste, draw their pixels as a moved box
- * does.
  */
 export function stretchSelection(
   drawingContext: DrawingContext,
@@ -165,7 +155,7 @@ export function stretchSelection(
 ): void {
   const { blackAndWhite, colors, context, drawOpaque, selection } =
     drawingContext;
-  const { area = true, box = true } = leftOut ?? {};
+  const { area = true } = leftOut ?? {};
   if (!context || !selection) {
     return;
   }
@@ -176,9 +166,7 @@ export function stretchSelection(
       selection.path = stretchFreeFormPath(selection.path, { width, height });
       selection.mask = getPathMask(selection.path, width, height);
     }
-    const leavesOut = selection.path
-      ? area
-      : box && !blackAndWhite && !selection.pasted;
+    const leavesOut = selection.path ? area : !blackAndWhite;
     selection.leftOutLight = leavesOut
       ? { secondary: colors.secondary, drawOpaque, light: !blackAndWhite }
       : undefined;
@@ -195,13 +183,12 @@ export function stretchSelection(
 }
 
 /**
- * Which selections leave out their light pixels when they are stretched,
- * see stretchSelection(): an area of the Free-Form Select tool and a box.
- * Both do unless told otherwise.
+ * Whether an area of the Free-Form Select tool leaves out its light pixels
+ * when it is stretched, see stretchSelection(). It does unless told
+ * otherwise.
  */
 export interface ScaledLeftOut {
   area?: boolean;
-  box?: boolean;
 }
 
 /**

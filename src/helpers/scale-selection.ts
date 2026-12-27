@@ -68,7 +68,11 @@ export function getScaledBox(box: Box, step: number): Box {
  * by the rule of the frame's handles, see stretchSelection(). A box that has
  * not been moved leaves the picture as it is: its pixels stay there, as for a
  * copy, and the box floats above them. A box that was moved before keeps the
- * hole it left. The frame goes around the new box.
+ * hole it left. The frame goes around the new box. Measured in Windows 95
+ * Paint at True Color: a box with the transparent option shows only its
+ * dark pixels, and the picture below where they are light, see
+ * stretchSelection(); one with the opaque option shows every pixel. Undo
+ * right after the key takes back the selection with its scale, as here.
  *
  * Measured in Windows 95 Paint: while the box is held by a mouse button, the
  * keys make it larger or smaller around its middle as well, whether the
@@ -130,7 +134,7 @@ export function scaleSelection(
   // A box of one pixel stays as it is with the minus key: nothing is
   // stretched then, and an area keeps its path.
   if (box.width !== selection.width || box.height !== selection.height) {
-    stretchSelection(drawingContext, box, { box: false });
+    stretchSelection(drawingContext, box);
   }
   return true;
 }
