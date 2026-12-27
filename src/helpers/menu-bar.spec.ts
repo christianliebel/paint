@@ -559,6 +559,53 @@ describe('the pointer gone on from the sub menu', () => {
     expect(result.chosen).toBe(chosen);
   });
 
+  // Measured: the status bar tells of the entry the pointer moved to, not
+  // of Normal Size, while the sub menu still shows.
+  test.each([
+    [STATUS_BAR, 'Status Bar.'],
+    [TEXT_TOOLBAR, 'Text Toolbar.'],
+  ])('the help text on the entry %s', (index, text) => {
+    const [moved] = lingering(index);
+    expect(getMenuBarHelpText(moved, MENUS)).toBe(text);
+    expect(getMenuBarHelpText(back, MENUS)).toBe('Normal Size.');
+  });
+
+  // Further moves on the entry change nothing in the sub menu that still
+  // shows.
+  test('moves on the entry the pointer moved to', () => {
+    const [moved] = lingering(STATUS_BAR);
+    const [again, restarts] = highlightMenuBarEntry(moved, 0, STATUS_BAR);
+    expect(restarts).toBe(false);
+    expect(again).toEqual(moved);
+  });
+
+  // Back onto Zoom while the sub menu still shows, the sub menu closes and
+  // opens afresh after the delay: what the pointer did before counts no
+  // more. Down then gives the keys to it, Esc closes it, and a move on Zoom
+  // keeps the highlight of Down.
+  test('the sub menu opened afresh', () => {
+    const out = leaveMenuBarEntry(left, 0);
+    const [moved] = highlightMenuBarEntry(out, 0, STATUS_BAR);
+    const [onZoom] = highlightMenuBarEntry(moved, 0, ZOOM);
+    const reopened = passSubMenuDelay(onZoom, MENUS);
+    const down = keys(reopened, 'ArrowDown').state;
+    expect(shape(down)).toEqual(shape(zoomOpen));
+    expect(shape(keys(down, 'Escape').state)).toEqual(shape(open(VIEW, ZOOM)));
+    const [moveOnZoom] = highlightMenuBarEntry(down, 0, ZOOM);
+    expect(shape(moveOnZoom)).toEqual(shape(zoomOpen));
+  });
+
+  // Not measured: Down after the pointer left the sub menu with nothing
+  // highlighted in it, then straight back onto Zoom: the highlight of Down
+  // stays.
+  test('a key between the sub menu and Zoom', () => {
+    const [onSeparator] = highlightMenuBarEntry(inSub, 1, -1);
+    const down = keys(leaveMenuBarEntry(onSeparator, 1), 'ArrowDown').state;
+    expect(down.subHighlight).toBe(0);
+    const [again] = highlightMenuBarEntry(down, 0, ZOOM);
+    expect(again.subHighlight).toBe(0);
+  });
+
   // Measured: Down from View Bitmap highlights the grey Text Toolbar, Enter
   // chooses View Bitmap.
   test('the keys from View Bitmap', () => {
