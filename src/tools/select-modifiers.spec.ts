@@ -1670,6 +1670,27 @@ describe('SelectTool with a key while a handle is held', () => {
     expect(getShownOutlines(selection)).toEqual([]);
   });
 
+  // Touch has no original: a cancelled touch shows the box again, where
+  // the key has put it.
+  test('shows the box again when the browser cancels the held pointer', () => {
+    const scene = holdHandleAndScale();
+    ['key:esc', 'up', 'at:110,105', 'down', 'key:kp_add'].forEach((step) =>
+      runStep(scene, step),
+    );
+    const preview = scene.drawingContext.previewContext as unknown as Picture;
+    expect(preview.rows.join('').trim()).toBe('');
+
+    scene.tool.onPointerCancel(scene.drawingContext);
+
+    expect(scene.drawingContext.selection?.hiddenWhileHeld).toBeUndefined();
+    expect(preview.rows.join('')).toContain('#');
+
+    // The drag goes on: a move takes the box along, by half of its size
+    // further up and to the left, as after the key.
+    ['at:120,105', 'move'].forEach((step) => runStep(scene, step));
+    expect(scene.drawingContext.selection).toMatchObject({ x: 33, y: 23 });
+  });
+
   test('gives the picture back at the other button, the frame scaled', () => {
     const scene = holdHandleAndScale();
 

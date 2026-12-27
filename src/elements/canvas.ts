@@ -197,6 +197,10 @@ export class Canvas extends LitElement {
   }
 
   private pointerDown = false;
+  /**
+   * The pointer of the last press that the tool has taken.
+   */
+  private pressPointer?: number;
 
   /**
    * Whether the frame of an open box for a text is being dragged: from the
@@ -1317,6 +1321,9 @@ export class Canvas extends LitElement {
     this.dropTextEnd(event);
     if (!this.releaseTouchPan(event)) {
       this.onTextBoxPointerCancel(event);
+      if (this.pointerDown && event.pointerId === this.pressPointer) {
+        this.tool?.onPointerCancel?.(this.drawingContext);
+      }
     }
   };
 
@@ -1628,6 +1635,7 @@ export class Canvas extends LitElement {
     this.textArea?.requestUpdate();
 
     this.pointerDown = true;
+    this.pressPointer = event.pointerId;
     this.endCancel();
     this.setLastPointerPosition(event);
     this.previewColor = event.button !== 2 ? 'primary' : 'secondary';

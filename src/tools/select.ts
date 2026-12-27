@@ -1644,6 +1644,19 @@ export class SelectTool implements Tool {
   }
 
   /**
+   * Shows the box again that a key has taken off the screen while it was
+   * held, see onScaleWhileHeld(), when the browser cancels the pointer, as
+   * it may do with a touch, which has no original. The box stays where the
+   * key has put it, and the drag goes on.
+   */
+  onPointerCancel(drawingContext: DrawingContext): void {
+    const { selection } = drawingContext;
+    if (selection) {
+      this.showAfterHold(drawingContext, selection);
+    }
+  }
+
+  /**
    * Shows the box and its frame again that a key has taken off the screen
    * while the box was held, see Selection.hiddenWhileHeld.
    */
