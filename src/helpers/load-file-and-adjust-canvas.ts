@@ -18,8 +18,8 @@ import { readImageFile } from './unreadable-file';
  * getNewPictureSize(). Measured in Windows 95 Paint: File > Open of a file
  * of 0 bytes shows no message and gives a new white picture of the
  * remembered size, named after the file, also over a picture opened from a
- * file (3 readings, and 1 older one). Not measured: whether the question to
- * save comes first (it is asked here as for any file), and File > Save
+ * file (3 readings, and 1 older one). With unsaved changes the question to
+ * save comes first, as for any file (2 of 2). Not measured: File > Save
  * afterwards (here a file with the name of a PNG file keeps its handle and
  * Save writes into it, any other goes to Save As). Not followed: twice
  * Windows 95 Paint counted such a picture as changed afterwards, for no

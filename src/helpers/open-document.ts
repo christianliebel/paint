@@ -36,12 +36,15 @@ import { replaceDocument } from './update-document-context';
  * well, and Save As proposes "untitled". Cancel, and Yes followed by a
  * Save As that is cancelled, give no message and change nothing.
  *
+ * Measured in Windows 95 Paint as well (2 of 2 each): a box that was moved
+ * and still floats is put down before the question, its pixels kept; the
+ * picture shown at 400 % keeps its zoom and its scroll position, and after
+ * No its marks, with Undo cleared and the picture counted unchanged.
+ *
  * Not measured: Yes on a named picture, which would save (here the picture
  * is saved, then the message shows and the picture is untitled without a
- * file to save to); a box that was moved and still floats (here it is put
- * down before the question, its pixels kept); the picture shown at 400 %;
- * a dropped file, a file opened with the application by the system and a
- * shared file, which take this way.
+ * file to save to); a dropped file, a file opened with the application by
+ * the system and a shared file, which take this way.
  */
 export async function openDocument(
   file: File,
