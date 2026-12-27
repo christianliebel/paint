@@ -777,7 +777,7 @@ export class Canvas extends LitElement {
    */
   private finishTool(): void {
     if (this.tool?.onFinish?.(this.drawingContext)) {
-      this.drawingContext.history?.commit();
+      this.drawingContext.history?.commit(this.tool.getStepBox?.());
     }
   }
 

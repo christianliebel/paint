@@ -370,15 +370,25 @@ export class History {
    * the pictures of the steps before it. The new step does not hold the
    * ones outside the box, which stay over the picture.
    *
-   * Measured in Windows 95 Paint (every scene twice): a step copies its part
-   * of the screen into the picture before it draws, and Undo puts that part
-   * back. A Pencil stroke across a side keeps the side's pixels in its box,
-   * also after its Undo and the Undo of the step before; Flip horizontal,
-   * whose box is the whole picture, makes all of them part of the picture,
-   * also for its Undo. Not measured: a step before whose own part covers
-   * those pixels, whose Undo would put back what lay there before them;
-   * every step but the Pencil's and Flip horizontal, which count as ones of
-   * the whole picture here.
+   * Measured in Windows 95 Paint: a step copies its part of the screen into
+   * the picture before it draws, and Undo puts that part back. A stroke of
+   * the Pencil across a side keeps the side's pixels in its box, see
+   * Tool.getStepBox(), also after its Undo and the Undo of the step before
+   * (every scene twice), and so does one of the Brush (2 of 2); a stroke
+   * elsewhere keeps none (Brush 2 of 2, Pencil 1 of 1), and clicks of the
+   * Pencil keep their boxes (1 of 1); so do strokes and a click of the
+   * Eraser (2 of 2, 1 of 1), while a burst of the Airbrush keeps only its
+   * dots (2 rounds, one of them one pixel more). A box of the Select tool
+   * lifted off the sides keeps those under it, also when it is let go of
+   * away from them, and Del of a box keeps none (2 of 2 each), see
+   * SelectTool.getStepBox(). Flip horizontal (every scene twice), Fill
+   * With Color (2 of 2, and 1 of 1 in a part of the picture away from the
+   * sides) and Invert Colors (1 of 1) make all of them part of the
+   * picture, also for their Undo. Not measured: a step before whose own
+   * part covers those pixels, whose Undo would put back what lay there
+   * before them; the Text tool and the commands of the Image menu but Flip
+   * horizontal and Invert Colors, which count as steps of the whole
+   * picture here.
    */
   private bakeLeftPixels(
     entry: CanvasHistoryEntry,

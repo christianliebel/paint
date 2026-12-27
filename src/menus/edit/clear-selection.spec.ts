@@ -51,6 +51,21 @@ describe('ClearSelectionAction', () => {
     expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
   });
 
+  // Measured in Windows 95 Paint (every scene twice): sides of a polygon that
+  // Undo left on the screen stay there only, outside of the box.
+  test('records the step of the box', () => {
+    const { drawingContext } = createContext();
+
+    action.execute(drawingContext);
+
+    expect(drawingContext.history?.commit).toHaveBeenCalledWith({
+      x: 1,
+      y: 0,
+      width: 2,
+      height: 2,
+    });
+  });
+
   // Measured in Windows 95: the box goes, what it left behind stays.
   test('removes a box that has been moved without painting', () => {
     const { picture, drawingContext } = createContext();

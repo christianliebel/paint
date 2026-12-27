@@ -44,6 +44,18 @@ describe('finishDrawing', () => {
     expect(commit).toHaveBeenCalledTimes(1);
   });
 
+  test('records the step of the part of the picture that the tool names', () => {
+    const box = { x: 1, y: 2, width: 3, height: 4 };
+    const { commit, drawingContext } = createContext({
+      onFinish: () => true,
+      getStepBox: () => box,
+    });
+
+    finishDrawing(drawingContext);
+
+    expect(commit).toHaveBeenCalledWith(box);
+  });
+
   test('records nothing if the tool had nothing to finish', () => {
     const { commit, drawingContext } = createContext({
       onFinish: () => false,
