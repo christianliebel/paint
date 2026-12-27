@@ -213,6 +213,14 @@ describe('History', () => {
       expect(picture.rows).toEqual(['rr#rr']);
     });
 
+    test('tells whether a step has been recorded since they were left', () => {
+      const { picture, history } = createLeft();
+
+      expect(history.hasHeldPixels()).toBe(false);
+      dot(picture, history, 1, '#00ff00');
+      expect(history.hasHeldPixels()).toBe(true);
+    });
+
     test('gives the steps nothing when ones that are not held are wiped', () => {
       const { picture, history } = createLeft();
 

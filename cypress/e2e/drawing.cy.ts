@@ -497,6 +497,29 @@ describe('Drawing', () => {
       expectSides(20, true, 2);
     });
 
+    it('takes them off the screen in the box of a Free-Form area, and makes the others part of the picture', () => {
+      cy.selectTool('Free-Form Select');
+      cy.drag([
+        [115, 45],
+        [135, 45],
+        [135, 55],
+        [115, 55],
+      ]);
+      // The box of the area and one column more.
+      expectSides(66, true, 2);
+      cy.drag([
+        [125, 50],
+        [125, 150],
+      ]);
+      cy.selectTool('Pencil');
+      expectSides(66, true, 2);
+      pressPolygon();
+      expectSides(66, true, 2);
+      cy.pressKeys('Escape');
+      cy.pressKeys('Ctrl+Z');
+      expectSides(66, true, 2);
+    });
+
     it('takes them out for good under a box cleared by Del, and keeps the others on the screen only', () => {
       cy.selectTool('Select');
       cy.drag([

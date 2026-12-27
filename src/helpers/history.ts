@@ -207,7 +207,15 @@ export class History {
    * were left. Returns whether it has hidden them.
    */
   hideHeldPixels(): boolean {
-    return !!this.leftPixels?.isHeld && this.hideLeftPixels();
+    return this.hasHeldPixels() && this.hideLeftPixels();
+  }
+
+  /**
+   * Returns whether pixels of leavePixels() are left and a step has been
+   * recorded since.
+   */
+  hasHeldPixels(): boolean {
+    return !!this.leftPixels?.isHeld;
   }
 
   /**

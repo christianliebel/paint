@@ -1316,9 +1316,17 @@ export class SelectTool implements Tool {
    */
   private lift(drawingContext: DrawingContext, keepsPixels: boolean): void {
     if (!drawingContext.selection?.pixels) {
-      drawingContext.history?.commit(getSelectionBox(drawingContext));
+      drawingContext.history?.commit(this.getLiftBox(drawingContext));
     }
     liftSelection(drawingContext, keepsPixels);
+  }
+
+  /**
+   * Returns the part of the picture that the step of a lift changes, see
+   * getSelectionBox().
+   */
+  protected getLiftBox(drawingContext: DrawingContext): Box | undefined {
+    return getSelectionBox(drawingContext);
   }
 
   /**
@@ -1952,10 +1960,15 @@ export class SelectTool implements Tool {
  * stay on the screen only, also when the box is let go of after the move,
  * away from them. Known difference: there the hole also takes the column
  * to the right of the box, one pixel of the sides in the scene, (271, 100),
- * which shows here and not in Windows 95 Paint. Not measured: the place where the box is put down over sides, an area of the
- * Free-Form Select tool, a box copied with Ctrl or dragged with Shift, a
- * box that is stretched, and the commands of the Image menu, which make
- * all of the sides part of the picture here.
+ * which shows here and not in Windows 95 Paint. Measured in Windows 95
+ * Paint (2 of 2): a box moved from elsewhere and put down over the sides
+ * makes only its own pixels part of the picture, as here. Known
+ * difference: there the sides also go off the screen wherever the box
+ * passes and one column beyond its place, and the Undo of the move gives
+ * back all of them but that column, see endSelection(); here they stay.
+ * Not measured: a box copied with Ctrl or dragged with Shift, and a box
+ * that is stretched. For an area of the Free-Form Select tool, see
+ * FreeFormSelectTool.getLiftBox().
  */
 function getSelectionBox({ selection }: DrawingContext): Box | undefined {
   return selection
