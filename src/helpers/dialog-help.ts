@@ -536,8 +536,10 @@ function getShownStep(input: ButtonInput): HelpStep {
  * moved off, Esc, moved back and released there, it closes the dialog.
  * The press and the release are the button's own.
  *
- * Not measured: the release of the close button elsewhere with the
- * question mark (no close here, as without it).
+ * With the question mark, measured twice each: the close button pressed,
+ * the question mark ended at the press; slid onto the dialog's face or
+ * out of the dialog over the picture and released there, nothing more
+ * happened: the dialog stayed, nothing was drawn.
  *
  * Measured, but not built: the help window held with the left button,
  * moved onto OK and the right button pressed there: with the left button
@@ -1007,6 +1009,192 @@ export function getKeptText({
   return [...key].length === 1 && !isComposing && (plain || altGr)
     ? key
     : undefined;
+}
+
+/**
+ * A press or a release of a key kept while the question-mark button is
+ * pressed again, see getKeyStep().
+ */
+export interface KeptKey {
+  type: 'keydown' | 'keyup';
+  input: KeyInput;
+}
+
+/**
+ * Lets the keys kept until a release act one after another, in the order
+ * they came, see add(). Each one is sent once what the one before did has
+ * settled, so that it goes to what has the focus then, as a key pressed at
+ * that moment does; the keys of a later release wait for those of an
+ * earlier one. A send that fails drops the keys that wait, and the queue
+ * takes the next ones again.
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes, with the button
+ * pressed again and released off it, each twice: the keys acted as pressed
+ * directly, in order. A key that closed the dialog sent the keys after it
+ * to the main window, where its shortcuts acted: Esc then Ctrl+E, and Esc,
+ * Esc, then Ctrl+E, showed a new Attributes dialog as at its start; x, Esc,
+ * then Ctrl+E the same, the x gone; Esc, Ctrl+E, x, then Tab typed "x"
+ * into the new dialog's Width and moved the focus to Height. Esc then
+ * Ctrl+W, and Enter then Ctrl+W, opened Stretch and Skew; Esc then Ctrl+I
+ * inverted the picture, Esc then Ctrl+A hid the color box, Esc then Ctrl+N
+ * closed the dialog and asked to save a changed picture. Esc then i, e,
+ * Ctrl alone, Ctrl+Shift+E or Ctrl+Z with nothing to undo closed the
+ * dialog and nothing else. In the dialog, Ctrl+E or Ctrl+W alone did
+ * nothing; Ctrl+E then Esc closed it, Ctrl+E then i typed "i"; six digits
+ * then Enter, with or without Ctrl+E after it, brought the message about
+ * five characters, as pressed directly; 1 then Ctrl+Z gave "1024" back,
+ * selected. Released on the button, only the dialog took them: Esc ended
+ * the question mark, and nothing acted on the main window. Read again,
+ * twice each: Esc then Ctrl+Z undid a dot drawn before, and Esc, Ctrl+Z,
+ * Ctrl+Z two; Esc then Ctrl+N made a new picture without a question when
+ * the picture was unchanged, and asked to save a changed one; Esc, Ctrl+N
+ * then n answered that question with No; six digits then Enter, kept or
+ * pressed directly, brought the message twice, each closed by one Esc.
+ * Not measured: keys after a closing one released on the button; keys
+ * pressed while the kept ones act; kept keys that wait when the focus
+ * leaves the application; the page hidden at the release.
+ *
+ * Known differences: a key or a click of the user's that comes while the
+ * kept keys are still being sent (two frames a key, see SETTLE_FRAMES) is
+ * not held back: it can act before the rest of them, and it can change
+ * what they do. With Esc, Ctrl+E, x and Tab kept, a key, Enter, Alt or a
+ * click on the picture that comes while the kept Ctrl+E is sent leaves
+ * that Ctrl+E without effect: the dialog stays closed, x and Tab go to the
+ * main window, and the click draws. Typing right after the release goes
+ * in between the kept keys. Kept keys that wait when the focus leaves the
+ * application, as for a click into a field of the page around it right
+ * after the release, are not sent to that field, and those not sent yet
+ * are lost: with 1234 kept, Width shows "12". With the page hidden at the
+ * release, the kept keys land differently.
+ */
+export class KeyQueue<T> {
+  private readonly items: T[] = [];
+  private running = false;
+
+  /**
+   * Takes what sends one key and returns once what it did has settled, and
+   * what reports a send that failed (as the page reports an error that no
+   * one caught).
+   */
+  constructor(
+    private readonly send: (item: T) => Promise<void>,
+    private readonly report: (error: unknown) => void = (error) =>
+      reportError(error),
+  ) {}
+
+  /**
+   * Sends keys after those that wait: the first one at once when none
+   * waits.
+   */
+  add(items: readonly T[]): void {
+    this.items.push(...items);
+    if (!this.running) {
+      this.running = true;
+      void this.next();
+    }
+  }
+
+  private async next(): Promise<void> {
+    const item = this.items.shift();
+    if (item === undefined) {
+      this.running = false;
+      return;
+    }
+    try {
+      await this.send(item);
+    } catch (error) {
+      this.items.length = 0;
+      this.running = false;
+      this.report(error);
+      return;
+    }
+    return this.next();
+  }
+}
+
+/**
+ * What sendKeptKey() looks at: the dialogs that are open, a frame of the
+ * browser, and the rendering of a dialog.
+ */
+export interface SettleView<D> {
+  dialogs(): Set<D>;
+  frame(): Promise<void>;
+  rendered(dialog: D): Promise<unknown>;
+}
+
+/**
+ * The most frames to wait after a key, see sendKeptKey(): one in which a
+ * dialog that it opened, also after a promise, is seen, and the one after
+ * its rendering, in which it gives the focus to its first control. The
+ * keys read need only the first: the release of each key gives the next
+ * one a frame. A key kept while the one before it was still down, as 9
+ * pressed before the release of the Enter that brought the message about
+ * five characters, needs both to go to the message box, where it does
+ * nothing. Measured in Windows 95 Paint, twice each, kept and pressed
+ * directly: such a 9 reached neither the message box nor Width.
+ *
+ * Known difference: pressed directly, that 9 is typed into Width here, as
+ * the message box takes the focus only in a later frame.
+ */
+export const SETTLE_FRAMES = 2;
+
+/**
+ * Sends a kept key and returns once what it did has settled: once the
+ * dialogs that it opened have given the focus to their first control,
+ * which they do in the frame after they rendered, so that the next key
+ * goes there. A dialog can open after a promise, as a message box after
+ * another one closed: a frame passes first, and another one once a new
+ * dialog has rendered, see SETTLE_FRAMES.
+ */
+export function sendKeptKey<D>(
+  view: SettleView<D>,
+  send: () => void,
+): Promise<void> {
+  const before = view.dialogs();
+  send();
+  return settleDialogs(view, before, SETTLE_FRAMES);
+}
+
+async function settleDialogs<D>(
+  view: SettleView<D>,
+  before: Set<D>,
+  frames: number,
+): Promise<void> {
+  await view.frame();
+  const opened = [...view.dialogs()].filter((dialog) => !before.has(dialog));
+  if (opened.length === 0 || frames <= 1) {
+    return;
+  }
+  await Promise.all(opened.map((dialog) => view.rendered(dialog)));
+  return settleDialogs(view, new Set([...before, ...opened]), frames - 1);
+}
+
+/**
+ * The letters of the shortcuts with Ctrl whose commands the browser lets
+ * the page do only right after the user's own input: Open, Save and View
+ * Bitmap (the page shown full screen).
+ */
+const ACTIVATION_KEYS = new Set(['o', 's', 'f']);
+
+/**
+ * Returns whether a kept key is not sent again, see ACTIVATION_KEYS: the
+ * press of a shortcut whose command the browser lets the page do only
+ * right after the user's own input, when that is over (`active` false; a
+ * browser that does not tell gets the key). Its release is sent.
+ */
+export function waitsForActivation(
+  type: 'keydown' | 'keyup',
+  { key, ctrlKey, altKey, metaKey }: KeyInput,
+  active: boolean | undefined,
+): boolean {
+  return (
+    type === 'keydown' &&
+    active === false &&
+    !!ctrlKey &&
+    !altKey &&
+    !metaKey &&
+    ACTIVATION_KEYS.has(key.toLowerCase())
+  );
 }
 
 /**

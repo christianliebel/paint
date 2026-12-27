@@ -82,8 +82,9 @@ function helpState(): Cypress.Chainable<string> {
 }
 
 /**
- * Sends one key-down or key-up to what has the focus, with the given
- * modifiers held.
+ * Sends a press or a release of a key alone to what has the focus, with
+ * the given modifiers held, so that a key can be pressed before the one
+ * before it is released.
  */
 function sendKey(
   type: 'keydown' | 'keyup',
@@ -96,8 +97,9 @@ function sendKey(
     while (target?.shadowRoot?.activeElement) {
       target = target.shadowRoot.activeElement;
     }
+    const view = doc.defaultView as Window & typeof globalThis;
     (target ?? doc.body).dispatchEvent(
-      new KeyboardEvent(type, {
+      new view.KeyboardEvent(type, {
         key,
         code,
         ...modifiers,
@@ -168,6 +170,20 @@ function sendToCatcher(
     .find('paint-window-help')
     .find('div.catcher')
     .then(($catcher) => sendPointer($catcher[0], type, x, y, { button }));
+}
+
+/**
+ * Waits until the browser has drawn the given number of frames.
+ */
+function afterFrames(count: number): void {
+  for (let frame = 0; frame < count; frame++) {
+    cy.window().then(
+      (win) =>
+        new Cypress.Promise<void>((resolve) =>
+          win.requestAnimationFrame(() => resolve()),
+        ),
+    );
+  }
 }
 
 /**
@@ -961,14 +977,192 @@ describe('Dialogs', () => {
     cy.paintApp().find('paint-dialog-attributes').should('not.exist');
   });
 
-  // A kept key that closed the dialog leaves the keys after it unsent: the
-  // application does not take them (Ctrl+E would open Attributes again).
-  it('sends no kept key after the one that closed the dialog', () => {
+  // Measured in Windows 95 Paint: released off the question-mark button,
+  // a kept key that closed the dialog sent the keys after it to the main
+  // window, where its shortcuts acted: Esc then Ctrl+W opened Stretch and
+  // Skew, Esc then Ctrl+I inverted the picture, and Esc then i closed the
+  // dialog and nothing else.
+  it('sends the kept keys after the one that closed the dialog on', () => {
+    setSize(192, 96, 'OK');
+    cy.menu('Image', 'Attributes...');
+    keysWhileHelpHeld(['Escape', 'ctrl+w'], true);
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+    cy.dialog('Stretch and Skew').should('exist');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-stretch-skew').should('not.exist');
+    cy.menu('Image', 'Attributes...');
+    keysWhileHelpHeld(['Escape', 'ctrl+i'], true);
+    cy.picture()
+      .pixels(0, 0, 1, 1)
+      .should((area) => expect(pixelAt(area, 0, 0)).to.equal(BLACK));
+    cy.menu('Image', 'Attributes...');
+    keysWhileHelpHeld(['Escape', 'i'], true);
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+    cy.paintApp()
+      .find('paint-dialog-stretch-skew, paint-dialog-message-box')
+      .should('not.exist');
+    cy.picture()
+      .pixels(0, 0, 1, 1)
+      .should((area) => expect(pixelAt(area, 0, 0)).to.equal(BLACK));
+  });
+
+  // Measured in Windows 95 Paint: released off the question-mark button,
+  // Esc, Ctrl+E, x then Tab typed "x" into the Width of a new Attributes
+  // dialog and moved the focus to its Height.
+  it('sends the kept keys on into a dialog that one of them opened', () => {
     cy.menu('Image', 'Attributes...');
     inAttributes('input[name="width"]').then(($field) => $field[0].focus());
-    keysWhileHelpHeld(['Escape', 'ctrl+e'], true);
+    keysWhileHelpHeld(['Escape', 'ctrl+e', 'x', 'Tab'], true);
+    cy.paintApp().find('paint-dialog-attributes').should('have.length', 1);
+    inAttributes('input[name="width"]').should('have.value', 'x');
+    inAttributes('input[name="height"]').should('have.focus');
+  });
+
+  // Measured in Windows 95 Paint: released on the question-mark button,
+  // only the dialog took the kept keys: nothing acted on the main window.
+  it('sends no kept key on after the dialog closed released on the button', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => $field[0].focus());
+    keysWhileHelpHeld(['Escape', 'Escape', 'ctrl+e', 'ctrl+w']);
     cy.paintApp().find('paint-dialog-attributes').should('not.exist');
-    cy.paintApp().find('paint-window-help').should('not.exist');
+    // A press or a release goes each frame.
+    afterFrames(12);
+    cy.paintApp()
+      .find('paint-dialog-attributes, paint-dialog-stretch-skew')
+      .should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: pressed directly, the keys after the
+  // message about five characters went to it, also to the one that came
+  // again after Esc or Enter; released off the question-mark button, the
+  // kept keys did as they did.
+  [
+    ['Escape', 'x'],
+    ['Enter', 'Enter', 'Tab', '9'],
+  ].forEach((keys) => {
+    it(`sends the kept keys after a message box on to it again: ${keys.join(', ')}`, () => {
+      cy.menu('Image', 'Attributes...');
+      inAttributes('input[name="width"]').then(($field) => {
+        const field = $field[0] as HTMLInputElement;
+        field.focus();
+        field.select();
+      });
+      keysWhileHelpHeld(['1', '2', '3', '4', '5', '6', 'Enter', ...keys], true);
+      cy.paintApp().find('paint-dialog-message-box').should('have.length', 1);
+      // A press or a release goes each frame, a message box takes more.
+      afterFrames((keys.length + 1) * 2 + 6);
+      inAttributes('input[name="width"]').should('have.value', '123456');
+    });
+  });
+
+  // Measured in Windows 95 Paint: a 9 pressed before the release of the
+  // Enter that brought the message about five characters reached neither
+  // the message box nor Width. Here it goes to the message box, where it
+  // does nothing.
+  it('sends a kept key pressed over Enter on to the message box', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => {
+      const field = $field[0] as HTMLInputElement;
+      field.focus();
+      field.select();
+    });
+    clickHelpButton('Attributes');
+    helpButtonOf('Attributes').then(($button) => {
+      const [x, y] = middleOf($button[0]);
+      sendToCatcher('pointerdown', [x, y]);
+      ['1', '2', '3', '4', '5', '6'].forEach((name) => cy.pressKeys(name));
+      sendKey('keydown', 'Enter', 'Enter');
+      sendKey('keydown', '9', 'Digit9');
+      sendKey('keyup', 'Enter', 'Enter');
+      sendKey('keyup', '9', 'Digit9');
+      helpState().should('equal', 'held-again');
+      sendToCatcher('pointerup', [x - 40, y]);
+    });
+    cy.paintApp().find('paint-dialog-message-box').should('have.length', 1);
+    // A press or a release goes each frame, a message box takes more.
+    afterFrames(24);
+    inAttributes('input[name="width"]').should('have.value', '123456');
+  });
+
+  // The browser lets the page open a file only right after the user's own
+  // input: a kept Ctrl+O sent later asks for no file and throws nothing.
+  it("lets a kept Ctrl+O do nothing without the user's input", () => {
+    cy.menu('Image', 'Attributes...');
+    cy.window().then((win) =>
+      cy.stub(win.HTMLInputElement.prototype, 'click').as('click'),
+    );
+    cy.window().its('navigator.userActivation.isActive').should('equal', false);
+    keysWhileHelpHeld(['Escape', 'ctrl+o'], true);
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+    // A press or a release goes each frame.
+    afterFrames(8);
+    cy.get('@click').should('not.have.been.called');
+  });
+
+  // Nothing is sent for an application taken off the page while its kept
+  // keys are being sent: the page sees none of the keys after that.
+  it('sends no kept key once the application is taken off the page', () => {
+    const pressed: string[] = [];
+    cy.menu('Image', 'Attributes...');
+    clickHelpButton('Attributes');
+    helpButtonOf('Attributes').then(($button) => {
+      const [x, y] = middleOf($button[0]);
+      sendToCatcher('pointerdown', [x, y]);
+      ['x', 'y'].forEach((name) => cy.pressKeys(name));
+      cy.paintApp()
+        .find('paint-window-help')
+        .find('div.catcher')
+        .then(($catcher) => {
+          const doc = $catcher[0].ownerDocument;
+          doc.addEventListener('keydown', (event) => pressed.push(event.key));
+          sendPointer($catcher[0], 'pointerup', x - 40, y);
+          doc.querySelector('paint-app')?.remove();
+        });
+    });
+    // A press or a release would go each frame.
+    afterFrames(4);
+    cy.then(() => expect(pressed).to.deep.equal(['x']));
+  });
+
+  // The page around the application does not see the release of a key
+  // kept while the question-mark button is pressed again.
+  it('hides the release of a kept key from the page', () => {
+    const releases: string[] = [];
+    cy.document().then((doc) =>
+      doc.addEventListener('keyup', (event) => releases.push(event.key)),
+    );
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => {
+      const field = $field[0] as HTMLInputElement;
+      field.focus();
+      field.select();
+    });
+    clickHelpButton('Attributes');
+    helpButtonOf('Attributes').then(($button) => {
+      const [x, y] = middleOf($button[0]);
+      sendToCatcher('pointerdown', [x, y]);
+      cy.pressKeys('x');
+      helpState().should('equal', 'held-again');
+      cy.then(() => expect(releases).to.be.empty);
+      sendToCatcher('pointerup', [x, y]);
+    });
+    inAttributes('input[name="width"]').should('have.value', 'x');
+  });
+
+  // Measured in Windows 95 Paint: released off the question-mark button,
+  // six digits, Enter then Ctrl+E brought the message about five
+  // characters, as pressed directly; Ctrl+E did nothing there.
+  it('sends the kept keys after a message box on to it', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => {
+      const field = $field[0] as HTMLInputElement;
+      field.focus();
+      field.select();
+    });
+    keysWhileHelpHeld(['1', '2', '3', '4', '5', '6', 'Enter', 'ctrl+e'], true);
+    cy.paintApp().find('paint-dialog-message-box').should('have.length', 1);
+    cy.paintApp().find('paint-dialog-attributes').should('have.length', 1);
+    inAttributes('input[name="width"]').should('have.value', '123456');
   });
 
   // A kept key that a listener of the dialog prevented is not put into the
