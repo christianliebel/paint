@@ -360,11 +360,23 @@ export class HelpTopicWindow extends LitElement {
       }
 
       /*
-       * Known difference: in the original, the square of a bullet inside a
-       * step lies 1 pixel and its text 3 pixels further left than here.
+       * Measured in Windows 95 Paint, with the text area from x 516: the
+       * square of a bullet inside a step from x 544, 1 pixel left of the
+       * step's text, and its text from x 555, 10 pixels right of the
+       * square's left, its wrapped lines too; the bullets of a block (Tips)
+       * have their square at x 532 and their text from x 545, as the list
+       * items above.
        */
       ul.inner {
         margin-top: 3px;
+      }
+
+      ul.inner > li {
+        padding-left: 10px;
+      }
+
+      ul.inner > li::before {
+        left: -1px;
       }
 
       /*
