@@ -76,7 +76,7 @@ describe('the handles next to the picture', () => {
     ['nothing after a cancelled drag', { cancelled: true }, '', false],
     [
       'the double arrow of a held handle',
-      { heldHandle: handle, spotPointer: handle },
+      { spotPointer: handle },
       handle,
       false,
     ],
