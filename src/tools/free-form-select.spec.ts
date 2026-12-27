@@ -8,6 +8,7 @@ import { ClearSelectionAction } from '../menus/edit/clear-selection';
 import { UndoAction } from '../menus/edit/undo';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
+import type { Box } from '../models/selection';
 import type { DragCancelCause, ToolColor } from '../models/tool';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
@@ -468,6 +469,72 @@ describe('FreeFormSelectTool with the right button', () => {
     });
     expect(stage.drawingContext.selection).toEqual(selection);
     expect(stage.picture.rows[1]).toBe('..##......');
+  });
+
+  // Measured in Windows 95: the right button pressed and released outside
+  // of an area, without a move, selects the box of 3 by 3 pixels around the
+  // pressed pixel, as the click of the left button does. Its Copy takes the
+  // 2 by 2 pixels from the pressed pixel to the right and down from the
+  // picture; that of the left click takes none.
+  test.each<
+    [string, Point[], ToolColor | undefined, number[] | undefined, Box]
+  >([
+    [
+      'the right button',
+      toPoints('25,25'),
+      rightButtonColor,
+      [0, 0, 0, 0, 1, 1, 0, 1, 1],
+      { x: 24, y: 24, width: 3, height: 3 },
+    ],
+    [
+      'the left button',
+      toPoints('25,25'),
+      undefined,
+      undefined,
+      { x: 24, y: 24, width: 3, height: 3 },
+    ],
+    [
+      'a path of the right button',
+      toPoints('25,25;28,25;28,28'),
+      rightButtonColor,
+      undefined,
+      { x: 24, y: 24, width: 6, height: 6 },
+    ],
+  ])(
+    'copies the pixels after a click of %s outside of the area',
+    (_name, positions, color, copyMask, box) => {
+      const stage = createStage(createWhiteRows(30, 30));
+      dragAlong(stage, toPoints('5,5;15,5;15,15'));
+
+      pressAndMove(stage, positions, color);
+      release(stage, positions.at(-1) as Point);
+
+      const { selection } = stage.drawingContext;
+      expect(selection?.copyMask && [...selection.copyMask]).toEqual(copyMask);
+      expect(selection).toMatchObject(box);
+    },
+  );
+
+  // Measured in Windows 95: Del of the box of the right button's click,
+  // also on a line, changes no pixel and is a step.
+  test('records a step for Del of the box of a right click', () => {
+    const stage = createStage([
+      ...createWhiteRows(10, 5),
+      '..######..',
+      ...createWhiteRows(10, 4),
+    ]);
+    const commit = jest.spyOn(
+      stage.drawingContext.history as History,
+      'commit',
+    );
+
+    pressAndMove(stage, toPoints('4,5'), rightButtonColor);
+    release(stage, { x: 4, y: 5 });
+    commit.mockClear();
+    new ClearSelectionAction().execute(stage.drawingContext);
+
+    expect(stage.picture.rows[5]).toBe('..######..');
+    expect(commit).toHaveBeenCalledTimes(1);
   });
 
   test('opens no menu after a path of the left button', () => {

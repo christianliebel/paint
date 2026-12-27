@@ -165,7 +165,7 @@ export class SelectTool implements Tool {
    * Whether the button that is held is the right one, which opens the menu
    * of a selection when it is released.
    */
-  private opensMenu = false;
+  protected opensMenu = false;
   /**
    * Whether the press of the right button has done all it does: it has
    * opened the menu, or it hit a handle of the frame. The tool ignores the

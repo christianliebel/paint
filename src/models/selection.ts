@@ -67,6 +67,15 @@ export interface Selection extends Box {
   hidden?: boolean;
 
   /**
+   * Which pixels of the box Copy takes from the picture, if not those of
+   * the mask: one value per pixel, row by row, as for the mask. The others
+   * get the secondary color, see getBlobFromSelection(). Only the box of a
+   * right press of the Free-Form Select tool without a move has it, see
+   * getPointCopyMask().
+   */
+  copyMask?: Uint8Array;
+
+  /**
    * Whether the box was pasted and floats since: it is not a step yet, and
    * Del drops it without one, see ClearSelectionAction. The press of a drag
    * with Shift does not put it down, see SelectTool.beginMove(). The other
