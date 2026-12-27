@@ -81,6 +81,34 @@ function helpState(): Cypress.Chainable<string> {
   return cy.paintApp().find('paint-window-help').invoke('prop', 'state');
 }
 
+/**
+ * Sends one key-down or key-up to what has the focus, with the given
+ * modifiers held.
+ */
+function sendKey(
+  type: 'keydown' | 'keyup',
+  key: string,
+  code: string,
+  modifiers: { shiftKey?: boolean; ctrlKey?: boolean } = {},
+): void {
+  cy.document().then((doc) => {
+    let target: Element | null = doc.activeElement;
+    while (target?.shadowRoot?.activeElement) {
+      target = target.shadowRoot.activeElement;
+    }
+    (target ?? doc.body).dispatchEvent(
+      new KeyboardEvent(type, {
+        key,
+        code,
+        ...modifiers,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+  });
+}
+
 describe('Dialogs', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -350,6 +378,32 @@ describe('Dialogs', () => {
     cy.pressKeys('Escape');
     cy.paintApp().find('paint-dialog-attributes').should('not.exist');
   });
+
+  // Measured in Windows 95 Paint: after Alt pressed and released alone,
+  // Right on Pels and F2 did nothing, and the dialog still waited.
+  for (const [tabs, key] of [
+    [2, 'ArrowRight'],
+    [0, 'F2'],
+  ] as const) {
+    it(`passes ${key} over while the dialog waits after Alt`, () => {
+      cy.menu('Image', 'Attributes...');
+      cy.dialog('Attributes');
+      for (let tab = 0; tab < tabs; tab++) {
+        cy.pressKeys('Tab');
+      }
+      cy.pressKeys('Alt');
+      sendKey('keydown', key, key);
+      sendKey('keyup', key, key);
+      cy.paintApp()
+        .find('paint-dialog-attributes')
+        .find('input[value="pels"]')
+        .should('be.checked');
+      cy.pressKeys('Escape');
+      cy.paintApp().find('paint-dialog-attributes').should('exist');
+      cy.pressKeys('Escape');
+      cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+    });
+  }
 
   it('closes About Paint with Esc', () => {
     cy.menu('Help', 'About Paint');

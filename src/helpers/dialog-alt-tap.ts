@@ -63,15 +63,22 @@ function getWaitingStep(event: AltTapKey): AltTapStep {
 const TITLE_MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Enter']);
 
 /**
- * Returns whether a dialog that waits passes a key over: it does nothing,
- * and the dialog still waits. The context-menu key, Shift+F1, Ctrl+F1 and
- * Ctrl+Tab.
+ * The keys that a dialog that waits passes over alone and with Ctrl, see
+ * isPassedOver().
  */
-function isPassedOver({ key, ctrlKey, shiftKey }: AltTapKey): boolean {
+const PASSED_OVER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'F2']);
+
+/**
+ * Returns whether a dialog that waits passes a key over: it does nothing,
+ * and the dialog still waits. The context-menu key, Shift+F1, Ctrl+F1,
+ * Ctrl+Tab, and Left, Right and F2, alone or with Ctrl.
+ */
+function isPassedOver({ key, ctrlKey, shiftKey, metaKey }: AltTapKey): boolean {
   return (
     key === 'ContextMenu' ||
     (key === 'F1' && (!!shiftKey || !!ctrlKey)) ||
-    (key === 'Tab' && !!ctrlKey)
+    (key === 'Tab' && !!ctrlKey) ||
+    (PASSED_OVER_KEYS.has(key) && !shiftKey && !metaKey)
   );
 }
 
@@ -99,8 +106,9 @@ function startsNoMode({ key, ctrlKey, shiftKey }: AltTapKey): boolean {
  * Ctrl, open the menu of the dialog's title bar with its first entry
  * highlighted; a second Alt or F10, also Shift+F10, ends it at its press,
  * and its release does not start it again. The context-menu key, Shift+F1,
- * Ctrl+F1 and Ctrl+Tab are passed over: they do nothing, and the dialog
- * still waits. Every other key ends the mode and does what it does anyway
+ * Ctrl+F1, Ctrl+Tab, and Left, Right and F2, alone or with Ctrl, are
+ * passed over: they do nothing, and the dialog still waits. Every other
+ * key ends the mode and does what it does anyway
  * (F1, which opens Paint's Help Topics in Windows 95, does here what it
  * does in a dialog without the waiting, as the help of the dialogs
  * describes).
@@ -143,15 +151,24 @@ function startsNoMode({ key, ctrlKey, shiftKey }: AltTapKey): boolean {
  * and Enter alone are not measured in this waiting (they open the menu in
  * the one after Alt+Space and Esc) and open it here, as with Ctrl.
  *
+ * Measured in Windows 95 Paint, in Image > Attributes, two rounds each:
+ * while waiting with the focus on Pels, Left, Right, Ctrl+Left and
+ * Ctrl+Right did nothing (Pels stayed chosen), and the second Esc closed
+ * the dialog; the same Right without the tap chose the next option button
+ * and one Esc closed it. Right with the focus in Width left its selection
+ * as it was, and the second Esc closed the dialog. F2 and Ctrl+F2 did
+ * nothing, and the letter I after them was not typed and ended the
+ * waiting: one Esc closed the dialog then.
+ *
  * Not measured: the message boxes; the right Alt key of a layout where it
  * is AltGr, which the browser names AltGraph and may send with Ctrl (it
  * starts the mode here); F10 at its press or its release (here at the
  * release, as Alt); the Command key, which is treated here as Ctrl with a
  * key that types a character, and which pressed while Alt is down leaves
- * the tap a tap; Ctrl with Esc, Left, Right or a function key other than
- * F1, and the Command key with a key that types nothing, which act here
- * as without it; Left, Right and every other key, which end the mode here
- * and act anyway.
+ * the tap a tap; Ctrl with Esc or a function key other than F1 and F2, and
+ * the Command key with a key that types nothing, which act here as without
+ * it; Shift with Left, Right or F2, the function keys other than F1 and
+ * F2, and every other key, which end the mode here and act anyway.
  */
 export function getAltTapKeyDownStep(
   state: AltTapState,
