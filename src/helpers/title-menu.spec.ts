@@ -147,17 +147,20 @@ describe('getWaitingKeyStep', () => {
   // Measured in Windows 95 Paint, in Image > Attributes; other keys: not
   // measured.
   test.each`
-    case                        | input          | step
-    ${'Enter opens it again'}   | ${'Enter'}     | ${'reopen'}
-    ${'Down opens it again'}    | ${'ArrowDown'} | ${'reopen'}
-    ${'Up opens it again'}      | ${'ArrowUp'}   | ${'reopen'}
-    ${'Esc ends it'}            | ${'Escape'}    | ${'end'}
-    ${'Tab ends it'}            | ${'Tab'}       | ${'end'}
-    ${'Shift leaves it'}        | ${'Shift'}     | ${'wait'}
-    ${'Ctrl leaves it'}         | ${'Control'}   | ${'wait'}
-    ${'the letter M ends it'}   | ${'m'}         | ${'end'}
-    ${'Not measured: a letter'} | ${'w'}         | ${'end'}
-    ${'Not measured: Left'}     | ${'ArrowLeft'} | ${'end'}
+    case                        | input           | step
+    ${'Enter opens it again'}   | ${'Enter'}      | ${'reopen'}
+    ${'Down opens it again'}    | ${'ArrowDown'}  | ${'reopen'}
+    ${'Up opens it again'}      | ${'ArrowUp'}    | ${'reopen'}
+    ${'Esc ends it'}            | ${'Escape'}     | ${'end'}
+    ${'Tab ends it'}            | ${'Tab'}        | ${'end'}
+    ${'Shift leaves it'}        | ${'Shift'}      | ${'wait'}
+    ${'Ctrl leaves it'}         | ${'Control'}    | ${'wait'}
+    ${'the letter M ends it'}   | ${'m'}          | ${'end'}
+    ${'the letter X ends it'}   | ${'x'}          | ${'end'}
+    ${'F2 leaves it'}           | ${'F2'}         | ${'wait'}
+    ${'Right leaves it'}        | ${'ArrowRight'} | ${'wait'}
+    ${'Not measured: a letter'} | ${'w'}          | ${'end'}
+    ${'Not measured: Left'}     | ${'ArrowLeft'}  | ${'end'}
   `('$case', ({ input, step }: { input: string; step: string }) => {
     expect(getWaitingKeyStep(input)).toBe(step);
   });

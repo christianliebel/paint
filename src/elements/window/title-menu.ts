@@ -317,8 +317,8 @@ export class WindowTitleMenu extends LitElement {
 
   /**
    * Ends the waiting of a menu, see leavesMenuWaiting(), at the press of a
-   * mouse button other than the right one; the press does its work as
-   * usual.
+   * mouse button other than the right or the middle one; the press does
+   * its work as usual.
    *
    * Measured in Windows 95 Paint, in Image > Attributes: a left click on
    * the dialog's face ended it and did nothing else; a left click on an
@@ -326,11 +326,13 @@ export class WindowTitleMenu extends LitElement {
    * dialog); a left press on OK pushed it and its release carried OK out.
    * A right click on the dialog's face showed nothing and did NOT end the
    * waiting: the next Esc left the dialog open, the one after closed it.
-   * Not measured: the right button on a control, which leaves it waiting
-   * here as well, and the middle button, which ends it here.
+   * A middle click on the dialog's face did not end it either (two
+   * readings). Not measured: the right button on a control, which leaves it
+   * waiting here as well, and the middle button on a control, taken here as
+   * on the face.
    */
   endWaiting(button: number): void {
-    if (button !== 2) {
+    if (button !== 1 && button !== 2) {
       this.waiting = undefined;
     }
   }

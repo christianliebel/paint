@@ -126,7 +126,7 @@ export function leavesMenuWaiting(
  * waiting, see getWaitingKeyStep().
  */
 const REOPENING_KEYS = new Set(['Enter', 'ArrowDown', 'ArrowUp']);
-const WAITING_KEYS = new Set(['Shift', 'Control']);
+const WAITING_KEYS = new Set(['Shift', 'Control', 'F2', 'ArrowRight']);
 
 /**
  * What a key does while the menu of a title bar waits: it opens the menu
@@ -141,8 +141,11 @@ const WAITING_KEYS = new Set(['Shift', 'Control']);
  * Shift+Tab ended it and moved no focus, as Tab does. The letter M (the
  * mnemonic of Move in the menu, and of an option button in the dialog)
  * ended it and did nothing else: no menu, no Move, the option button not
- * chosen. Not measured: every other key, which ends the waiting like Tab
- * here. The mouse, see WindowTitleMenu.endWaiting().
+ * chosen. F2 and Right were passed over: nothing showed (Width's
+ * selection stayed), and the second Esc closed the dialog; the letter X
+ * ended the waiting, not typed. Not measured: every other key (Left among
+ * them), which ends the waiting like Tab here. The mouse, see
+ * WindowTitleMenu.endWaiting().
  */
 export function getWaitingKeyStep(key: string): 'reopen' | 'end' | 'wait' {
   if (REOPENING_KEYS.has(key)) {
