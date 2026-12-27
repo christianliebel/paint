@@ -1,5 +1,12 @@
 import type { PaintAppElement } from '../support/commands';
 
+/**
+ * An element that renders its state after a change.
+ */
+interface Updating {
+  updateComplete: Promise<boolean>;
+}
+
 describe('Menus', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -86,23 +93,27 @@ describe('Menus', () => {
   });
 
   /**
-   * Tells an element of a menu that the pointer has left it, for the given
-   * element if there is one.
+   * Tells an element of a menu that the pointer has left it.
    */
-  function leave(
-    $element: JQuery,
-    onto?: Element,
-    at?: { clientX: number; clientY: number },
-  ): void {
+  function leave($element: JQuery, onto?: Element): void {
     const view = $element[0].ownerDocument.defaultView as Window &
       typeof globalThis;
     $element[0].dispatchEvent(
       new view.PointerEvent('pointerleave', {
         pointerType: 'mouse',
         relatedTarget: onto,
-        ...at,
       }),
     );
+  }
+
+  /**
+   * Moves the pointer from Zoom onto another entry of View's menu.
+   */
+  function fromZoomOnto(caption: string): void {
+    viewEntry(caption).then(($onto) =>
+      viewEntry('Zoom').then(($entry) => leave($entry, $onto[0].children[1])),
+    );
+    viewEntry(caption).children().eq(1).hover();
   }
 
   /**
@@ -152,8 +163,7 @@ describe('Menus', () => {
   it('keeps a sub menu shown for a moment while the keys act in the menu', () => {
     restOnZoom(true);
     throughNormalSize();
-    viewEntry('Zoom').then(($entry) => leave($entry));
-    viewEntry('Status Bar').children().eq(1).hover();
+    fromZoomOnto('Status Bar');
     viewEntry('Status Bar').should('have.class', 'highlighted');
     subMenuHighlight().should('contain.text', 'Normal Size');
     cy.pressKeys('ArrowDown');
@@ -165,46 +175,253 @@ describe('Menus', () => {
 
   it('closes a sub menu after the delay when the pointer moves on', () => {
     restOnZoom(true);
-    viewEntry('Zoom').then(($entry) => leave($entry));
-    viewEntry('View Bitmap').children().eq(1).hover();
+    fromZoomOnto('View Bitmap');
     cy.tick(399);
     menuBar().find('paint-menu.submenu').should('be.visible');
     cy.tick(1);
     menuBar().find('paint-menu.submenu').should('not.exist');
   });
 
-  it('closes a sub menu at once when the pointer moves onto a separator', () => {
+  /**
+   * Waits until the bar and its menu show their state.
+   */
+  function settle(): void {
+    menuBar().then(
+      ($bar) => ($bar[0] as HTMLElement & Updating).updateComplete,
+    );
+    menuBar()
+      .find('paint-menu:not(.submenu)')
+      .then(($menu) => ($menu[0] as HTMLElement & Updating).updateComplete);
+  }
+
+  /**
+   * Moves the pointer over an element to the given point.
+   */
+  function pointerMove(
+    target: Element,
+    clientX: number,
+    clientY: number,
+    pointerType = 'mouse',
+  ): void {
+    const view = target.ownerDocument.defaultView as Window & typeof globalThis;
+    target.dispatchEvent(
+      new view.PointerEvent('pointermove', {
+        pointerType,
+        pointerId: 1,
+        bubbles: true,
+        composed: true,
+        clientX,
+        clientY,
+      }),
+    );
+  }
+
+  /**
+   * Moves the pointer inside of the frame of View's menu, from Zoom on, to
+   * the point that the given function picks from the boxes of the frame,
+   * of the separator above Zoom and of Zoom.
+   */
+  function moveInFrame(
+    pick: (frame: DOMRect, ruler: DOMRect, zoom: DOMRect) => [number, number],
+  ): void {
+    menuBar()
+      .find('paint-menu:not(.submenu)')
+      .find('div.frame')
+      .first()
+      .then(($frame) => {
+        const frame = $frame[0];
+        const ruler = frame.querySelector('paint-ruler') as Element;
+        viewEntry('Zoom').then(($entry) => {
+          const zoom = $entry[0].children[1].getBoundingClientRect();
+          const [clientX, clientY] = pick(
+            frame.getBoundingClientRect(),
+            ruler.getBoundingClientRect(),
+            zoom,
+          );
+          pointerMove(frame, clientX, clientY);
+        });
+      });
+    settle();
+  }
+
+  const subMenuStays = (stays: boolean): void => {
+    menuBar()
+      .find('paint-menu.submenu')
+      .should(stays ? 'be.visible' : 'not.exist');
+    viewEntry('Zoom').should(
+      stays ? 'have.class' : 'not.have.class',
+      'highlighted',
+    );
+  };
+
+  // The separator above Zoom is 2 rows high, with 3 rows of room above it
+  // and 4 below it.
+  (
+    [
+      ['the first row of the room above', (r: DOMRect) => r.top - 3],
+      ['the last row of the room below', (r: DOMRect) => r.bottom + 3],
+    ] as const
+  ).forEach(([where, row]) => {
+    it(`closes a sub menu at once on a separator, at ${where}`, () => {
+      restOnZoom(true);
+      // Out through the sub menu, which keeps Zoom highlighted.
+      outOfNormalSize();
+      settle();
+      subMenuStays(true);
+      moveInFrame((_, ruler) => [ruler.left + 20, row(ruler)]);
+      subMenuStays(false);
+      // No entry for a screen reader either.
+      menuBar()
+        .find('paint-menu:not(.submenu)')
+        .find('div.frame')
+        .first()
+        .should('not.have.attr', 'aria-activedescendant');
+      // The keys count from the separator's place.
+      cy.pressKeys('ArrowDown');
+      settle();
+      highlighted('Zoom', true);
+      cy.tick(1000);
+      menuBar().find('paint-menu.submenu').should('not.exist');
+    });
+  });
+
+  it('leaves a move in the sub menu over the separator to the sub menu', () => {
     restOnZoom(true);
     menuBar()
       .find('paint-menu:not(.submenu)')
       .find('paint-ruler')
       .first()
       .then(($ruler) =>
-        viewEntry('Zoom').then(($entry) => leave($entry, $ruler[0])),
+        menuBar()
+          .find('paint-menu.submenu')
+          .find('div.frame')
+          .then(($frame) => {
+            // The sub menu's frame lies over the end of the separator.
+            const ruler = $ruler[0].getBoundingClientRect();
+            const frame = $frame[0].getBoundingClientRect();
+            const x = Math.max(frame.left + 1, ruler.right - 2);
+            const y = Math.max(frame.top + 1, ruler.top);
+            expect(x).to.be.lessThan(ruler.right);
+            expect(y).to.be.lessThan(ruler.bottom + 4);
+            pointerMove($frame[0], x, y);
+          }),
       );
-    menuBar().find('paint-menu.submenu').should('not.exist');
-    viewEntry('Zoom').should('not.have.class', 'highlighted');
+    settle();
+    subMenuStays(true);
   });
 
-  it('keeps a sub menu when the pointer leaves the menu by its border', () => {
+  it('clears Zoom and closes its sub menu on the frame of its menu', () => {
     restOnZoom(true);
     menuBar()
       .find('paint-menu:not(.submenu)')
       .find('div.frame')
       .first()
       .then(($frame) =>
-        viewEntry('Zoom').then(($entry) => {
-          // One pixel left of the entry, on the frame's room and border.
-          const frame = $frame[0].getBoundingClientRect();
-          const entry = $entry[0].children[1].getBoundingClientRect();
-          leave($entry, $frame[0], {
-            clientX: frame.left + 1,
-            clientY: entry.top + entry.height / 2,
-          });
-        }),
+        viewEntry('Zoom').then(($entry) => leave($entry, $frame[0])),
       );
-    menuBar().find('paint-menu.submenu').should('be.visible');
-    viewEntry('Zoom').should('have.class', 'highlighted');
+    settle();
+    subMenuStays(false);
+  });
+
+  it('clears Zoom and closes its sub menu out of its menu', () => {
+    restOnZoom(true);
+    viewEntry('Zoom').then(($entry) => leave($entry));
+    settle();
+    subMenuStays(false);
+  });
+
+  const highlighted = (caption: string, is: boolean): void => {
+    viewEntry(caption).should(
+      is ? 'have.class' : 'not.have.class',
+      'highlighted',
+    );
+  };
+
+  it('counts the separator as the place of the keys', () => {
+    restOnZoom(true);
+    outOfNormalSize();
+    moveInFrame((_, ruler) => [ruler.left + 20, ruler.top]);
+    cy.pressKeys('ArrowUp');
+    settle();
+    highlighted('Status Bar', true);
+    // Not measured: a move on the separator after a key moved the
+    // highlight away from it.
+    moveInFrame((_, ruler) => [ruler.left + 21, ruler.top]);
+    highlighted('Status Bar', false);
+    cy.pressKeys('Enter');
+    menuBar().find('li.active').should('not.exist');
+    cy.paintApp().its('0.drawingContext.view.statusBar').should('equal', true);
+  });
+
+  it('keeps the first entry of a menu opened by keys until the pointer moves', () => {
+    cy.menu('View');
+    menuBar()
+      .find('paint-menu:not(.submenu)')
+      .find('paint-ruler')
+      .first()
+      .then(($ruler) => {
+        const { left, top } = $ruler[0].getBoundingClientRect();
+        cy.wrap([left + 20, top]).as('separator');
+      });
+    cy.pressKeys('Escape');
+    cy.pressKeys('Escape');
+    cy.get<[number, number]>('@separator').then(([x, y]) => {
+      // The pointer rests over the separator while the keys open the menu.
+      cy.document().then((document) => pointerMove(document.body, x, y));
+      cy.pressKeys('Alt');
+      cy.pressKeys('v');
+      settle();
+      highlighted('Tool Box', true);
+      // The first move by one pixel.
+      moveInFrame(() => [x + 1, y]);
+      highlighted('Tool Box', false);
+      cy.pressKeys('ArrowDown');
+      settle();
+      highlighted('Zoom', true);
+    });
+  });
+
+  // Not measured: the separator of the sub menu on the way back onto Zoom.
+  it('leaves the separators of a sub menu to the sub menu', () => {
+    restOnZoom(true);
+    const largeSize = (): Cypress.Chainable<JQuery> =>
+      menuBar().find('paint-menu.submenu').find('[role^="menuitem"]').eq(1);
+    largeSize().children().eq(1).hover();
+    largeSize().then(($entry) => leave($entry));
+    menuBar()
+      .find('paint-menu.submenu')
+      .find('div.frame')
+      .then(($frame) => {
+        const frame = $frame[0];
+        const ruler = frame.querySelector('paint-ruler') as Element;
+        const { left, top } = ruler.getBoundingClientRect();
+        pointerMove(frame, left + 20, top);
+      });
+    viewEntry('Zoom').children().eq(1).hover();
+    settle();
+    subMenuHighlight().should('contain.text', 'Large Size');
+  });
+
+  it('keeps a sub menu for a finger that Zoom holds over a separator', () => {
+    restOnZoom(true);
+    viewEntry('Zoom')
+      .children()
+      .eq(1)
+      .then(($caption) => {
+        const caption = $caption[0];
+        // The finger that pressed on Zoom stays with it.
+        caption.hasPointerCapture = () => true;
+        menuBar()
+          .find('paint-menu:not(.submenu)')
+          .find('paint-ruler')
+          .first()
+          .then(($ruler) => {
+            const { left, top } = $ruler[0].getBoundingClientRect();
+            pointerMove(caption, left + 20, top, 'touch');
+          });
+      });
+    settle();
+    subMenuStays(true);
   });
 
   it('keeps a sub menu at Enter after the pointer left it, Left highlighting', () => {
