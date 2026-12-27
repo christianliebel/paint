@@ -1,7 +1,11 @@
 import type { DrawingContext } from '../../models/drawing-context';
 import type { Selection } from '../../models/selection';
 import { Picture } from '../../testing/picture';
-import { ClearSelectionAction, recordsEmptiedStep } from './clear-selection';
+import {
+  ClearSelectionAction,
+  isRevertedPaste,
+  recordsEmptiedStep,
+} from './clear-selection';
 
 describe('ClearSelectionAction', () => {
   const action = new ClearSelectionAction();
@@ -136,4 +140,29 @@ describe('recordsEmptiedStep()', () => {
   ])('emptied %s, cut %s: %s', (emptied, cut, records) => {
     expect(recordsEmptiedStep(emptied, cut)).toBe(records);
   });
+});
+
+describe('isRevertedPaste()', () => {
+  // Measured in Windows 95 Paint: Del of a box that the other button has
+  // left hidden after it took back its paste records no step. Not measured:
+  // Cut of it, and the box shown again, which count as any box here.
+  test.each<[boolean, boolean, boolean, boolean]>([
+    [true, true, false, true],
+    [true, true, true, false],
+    [false, true, false, false],
+    [true, false, false, false],
+  ])(
+    'hidden %s, paste taken back %s, cut %s: %s',
+    (hidden, revertedPaste, cut, dropped) => {
+      const selection: Selection = {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        hidden,
+        revertedPaste,
+      };
+      expect(isRevertedPaste(selection, cut)).toBe(dropped);
+    },
+  );
 });

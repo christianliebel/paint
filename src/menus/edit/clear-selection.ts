@@ -3,6 +3,7 @@ import { commitStaleHole } from '../../helpers/stale-before';
 import { getTextEditing } from '../../helpers/text-editing';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
+import type { Selection } from '../../models/selection';
 
 /**
  * Returns whether clearing an emptied box, see SelectTool.emptyBox(),
@@ -26,6 +27,25 @@ export function recordsEmptiedStep(
   return emptied === 'box' || (cut && emptied === 'paste');
 }
 
+/**
+ * Returns whether the selection is a box that the other mouse button has
+ * left hidden after it took back its paste, see Selection.revertedPaste,
+ * which Del drops like a paste.
+ *
+ * Measured in Windows 95 Paint: a pasted box whose handle is held, moved
+ * and scaled by the plus key, then the other button: the box hides, and
+ * Del of it records no step: after the click outside, the first Undo takes
+ * back the step before the paste. Not measured: Cut of such a box, and the
+ * box shown again by a move or a command, which record a step here as for
+ * any other box.
+ */
+export function isRevertedPaste(
+  { hidden, revertedPaste }: Selection,
+  cut: boolean,
+): boolean {
+  return !cut && !!hidden && !!revertedPaste;
+}
+
 export class ClearSelectionAction implements MenuAction {
   canExecute(drawingContext: DrawingContext): boolean {
     const editing = getTextEditing(drawingContext);
@@ -46,7 +66,7 @@ export class ClearSelectionAction implements MenuAction {
     if (selection && drawingContext.context) {
       // Measured in Windows 95 Paint: a box that has been moved just goes,
       // and what it left behind in the picture stays.
-      const isPasted = !!selection.pasted;
+      const isPasted = !!selection.pasted || isRevertedPaste(selection, cut);
       const { emptied } = selection;
       // Measured in Windows 95 Paint, see keepStaleHole(): Del and Cut after
       // the trail of an emptied box record the hole as before the trail
@@ -67,11 +87,10 @@ export class ClearSelectionAction implements MenuAction {
       // one step, and Del one more, which changes nothing that shows. A
       // moved box leaves its hole as a step, and so does the box that the
       // other button has left hidden, see SelectTool.onDragCancel(); with a
-      // pasted box, that button takes the whole paste back. Not measured: a
-      // box scaled by the plus or the minus key, which floats above the
-      // picture as it was as well, and is a step here; Del of a pasted box
-      // that the other button has left hidden, which is a step here as for
-      // any hidden box.
+      // pasted box, that button takes the whole paste back, and Del of the
+      // box it leaves hidden records no step, see isRevertedPaste(). Not
+      // measured: a box scaled by the plus or the minus key, which floats
+      // above the picture as it was as well, and is a step here.
       if (!isPasted) {
         history?.commit();
       } else if (history?.commitIfChanged()) {

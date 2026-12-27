@@ -132,6 +132,13 @@ export interface Selection extends Box {
   pasted?: boolean;
 
   /**
+   * Whether the box is hidden because the other mouse button has taken back
+   * its paste, see SelectTool.onDragCancel(). It is no paste any more, but
+   * Del drops it without a step, see ClearSelectionAction.
+   */
+  revertedPaste?: boolean;
+
+  /**
    * Whether Image > Stretch/Skew has lifted the box off the picture without
    * recording the picture before as a step, as it does while the Shift
    * before is set, see StretchSkewAction. The

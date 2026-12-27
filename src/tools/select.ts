@@ -611,7 +611,9 @@ export class SelectTool implements Tool {
       drawingContext.history?.revert();
       selection.hidden = true;
       // A pasted box goes back to the picture before the paste: what is
-      // hidden now is no paste any more, see ClearSelectionAction.
+      // hidden now is no paste any more, but Del drops it without a step,
+      // see ClearSelectionAction.
+      selection.revertedPaste = selection.pasted;
       selection.pasted = undefined;
     } else {
       this.lift(drawingContext, true);
