@@ -209,25 +209,45 @@ describe('the Contents tab', () => {
     },
   );
 
-  it('makes a book above the view the top row with plus (not measured)', () => {
-    const content = {
-      books: [
-        ...Array.from({ length: 13 }, () => ({ title: 'Before', entries: [] })),
-        {
-          title: 'Book',
-          entries: Array.from({ length: 3 }, () => ({ topic: 't' })),
-        },
-        ...Array.from({ length: 20 }, () => ({ title: 'After', entries: [] })),
-      ],
-      topics: [],
-    };
-    let state = getFirstContentsState(content);
-    for (let row = 0; row < 13; row++) {
-      state = getContentsStep(content, state, 'ArrowDown').state;
-    }
-    state = getContentsStep(content, { ...state, top: 16 }, 'plus').state;
-    expect(state).toMatchObject({ selected: '13', top: 13 });
-  });
+  // Measured (the first row only): a book of six topics two rows above the
+  // view, scrolled by the scroll bar, with a book of fourteen topics open
+  // below it: plus opened it and the view stayed, the book selected out of
+  // view. Not measured: the same book one row above the view, which keeps
+  // the view here as well; the other rows, where the book becomes the top
+  // row here.
+  it.each`
+    command         | topics | scroll | top
+    ${'plus'}       | ${6}   | ${2}   | ${2}
+    ${'plus'}       | ${6}   | ${1}   | ${1}
+    ${'plus'}       | ${20}  | ${2}   | ${0}
+    ${'plus'}       | ${1}   | ${2}   | ${0}
+    ${'Enter'}      | ${6}   | ${2}   | ${0}
+    ${'ArrowRight'} | ${6}   | ${2}   | ${0}
+    ${'open'}       | ${6}   | ${2}   | ${0}
+  `(
+    'shows row $top on top after $command on a book of $topics above the view at $scroll',
+    ({ command, topics, scroll, top }) => {
+      const book = (title: string, count: number) => ({
+        title,
+        entries: Array.from({ length: count }, () => ({ topic: 't' })),
+      });
+      const content = {
+        books: [book('First', topics), book('Second', 0), book('Third', 14)],
+        topics: [],
+      };
+      let state = getFirstContentsState(content);
+      for (const step of ['ArrowDown', 'ArrowDown', 'plus', 'Home'] as const) {
+        state = getContentsStep(content, state, step).state;
+      }
+      state = getContentsStep(
+        content,
+        { ...state, top: scroll },
+        command,
+      ).state;
+      expect(state).toMatchObject({ selected: '0', top });
+      expect(state.expanded.has('0')).toBe(true);
+    },
+  );
 
   // Measured in Windows' own help: on a book whose entries fit, star
   // scrolls only as far as needed for the last entry, not at all where it
