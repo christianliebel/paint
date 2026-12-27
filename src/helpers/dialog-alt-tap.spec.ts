@@ -332,4 +332,23 @@ describe('the mode after Alt', () => {
   ])('ends the mode with %p and %p', (modifier, key) => {
     expect(play([modifier, key], 'waiting')).toEqual(['waiting', 'off']);
   });
+
+  // Not measured: the Command key with the context-menu key or Ctrl+Tab,
+  // which are passed over here as without it.
+  test.each([
+    [
+      ['Meta', 'ContextMenu'],
+      ['waiting', 'waiting!'],
+    ],
+    [
+      ['Meta', 'Control', 'Tab'],
+      ['waiting', 'waiting', 'waiting!'],
+    ],
+    [
+      ['Meta', 'Shift', 'F1'],
+      ['waiting', 'waiting', 'waiting!'],
+    ],
+  ])('passes %p over', (keys, expected) => {
+    expect(play(keys, 'waiting')).toEqual(expected);
+  });
 });
