@@ -478,6 +478,25 @@ describe('Drawing', () => {
       expectSides(20, true, 2);
     });
 
+    it('makes only the part in the box of a text part of the picture', () => {
+      cy.selectTool('Text');
+      cy.drag([
+        [140, 60],
+        [160, 80],
+      ]);
+      cy.paintApp()
+        .find('paint-text-area')
+        .find('textarea')
+        .type('a', { force: true });
+      cy.clickPixel([60, 150]);
+      cy.selectTool('Pencil');
+      cy.pressKeys('Ctrl+Z');
+      expectHeld(true, true, 2);
+      pressPolygon();
+      // y 60 to 79 of the second side.
+      expectSides(20, true, 2);
+    });
+
     it('takes them out for good under a box cleared by Del, and keeps the others on the screen only', () => {
       cy.selectTool('Select');
       cy.drag([
