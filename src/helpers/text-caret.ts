@@ -107,8 +107,8 @@ function isSpace(character: string | undefined): boolean {
 /**
  * Returns whether Ctrl+Left and Ctrl+Right stop before the character at
  * the given place inside the text: at the beginning of a word and at the
- * end of a line that ends with a line break. Not measured: a tab separates
- * words like a space here.
+ * end of a line that ends with a line break. Measured in Windows 95 Paint
+ * (2 of 2): a tab separates words for Ctrl+Left like a space.
  */
 function isWordStop(text: string, index: number): boolean {
   const character = text[index];

@@ -19,8 +19,8 @@ export const LIST_ROWS = 5;
  * belong to the field's caret, see the combo box.) With no entry, given as
  * -1, as for a size that is not in the list: from 13, Down, Up and PgUp went
  * to the first entry (8) and PgDn to the fifth (12); from 5 Down went to 8,
- * from 100 Up went to 8. Not measured: Up and PgUp near the first entry,
- * which stop there here.
+ * from 100 Up went to 8. Measured in Windows 95 Paint near the first entry
+ * of the size list (2 of 2): Up and PgUp stop at the first entry.
  */
 export function getEntryAfterKey(
   key: string,

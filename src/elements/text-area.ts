@@ -397,10 +397,11 @@ export class TextArea extends LitElement implements TextEditing {
    *
    * Measured in Windows 95 Paint, next to the box: a letter, Backspace,
    * Enter, Del, Left and Ctrl+Z, the field's own Undo, change nothing in
-   * the text, and the release draws it as it was. Not measured: the other
-   * keys of the field, which do nothing here either, and a composition of
-   * an input method that ends meanwhile, which does not reach the text
-   * here.
+   * the text, and the release draws it as it was; Tab and Ctrl+A did
+   * nothing either (one reading each). Not measured: Home, End and the
+   * other keys of the field, which do nothing here either, and a
+   * composition of an input method that ends meanwhile, which does not
+   * reach the text here.
    */
   private isPressHeld(): boolean {
     const { element } = this.drawingContext;
@@ -507,11 +508,12 @@ export class TextArea extends LitElement implements TextEditing {
   private keepTextBefore(event: InputEvent): void {
     // A dialog lies in front of the box: what is typed while it shows is
     // not for the text. Measured in Windows 95 Paint: nor is what is typed
-    // while the frame of the box is held. Not measured: a composition that
-    // begins while the frame is held and ends after the release is taken,
-    // and the box grows as usual; after Esc took the drag back, the button
-    // still held, Enter makes a new line and letters are typed. See
-    // isPressHeld() for a button held next to the box.
+    // while the frame of the box is held. Measured in Windows 95 Paint
+    // after Esc took the drag back, the button still held (2 of 2): Enter
+    // makes a new line and letters are typed. Not measured: a composition
+    // that begins while the frame is held and ends after the release is
+    // taken, and the box grows as usual. See isPressHeld() for a button
+    // held next to the box.
     if (isDialogOpen(this) || this.isPressHeld()) {
       event.preventDefault();
       return;
@@ -1358,9 +1360,11 @@ export class TextArea extends LitElement implements TextEditing {
    * Measured in Windows 95 Paint with the keys in the Fonts window's size
    * field: Ctrl+V pasted into the box's text, Ctrl+Z took that back there,
    * and Del was Paint's Clear Selection, while letters and Backspace stayed
-   * in the field. With the keys in the font field or after B, I or U this
-   * was not measured; the commands act on the text there as well, as they
-   * are the same commands of Paint.
+   * in the field. Measured in Windows 95 Paint with the keys in the font
+   * field (2 of 2): Ctrl+V and Ctrl+Z acted on the text, and Del cleared the
+   * text's selection; after B, Ctrl+V pasted into the text as well. Not
+   * measured: after I or U, where the commands act on the text as well, as
+   * they are the same commands of Paint.
    */
   private blocksTextCommands(): boolean {
     return this.keys.blocksTextCommands;

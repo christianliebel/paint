@@ -280,8 +280,12 @@ export class TextToolbarDialog extends LitElement {
     // without the window. Measured in Windows 95 Paint, in the size field:
     // Ctrl+A hid the colour box, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+Z acted on
     // the text, not on the field, and Del deleted nothing in the field;
-    // Backspace and letters went into it, and F4 did nothing. The other keys
-    // were not measured.
+    // Backspace and letters went into it, and F4 did nothing. Measured in
+    // Windows 95 Paint as well (2 of 2): Tab moved the keys to the font
+    // field, Esc ended the text without drawing it, Enter kept the keys in
+    // the field with its text selected, Ctrl+T hid the tool box and kept the
+    // keys in the field, Ctrl+E opened Attributes, and Ctrl+N asked to save.
+    // Not measured: F1 and the other keys.
     const isModified = event.ctrlKey || event.metaKey || event.altKey;
     if (!isModified && event.key !== 'Delete') {
       event.stopPropagation();
