@@ -4,7 +4,6 @@ import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import {
   flipRotateMask,
-  flipRotatePath,
   flipRotatePixels,
   getFlipRotatedBox,
   getCutArea,
@@ -153,17 +152,16 @@ export class FlipRotateAction implements MenuAction {
       return;
     }
 
-    // Measured in Windows 95 Paint: Flip horizontal of an area that has
-    // been moved mirrors its pixels and the selected pixels together, and
-    // outside of them the picture below shows. Not measured: Flip vertical
-    // and 180 degrees of a moved area, which change it by the same rule,
-    // and how the area is stretched afterwards: its path is mirrored with
-    // it.
+    // Measured in Windows 95 Paint: a flip or a rotation by 180 degrees of
+    // an area that has been moved mirrors its pixels and the selected
+    // pixels together, and outside of them the picture below shows. Its
+    // path is not mirrored: a stretch afterwards draws the mirrored pixels
+    // where the path as it was before selects them in the new box, see
+    // stretchSelection(), so a part of the area that was mirrored away is
+    // lost (Flip horizontal, Flip vertical and 180 degrees, each of one
+    // shape).
     if (selection.mask) {
       selection.mask = flipRotateMask(selection.mask, selection, result);
-    }
-    if (selection.path) {
-      selection.path = flipRotatePath(selection.path, result);
     }
     selection.pixels = flipRotatePixels(context, selection.pixels, result);
     Object.assign(selection, getFlipRotatedBox(selection, result));
@@ -220,11 +218,11 @@ export class FlipRotateAction implements MenuAction {
    * at the left and the upper edge. The pixels outside of the area have the
    * secondary color of the moment the area was lifted, see liftSelection().
    *
-   * Not measured: 270 degrees of a box that is not square after a move, a
-   * secondary color chosen between the move and the command, and how an
-   * area that was turned is stretched afterwards. For that, its path is
-   * kept at 90 degrees and turned by 180 degrees at 270, as the selected
-   * pixels are.
+   * Measured in Windows 95 Paint: the path is not turned. A stretch of the
+   * turned area draws its turned pixels where the path as it was before
+   * selects them in the new box, see stretchSelection(), also for areas
+   * that are not square and were moved, at 90 and at 270 degrees. Not
+   * measured: a secondary color chosen between the move and the command.
    */
   private static turnArea(
     drawingContext: DrawingContext,
@@ -236,12 +234,6 @@ export class FlipRotateAction implements MenuAction {
     }
 
     selection.mask = getTurnedAreaMask(selection.mask, selection, result);
-    if (selection.path && result.action === 'rotate' && result.param === 270) {
-      selection.path = flipRotatePath(selection.path, {
-        action: 'rotate',
-        param: 180,
-      });
-    }
     selection.pixels = flipRotatePixels(context, selection.pixels, result);
     Object.assign(selection, getFlipRotatedBox(selection, result));
   }
