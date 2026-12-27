@@ -7,6 +7,7 @@ import {
   clearSelection,
   discardSelection,
   getSelectionPixels,
+  keepLeftOutOnMove,
   letGoOfSelection,
   liftSelection,
   showSelection,
@@ -468,7 +469,7 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
   }
 
   // Measured in Windows 95: a stretched area is drawn where its scaled path
-  // selects pixels of its box, without its white pixels. The pixels of the
+  // selects pixels of its box, without its light pixels. The pixels of the
   // box that were not selected show the secondary color where the path
   // reaches them.
   test('draws a stretched area where its scaled path selects pixels', () => {
@@ -478,11 +479,11 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
     // The pixels of the box that were not selected are blue, so the
     // stretched box holds "bbrr..bbbb" in its second row. The path selects
     // four pixels from the second one on: a blue one, the two red ones and a
-    // white one, which is left out.
+    // white one, which is left out. Green is light, and left out as well.
     expect(preview.rows).toEqual([
       '        ',
       ' brr    ',
-      ' bgg    ',
+      ' b      ',
       '        ',
       '        ',
     ]);
@@ -490,7 +491,7 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
     expect(picture.rows).toEqual([
       '........',
       '.brr....',
-      '.bgg....',
+      '.bbr....',
       '........',
       '........',
     ]);
@@ -602,4 +603,141 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
     // The two pixels of each row that the area was lifted from are blue.
     expect(picture.rows[1].slice(0, 4)).toBe('.bbg');
   });
+});
+
+describe('the pixels that a stretched selection draws', () => {
+  // Measured in Windows 95 Paint at True Color: red + 2 green + blue of 500,
+  // 504 and 507 drawn, 508, 510, 520 and 800 left out.
+  const COLORS = 'acpemhl';
+  const DRAWN = 'acp';
+
+  /**
+   * A row of the measured colors on black, selected as a box, or as an area
+   * of the Free-Form Select tool around it, and stretched to two rows. The
+   * picture is black, so that every pixel that is left out shows black.
+   */
+  function stretch(
+    shape: 'box' | 'area',
+    drawOpaque: boolean,
+    secondary = palette['.'],
+    options?: Parameters<typeof stretchSelection>[2],
+    blackAndWhite = false,
+  ): string[] {
+    const row = `#${COLORS}#`;
+    const picture = new Picture([row, row, '#'.repeat(row.length)]);
+    const preview = new Picture(
+      picture.rows.map((line) => ' '.repeat(line.length)),
+    );
+    const box = { x: 1, y: 0, width: COLORS.length, height: 1 };
+    const drawingContext = {
+      context: picture,
+      previewContext: preview,
+      colors: { primary: palette['#'], secondary },
+      drawOpaque,
+      blackAndWhite,
+      selection:
+        shape === 'box'
+          ? { ...box }
+          : getFreeFormSelection([
+              { x: 0, y: 0 },
+              { x: row.length - 1, y: 0 },
+              { x: row.length - 1, y: 1 },
+              { x: 0, y: 1 },
+            ]),
+      lastLift: {},
+    } as unknown as DrawingContext;
+    // The place of the box shows black as well.
+    liftSelection(drawingContext, true);
+    const selection = drawingContext.selection as Selection;
+    stretchSelection(
+      drawingContext,
+      { ...selection, height: 2 * selection.height },
+      options,
+    );
+    showSelection(drawingContext);
+    return preview.rows;
+  }
+
+  function drawnColors(rows: string[]): string {
+    return [...new Set(rows.join('').replaceAll(/[^a-z]/g, ''))]
+      .sort((a, b) => a.localeCompare(b))
+      .join('');
+  }
+
+  const sorted = (symbols: string) =>
+    [...symbols].sort((a, b) => a.localeCompare(b)).join('');
+
+  test.each<['box' | 'area', boolean]>([
+    ['area', true],
+    ['area', false],
+    ['box', false],
+  ])('draws only the dark colors of a %s, opaque: %p', (shape, opaque) => {
+    expect(drawnColors(stretch(shape, opaque))).toBe(sorted(DRAWN));
+  });
+
+  test('draws every color of a box with the opaque option', () => {
+    expect(drawnColors(stretch('box', true))).toBe(sorted(COLORS));
+  });
+
+  // Measured in Windows 95 Paint: a dark secondary color is drawn, a light
+  // one left out like any light color.
+  test.each([
+    ['dark', palette.a, sorted(DRAWN)],
+    ['light', palette.h, sorted(DRAWN)],
+  ])(
+    'does not leave out a %s secondary color by itself',
+    (_name, secondary, expected) => {
+      expect(drawnColors(stretch('area', false, secondary))).toBe(expected);
+      expect(drawnColors(stretch('box', false, secondary))).toBe(expected);
+    },
+  );
+
+  // Measured in Windows 95 Paint: an area stretched vertically by Image >
+  // Stretch/Skew draws its white pixels. Not measured: a box stretched by
+  // that command or by the plus key, which draws as a moved box does.
+  test.each<[string, 'box' | 'area', Parameters<typeof stretchSelection>[2]]>([
+    ['an area that is not told to', 'area', { area: false }],
+    ['a box that is not told to', 'box', { box: false }],
+  ])('draws every color of %s', (_name, shape, options) => {
+    expect(drawnColors(stretch(shape, false, palette['.'], options))).toBe(
+      sorted(COLORS),
+    );
+  });
+
+  // Not measured in black and white: a box draws as a moved box does, an
+  // area leaves out white and, with the transparent option, the secondary
+  // color.
+  test('keeps the rules of white in black and white', () => {
+    expect(drawnColors(stretch('box', false, palette.a, undefined, true))).toBe(
+      sorted(COLORS.replace('a', '')),
+    );
+    expect(drawnColors(stretch('area', true, palette.a, undefined, true))).toBe(
+      sorted(COLORS),
+    );
+  });
+
+  // Not measured: a stretched box or area that is moved with the
+  // transparent option, which goes on as before its light colors were
+  // left out: an area leaves out white and the secondary color, a box the
+  // secondary color.
+  test.each<['box' | 'area', boolean, Selection['leftOutLight'] | 'kept']>([
+    ['area', false, { secondary: '#ffffff', drawOpaque: false, light: false }],
+    ['box', false, undefined],
+    ['area', true, 'kept'],
+  ])(
+    'changes what a moved %s leaves out, opaque: %p',
+    (shape, drawOpaque, expected) => {
+      const selection = {
+        mask: shape === 'area' ? new Uint8Array(1) : undefined,
+        leftOutLight: { secondary: '#ffffff', drawOpaque, light: true },
+      } as Selection;
+      const before = selection.leftOutLight;
+
+      keepLeftOutOnMove(selection, drawOpaque);
+
+      expect(selection.leftOutLight).toEqual(
+        expected === 'kept' ? before : expected,
+      );
+    },
+  );
 });

@@ -76,12 +76,17 @@ interface Scene {
   clipboard?: ImageData;
 }
 
-function createScene(): Scene {
+/**
+ * The size of the picture of a scene, unless the scene gives another.
+ */
+const SCENE_SIZE: Size = { width: 300, height: 240 };
+
+function createScene({ width, height }: Size = SCENE_SIZE): Scene {
   const picture = new Picture(
-    Array.from({ length: 240 }, () => '.'.repeat(300)),
+    Array.from({ length: height }, () => '.'.repeat(width)),
   );
   const preview = new Picture(
-    Array.from({ length: 240 }, () => ' '.repeat(300)),
+    Array.from({ length: height }, () => ' '.repeat(width)),
   );
   // The outline of a box that is being selected is not looked at here.
   Object.assign(preview, { setLineDash: jest.fn(), strokeRect: jest.fn() });
@@ -494,6 +499,10 @@ function runStep(scene: Scene, step: string): void {
   }
 
   switch (kind) {
+    case 'secondary':
+      // A color of the color box given by its value, as Edit Colors makes it.
+      chooseSecondaryColor(drawingContext, `#${value}`);
+      break;
     case 'keydown':
       keys.add(value);
       break;
@@ -3255,3 +3264,46 @@ describe('SelectTool and the hole of an emptied box', () => {
     expect(scene.drawingContext.selection?.emptied).toBe('paste');
   });
 });
+
+describe('SelectTool and the colors a scaled box draws, as measured in Windows 95 Paint', () => {
+  test.each(
+    readFixture('win95-select-scaled-colors.txt').map(
+      ([name, part, before, steps, after]): [
+        string,
+        string,
+        string[],
+        string,
+        string[],
+      ] => [name, part, parseRows(before), steps, parseRows(after)],
+    ),
+  )(
+    'acts like Windows 95: %s',
+    async (_name, part, before, steps, expected) => {
+      const box = part.split(',').map(Number);
+      const [left, top, width, height] = box;
+      const scene = createScene({
+        width: Math.max(SCENE_SIZE.width, left + width),
+        height: Math.max(SCENE_SIZE.height, top + height),
+      });
+      drawRows(scene.picture, before, box);
+      scene.drawingContext.history?.commit();
+
+      await runAll(scene, steps.split('|'));
+
+      expect(readPart(scene.picture.rows, box, expected)).toEqual(expected);
+    },
+  );
+});
+
+/**
+ * Paints the given rows of symbols into the picture from the corner of the
+ * given part.
+ */
+function drawRows(picture: Picture, rows: string[], [left, top]: number[]) {
+  rows.forEach((row, y) => {
+    [...row].forEach((symbol, x) => {
+      picture.fillStyle = palette[symbol];
+      picture.fillRect(left + x, top + y, 1, 1);
+    });
+  });
+}

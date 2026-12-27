@@ -530,7 +530,7 @@ describe('StretchSkewAction', () => {
       const { drawingContext } = createSelection();
       Object.assign(drawingContext.selection ?? {}, {
         mask: Uint8Array.from([1, 1, 1, 0, 1, 1, 0, 0]),
-        leftOutWhite: { secondary: '#ff0000', drawOpaque: true },
+        leftOutLight: { secondary: '#ff0000', drawOpaque: true, light: true },
       });
       showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
 
@@ -538,7 +538,7 @@ describe('StretchSkewAction', () => {
 
       const { selection } = drawingContext;
       expect(selection).toMatchObject({ width: 6, height: 2 });
-      expect(selection?.leftOutWhite).toBeUndefined();
+      expect(selection?.leftOutLight).toBeUndefined();
       expect([...(selection?.mask ?? [])].join('')).toBe('111000110000');
     });
   });

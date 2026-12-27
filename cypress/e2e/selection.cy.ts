@@ -4,6 +4,7 @@ import {
   type Legend,
   RED,
   WHITE,
+  countColor,
   pixelAt,
   symbolRows,
   withMargin,
@@ -481,5 +482,51 @@ describe('Selection', () => {
     cancel({ pointerId: 1, pointerType: 'mouse' });
     expectHidden(false);
     cy.pointer('up', [22, 22]);
+  });
+
+  // Measured in Windows 95 Paint at True Color: a box stretched by a handle
+  // with the transparent option draws only its dark pixels (red, not
+  // yellow); with the opaque option it draws every pixel.
+  [
+    { option: 'transparent', yellow: false },
+    { option: 'opaque', yellow: true },
+  ].forEach(({ option, yellow }) => {
+    it(`stretches a box with the ${option} option, yellow drawn: ${yellow}`, () => {
+      cy.chooseColor('#FFFF00', 'right');
+      cy.selectTool('Rectangle');
+      cy.drag([
+        [26, 20],
+        [32, 24],
+      ]);
+      cy.chooseColor('#FFFFFF', 'right');
+      cy.selectTool('Select');
+      cy.paintApp().find('paint-tool-draw-opaque').find(`li.${option}`).click();
+      cy.drag([
+        [18, 18],
+        [35, 27],
+      ]);
+      // The bottom handle of the box of 18 by 10 pixels, 10 pixels down: the
+      // box becomes 21 pixels high, as a handle stretches it.
+      cy.drag([
+        [27, 29],
+        [27, 34],
+        [27, 39],
+      ]);
+      cy.paintApp()
+        .its('0.drawingContext.selection')
+        .should('include', { width: 18, height: 21 });
+      cy.selectTool('Pencil');
+      cy.picture()
+        .pixels(18, 18, 18, 21)
+        .should((area) => {
+          expect(countColor(area, RED)).to.be.greaterThan(0);
+          const yellowPixels = countColor(area, '#ffff00');
+          if (yellow) {
+            expect(yellowPixels).to.be.greaterThan(0);
+          } else {
+            expect(yellowPixels).to.equal(0);
+          }
+        });
+    });
   });
 });

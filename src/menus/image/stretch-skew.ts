@@ -93,7 +93,9 @@ export class StretchSkewAction implements MenuAction {
    * stretched as its handles stretch it, see stretchSelection(). Skewed, the
    * pixels of its box are skewed, but the area is drawn where it was, see
    * skewMask(). The stretched area draws its white pixels at once when it
-   * was stretched vertically, unlike after a horizontal stretch. An area
+   * was stretched vertically, unlike after a horizontal stretch, which
+   * leaves out its light pixels. Not measured: a box, which is stretched
+   * here as a moved box is drawn, in either direction. An area
    * only selected follows the rule of the box: two steps while the Shift
    * before is clear, one while it is set, read for a horizontal stretch to
    * 200 % and a horizontal skew by 30 degrees. Older readings, a horizontal
@@ -133,7 +135,7 @@ export class StretchSkewAction implements MenuAction {
       stretchSelection(
         drawingContext,
         { ...selection, width, height },
-        values.stretchHorizontal,
+        { area: values.stretchHorizontal, box: false },
       );
     }
 
@@ -178,8 +180,9 @@ export class StretchSkewAction implements MenuAction {
       getPixelColor(colors.secondary, drawingContext),
     );
     // Measured in Windows 95 Paint: an area that was stretched before draws
-    // its white pixels again once it is skewed.
-    selection.leftOutWhite = undefined;
+    // its white pixels again once it is skewed. Not measured: its other
+    // light pixels, and a box, which are drawn again too.
+    selection.leftOutLight = undefined;
     Object.assign(selection, box);
   }
 
