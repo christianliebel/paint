@@ -474,14 +474,23 @@ export function releaseOutsideMenuBar(state: MenuBarState): MenuBarState {
  * it; with the bar made active by Alt, a press on the picture ended it and
  * drew a dot. The right button pressed and released on the picture with a
  * menu open did nothing at all: the menu stayed open, nothing was drawn,
- * see isMenuBarHoldingRightButton(). Not measured: the right button while
- * the bar is only active, which ends it here like the left one.
+ * see isMenuBarHoldingRightButton(). The same with the bar only made active
+ * by Alt: File stayed marked at the press and at the release, nothing was
+ * drawn, and one Esc then ended the bar (two runs). So it was on a tool, a
+ * colour, the status bar, the grey square between the scroll bars and a
+ * scroll bar's track: nothing was chosen, nothing scrolled, no menu opened,
+ * and the bar stayed active (two runs each).
+ *
+ * The application's own: a press outside of the application, on the page
+ * around it or in another application of the page, is not kept while the
+ * bar is only active: it ends the bar and does what it does on the page.
  */
 export function pressOutsideMenuBar(
   state: MenuBarState,
   button: number,
+  inApp = true,
 ): MenuBarState {
-  if (button === 2 && state.open) {
+  if (isMenuBarHoldingRightButton(state, button, inApp)) {
     return state;
   }
   return state.item < 0 ? { ...state, armed: undefined } : MENU_BAR_OFF;
@@ -489,13 +498,16 @@ export function pressOutsideMenuBar(
 
 /**
  * Returns whether a press of the right button outside of the menus is kept
- * from the rest of the application, see pressOutsideMenuBar().
+ * from the rest of the application, see pressOutsideMenuBar(): with a menu
+ * open anywhere on the page, with the bar only active only inside of the
+ * application (inApp).
  */
 export function isMenuBarHoldingRightButton(
   state: MenuBarState,
   button: number,
+  inApp = true,
 ): boolean {
-  return button === 2 && state.open;
+  return button === 2 && (state.open || (inApp && isMenuBarActive(state)));
 }
 
 /**

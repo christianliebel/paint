@@ -322,6 +322,28 @@ describe('the mouse on the menu bar', () => {
     expect(releaseOutsideMenuBar(open(VIEW))).toEqual(MENU_BAR_OFF);
     expect(releaseOutsideMenuBar(MENU_BAR_OFF)).toEqual(MENU_BAR_OFF);
   });
+
+  // Measured: with only the bar active (Alt), the right button pressed and
+  // released on the picture does nothing, File stays marked; one Esc then
+  // ends the bar.
+  test('the right button while the bar is only active', () => {
+    expect(isMenuBarHoldingRightButton(active(FILE), 2)).toBe(true);
+    expect(isMenuBarHoldingRightButton(active(FILE), 0)).toBe(false);
+    const pressed = pressOutsideMenuBar(active(FILE), 2);
+    expect(pressed).toEqual(active(FILE));
+    const released = releaseOutsideMenuBar(pressed);
+    expect(released).toEqual(active(FILE));
+    expect(keys(released, 'Escape').state).toEqual(MENU_BAR_OFF);
+  });
+
+  // Outside of the application, a press with the bar only active ends it
+  // and is not kept; with a menu open it is kept, as on the picture.
+  test('the right button outside of the application', () => {
+    expect(isMenuBarHoldingRightButton(active(FILE), 2, false)).toBe(false);
+    expect(pressOutsideMenuBar(active(FILE), 2, false)).toEqual(MENU_BAR_OFF);
+    expect(isMenuBarHoldingRightButton(open(VIEW, 1), 2, false)).toBe(true);
+    expect(pressOutsideMenuBar(open(VIEW, 1), 2, false)).toEqual(open(VIEW, 1));
+  });
 });
 
 describe('the pointer in a menu and the sub menu', () => {
@@ -712,11 +734,6 @@ describe('not measured', () => {
     expect(
       shape(keys(open(VIEW, ZOOM, { sub: ZOOM }), 'ArrowUp').state),
     ).toEqual(shape(open(VIEW, 2)));
-  });
-
-  test('presses and releases outside while the bar is only active', () => {
-    expect(releaseOutsideMenuBar(active(FILE))).toEqual(active(FILE));
-    expect(pressOutsideMenuBar(active(FILE), 2)).toEqual(MENU_BAR_OFF);
   });
 
   test('no sub menu shows while no menu is open', () => {
