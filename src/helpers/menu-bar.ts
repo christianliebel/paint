@@ -454,9 +454,14 @@ export function highlightMenuBarEntry(
  * Size, also after Down has highlighted an entry in it. Out onto the
  * picture and back onto Zoom, the sub menu opened by keys with the pointer
  * through Zoom and the sub menu out onto the picture, and with the pointer
- * never in the sub menu: the first Esc closes it. Not measured: the pointer
- * in the sub menu after it came onto Zoom from outside (Esc highlights the
- * first entry here), and more turns than these.
+ * never in the sub menu: the first Esc closes it. Not measured, decided
+ * here by that rule alone: the pointer in the sub menu after it came onto
+ * Zoom from outside (Esc highlights the first entry); into the sub menu,
+ * straight back onto Zoom and then out of the menu to the left (the first
+ * Esc highlights the first entry); the sub menu opened by keys, the
+ * pointer onto Zoom, into the sub menu and straight back (the first Esc
+ * closes it); the sub menu opened by keys and a click on Zoom (the first
+ * Esc highlights the first entry); and more turns than these.
  */
 function backOnSubMenuEntry(state: MenuBarState): MenuBarState {
   const { subActive, subLeft, subPointerAway } = state;
@@ -1033,8 +1038,11 @@ export function getMenuBarHelpText(
   }
   const entries = entriesOf(menus, state.item);
   const parent = entries[state.sub] as MenuEntry | undefined;
+  // Measured in Windows 95 Paint: while the sub menu of Zoom still shows
+  // with Normal Size highlighted after the pointer moved on to Status Bar
+  // or Text Toolbar, the status bar tells of that entry (two runs each).
   const entry =
-    state.subHighlight >= 0 && parent?.entries
+    isKeyForSubMenu(state) && state.subHighlight >= 0 && parent?.entries
       ? parent.entries[state.subHighlight]
       : entries[state.highlight];
   return state.open && entry && !('separator' in entry) ? entry.helpText : '';
