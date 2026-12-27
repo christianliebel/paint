@@ -823,6 +823,99 @@ describe('the help windows', () => {
     expectTitleCut(true);
   });
 
+  /**
+   * Yields how many lines the topic's text has.
+   */
+  const countLines = ($topic: JQuery<HTMLElement>) => {
+    const body = $topic[0].shadowRoot?.querySelector('.text .body');
+    const range = document.createRange();
+    range.selectNodeContents(body as Node);
+    return new Set(
+      [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+    ).size;
+  };
+
+  const lineCount = () => topicWindow().then(countLines);
+
+  /**
+   * Checks the number of lines, again until it holds: the text is wrapped
+   * anew a frame after its size changes.
+   */
+  const expectLines = (check: (lines: number) => void) =>
+    topicWindow().should(($topic) => check(countLines($topic)));
+
+  const pressMaximize = () =>
+    frameOf(topicWindow).then(($frame) => {
+      const buttons = $frame[0].shadowRoot?.querySelectorAll(
+        'paint-window-title-bar-button',
+      );
+      (buttons?.[1] as HTMLElement).click();
+    });
+
+  // Measured in Windows 95 Paint: maximized and restored, a topic with a
+  // scroll bar wraps as with no scroll bar, until it is displayed anew.
+  it('wraps the text wider after the window is restored', () => {
+    showTopic(1);
+    topicWindow().find('paint-scroll-bar').should('exist');
+    lineCount().then((before) => {
+      pressMaximize();
+      topicWindow().should('have.attr', 'maximized');
+      pressMaximize();
+      topicWindow().should('not.have.attr', 'maximized');
+      topicWindow().find('paint-scroll-bar').should('exist');
+      topicWindow()
+        .find('.text .body')
+        .should('have.attr', 'style')
+        .and('contain', 'margin-right: -10px');
+      expectLines((lines) => expect(lines).to.be.lessThan(before));
+      // No line ends under the scroll bar.
+      topicWindow().should(($topic) => {
+        const text = $topic[0].shadowRoot?.querySelector('.text');
+        const range = document.createRange();
+        range.selectNodeContents(text?.querySelector('.body') as Node);
+        const edge = text?.getBoundingClientRect().right ?? 0;
+        for (const rect of range.getClientRects()) {
+          expect(rect.right).to.be.at.most(edge);
+        }
+      });
+      // Sized by 1 pixel and back, the text wraps as before.
+      boxOf(topicWindow).then((box) =>
+        holdFrame(100, box.height - 2, 0, 1).then(({ frame, x, y }) => {
+          pointAt(frame, 'pointermove', x, y - 1);
+          pointAt(frame, 'pointerup', x, y - 1, 0);
+        }),
+      );
+      expectLines((lines) => expect(lines).to.equal(before));
+      pressMaximize();
+      topicWindow().should('have.attr', 'maximized');
+      pressMaximize();
+      expectLines((lines) => expect(lines).to.be.lessThan(before));
+      cy.pressKeys('t');
+      cy.dialog(HELP_TOPICS);
+      cy.pressKeys('Enter');
+      topicWindow()
+        .find('.text .body')
+        .should('have.attr', 'style')
+        .and('not.contain', 'margin-right: -10px');
+      expectLines((lines) => expect(lines).to.equal(before));
+    });
+  });
+
+  // Measured in Windows 95 Paint: a topic with no scroll bar wrapped as
+  // before after the restoring.
+  it('wraps a restored text with no scroll bar as before', () => {
+    showTopic(0);
+    topicWindow().find('paint-scroll-bar').should('not.exist');
+    pressMaximize();
+    topicWindow().should('have.attr', 'maximized');
+    pressMaximize();
+    topicWindow().should('not.have.attr', 'maximized');
+    topicWindow()
+      .find('.text .body')
+      .should('have.attr', 'style')
+      .and('contain', 'margin-right: 0px');
+  });
+
   // The application's own: blocked while its frame is held, as only a
   // script can do, the window lets go of the frame.
   it('lets go of the frame when the window is blocked', () => {
