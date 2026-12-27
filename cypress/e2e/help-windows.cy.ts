@@ -138,6 +138,20 @@ const movePointer = (x: number, y: number, type = 'pointermove') =>
     pointAt(document.documentElement, type, x, y, type === 'pointerup' ? 0 : 1);
   });
 
+/**
+ * Waits until the page has drawn two frames: by then the help windows have
+ * taken what came before, and drawn it.
+ */
+const settle = () =>
+  cy.window().then(
+    (win) =>
+      new Cypress.Promise<void>((resolve) => {
+        win.requestAnimationFrame(() =>
+          win.requestAnimationFrame(() => resolve()),
+        );
+      }),
+  );
+
 interface Updating {
   updateComplete: Promise<boolean>;
 }
@@ -379,5 +393,433 @@ describe('the help windows', () => {
         });
       });
     });
+  });
+
+  /**
+   * Presses the topic window's frame at a place of the window, counted
+   * from its corner, and moves the pointer by (dx, dy), the button held.
+   */
+  const holdFrame = (x: number, y: number, dx: number, dy: number) =>
+    frameOf(topicWindow).then(($frame) => {
+      const frame = $frame[0];
+      const { left, top } = frame.getBoundingClientRect();
+      pointAt(frame, 'pointerdown', left + x, top + y);
+      pointAt(frame, 'pointermove', left + x + dx, top + y + dy);
+      return cy.wrap({ frame, x: left + x + dx, y: top + y + dy });
+    });
+
+  // Measured in Windows 95 Paint: the window is drawn at its new size while
+  // its frame is held; Esc gives it its size back, Enter keeps the new one;
+  // the width stays for the next topic; narrower, the bar wraps; the least
+  // size is 112 by 27.
+  it('sizes the topic window by its frame', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((before) => {
+      holdFrame(1, 200, -60, 0).then(({ frame, x, y }) => {
+        expectBox(topicWindow, (box) => {
+          expect(box.left).to.equal(before.left - 60);
+          expect(box.width).to.equal(341);
+        });
+        cy.pressKeys('Escape');
+        expectBox(topicWindow, (box) => {
+          expect(box.left).to.equal(before.left);
+          expect(box.width).to.equal(281);
+        });
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+      holdFrame(279, 200, -75, 0).then(({ frame, x, y }) => {
+        cy.pressKeys('Enter');
+        cy.wrap(null).then(() => {
+          pointAt(frame, 'pointermove', x - 30, y);
+          pointAt(frame, 'pointerup', x - 30, y, 0);
+        });
+      });
+      expectBox(topicWindow, (box) => expect(box.width).to.equal(206));
+      topicWindow()
+        .find('.bar button')
+        .should(($buttons) => {
+          expect($buttons[2].offsetTop).to.equal($buttons[0].offsetTop + 21);
+        });
+      showNextTopic();
+      topicWindow().should(($topic) =>
+        expect(
+          ($topic[0] as unknown as { topic: { id: string } }).topic.id,
+        ).to.equal('t2'),
+      );
+      expectBox(topicWindow, (box) => expect(box.width).to.equal(206));
+      holdFrame(205, 1, -400, 400).then(({ frame, x, y }) =>
+        pointAt(frame, 'pointerup', x, y, 0),
+      );
+      expectBox(topicWindow, (box) => {
+        expect(box.width).to.equal(112);
+        expect(box.height).to.equal(27);
+      });
+    });
+  });
+
+  /**
+   * Takes the focus out of the help, as a click on the picture does.
+   */
+  const blurAll = () =>
+    cy.document().then((document) => {
+      let element = document.activeElement;
+      while (element?.shadowRoot?.activeElement) {
+        element = element.shadowRoot.activeElement;
+      }
+      (element as HTMLElement | null)?.blur();
+      expect(document.activeElement).to.equal(document.body);
+    });
+
+  // Measured in Windows 95 Paint: Esc while the frame is held gives the
+  // window its size back, Enter keeps the new one; the frame's press gives
+  // the window the keys, wherever they were.
+  it('ends a sizing by Esc and Enter with the keys outside before', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((before) => {
+      blurAll();
+      holdFrame(100, before.height - 2, 0, -60).then(({ frame, x, y }) => {
+        expectBox(topicWindow, (box) =>
+          expect(box.height).to.equal(before.height - 60),
+        );
+        cy.pressKeys('Escape');
+        expectBox(topicWindow, (box) =>
+          expect(box.height).to.equal(before.height),
+        );
+        cy.wrap(null).then(() => {
+          pointAt(frame, 'pointermove', x, y - 30);
+          pointAt(frame, 'pointerup', x, y - 30, 0);
+        });
+      });
+      expectBox(topicWindow, (box) =>
+        expect(box.height).to.equal(before.height),
+      );
+      blurAll();
+      holdFrame(100, before.height - 2, 0, -60).then(({ frame, x, y }) => {
+        cy.pressKeys('Enter');
+        cy.wrap(null).then(() => {
+          pointAt(frame, 'pointermove', x, y - 30);
+          pointAt(frame, 'pointerup', x, y - 30, 0);
+        });
+      });
+      expectBox(topicWindow, (box) =>
+        expect(box.height).to.equal(before.height - 60),
+      );
+    });
+  });
+
+  // Measured in Windows 95 Paint: nothing sizes the maximized window, and
+  // its title dragged moves nothing.
+  it('sizes and moves nothing by the frame of the maximized window', () => {
+    showTopic(1);
+    frameOf(topicWindow).then(($frame) => {
+      const buttons = $frame[0].shadowRoot?.querySelectorAll(
+        'paint-window-title-bar-button',
+      );
+      (buttons?.[1] as HTMLElement).click();
+    });
+    topicWindow().should('have.attr', 'maximized');
+    boxOf(topicWindow).then((before) => {
+      holdFrame(100, 1, 0, 60).then(({ frame, x, y }) =>
+        pointAt(frame, 'pointerup', x, y, 0),
+      );
+      // The help draws itself after the drag: wait for that first.
+      cy.paintApp()
+        .find('paint-help')
+        .then(
+          ($help) =>
+            ($help[0] as unknown as { updateComplete: Promise<boolean> })
+              .updateComplete,
+        );
+      boxOf(topicWindow).should((box) => {
+        expect(box.top).to.equal(before.top);
+        expect(box.height).to.equal(before.height);
+      });
+      holdTitle(topicWindow, 80, 40).then(({ x, y }) =>
+        movePointer(x, y, 'pointerup'),
+      );
+      expectBox(topicWindow, (box) => {
+        expect(box.left).to.equal(before.left);
+        expect(box.top).to.equal(before.top);
+      });
+    });
+  });
+
+  // Measured in Windows 95 Paint: with the title or the frame held, Tab, a
+  // push button's letter and F1 do nothing, and the drag goes on; with the
+  // title held, Down moves the window 9 pixels and the drag goes on.
+  it('drops the keys while the title or the frame is held', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((before) => {
+      holdTitle(topicWindow, 40, 0).then(({ x, y }) => {
+        cy.pressKeys('t');
+        cy.pressKeys('Tab');
+        cy.pressKeys('F1');
+        movePointer(x + 40, y);
+        movePointer(x + 40, y, 'pointerup');
+      });
+      helpTopics().should('not.exist');
+      expectBox(topicWindow, (box) =>
+        expect(box.left).to.equal(before.left + 80),
+      );
+      holdTitle(topicWindow, 0, 0).then(({ x, y }) => {
+        cy.pressKeys('ArrowDown');
+        movePointer(x, y + 30);
+        movePointer(x, y + 30, 'pointerup');
+      });
+      expectBox(topicWindow, (box) =>
+        expect(box.top).to.equal(before.top + 39),
+      );
+      holdFrame(100, before.height - 2, 0, -60).then(({ frame, x, y }) => {
+        cy.pressKeys('t');
+        cy.pressKeys('F1');
+        cy.wrap(null).then(() => pointAt(frame, 'pointermove', x, y - 20));
+        expectBox(topicWindow, (box) =>
+          expect(box.height).to.equal(before.height - 80),
+        );
+        cy.pressKeys('Escape');
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y - 20, 0));
+      });
+      helpTopics().should('not.exist');
+      expectBox(topicWindow, (box) =>
+        expect(box.height).to.equal(before.height),
+      );
+    });
+  });
+
+  // The application's own: a hold whose release went unheard ends at the
+  // next move of the mouse with no button held, or when the page loses
+  // the focus; the keys are the help's again.
+  it('ends a hold whose release went unheard', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((before) => {
+      holdTitle(topicWindow, 40, 0).then(({ x, y }) => {
+        cy.document().then((document) =>
+          pointAt(document.documentElement, 'pointermove', x + 40, y, 0),
+        );
+        movePointer(x + 80, y);
+      });
+      expectBox(topicWindow, (box) =>
+        expect(box.left).to.equal(before.left + 40),
+      );
+      holdFrame(100, before.height - 2, 0, -60).then(({ frame, x, y }) => {
+        cy.window().then((window) => window.dispatchEvent(new Event('blur')));
+        cy.wrap(null).then(() => pointAt(frame, 'pointermove', x, y - 20));
+      });
+      expectBox(topicWindow, (box) =>
+        expect(box.height).to.equal(before.height - 60),
+      );
+      cy.pressKeys('t');
+      cy.dialog(HELP_TOPICS);
+    });
+  });
+
+  // The application's own: a press of another button while the frame is
+  // held, which takes the focus away, leaves the keys with the window.
+  it('keeps the keys with the window while the frame is held', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((before) => {
+      holdFrame(100, before.height - 2, 0, -60).then(({ frame, x, y }) => {
+        blurAll();
+        topicWindow().its('0.shadowRoot.activeElement').should('not.be.null');
+        cy.pressKeys('Escape');
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+      expectBox(topicWindow, (box) =>
+        expect(box.height).to.equal(before.height),
+      );
+    });
+  });
+
+  // Measured in Windows 95 Paint: after an arrow across the side held, the
+  // corner's diagonal double arrow showed.
+  const cursorOf = ($topic: JQuery<HTMLElement>) => {
+    const frame = $topic[0].shadowRoot?.querySelector('paint-window');
+    return frame ? getComputedStyle(frame).cursor : '';
+  };
+
+  /**
+   * Checks the pointer shown over the topic window until the check passes.
+   */
+  const expectCursor = (check: (cursor: string) => void) =>
+    topicWindow().should(($topic) => check(cursorOf($topic)));
+
+  /**
+   * Sends a pointer event to the topic window at a place given from the
+   * window's corner: a move with no button held, or with it held.
+   */
+  const hoverFrame = (
+    box: FrameBox,
+    x: number,
+    y: number,
+    type = 'pointermove',
+    held = false,
+  ) =>
+    frameOf(topicWindow).then(($frame) =>
+      pointAt(
+        $frame[0],
+        type,
+        box.left + x,
+        box.top + y,
+        type === 'pointerup' || (type === 'pointermove' && !held) ? 0 : 1,
+      ),
+    );
+
+  // Measured in Windows 95 Paint: right after Right with the bottom side
+  // held, the corner's double arrow showed; after a second arrow, the plain
+  // arrow.
+  it('shows the corner pointer once an arrow joins a side', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((box) => {
+      hoverFrame(box, box.width - 2, box.height - 2);
+      expectCursor((cursor) => expect(cursor).to.contain('nwse-resize'));
+      hoverFrame(box, 100, box.height - 2);
+      expectCursor((cursor) => expect(cursor).to.contain('ns-resize'));
+      holdFrame(100, box.height - 2, 0, -60).then(({ frame, x, y }) => {
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.pressKeys('ArrowRight');
+        expectCursor((cursor) => expect(cursor).to.contain('nwse-resize'));
+        cy.pressKeys('ArrowRight');
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+    });
+  });
+
+  // Taken as the same: Down with the right side held.
+  it('shows the corner pointer once Down joins the bottom side', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((box) => {
+      hoverFrame(box, box.width - 2, 200);
+      expectCursor((cursor) => expect(cursor).to.contain('ew-resize'));
+      holdFrame(box.width - 2, 200, 20, 0).then(({ frame, x, y }) => {
+        expectCursor((cursor) => expect(cursor).to.equal('default'));
+        cy.pressKeys('ArrowDown');
+        expectCursor((cursor) => expect(cursor).to.contain('nwse-resize'));
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+      });
+    });
+  });
+
+  // Measured in Windows 95 Paint: the frame held shows its double arrow
+  // until the pointer moves, then the plain arrow until the release, and
+  // then the double arrow of where the pointer lies.
+  it('shows the plain arrow while the frame is held and moved', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((box) => {
+      const x = box.width - 2;
+      const y = box.height - 30;
+      hoverFrame(box, x, y);
+      expectCursor((cursor) => expect(cursor).to.contain('ew-resize'));
+      hoverFrame(box, x, y, 'pointerdown');
+      expectCursor((cursor) => expect(cursor).to.contain('ew-resize'));
+      hoverFrame(box, x + 20, y + 20, 'pointermove', true);
+      expectCursor((cursor) => expect(cursor).to.equal('default'));
+      expectBox(topicWindow, (now) =>
+        expect(now.width).to.equal(box.width + 20),
+      );
+      // The window is 20 wider now, the pointer at its corner.
+      hoverFrame(box, x + 20, y + 20, 'pointerup');
+      expectCursor((cursor) => expect(cursor).to.contain('nwse-resize'));
+    });
+  });
+
+  // The application's own: Esc and Enter let go of the frame, which shows
+  // its double arrow again.
+  it('shows the double arrow again when a key lets go of the frame', () => {
+    showTopic(1);
+    for (const key of ['Escape', 'Enter']) {
+      boxOf(topicWindow).then((box) => {
+        hoverFrame(box, box.width - 2, 200);
+        holdFrame(box.width - 2, 200, 20, 0).then(({ frame, x, y }) => {
+          expectCursor((cursor) => expect(cursor).to.equal('default'));
+          cy.pressKeys(key);
+          expectCursor((cursor) => expect(cursor).to.contain('ew-resize'));
+          topicWindow().should('not.have.attr', 'plain-pointer');
+          cy.wrap(null).then(() => pointAt(frame, 'pointerup', x, y, 0));
+        });
+      });
+    }
+  });
+
+  // The application's own: a finger next to the scroll bar, which the
+  // browser gives the press to, scrolls and sizes nothing.
+  it('leaves a press on the scroll bar to the scroll bar', () => {
+    showTopic(1);
+    // The scroll bar cannot capture a pointer that a test makes up.
+    cy.on('uncaught:exception', (error) =>
+      error.message.includes('setPointerCapture') ? false : undefined,
+    );
+    boxOf(topicWindow).then((before) => {
+      topicWindow().then(($topic) => {
+        const bar = $topic[0].shadowRoot?.querySelector('paint-scroll-bar');
+        const thumb = bar?.shadowRoot?.querySelector('.thumb') as Element;
+        const frame = $topic[0].shadowRoot?.querySelector(
+          'paint-window',
+        ) as Element;
+        const { top, height } = thumb.getBoundingClientRect();
+        const x = before.left + before.width - 2;
+        const y = top + height / 2;
+        const touch = (target: Element, type: string, at: number) =>
+          target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              composed: true,
+              button: type === 'pointermove' ? -1 : 0,
+              buttons: type === 'pointerup' ? 0 : 1,
+              clientX: at,
+              clientY: y,
+              pointerType: 'touch',
+              pointerId: 7,
+            }),
+          );
+        touch(thumb, 'pointerdown', x);
+        touch(frame, 'pointermove', x - 40);
+        touch(frame, 'pointerup', x - 40);
+      });
+      // The window would be drawn narrower by then.
+      settle();
+      boxOf(topicWindow).then((box) =>
+        expect(box.width).to.equal(before.width),
+      );
+    });
+  });
+
+  /**
+   * Sets the width of the topic window, as the frame does.
+   */
+  const setTopicWidth = (width: number) =>
+    cy
+      .paintApp()
+      .find('paint-help')
+      .then(($help) => {
+        const help = $help[0] as HTMLElement & {
+          topicWidth?: number;
+          requestUpdate(): void;
+        };
+        help.topicWidth = width;
+        help.requestUpdate();
+      });
+
+  /**
+   * Checks whether the title of the topic window is cut.
+   */
+  const expectTitleCut = (cut: boolean) =>
+    topicWindow().should(($topic) => {
+      const frame = $topic[0].shadowRoot?.querySelector('paint-window');
+      const title = frame?.shadowRoot?.querySelector(
+        'span.title',
+      ) as HTMLElement;
+      expect(title.scrollWidth > title.clientWidth).to.equal(cut);
+    });
+
+  // Measured in Windows 95 Paint: the title stays whole while its ink
+  // ends at least 59 pixels left of the window's right edge; the page's
+  // font is narrower, so here it stays whole down to a width of 140.
+  it('cuts the title of a narrow topic window', () => {
+    showTopic(0);
+    setTopicWidth(140);
+    expectTitleCut(false);
+    setTopicWidth(139);
+    expectTitleCut(true);
   });
 });

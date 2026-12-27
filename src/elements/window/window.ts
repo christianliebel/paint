@@ -186,6 +186,25 @@ export class Window extends LitElement {
        */
       :host([sizable]:not([tool])) .wrapper {
         padding: 2px;
+        min-width: 0;
+      }
+
+      /*
+       * Measured in Windows 95, on the topic window of Paint's help: made
+       * narrower, its title stays whole while the last column of its ink
+       * lies at least 59 pixels left of the window's right edge; else it is
+       * cut by whole characters and ends in three dots, a space before them
+       * kept ("Paint H..." at a width of 141, "Paint ..." at 130, "Pai..."
+       * at 113), the icon and the caption buttons staying at every width.
+       * The padding puts that bound 3 pixels left of the buttons. Where it
+       * cuts depends on the font, which differs from the original's.
+       */
+      :host([sizable]:not([tool])) span.title {
+        min-width: 0;
+        padding-right: 3px;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
       }
 
       /* The window's small icon, before its title. */

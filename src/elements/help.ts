@@ -31,6 +31,7 @@ import {
   getMovedPlace,
   getPushedHelpTopicsPlace,
   getStoredHelpTopicsPlace,
+  getTopicBarRows,
   getTopicWindowHeight,
   goBack,
   keepHelpWindowInRoom,
@@ -150,6 +151,22 @@ export class HelpElement extends LitElement {
    * getTopicWindowHeight().
    */
   private topicRoom?: number;
+  /**
+   * The size that the topic window's frame was dragged to: the width for
+   * every topic of the same window, the height until the next topic.
+   *
+   * Measured in Windows 95 Paint: a width set by the frame is kept by the
+   * topics displayed into the same window (2 of 2), and a new window has
+   * its own width again (2 of 2); the height is set anew for each topic,
+   * also after the window was made taller (3 of 3) or shorter (fitted,
+   * where no scroll bar showed; for a scroll bar, see getTopicRoom()).
+   * Restored from being maximized, the window has its size from before,
+   * as measured (2 of 2). Not built: the original wrapped the text of a
+   * restored window 16 pixels wider than before it was maximized (3 of 3
+   * and 1).
+   */
+  @state() private topicWidth?: number;
+  @state() private topicHeight?: number;
   /**
    * Where Help Topics opened this time, to tell whether it was moved.
    */
@@ -302,6 +319,7 @@ export class HelpElement extends LitElement {
     }
     this.topic = topic;
     this.topicRoom = this.getTopicRoom();
+    this.topicHeight = undefined;
     this.topicBehind = false;
     this.related = undefined;
     this.setActive('topic');
@@ -397,6 +415,10 @@ export class HelpElement extends LitElement {
       case 'maximize':
         this.toggleMaximized();
         break;
+      case 'size':
+        this.topicWidth = request.width;
+        this.topicHeight = request.height;
+        break;
       case 'text-height':
         this.textHeight = request.height;
         break;
@@ -427,6 +449,8 @@ export class HelpElement extends LitElement {
   private forgetTopicWindow(): void {
     this.maximized = undefined;
     this.topicRoom = undefined;
+    this.topicWidth = undefined;
+    this.topicHeight = undefined;
   }
 
   /**
@@ -596,13 +620,17 @@ export class HelpElement extends LitElement {
     if (this.maximized) {
       return room;
     }
+    const width = this.topicWidth ?? TOPIC_WINDOW.width;
     return {
       ...this.getTopicPlace(),
-      width: TOPIC_WINDOW.width,
-      height: getTopicWindowHeight(
-        this.textHeight,
-        this.topicRoom ?? this.getTopicRoom(),
-      ),
+      width,
+      height:
+        this.topicHeight ??
+        getTopicWindowHeight(
+          this.textHeight,
+          this.topicRoom ?? this.getTopicRoom(),
+          getTopicBarRows(width),
+        ),
     };
   }
 
