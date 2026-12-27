@@ -714,6 +714,8 @@ describe('getOpenMenuKeyStep', () => {
   // Measured in Windows 95 Paint, in Image > Attributes with the menu open:
   // Enter did nothing until Down highlighted the entry; a second Shift+F10
   // closed the menu and left the dialog waiting; the context-menu key did
+  // nothing. With the menu opened by the right button (the last column),
+  // Shift+F10 closed it with no waiting, and the context-menu key did
   // nothing. Not measured: Esc and the other keys, which the menu has.
   test.each([
     ['Enter', false, false, 'nothing'],
@@ -725,9 +727,15 @@ describe('getOpenMenuKeyStep', () => {
     ['ContextMenu', false, false, 'nothing'],
     ['Escape', false, false, 'menu'],
     ['w', false, false, 'menu'],
-  ])('%s (Shift: %p, highlighted: %p): %s', (key, shift, highlighted, step) => {
-    expect(getOpenMenuKeyStep(key, shift, highlighted)).toBe(step);
-  });
+    ['F10', true, false, 'closes', true],
+    ['ContextMenu', false, false, 'nothing', true],
+    ['Enter', false, false, 'nothing', true],
+  ])(
+    '%s (Shift: %p, highlighted: %p): %s (by the pointer: %p)',
+    (key, shift, highlighted, step, byPointer = false) => {
+      expect(getOpenMenuKeyStep(key, shift, highlighted, byPointer)).toBe(step);
+    },
+  );
 });
 
 describe('leavesMenuToBrowser', () => {

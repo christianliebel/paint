@@ -97,6 +97,10 @@ export class WindowHelp extends LitElement {
    */
   private menuPart?: ShownPart;
   /**
+   * Whether the right button opened the menu "What's This?", not a key.
+   */
+  private menuByPointer = false;
+  /**
    * Whether the title bar was shown inactive before a help window made it
    * so.
    */
@@ -476,6 +480,7 @@ export class WindowHelp extends LitElement {
     const at = point ?? (part && middleOf(part.box));
     this.menuPart = at ? part : undefined;
     this.menuPosition = this.menuPart && at ? { ...at } : undefined;
+    this.menuByPointer = of === true;
     this.focusBeforeMenu = this.getFocused();
   }
 
@@ -699,9 +704,12 @@ export class WindowHelp extends LitElement {
       event.key,
       event.shiftKey,
       (menu?.highlighted ?? -1) >= 0,
+      this.menuByPointer,
     );
-    if (step === 'waits') {
+    if (step === 'closes' || step === 'waits') {
       this.onMenuClosed();
+    }
+    if (step === 'waits') {
       waitAsAfterAlt(this.getDialogRoot()?.host);
     } else if (step === 'menu' && menu?.handleKey(event)) {
       this.onMenuClosed();

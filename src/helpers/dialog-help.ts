@@ -996,15 +996,16 @@ export function isMenuKey(key: string, shiftKey: boolean): boolean {
 
 /**
  * What a key does while the menu "What's This?" is open, see
- * getOpenMenuKeyStep(): what the menu does with it (`menu`), nothing, or
- * closing the menu and leaving the dialog waiting as after Alt pressed and
- * released alone (`waits`).
+ * getOpenMenuKeyStep(): what the menu does with it (`menu`), nothing,
+ * closing the menu (`closes`), or closing it and leaving the dialog waiting
+ * as after Alt pressed and released alone (`waits`).
  */
-export type OpenMenuKeyStep = 'menu' | 'nothing' | 'waits';
+export type OpenMenuKeyStep = 'menu' | 'nothing' | 'closes' | 'waits';
 
 /**
  * Returns what a key does while the menu "What's This?" is open; whether
- * its entry is highlighted is told by `highlighted`.
+ * its entry is highlighted is told by `highlighted`, whether the right
+ * button opened it by `byPointer`.
  *
  * Measured in Windows 95 Paint, in Image > Attributes with the menu opened
  * by Shift+F10 on OK: Enter with the entry not highlighted did nothing and
@@ -1013,17 +1014,18 @@ export type OpenMenuKeyStep = 'menu' | 'nothing' | 'waits';
  * window. A second Shift+F10 closed the menu and nothing else, and the
  * dialog then waited as after the Alt tap: the first Esc did not close it,
  * and the letter I after it chose nothing (three rounds). The context-menu
- * key did nothing, the menu stayed. Not measured: Shift+F10 and the
- * context-menu key in the menu opened by the right button, which do the
- * same here.
+ * key did nothing, the menu stayed. In the menu opened by the right button
+ * on OK, Shift+F10 closed the menu and the first Esc then closed the
+ * dialog, with no waiting; the context-menu key did nothing there either.
  */
 export function getOpenMenuKeyStep(
   key: string,
   shiftKey: boolean,
   highlighted: boolean,
+  byPointer = false,
 ): OpenMenuKeyStep {
   if (key === 'F10' && shiftKey) {
-    return 'waits';
+    return byPointer ? 'closes' : 'waits';
   }
   return key === 'ContextMenu' || (key === 'Enter' && !highlighted)
     ? 'nothing'
