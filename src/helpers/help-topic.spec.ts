@@ -1,9 +1,14 @@
 import { breakHelpTextAt } from './dialog-help';
 import {
+  endTitleDragByKey,
   getPopupBox,
+  getHeldKeyStep,
   getPopupLineWidth,
+  getTitleDragKey,
   getTopicKey,
   getTopicScroll,
+  isBrowserKey,
+  isHoldLost,
 } from './help-topic';
 
 describe('the topic window', () => {
@@ -171,4 +176,140 @@ describe('the topic window', () => {
       lines,
     );
   });
+
+  // Measured: with the title held, Esc put the window back and Enter
+  // ended the move; Tab, a push button's letter, Alt with a letter and F1
+  // did nothing; an arrow moved the window 9 pixels its way.
+  it.each`
+    key            | does
+    ${'Escape'}    | ${'back'}
+    ${'Enter'}     | ${'end'}
+    ${'Tab'}       | ${'drop'}
+    ${'o'}         | ${'drop'}
+    ${'F1'}        | ${'drop'}
+    ${'ArrowDown'} | ${'move'}
+  `('does $does for $key while the title is held', ({ key, does }) => {
+    expect(getTitleDragKey(key)).toBe(does);
+  });
+
+  it.each`
+    key             | x     | y
+    ${'ArrowDown'}  | ${0}  | ${9}
+    ${'ArrowUp'}    | ${0}  | ${-9}
+    ${'ArrowRight'} | ${9}  | ${0}
+    ${'ArrowLeft'}  | ${-9} | ${0}
+    ${'Tab'}        | ${0}  | ${0}
+  `('moves ($x, $y) for $key while the title is held', ({ key, x, y }) => {
+    expect(getHeldKeyStep(key)).toEqual({ x, y });
+  });
+
+  // The application's own: keys of the browser keep what it does with them.
+  it.each`
+    key          | ctrlKey  | metaKey  | isComposing | browser
+    ${'r'}       | ${true}  | ${false} | ${false}    | ${true}
+    ${'l'}       | ${false} | ${true}  | ${false}    | ${true}
+    ${'F5'}      | ${false} | ${false} | ${false}    | ${true}
+    ${'F12'}     | ${false} | ${false} | ${false}    | ${true}
+    ${'Control'} | ${true}  | ${false} | ${false}    | ${true}
+    ${'Shift'}   | ${false} | ${false} | ${false}    | ${true}
+    ${'Alt'}     | ${false} | ${false} | ${false}    | ${true}
+    ${'Process'} | ${false} | ${false} | ${false}    | ${true}
+    ${'a'}       | ${false} | ${false} | ${true}     | ${true}
+    ${'a'}       | ${false} | ${false} | ${false}    | ${false}
+    ${'F1'}      | ${false} | ${false} | ${false}    | ${false}
+    ${'Tab'}     | ${false} | ${false} | ${false}    | ${false}
+    ${'Escape'}  | ${false} | ${false} | ${false}    | ${false}
+  `(
+    "takes $key with Ctrl $ctrlKey, Command $metaKey, composed $isComposing as the browser's: $browser",
+    ({ key, ctrlKey, metaKey, isComposing, browser }) => {
+      expect(isBrowserKey({ key, ctrlKey, metaKey, isComposing })).toBe(
+        browser,
+      );
+    },
+  );
+
+  const press = (key: string, ctrlKey = false) => ({
+    key,
+    ctrlKey,
+    metaKey: false,
+    isComposing: false,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    stopPropagation: jest.fn(),
+  });
+
+  it('takes every key while the title is held, and only then', () => {
+    const ended: boolean[] = [];
+    const window = (held: boolean) => ({
+      mousePosition: held ? { clientX: 0, clientY: 0 } : null,
+      position: { x: 510, y: 59 },
+      moveWindow: jest.fn(),
+      endTitleDrag: (back: boolean) => {
+        ended.push(back);
+        return held;
+      },
+    });
+    const escape = press('Escape');
+    expect(
+      endTitleDragByKey(escape as unknown as KeyboardEvent, window(true)),
+    ).toBe(true);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(escape.stopPropagation).toHaveBeenCalled();
+    const tab = press('Tab');
+    expect(
+      endTitleDragByKey(tab as unknown as KeyboardEvent, window(true)),
+    ).toBe(true);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(tab.stopPropagation).toHaveBeenCalled();
+    const reload = press('r', true);
+    expect(
+      endTitleDragByKey(reload as unknown as KeyboardEvent, window(true)),
+    ).toBe(true);
+    expect(reload.defaultPrevented).toBe(false);
+    expect(reload.stopPropagation).toHaveBeenCalled();
+    const enter = press('Enter');
+    expect(
+      endTitleDragByKey(enter as unknown as KeyboardEvent, window(false)),
+    ).toBe(false);
+    expect(enter.defaultPrevented).toBe(false);
+    expect(enter.stopPropagation).not.toHaveBeenCalled();
+    expect(endTitleDragByKey(press('Enter') as never, window(true))).toBe(true);
+    expect(endTitleDragByKey(press('Escape') as never, undefined)).toBe(false);
+    expect(ended).toEqual([true, false]);
+  });
+
+  // Measured: the title held, Down moved the window from a top of 59 to 68.
+  it('moves the window by an arrow while the title is held', () => {
+    const window = {
+      mousePosition: { clientX: 0, clientY: 0 },
+      position: { x: 510, y: 59 },
+      moveWindow: jest.fn(),
+      endTitleDrag: jest.fn(),
+    };
+    endTitleDragByKey(press('ArrowDown') as never, window);
+    endTitleDragByKey(press('ArrowLeft') as never, window);
+    expect(window.position).toEqual({ x: 501, y: 68 });
+    expect(window.moveWindow).toHaveBeenCalledTimes(2);
+    expect(window.endTitleDrag).not.toHaveBeenCalled();
+  });
+
+  // The application's own: a hold whose release went unheard ends at the
+  // next move of its pointer, or of the mouse, with no button held.
+  it.each`
+    held         | pointerId | pointerType | buttons | lost
+    ${1}         | ${1}      | ${'mouse'}  | ${0}    | ${true}
+    ${1}         | ${1}      | ${'mouse'}  | ${1}    | ${false}
+    ${7}         | ${7}      | ${'touch'}  | ${0}    | ${true}
+    ${7}         | ${8}      | ${'touch'}  | ${0}    | ${false}
+    ${7}         | ${1}      | ${'mouse'}  | ${0}    | ${true}
+    ${7}         | ${1}      | ${'mouse'}  | ${1}    | ${false}
+    ${undefined} | ${1}      | ${'mouse'}  | ${0}    | ${false}
+  `(
+    'takes the hold of $held as lost at a move of $pointerId ($pointerType) with buttons $buttons: $lost',
+    ({ held, pointerId, pointerType, buttons, lost }) => {
+      expect(isHoldLost(held, { pointerId, pointerType, buttons })).toBe(lost);
+    },
+  );
 });

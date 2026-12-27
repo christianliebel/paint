@@ -110,7 +110,8 @@ describe('Help Topics', () => {
 
   /**
    * Drags Help Topics by its title with one pointer, then lets a second
-   * one, if given, take the title over, and ends the drag with Esc.
+   * one, if given, take the title over, and ends the drag with Esc, which
+   * puts the window back and leaves it open.
    */
   const dragTitleThenEsc = (pointerType: string, second: boolean) => {
     cy.pressKeys('F1');
@@ -120,6 +121,7 @@ describe('Help Topics', () => {
         const title = $title[0];
         const page = title.ownerDocument.documentElement;
         const { left, top } = title.getBoundingClientRect();
+        cy.wrap(left).as('titleLeft');
         const first = { pointerType, pointerId: 1 };
         pointAt(title, 'pointerdown', { x: left + 40, y: top + 4, ...first });
         cy.tick(1000);
@@ -150,7 +152,15 @@ describe('Help Topics', () => {
         }
       });
     cy.pressKeys('Escape');
-    cy.paintApp().find('paint-dialog-help-topics').should('not.exist');
+    cy.get<number>('@titleLeft').then((left) =>
+      cy
+        .dialog(HELP_TOPICS)
+        .find('div.title-bar')
+        .should(($title) => {
+          expect($title[0].getBoundingClientRect().left).to.equal(left);
+        }),
+    );
+    cy.dialog(HELP_TOPICS).clickButton('Cancel');
     cy.window()
       .its('localStorage')
       .invoke('getItem', 'paint.helpTopicsPlace')

@@ -538,12 +538,9 @@ export class HelpElement extends LitElement {
 
   /**
    * Keeps where Help Topics is as it closes, for this visit and the next,
-   * see getStoredHelpTopicsPlace(), if it was moved since it opened.
-   *
-   * Known difference: Esc while the title is dragged puts the window back
-   * where it was and leaves it open in the original (Enter ends the move
-   * at the new place), where here Esc closes it and the drag that has not
-   * ended places nothing, see Window.getRestingPlace().
+   * see getStoredHelpTopicsPlace(), if it was moved since it opened. A
+   * drag that has not ended places nothing, see Window.getRestingPlace();
+   * Esc and Enter end it, see getTitleDragKey().
    */
   private keepTopicsPlace(): void {
     const place = getMovedPlace(

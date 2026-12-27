@@ -32,11 +32,13 @@ import {
 } from '../../helpers/block-next-click';
 import { isFingerOn, pressesAtFingerRelease } from '../../helpers/finger-press';
 import {
+  endTitleDragByKey,
   getPopupBox,
   getPopupLineWidth,
   getTopicKey,
   getTopicScroll,
   type TopicRequest,
+  watchLostHold,
 } from '../../helpers/help-topic';
 import { IDENTITY_FRAME } from '../../helpers/app-room';
 import { inlineStyle } from '../../helpers/inline-style';
@@ -531,6 +533,11 @@ export class HelpTopicWindow extends LitElement {
     super.connectedCallback();
     document.fonts?.addEventListener('loadingdone', this.measureLater);
     this.stopListening = listenToPresses(this, (event) => this.onPress(event));
+    // A title let go unheard, see watchLostHold().
+    this.stopWatchingHold = watchLostHold(
+      () => this.getWindow()?.getTitlePointer(),
+      () => this.getWindow()?.endTitleDrag(false),
+    );
     // Put back into the page, the window follows its text again.
     if (this.hasUpdated && this.body) {
       this.observeText();
@@ -542,6 +549,7 @@ export class HelpTopicWindow extends LitElement {
     this.resizeObserver.disconnect();
     document.fonts?.removeEventListener('loadingdone', this.measureLater);
     this.stopListening?.();
+    this.stopWatchingHold?.();
     this.stopSwallowingClick?.();
     blockClickOfLift(this.barTouch?.id, blockBrowserClick);
     if (this.barTouch) {
@@ -551,6 +559,7 @@ export class HelpTopicWindow extends LitElement {
   }
 
   private stopListening?: () => void;
+  private stopWatchingHold?: () => void;
   private stopSwallowingClick?: () => void;
 
   private readonly measureLater = (): void => this.measureText();
@@ -571,6 +580,16 @@ export class HelpTopicWindow extends LitElement {
     if (changed.has('box') || changed.has('maximized')) {
       requestAnimationFrame(() => this.scrollText(this.textTop));
     }
+  }
+
+  constructor() {
+    super();
+    // Heard before the parts of the window, which have keys of their own.
+    this.addEventListener(
+      'keydown',
+      (event) => endTitleDragByKey(event, this.getWindow()),
+      { capture: true },
+    );
   }
 
   protected firstUpdated(changed: PropertyValues): void {

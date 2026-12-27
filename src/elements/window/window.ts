@@ -513,6 +513,33 @@ export class Window extends LitElement {
     }
   }
 
+  /**
+   * Returns the pointer that holds the title, while it is held.
+   */
+  getTitlePointer(): number | undefined {
+    return this.mousePosition ? this.dragPointerId : undefined;
+  }
+
+  /**
+   * Ends the move of the window by its title, if it is held: with the
+   * window put back where it lay when the title was taken, or left where
+   * it was moved to. Returns whether the title was held. The pointer then
+   * moves the window no more, and its release does nothing.
+   */
+  endTitleDrag(back: boolean): boolean {
+    if (!this.mousePosition || !this.pressPlace) {
+      return false;
+    }
+    if (back) {
+      this.position = { ...this.pressPlace };
+      this.moveWindow();
+    }
+    this.mousePosition = null;
+    this.dragPointerId = undefined;
+    this.pressPlace = null;
+    return true;
+  }
+
   moveWindow(): void {
     this.style.transform = `translate(${this.position.x}px, ${this.position.y}px)`;
   }
