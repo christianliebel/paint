@@ -45,7 +45,7 @@ export class ToolBox extends LitElement {
   constructor() {
     super();
     this.addEventListener('pointermove', (event) => this.onPointerMove(event));
-    this.addEventListener('pointerleave', () => this.toolTips.reset());
+    this.addEventListener('pointerleave', () => this.toolTips.leave(false));
     this.addEventListener('pointerdown', (event) => this.onPointerDown(event), {
       capture: true,
     });
@@ -253,20 +253,33 @@ export class ToolBox extends LitElement {
    * brings no tool tip, see bringsToolTips().
    *
    * Measured in Windows 95 Paint: a move while a button of the pointer is
-   * held brings no tip, pressed on the picture or on a tool button.
+   * held brings no tip, pressed on the picture or on a tool button; held
+   * from a tool button onto another one, that one counts as pressed. The
+   * options box below the buttons keeps a tip that showed for the next
+   * button, the empty part of the tool box does not, see ToolTipTimer.
    */
   private onPointerMove(event: PointerEvent): void {
-    if (!bringsToolTips(event.pointerType) || event.buttons !== 0) {
+    if (!bringsToolTips(event.pointerType)) {
       return;
     }
 
-    const button = event
-      .composedPath()
-      .find((target): target is Tool => target instanceof Tool);
-    this.toolTips.move(button?.tool, {
-      x: Math.floor(event.clientX),
-      y: Math.floor(event.clientY),
-    });
+    const path = event.composedPath();
+    const button = path.find(
+      (target): target is Tool => target instanceof Tool,
+    );
+    if (event.buttons !== 0) {
+      if (this.pressedHere) {
+        this.toolTips.drag(button?.tool);
+      }
+    } else if (button) {
+      this.toolTips.move(button.tool, {
+        x: Math.floor(event.clientX),
+        y: Math.floor(event.clientY),
+      });
+    } else {
+      const options = this.renderRoot.querySelector('paint-inset-container');
+      this.toolTips.leave(!!options && path.includes(options));
+    }
   }
 
   private readonly onKeyDown = (): void => this.toolTips.key();
