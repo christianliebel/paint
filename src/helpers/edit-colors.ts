@@ -271,3 +271,24 @@ export function choosesLetterHere(
 ): boolean {
   return altKey || !onCells;
 }
+
+/**
+ * Returns whether a box for a text that is open loses the keys until it is
+ * clicked once Options > Edit Colors has closed (see
+ * TextEditing.releaseKeys()), for the way the dialog was opened and
+ * whether it closed with OK.
+ *
+ * Measured in Windows 95 Paint, two rounds: with a box open, a double
+ * click on a well and OK without a change, the box stayed open, but a
+ * letter typed then did not reach it; a click beside the box ended it.
+ * Not measured: OK after the color was changed, which takes the keys
+ * here as well; how the box gets the keys back, here by a click into it
+ * as after a cancelled Custom Zoom; what the keys do meanwhile, here as
+ * after that Custom Zoom (Ctrl+Z still takes back a character, Esc still
+ * discards the box); Cancel, Esc and the close button, the dialog opened
+ * by two right clicks or from the menu, after which the box takes the
+ * keys again here.
+ */
+export function releasesTextKeys(way: EditColorsWay, ok: boolean): boolean {
+  return ok && way === 'left';
+}

@@ -15,6 +15,7 @@ import {
   isFocusCornerDot,
   getNextCustomCell,
   moveCellFocus,
+  releasesTextKeys,
   rgbToHex,
 } from './edit-colors';
 
@@ -298,5 +299,18 @@ describe('choosesLetterHere', () => {
     [true, false, true],
   ])('Alt %p, on the cells %p: %p', (altKey, onCells, chooses) => {
     expect(choosesLetterHere({ altKey }, onCells)).toBe(chooses);
+  });
+});
+
+describe('releasesTextKeys', () => {
+  // Measured in Windows 95 Paint: after a double click on a well and OK, a
+  // letter did not reach the open box. Not measured: the other ways.
+  test.each([
+    ['left', true, true],
+    ['left', false, false],
+    ['right', true, false],
+    ['menu', true, false],
+  ] as const)('opened by %p, OK %p: %p', (way, ok, releases) => {
+    expect(releasesTextKeys(way, ok)).toBe(releases);
   });
 });

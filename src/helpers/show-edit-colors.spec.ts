@@ -2,8 +2,10 @@ import { createDrawingContext } from '../data/drawing-context';
 import type { DrawingContext } from '../models/drawing-context';
 import { showDialog } from './dialog';
 import { showEditColors } from './show-edit-colors';
+import { getTextEditing } from './text-editing';
 
 jest.mock('./dialog', () => ({ showDialog: jest.fn() }));
+jest.mock('./text-editing', () => ({ getTextEditing: jest.fn() }));
 
 const showDialogMock = jest.mocked(showDialog) as unknown as jest.Mock;
 
@@ -117,4 +119,29 @@ describe('showEditColors', () => {
     expect(current.palette).toEqual(given.palette);
     expect(given.element?.dispatchEvent).toHaveBeenCalledTimes(1);
   });
+
+  // Measured in Windows 95 Paint: after a double click on a well and OK, a
+  // letter did not reach the open box. Not measured: the other ways.
+  test.each([
+    ['left', { color: '#3C5A78' }, 1],
+    ['left', undefined, 0],
+    ['right', { color: '#3C5A78' }, 0],
+  ] as const)(
+    'takes the keys from an open box by the %s button, result %p: %p times',
+    async (way, result, times) => {
+      const { given, current } = createContexts();
+      const releaseKeys = jest.fn();
+      jest.mocked(getTextEditing).mockReturnValue({
+        releaseKeys,
+      } as unknown as ReturnType<typeof getTextEditing>);
+      showDialogMock.mockResolvedValue(result);
+
+      await showEditColors(given, way, 5);
+
+      expect(releaseKeys).toHaveBeenCalledTimes(times);
+      if (times) {
+        expect(getTextEditing).toHaveBeenCalledWith(current);
+      }
+    },
+  );
 });

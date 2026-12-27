@@ -542,9 +542,8 @@ export class EditColors extends LitElement {
 
   /**
    * Gives the focus back to what had it before the dialog opened, however
-   * it closes: the box for a text that was open takes the keys again, also
-   * when the dialog was opened from a well. Not measured: whether typing
-   * goes on in the box in Windows 95 Paint after the dialog.
+   * it closes. A box for a text that was open may lose the keys afterwards,
+   * see releasesTextKeys().
    */
   disconnectedCallback(): void {
     super.disconnectedCallback();

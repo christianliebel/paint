@@ -616,4 +616,24 @@ describe('Text', () => {
     cy.selectTool('Pencil');
     cy.paintApp().find('paint-dialog-text-toolbar').should('not.exist');
   });
+
+  // Measured in Windows 95 Paint: with a box open, a double click on a
+  // well and OK, the box stayed open, but a letter typed did not reach it.
+  // Not measured: how it gets the keys back, here by a click into it.
+  it('takes the keys from the box after Edit Colors from a well', () => {
+    const textField = () =>
+      cy.paintApp().find('paint-text-area').find('textarea');
+    typeIntoBox();
+    cy.paintApp()
+      .find('paint-color-box')
+      .find('paint-color-picker')
+      .first()
+      .dblclick();
+    cy.dialog('Edit Colors').clickButton('OK');
+    cy.paintApp().find('paint-dialog-edit-colors').should('not.exist');
+    textField().should('not.have.focus');
+    cy.paintApp().its('0.drawingContext.text.active').should('equal', true);
+    textField().click();
+    textField().should('have.focus').type('d').should('have.value', 'abcd');
+  });
 });
