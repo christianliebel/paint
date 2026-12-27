@@ -1,4 +1,9 @@
-import { getPicturePointer, type PicturePointerState } from './picture-pointer';
+import {
+  getPictureMarginPointer,
+  getPicturePointer,
+  type PicturePointerState,
+  showsHandlePointers,
+} from './picture-pointer';
 
 describe('getPicturePointer', () => {
   const tool = 'tool';
@@ -43,5 +48,41 @@ describe('getPicturePointer', () => {
     expect(
       getPicturePointer({ cancelled: false, menuBarActive: false, ...state }),
     ).toBe(pointer);
+  });
+});
+
+describe('the handles next to the picture', () => {
+  const spot = 'ew-resize';
+  const handle = 'nwse-resize';
+
+  // Measured: the arrow over the picture's handles and over the handle of
+  // a selected box right of the picture while the menu bar is active, the
+  // double arrows again after Esc.
+  test.each<[string, Partial<PicturePointerState>, string, boolean]>([
+    ['the handles’ own pointers', {}, '', true],
+    [
+      'the arrow while the menu bar is active',
+      { menuBarActive: true },
+      'default',
+      false,
+    ],
+    ['the handle of a box', { spotPointer: spot }, spot, false],
+    [
+      'the arrow over the handle of a box while the menu bar is active',
+      { spotPointer: spot, menuBarActive: true },
+      'default',
+      false,
+    ],
+    ['nothing after a cancelled drag', { cancelled: true }, '', false],
+    [
+      'the double arrow of a held handle',
+      { heldHandle: handle, spotPointer: handle },
+      handle,
+      false,
+    ],
+  ])('gives %s', (_case, state, pointer, own) => {
+    const full = { cancelled: false, menuBarActive: false, ...state };
+    expect(getPictureMarginPointer(full)).toBe(pointer);
+    expect(showsHandlePointers(full)).toBe(own);
   });
 });
