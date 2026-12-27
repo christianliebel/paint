@@ -49,6 +49,7 @@ import {
   addTypedLetter,
   getListKeyRow,
   keepRowInView,
+  TREE_TYPED_SEARCH_PAUSE,
   type TypedSearch,
 } from '../../helpers/help-list-keys';
 import { scrollByWheel } from '../../helpers/help-wheel';
@@ -842,6 +843,7 @@ export class HelpTopicsDialog extends LitElement {
         this.treeSearch,
         event.key,
         event.timeStamp,
+        TREE_TYPED_SEARCH_PAUSE,
       );
       command = { letter: this.treeSearch.text };
     }

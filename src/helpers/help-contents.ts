@@ -430,8 +430,7 @@ export function getContentsStep(
  * from a row beginning with "Co" stays on it, "wo" from one beginning with
  * "Wo" goes to the next; the same letter typed again goes to the next
  * row beginning with it, as here; two different letters join when typed
- * up to about 0.8 seconds apart. Known difference: here letters join for
- * as long as in Topics Found, see TYPED_SEARCH_PAUSE (1.5 seconds).
+ * up to a second apart, see TREE_TYPED_SEARCH_PAUSE.
  */
 function getTypedRow(
   captions: readonly string[],

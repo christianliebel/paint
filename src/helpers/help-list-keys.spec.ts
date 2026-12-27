@@ -3,6 +3,7 @@ import {
   findTypedRow,
   getListKeyRow,
   keepRowInView,
+  TREE_TYPED_SEARCH_PAUSE,
   TYPED_SEARCH_PAUSE,
 } from './help-list-keys';
 
@@ -49,14 +50,33 @@ describe('the keys of the help list boxes', () => {
   it.each`
     after                     | text
     ${1000}                   | ${'be'}
-    ${TYPED_SEARCH_PAUSE - 1} | ${'be'}
-    ${TYPED_SEARCH_PAUSE}     | ${'e'}
+    ${TYPED_SEARCH_PAUSE}     | ${'be'}
+    ${TYPED_SEARCH_PAUSE + 1} | ${'e'}
     ${2000}                   | ${'e'}
   `('makes "$text" of b and e $after ms apart', ({ after, text }) => {
     const search = addTypedLetter(undefined, 'B', 100);
     expect(search).toEqual({ text: 'b', time: 100 });
     expect(addTypedLetter(search, 'e', 100 + after).text).toBe(text);
   });
+
+  // Measured in the tree view, in the help program showing Windows' own
+  // help: two letters joined 0.8 to 1 s apart, not from 1.005 s.
+  it.each`
+    after   | text
+    ${800}  | ${'pu'}
+    ${900}  | ${'pu'}
+    ${1000} | ${'pu'}
+    ${1005} | ${'u'}
+    ${1500} | ${'u'}
+  `(
+    'makes "$text" of p and u $after ms apart in the tree',
+    ({ after, text }) => {
+      const search = addTypedLetter(undefined, 'p', 0, TREE_TYPED_SEARCH_PAUSE);
+      expect(
+        addTypedLetter(search, 'u', after, TREE_TYPED_SEARCH_PAUSE).text,
+      ).toBe(text);
+    },
+  );
 
   const titles = ['Alpha', 'Beta one', 'Beta two', 'Gamma', 'beta three'];
 
