@@ -302,9 +302,15 @@ export function getBarOutline(
  * - Top: thin with its top at row 43 or above, thick at 44, from the docked
  *   bar and from the floating window's title and free area alike; the top
  *   outline begins at row 43.
- * Not measured: the left edge from a docked bar at the right; how far up
- * the left and the right edge; how far along the bottom and the top edge
- * (as far as the screen's edge: no limit here).
+ * - The left edge from the bar docked at the right: thin with the
+ *   outline's left edge at column 4 and 5, thick at 6 (one reading). From
+ *   the floating tool box, the left edge reaches up to the screen's top:
+ *   the outline was thin at every row from 95 up to 1 (2 of 2).
+ * - Along the bottom to the right, the outline stayed thin with its left
+ *   edge at column 603 and 699, its right part past the screen's last
+ *   column (2 of 2).
+ * Not measured: how far up the right edge; how far along the top edge (as
+ * far as the screen's edge: no limit here).
  */
 function reachesDock(
   side: DockSide,
