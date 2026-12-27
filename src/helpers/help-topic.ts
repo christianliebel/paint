@@ -81,6 +81,41 @@ export function getTopicKey(
 }
 
 /**
+ * How much narrower than the topic window the lines of its pop-ups may be,
+ * and how narrow they may be at least, in pixels, see getPopupLineWidth().
+ */
+const POPUP_LINE_INSET = 36;
+const POPUP_LEAST_LINE = 211;
+
+/**
+ * Returns how wide a line of a term's pop-up may grow in a topic window of
+ * the given width: its text is broken where a line would grow wider, from
+ * its first word on, see breakHelpTextAt().
+ *
+ * Measured in Windows 95 Paint, from the line ends of six pop-ups read at
+ * each size (a line as wide as the widest one, and the widest line plus
+ * the next line's first word): no line could have taken the next line's
+ * first word, but the pop-ups are not as narrow as their lines allow, so
+ * the text is broken greedily at one width, 36 pixels less than the topic
+ * window's: in [244, 245] for a window of 281 pixels, [322, 328] for 360
+ * and [264, 269] for one narrowed to 300 by its frame; the width the
+ * window has when the pop-up opens counts. A window of 225 pixels (on a
+ * smaller screen) broke them at 211, not 189, and every pop-up was 244
+ * wide: so lines of 211 are allowed at least. In a topic window narrowed
+ * or widened by its frame the same holds (2 of 2 each): the lines follow
+ * a window made wider (341 and 400 pixels), and below a width of 247 they
+ * stop at 211, the bound lying on the lines as well as on the frame (at
+ * least 244 wide). A third pop-up was framed as the rule says at widths
+ * of 281, 260, 247, 230 and 341 (264, 244, 244, 244 and 330 wide; 2 of 2
+ * each). Not measured: pop-ups other than the three read so. The
+ * help windows of the dialogs break their texts by another rule, see
+ * breakHelpText().
+ */
+export function getPopupLineWidth(windowWidth: number): number {
+  return Math.max(POPUP_LEAST_LINE, windowWidth - POPUP_LINE_INSET);
+}
+
+/**
  * How many pixels a pop-up keeps from the room's right and lower edges,
  * and how far above the term's underline it ends when it goes above the
  * term, see getPopupBox().

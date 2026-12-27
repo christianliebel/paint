@@ -132,6 +132,13 @@ function breakAt(
 }
 
 /**
+ * Returns the words of a text joined by single spaces.
+ */
+function joinWords(text: string): string {
+  return text.split(/\s+/).filter(Boolean).join(' ');
+}
+
+/**
  * Breaks the text of a help window into its lines, see SHORT_LINE and
  * LONG_LINE.
  */
@@ -139,7 +146,7 @@ export function breakHelpText(
   text: string,
   measure: (text: string) => number,
 ): string[] {
-  const whole = text.split(/\s+/).filter(Boolean).join(' ');
+  const whole = joinWords(text);
   const width = measure(whole);
   if (width <= SHORT_LINE) {
     return [whole];
@@ -150,6 +157,19 @@ export function breakHelpText(
     measure,
     width <= LONG_LINE ? SHORT_LINE : LONG_LINE,
   );
+}
+
+/**
+ * Breaks a text into lines where a line would grow wider than the given
+ * width, from the first word on: as the pop-ups of the topic window do,
+ * see getPopupLineWidth().
+ */
+export function breakHelpTextAt(
+  text: string,
+  measure: (text: string) => number,
+  width: number,
+): string[] {
+  return breakAt(joinWords(text).split(' '), measure, width);
 }
 
 /**
