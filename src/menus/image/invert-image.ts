@@ -36,6 +36,14 @@ export class InvertColorsAction implements MenuAction {
       context.fillStyle = 'white';
 
       if (selection) {
+        // A copy that Ctrl leaves takes these pixels back where it lies,
+        // see Selection.before.
+        const { x, y, width, height } = selection;
+        selection.before = {
+          x,
+          y,
+          pixels: context.getImageData(x, y, width, height),
+        };
         // Measured in Windows 95 Paint: of an area of the Free-Form Select
         // tool that has not been moved, the whole box of the frame is
         // inverted, also its pixels that are not selected. Once the area

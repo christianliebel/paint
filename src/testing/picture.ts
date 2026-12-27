@@ -31,6 +31,11 @@ interface PictureData {
 export class Picture {
   fillStyle = '';
   /**
+   * How a fill meets the picture: "difference" with white inverts it, as
+   * Image > Invert Colors does; any other value paints over it.
+   */
+  globalCompositeOperation = 'source-over';
+  /**
    * How many pixels have been read from the picture so far.
    */
   pixelsRead = 0;
@@ -85,9 +90,16 @@ export class Picture {
   }
 
   fillRect(x: number, y: number, width: number, height: number): void {
+    const inverts =
+      this.globalCompositeOperation === 'difference' &&
+      this.fillStyle === 'white';
     for (let row = y; row < y + height; row++) {
       for (let column = x; column < x + width; column++) {
-        this.setPixel(column, row, this.fillStyle);
+        if (inverts) {
+          this.invertPixel(column, row);
+        } else {
+          this.setPixel(column, row, this.fillStyle);
+        }
       }
     }
   }
@@ -163,6 +175,21 @@ export class Picture {
         this.data.set(row, 4 * ((top + y) * this.width + left + first));
       }
     }
+  }
+
+  /**
+   * Inverts the color of a pixel, as a fill with white and the composite
+   * operation "difference" does on a canvas.
+   */
+  private invertPixel(x: number, y: number): void {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) {
+      return;
+    }
+    const index = 4 * (y * this.width + x);
+    for (let channel = index; channel < index + 3; channel++) {
+      this.data[channel] = 255 - this.data[channel];
+    }
+    this.data[index + 3] = 255;
   }
 
   /**

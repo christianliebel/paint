@@ -16,7 +16,7 @@ import { parseRows, readFixture } from '../../testing/fixtures';
 import { palette, Picture } from '../../testing/picture';
 import { FreeFormSelectTool } from '../../tools/free-form-select';
 import { UndoAction } from '../edit/undo';
-import { FlipRotateAction } from './flip-rotate';
+import { FlipRotateAction, getStalePixels } from './flip-rotate';
 
 jest.mock('../../helpers/dialog', () => ({ showDialog: jest.fn() }));
 jest.mock('../../helpers/finish-drawing', () => ({ finishDrawing: jest.fn() }));
@@ -490,7 +490,10 @@ describe('FlipRotateAction', () => {
 
       await run(drawingContext, result);
 
-      expect(drawingContext.selection).toEqual(area);
+      // The pixels before are kept, see Selection.before.
+      const { before: kept, ...rest } = drawingContext.selection as Selection;
+      expect(rest).toEqual(area);
+      expect(kept).toMatchObject({ x: area.x, y: area.y });
       expect(commit).toHaveBeenCalledTimes(1);
     });
 
@@ -626,5 +629,28 @@ describe('FlipRotateAction', () => {
       undo();
       expect(count(picture, '#')).toBe(0);
     });
+  });
+});
+
+describe('getStalePixels()', () => {
+  // Measured in Windows 95 Paint, see restoreStaleBox(): the picture that a
+  // box only selected keeps from before the command is that before a flip,
+  // and the box flipped horizontally before a turn by 180 degrees.
+  test.each<[string, FlipRotateResult, string[]]>([
+    ['Flip horizontal', FLIP_HORIZONTAL, ['#..', 'r..']],
+    ['Flip vertical', FLIP_VERTICAL, ['#..', 'r..']],
+    ['Rotate 180 degrees', rotate(180), ['..#', '..r']],
+  ])('keeps the pixels for %s', (_name, result, rows) => {
+    const picture = new Picture(['#..', 'r..']);
+    const pixels = picture.getImageData(0, 0, 3, 2) as unknown as ImageData;
+    const kept = getStalePixels(
+      picture as unknown as CanvasRenderingContext2D,
+      pixels,
+      result,
+    );
+
+    const shown = new Picture(['   ', '   ']);
+    shown.putImageData(kept, 0, 0);
+    expect(shown.rows).toEqual(rows);
   });
 });

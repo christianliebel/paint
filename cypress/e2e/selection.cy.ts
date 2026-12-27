@@ -112,6 +112,35 @@ describe('Selection', () => {
     expectRows(50, 20, BLOCK);
   });
 
+  // Measured in Windows 95 Paint: where the copy of a flipped box lies, the
+  // step before its put-down shows the pixels from before the flip.
+  it('undoes a copy of a flipped box to the pixels from before the flip', () => {
+    // A black dot at the left of the block tells the flip apart.
+    cy.selectTool('Pencil');
+    cy.clickPixel([21, 21]);
+    selectAroundBlock();
+    cy.menu('Image', 'Flip/Rotate...');
+    cy.dialog('Flip and Rotate').clickButton('OK');
+    expectRows(18, 20, [
+      '....rrrrrr..',
+      '....rrrr#r..',
+      '....rrrrrr..',
+      '....rrrrrr..',
+    ]);
+    cy.drag(
+      [
+        [22, 22],
+        [27, 22],
+      ],
+      { ctrlKey: true },
+    );
+    cy.clickPixel([60, 40]);
+    cy.pressKeys('Ctrl+Z');
+    // Left of where the copy lies, the flipped box; from there on, the box
+    // before the flip: neither part holds the dot.
+    expectRows(18, 20, Array(4).fill('....rrrr....'));
+  });
+
   it('takes a box back to where it was with Esc while it is dragged', () => {
     selectAroundBlock();
     cy.pointer('down', [22, 22]);

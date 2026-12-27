@@ -89,16 +89,14 @@ export class FlipRotateAction implements MenuAction {
    * change that copy. Choosing the transparent option afterwards, with any
    * secondary color, draws the box again from the copy: the pixels before
    * the flip show, also after opaque is chosen again, and they are what is
-   * let go of or moved. Ctrl at the press of a move after the flip leaves
-   * the flipped pixels and takes a flipped copy along, but records the
-   * picture with the box's own copy in place as the state before it: the
-   * first Undo after the copy is let go of gives back the picture before
-   * the flip, the second changes nothing that shows, the third takes back
-   * the step before. After two Undos, the first Repeat changes nothing that
-   * shows, the second gives back the copy let go of. The number of steps is
-   * the same: the flip one, the Ctrl drag one. Here the box is the flipped
-   * picture: the transparent option shows the flipped pixels, and the first
-   * Undo after the Ctrl drag gives back the flipped picture.
+   * let go of or moved. Here the box is the flipped picture: the
+   * transparent option shows the flipped pixels.
+   *
+   * Ctrl at the press of a move after the flip leaves the flipped pixels
+   * and takes a flipped copy along; where the copy lies when it is let go
+   * of, the step before shows the pixels from before the flip, see
+   * restoreStaleCopyPlace(). The number of steps is the same: the flip one,
+   * the Ctrl drag one.
    *
    * An area of the Free-Form Select tool follows other rules, see
    * changeAreaPicture() and turnArea().
@@ -127,7 +125,8 @@ export class FlipRotateAction implements MenuAction {
       return;
     }
 
-    if (!selection.pixels && turns) {
+    const liftsNow = !selection.pixels;
+    if (liftsNow) {
       // The step that the second Undo takes back: the picture as it is.
       history?.commit();
       if (selection.mask && canvas) {
@@ -139,6 +138,11 @@ export class FlipRotateAction implements MenuAction {
       return;
     }
     selection.hidden = undefined;
+    // Measured in Windows 95 Paint: a press with Shift on the turned box
+    // that does not put it down records the picture with the box lifted,
+    // as after a stretch, see SelectTool.beginMove(), for a box and for an
+    // area turned by 90 degrees and a box turned by 270 degrees.
+    selection.liftedWithStep ||= liftsNow;
 
     if (selection.mask && turns) {
       FlipRotateAction.turnArea(drawingContext, result);
@@ -191,6 +195,11 @@ export class FlipRotateAction implements MenuAction {
     const { x, y, width, height } = getCutArea(selection, canvas);
     const pixels = context.getImageData(x, y, width, height);
     context.putImageData(flipRotatePixels(context, pixels, result), x, y);
+    selection.before = {
+      x,
+      y,
+      pixels: getStalePixels(context, pixels, result),
+    };
     history?.commit();
   }
 
@@ -257,4 +266,19 @@ export class FlipRotateAction implements MenuAction {
     context.putImageData(pixels, 0, 0);
     history.commit();
   }
+}
+
+/**
+ * Returns the pixels that a box only selected keeps from before Image >
+ * Flip/Rotate, see Selection.before: those before the command, and after a
+ * turn by 180 degrees those of the box flipped horizontally.
+ */
+export function getStalePixels(
+  context: CanvasRenderingContext2D,
+  pixels: ImageData,
+  result: FlipRotateResult,
+): ImageData {
+  return result.action === 'rotate' && result.param === 180
+    ? flipRotatePixels(context, pixels, { action: 'flip', param: 'horizontal' })
+    : pixels;
 }
