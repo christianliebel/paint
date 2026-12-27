@@ -1101,10 +1101,14 @@ export class HelpTopicWindow extends LitElement {
    * menu of the title bar; Esc closed the menu, a second Esc the pop-up;
    * the push button was not drawn pushed (2 of 2 each). Near the screen's
    * right edge the menu opened to the left of the pointer, as the menus
-   * here do, see keepMenuOnScreen(). Not measured: a press on a hotspot,
-   * which follows nothing here. One reading, not built: a right press on
-   * the text right after a pop-up had gone opened the pop-up's menu, not
-   * the Options menu.
+   * here do, see keepMenuOnScreen(). A left press on Related Topics or on
+   * another term kept the pop-up while it was held and only took it away
+   * at the release, with no list of topics and no other pop-up (2 of 2
+   * each). After the pop-up had gone, by a click on the text or by Esc,
+   * the right button on the text opened the Options menu, see
+   * onContextMenu(), 0.2 and 3 seconds after a click (2 of 2 each) and
+   * after Esc (one reading); an earlier single reading had opened the
+   * pop-up's menu there, which the later ones did not bear out.
    */
   private holdPopup(event: PointerEvent): void {
     event.preventDefault();
@@ -1537,31 +1541,38 @@ export class HelpTopicWindow extends LitElement {
    * stepTopicFrame(), and shows the pointer for it.
    *
    * Measured in Windows 95 Paint: after an arrow across the side held, the
-   * double arrow of the corner held from then on showed, at every side,
-   * until the pointer moved (2 of 2 each). After an arrow along the side
-   * held, the plain arrow showed wherever the pointer lay, on the frame
-   * and also outside the window over Paint's picture, but the I-beam where
-   * it lay over the topic's text area, with the pointer moved before or
-   * not (3 of 3 and 1 reading); at the top and the bottom side the pointer
-   * stayed where it was, at the right side and at a corner the original
-   * put it onto the side it moved, where it showed the plain arrow (3 of 3
-   * at the right side; at the corner 3 of 3 with no move before and 1 of 1
-   * after a move); at the right side the original put it to the column
-   * left of the new side and to twice the row of the press (rows 100 to
-   * 250 gave 200 to 500, 2 of 2 each), and the next moves went on from
-   * there. Why the row doubles was not found. Known differences: the
-   * browser cannot move the pointer, so here the plain arrow shows
-   * wherever it lies then; with the press on row 300, where twice lies
-   * off the screen, Left moved nothing in the original (2 of 2), where it
-   * moves the side 9 pixels here. After an arrow across the side, the
-   * corner's double arrow shows here also over the text and its terms.
-   * Outside the window, the frame held shows the same pointer over the
-   * whole room of the application, Paint's picture too, see
-   * renderHoldRoom(); outside the application the page's own pointer
-   * shows. Not measured: the pointer over a term, Related Topics or the
-   * scroll bar then, the I-beam over the text area here and the plain
-   * arrow over the scroll bar; the left and the top side, taken as the
-   * right and the bottom one.
+   * double arrow of the corner held from then on showed, at every side, until
+   * the pointer moved (2 of 2 each). After an arrow along the side held, the
+   * plain arrow showed wherever the pointer lay, on the frame and also outside
+   * the window over Paint's picture, but the I-beam where it lay over the
+   * topic's text area, with the pointer moved before or not (3 of 3 and 1
+   * reading); at the top and the bottom side the pointer stayed where it was,
+   * at the left and the right side and at a corner the original put it onto the
+   * side it moved, where it showed the plain arrow (3 of 3 at the right side;
+   * at the corner 3 of 3 with no move before and 1 of 1 after a move; 2 of 2 at
+   * the left side); at the left and the right side the original put it to the
+   * column next to the new side and moved it down by the row of the press at
+   * each key (press on rows 100 to 250 gave 200 to 500 at the first key; on row
+   * 100 then 300 and 400; on row 200 then 600; 2 of 2 each), and the next moves
+   * went on from there. Why the row grows was not found. Known differences: the
+   * browser cannot move the pointer, so here the plain arrow shows wherever it
+   * lies then. Where the pointer's new row would lie off the 600 rows of the
+   * screen, a key at the left side moved nothing (Right, Left and Left, Right
+   * with the press on row 200, 2 of 2 each), and a key at the right side moved
+   * nothing as the first key (the press on row 300, 2 of 2) and moved the side
+   * as the second key but left the pointer, so that the next move lost that
+   * step (Left, Right and Right, Left, 2 of 2 each); with the row on the screen
+   * the steps were kept (Left, Right, Left with the press on row 100, 2 of 2).
+   * The app moves no pointer and knows no rows of a screen, so here every one
+   * of these keys moves the side 9 pixels and keeps the step. After an arrow
+   * across the side, the corner's double arrow shows here also over the text
+   * and its terms. Outside the window, the frame held shows the same pointer
+   * over the whole room of the application, Paint's picture too, see
+   * renderHoldRoom(); outside the application the page's own pointer shows. Not
+   * measured: the pointer over a term, Related Topics or the scroll bar then,
+   * the I-beam over the text area here and the plain arrow over the scroll bar;
+   * the pointer's shape at the top side, taken as at the bottom one; the left
+   * side pressed on a low row with two keys.
    */
   private stepFrame(step: Point): void {
     const { sizing } = this;

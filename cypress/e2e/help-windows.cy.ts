@@ -900,7 +900,8 @@ describe('the help windows', () => {
     });
   });
 
-  // Taken as the same: Down with the right side held.
+  // Measured in Windows 95 Paint: every arrow across the side held showed
+  // the double arrow of the corner joined, also Down at the right side.
   it('shows the corner pointer once Down joins the bottom side', () => {
     showTopic(1);
     boxOf(topicWindow).then((box) => {
