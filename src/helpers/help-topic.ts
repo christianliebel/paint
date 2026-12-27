@@ -150,9 +150,11 @@ export function getPopupBox(term: Box, size: Size, room: Box): Box {
  * its end, the text's height from the view's top down to Related Topics,
  * stands half a view down (528 pixels of text scrolled 300 in a view of
  * 456, 400 in one of 256), and End, PgDn and the track all stop there.
+ * A view of an odd height scrolls the text half a pixel less: its half is
+ * rounded up (528 pixels of text scrolled 401 in views of 253 and 254,
+ * 400 in views of 255 and 256, 399 in views of 257 and 258; 2 of 2 each).
  * A text that fits into its view has no scroll bar, and the keys do not
- * scroll it. Not measured: a view of an odd height (half of it rounded
- * down here).
+ * scroll it.
  */
 export function getTopicScroll(
   textHeight: number,
@@ -163,6 +165,6 @@ export function getTopicScroll(
   return {
     line,
     page: Math.max(line, view - line),
-    max: textHeight > view ? textHeight - below - Math.floor(view / 2) : 0,
+    max: textHeight > view ? textHeight - below - Math.ceil(view / 2) : 0,
   };
 }

@@ -55,6 +55,20 @@ describe('the topic window', () => {
     expect(getTopicScroll(528 + 15, 256, 15).max).toBe(400);
   });
 
+  // Measured: 528 pixels of text in views of 253 to 258 rows; the half of
+  // an odd view is rounded up.
+  it.each`
+    view   | max
+    ${253} | ${401}
+    ${254} | ${401}
+    ${255} | ${400}
+    ${256} | ${400}
+    ${257} | ${399}
+    ${258} | ${399}
+  `('scrolls to $max in a view of $view', ({ view, max }) => {
+    expect(getTopicScroll(528 + 15, view, 15).max).toBe(max);
+  });
+
   // Measured: a text that fits into its view does not scroll.
   it('does not scroll a text that fits', () => {
     expect(getTopicScroll(256, 256).max).toBe(0);
