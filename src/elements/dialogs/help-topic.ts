@@ -25,10 +25,10 @@ import { getCopiedPopupText } from '../../helpers/help-content';
 import { scrollByWheel } from '../../helpers/help-wheel';
 import { listenToPresses } from '../../helpers/app-presses';
 import { takesHelpFocus } from '../../helpers/help-focus';
-import { swallowClickOf } from '../../helpers/swallow-click';
 import {
   blockBrowserClick,
   blockClickOfLift,
+  CLICK_FOLLOWS_WITHIN,
 } from '../../helpers/block-next-click';
 import { isFingerOn, pressesAtFingerRelease } from '../../helpers/finger-press';
 import {
@@ -37,6 +37,8 @@ import {
   getPopupLineWidth,
   getTopicKey,
   getTopicScroll,
+  getFollowStep,
+  PRESS_FOLLOWS,
   type TopicRequest,
   watchLostHold,
 } from '../../helpers/help-topic';
@@ -231,9 +233,10 @@ export class HelpTopicWindow extends LitElement {
 
       /*
        * A finger draws a button the same way, see pressBarByFinger():
-       * pushed while it lies on it, at rest while it is off it.
+       * pushed while it lies on it, at rest while it is off it. A press
+       * that holds a pop-up pushes none, see holdPopup().
        */
-      .bar button:active:hover:not([data-touch]),
+      :host(:not([holding-popup])) .bar button:active:hover:not([data-touch]),
       .bar button[data-touch='in'] {
         box-shadow:
           inset 1px 1px var(--button-darker),
@@ -550,7 +553,7 @@ export class HelpTopicWindow extends LitElement {
     document.fonts?.removeEventListener('loadingdone', this.measureLater);
     this.stopListening?.();
     this.stopWatchingHold?.();
-    this.stopSwallowingClick?.();
+    this.stopHoldingPopup?.();
     blockClickOfLift(this.barTouch?.id, blockBrowserClick);
     if (this.barTouch) {
       delete this.barTouch.button.dataset.touch;
@@ -560,7 +563,6 @@ export class HelpTopicWindow extends LitElement {
 
   private stopListening?: () => void;
   private stopWatchingHold?: () => void;
-  private stopSwallowingClick?: () => void;
 
   private readonly measureLater = (): void => this.measureText();
 
@@ -846,30 +848,103 @@ export class HelpTopicWindow extends LitElement {
   }
 
   /**
-   * Takes a pop-up away with a press anywhere. Inside the help's windows
-   * the press does nothing else.
+   * Takes a pop-up away with a press on Paint at once, and with a press
+   * inside the topic window at its release, see holdPopup().
    *
-   * Measured in Windows 95 Paint: a click anywhere takes the pop-up away;
-   * on Paint it also does what it does otherwise (the pencil draws a dot),
-   * inside the help it does nothing else.
+   * Measured in Windows 95 Paint: a press on Paint takes the pop-up away
+   * at once and does what it does otherwise (the pencil draws a dot; the
+   * right button opens no menu).
    */
   private onPress(event: PointerEvent): void {
-    this.stopSwallowingClick?.();
-    this.stopSwallowingClick = undefined;
     if (!this.popup || this.isPopupMenuPress(event)) {
       return;
     }
-    this.popup = undefined;
     if (event.composedPath().includes(this)) {
-      event.preventDefault();
-      event.stopPropagation();
-      // Nor does the click of the same press, on a term or a push button.
-      this.stopSwallowingClick = swallowClickOf(
-        { clicks: this, pointers: document },
-        event.pointerId,
-      );
+      this.holdPopup(event);
+      return;
     }
+    this.popup = undefined;
   }
+
+  /**
+   * Keeps a pop-up while a press inside the topic window is held; at the
+   * release the left button takes it away, the right button opens the
+   * pop-up's menu at the pointer, see getPopupMenuEntries(). The press does
+   * nothing else, nor does its click.
+   *
+   * Measured in Windows 95 Paint, with a pop-up of the topic window: a
+   * press of the left button on the topic text, a push button of the bar,
+   * the sizing frame, the window's title, the pop-up itself, another term
+   * or the term of the pop-up kept the pop-up while the button was held
+   * and took it away at the release (2 of 2 each); it pushed no button,
+   * opened no menu and no pop-up, and sized and moved nothing. With the
+   * title held, Esc took the pop-up away and nothing moved (2 of 2), Enter
+   * too (1 reading). Any other key takes it away here as well, see
+   * onKeyDown(). The right button on the topic text, a push button of the
+   * bar, the pop-up, the frame or the title kept the pop-up, also after
+   * the release, and opened the pop-up's menu at the pointer, never the
+   * menu of the title bar; Esc closed the menu, a second Esc the pop-up;
+   * the push button was not drawn pushed (2 of 2 each). Near the screen's
+   * right edge the menu opened to the left of the pointer, as the menus
+   * here do, see keepMenuOnScreen(). Not measured: a press on a hotspot,
+   * which follows nothing here. One reading, not built: a right press on
+   * the text right after a pop-up had gone opened the pop-up's menu, not
+   * the Options menu.
+   */
+  private holdPopup(event: PointerEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.stopHoldingPopup?.();
+    const { pointerId } = event;
+    const opensMenu = event.button === 2;
+    let released = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The click of the release, and the menu that the browser opens for
+    // the right button at the press or the release, see getFollowStep().
+    const follow = (next: Event): void => {
+      const step = getFollowStep(next as MouseEvent, released);
+      if (step === 'drop') {
+        next.preventDefault();
+        next.stopImmediatePropagation();
+      } else if (step === 'end') {
+        stop();
+      }
+    };
+    const stop = (): void => {
+      clearTimeout(timer);
+      document.removeEventListener('pointerup', release, true);
+      document.removeEventListener('pointercancel', release, true);
+      for (const type of PRESS_FOLLOWS) {
+        document.removeEventListener(type, follow, true);
+      }
+      this.removeAttribute('holding-popup');
+      this.stopHoldingPopup = undefined;
+    };
+    const release = (up: PointerEvent): void => {
+      if (up.pointerId !== pointerId) {
+        return;
+      }
+      document.removeEventListener('pointerup', release, true);
+      document.removeEventListener('pointercancel', release, true);
+      this.removeAttribute('holding-popup');
+      if (opensMenu && up.type === 'pointerup' && this.popup) {
+        this.popupMenuPosition = { x: up.clientX, y: up.clientY };
+      } else {
+        this.popup = undefined;
+      }
+      released = true;
+      timer = setTimeout(stop, CLICK_FOLLOWS_WITHIN);
+    };
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
+    for (const type of PRESS_FOLLOWS) {
+      document.addEventListener(type, follow, true);
+    }
+    this.setAttribute('holding-popup', '');
+    this.stopHoldingPopup = stop;
+  }
+
+  private stopHoldingPopup?: () => void;
 
   /**
    * The finger that holds a button of the bar, see pressBarByFinger().
@@ -1002,16 +1077,14 @@ export class HelpTopicWindow extends LitElement {
   }
 
   /**
-   * Returns whether a press keeps the pop-up: one of the right button on
-   * it, which opens its menu, or one on that menu.
+   * Returns whether a press lies on the menu of the pop-up, which keeps
+   * the pop-up; the right button elsewhere opens that menu, see
+   * holdPopup().
    */
   private isPopupMenuPress(event: PointerEvent): boolean {
-    const path = event.composedPath();
-    const popup = this.shadowRoot?.querySelector('.popup');
     const menu = this.shadowRoot?.querySelector('.popup-menu');
     return (
-      (event.button === 2 && !!popup && path.includes(popup)) ||
-      (!!this.popupMenuPosition && !!menu && path.includes(menu))
+      !!this.popupMenuPosition && !!menu && event.composedPath().includes(menu)
     );
   }
 

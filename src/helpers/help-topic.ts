@@ -225,6 +225,37 @@ export function endTitleDragByKey(
 }
 
 /**
+ * The events heard after a press that keeps a pop-up, see
+ * getFollowStep().
+ */
+export const PRESS_FOLLOWS = [
+  'click',
+  'contextmenu',
+  'pointerdown',
+  'keydown',
+] as const;
+
+/**
+ * Returns what becomes of an event that follows a press that keeps a
+ * pop-up, see HelpTopicWindow.holdPopup(): a click that a pointer made (a
+ * key's click, which counts no presses, passes) and the menu that the
+ * browser opens for the right button are taken; the next press or key
+ * after the release ends the watch. An event that a page makes up by
+ * script passes.
+ */
+export function getFollowStep(
+  event: Pick<MouseEvent, 'type' | 'isTrusted' | 'detail'>,
+  released: boolean,
+): 'drop' | 'end' | 'pass' {
+  if (event.type === 'pointerdown' || event.type === 'keydown') {
+    return released ? 'end' : 'pass';
+  }
+  return event.isTrusted && (event.type === 'contextmenu' || event.detail > 0)
+    ? 'drop'
+    : 'pass';
+}
+
+/**
  * Returns whether the pointer that holds a title has been let
  * go without its release being heard: by the next move of the same
  * pointer, or of the mouse, with no button held. The application's own,
