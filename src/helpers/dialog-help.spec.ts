@@ -266,10 +266,11 @@ describe('the help window', () => {
   // Measured in Windows 95 Paint on its screen of 800 by 600 pixels: the box
   // of a part as x, y, width and height, the size of its help window, and
   // where the window's frame began, in all four dialogs and with a dialog
-  // dragged to the lower right (the two before the last two). Not measured
-  // (the last two): a window whose shadow ends on the second last row of the
-  // screen stays below the part, one that would end on the last row lies
-  // above it.
+  // dragged to the lower right (the two after Custom Zoom's), and with
+  // Image > Attributes dragged straight down until Width's field and Pels
+  // lay near the bottom (the last ten): a window whose shadow fits on the
+  // screen stays below the part, pushed up until its shadow ends at row
+  // 597; one whose shadow would reach row 600 lies above it.
   test.each(
     table(`
       270 234 33 16 251 30 142 244
@@ -303,8 +304,16 @@ describe('the help window', () => {
       244 129 75 23 312 45 85 139
       703 450 75 23 266 45 526 460
       622 554 51 17 309 45 465 493
-      622 537 51 17 309 45 465 547
-      622 538 51 17 309 45 465 477
+      306 524 45 23 251 30 178 534
+      306 552 45 23 251 30 178 562
+      306 553 45 23 251 30 178 562
+      306 554 45 23 251 30 178 562
+      306 555 45 23 251 30 178 509
+      393 537 42 16 320 45 230 547
+      393 538 42 16 320 45 230 547
+      393 539 42 16 320 45 230 547
+      393 540 42 16 320 45 230 479
+      393 541 42 16 320 45 230 480
     `).map((row) => row.map(Number)),
   )('of the part at (%i, %i, %i, %i), %i by %i, lies at (%i, %i)', (...row) => {
     const [, , , , width, height, x, y] = row;
