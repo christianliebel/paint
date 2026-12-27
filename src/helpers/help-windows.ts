@@ -324,11 +324,12 @@ export const TOPIC_TEXT_RIGHT = 10;
  * here the text wraps only 10 pixels wider, as far as its lines keep from
  * the scroll bar, so that no line ends under it. A topic displayed by Back
  * wrapped as before, also the same topic after its own restoring (2 of
- * 2). Not measured: a topic displayed by a jump inside the text, which
- * wraps as before here; a text that fits once it wraps this
- * much wider, whose scroll bar goes here after the restoring, the text
- * then wrapping at the full width, where the original kept its scroll bar
- * in the cases read.
+ * 2). A text that fits at the full width once restored loses its scroll
+ * bar and wraps at the full width, as at a fresh display (2 of 2, with a
+ * scroll bar kept from a lower size, see HelpTopicWindow.keepScrollBar()).
+ * The topics of Paint's help have no jumps inside their text. Not
+ * measured: a text that needs its scroll bar after the restoring, when
+ * the scroll bar had stayed from a lower size.
  */
 export const TOPIC_WRAP_EXTRA = Math.min(TOPIC_SCROLL_BAR, TOPIC_TEXT_RIGHT);
 
@@ -357,14 +358,16 @@ export interface FrameKeyStep {
  * moved again, which put the side back under it. Right or Left with the
  * bottom side held, or Up or Down with the right side held, moved
  * nothing, and the side it points to followed the pointer from then on,
- * the window sized at that corner (2 of 2 each). After Right with the
- * bottom side held, a second Right or Left moved the side joined 9 pixels
- * its way (2 of 2 each); after the other arrows across a side, taken as
- * the same. For the least size, see stepTopicFrame(). With the bottom
+ * the window sized at that corner (2 of 2 each); so did Left and Right
+ * with the top side held, and Up and Down with the left side held (2 of
+ * 2 each). After Right with the bottom side held, a second Right or Left
+ * moved the side joined 9 pixels its way at once (2 of 2 each), and so
+ * did a second Left with the bottom side held, and a second Up or Down
+ * with the right side held, the moves that followed keeping the step (2
+ * of 2 each). For the least size, see stepTopicFrame(). With the bottom
  * side dragged to the greatest size, Down and a further move changed
  * nothing (2 of 2), as here; the original draws the window there over the
  * task bar, where the room stops it earlier here, see limitFrameDrag().
- * Not measured: the other arrows across a side, taken as the same.
  */
 export function getFrameKeyStep(
   handle: FrameHandle,
@@ -459,32 +462,39 @@ export interface FrameHold {
  * measured: the room's edge, which stands for the screen's here; the
  * left side at the least size.
  *
- * Measured in Windows 95 Paint, with the bottom side held: an arrow moved
- * it 9 pixels only where its new place lay at least one row above the row
- * where it was pressed, or where Down took it no lower than the pointer
- * had put it last, else nothing: with the bottom at the press on row 339,
- * Up moved it from 339 (no move), 340, 343 and 347, but not from 348 and
- * 359; Down did nothing from 339, 340, 338, 331 and 330, and moved it from
- * 329, 328 and 309; Down after Ups took it back to 339, 340, 343 and 347
- * (Up, Down) and to 339 (Up, Up, Down, Down), but no further (Up, Down,
- * Down); from 359 Up and Down did nothing (2 of 2 each, 3 of 3 with no
- * move). Why Down may go back that far was not found. With the top side
- * held, pressed on row 60, an arrow moved it 9 pixels only where its new
- * place lay at or below that row: Down from 59 and 68, Up neither from 59,
- * 68 nor 50, and Down not from 50 (2 of 2 each). The next move put the
- * side back under the pointer. At the least height Down moved the bottom 9
- * pixels (2 of 2). The right side has no such limit: Right moved it 9
- * pixels from 700, 701, 691 and 690 with the press at 700 (2 of 2 each),
- * and so did Left with no move, and Down at the bottom right corner with
- * no move (3 of 3 each); an arrow that joined a corner was followed by
- * Down moving the bottom back to 339 (2 of 2), as a corner has no limit.
- * Not measured: Up after Down at the top side, which takes it back to
- * where the pointer put it here, as Down does at the bottom; a new top on
- * the row of the press itself, which moves here; the left side, which has
- * no limit here; Left at the right side after a drag, and the right side
- * dragged 1, 8 or 30 pixels in, which move 9 pixels here. One reading, not
- * built: Down at the bottom with no move laid the text out anew with a
- * scroll bar at the same size of the window.
+ * Measured in Windows 95 Paint, with the bottom side held: an arrow moved it 9
+ * pixels only where its new place lay at least one row above the row where it
+ * was pressed, or where Down took it no lower than the pointer had put it last,
+ * else nothing: with the bottom at the press on row 339, Up moved it from 339
+ * (no move), 340, 343 and 347, but not from 348 and 359; Down did nothing from
+ * 339, 340, 338, 331 and 330, and moved it from 329, 328 and 309; Down after
+ * Ups took it back to 339, 340, 343 and 347 (Up, Down) and to 339 (Up, Up,
+ * Down, Down), but no further (Up, Down, Down); from 359 Up and Down did
+ * nothing (2 of 2 each, 3 of 3 with no move). Why Down may go back that far was
+ * not found. With the top side held, pressed on row 60, the mirror: an arrow
+ * moved it 9 pixels only where its new place lay at or below that row, the row
+ * itself too, or where Up took it no higher than the pointer had put it last:
+ * Down from 58, 59, 51 and 68, Up neither from 59, 68 nor 50, and Down not from
+ * 50; Up after Downs took it back to 68 and 59 (Down, Down, Up, Up) and from 77
+ * to 68 (2 of 2 each). The next move put the side back under the pointer. At
+ * the least height Down moved the bottom 9 pixels (2 of 2). The left and the
+ * right side have no such limit: Right moved the right side 9 pixels from 700,
+ * 701, 699, 691 and 690 with the press at 700, and so did Left with no move;
+ * Left and Right moved the left side 9 pixels with no move and from 9 pixels
+ * out or in, the step kept (2 of 2 each, 3 of 3 for Left at the right side, 1
+ * reading from 699); Down at the bottom right corner with no move moved as well
+ * (3 of 3); an arrow that joined a corner was followed by Down moving the
+ * bottom back to 339 and a move of one pixel then to 340 (2 of 2 each), as a
+ * corner has no limit. For a second key at the left or the right side, see the
+ * window's stepFrame(). Not measured: the right side dragged 8 or 30 pixels in
+ * and Left after a drag of 10 pixels either way, which move 9 pixels here; the
+ * corners beyond that. One reading, not built: Down at the bottom with no move
+ * laid the text out anew with a scroll bar at the same size of the window. In
+ * each reading the press lay one row inside the side, on the frame 4 pixels
+ * wide; here the limit is the row where the side lay at the press, so an arrow
+ * moves the bottom only where it would lie above that row, or the top only
+ * where it would lie below it, not on it. Not measured: a press
+ * deeper inside the frame.
  */
 export function stepTopicFrame(
   hold: FrameHold,
