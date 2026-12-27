@@ -765,4 +765,59 @@ describe('FreeFormSelectTool with a stretched area', () => {
       expect(rightOf(stage.picture.rows)).toEqual(rightOf(expected));
     },
   );
+
+  describe('over sides that Undo left and a step holds', () => {
+    /**
+     * Returns a stage whose second row holds such sides, with a dot below
+     * them as the step.
+     */
+    function createHeldStage(): Stage {
+      const stage = createStage(createWhiteRows(12, 7));
+      const { drawingContext, picture } = stage;
+      const history = drawingContext.history as History;
+      history.leavePixels([{ x: 0, y: 1, width: 12, height: 1 }], palette['#']);
+      picture.fillStyle = palette['#'];
+      picture.fillRect(10, 6, 1, 1);
+      history.commit({ x: 10, y: 6, width: 1, height: 1 });
+      return stage;
+    }
+
+    // Measured in Windows 95 Paint (2 of 2).
+    test('takes them in the box of the area off the screen at once, and the lift makes the others part of the picture', () => {
+      const stage = createHeldStage();
+      const { drawingContext, picture } = stage;
+      const history = drawingContext.history as History;
+
+      dragAlong(stage, toPoints('3,0;5,0;5,2;3,2'));
+      expect(picture.rows[1]).toBe('##......####');
+      dragAlong(stage, toPoints('4,1;4,4'));
+      if (stage.tool.onFinish(drawingContext)) {
+        history.commit(stage.tool.getStepBox());
+      }
+
+      expect(picture.rows[1]).toBe('##......####');
+      expect(picture.rows[4]).toBe('............');
+      expect(history.hideLeftPixels()).toBe(false);
+      history.undo();
+      expect(picture.rows[1]).toBe('##......####');
+      history.undo();
+      expect(picture.rows[1]).toBe('##......####');
+    });
+
+    test('keeps the box of the area for sides that no step holds', () => {
+      const stage = createStage(createWhiteRows(12, 7));
+      const { drawingContext, picture } = stage;
+      const history = drawingContext.history as History;
+      history.leavePixels([{ x: 0, y: 1, width: 12, height: 1 }], palette['#']);
+
+      dragAlong(stage, toPoints('3,0;5,0;5,2;3,2'));
+      expect(picture.rows[1]).toBe('############');
+      dragAlong(stage, toPoints('4,1;4,4'));
+      if (stage.tool.onFinish(drawingContext)) {
+        history.commit(stage.tool.getStepBox());
+      }
+
+      expect(history.hideLeftPixels()).toBe(true);
+    });
+  });
 });
