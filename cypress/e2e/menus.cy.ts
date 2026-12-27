@@ -191,6 +191,102 @@ describe('Menus', () => {
         ).to.equal('Brush');
       });
     });
+
+    /**
+     * Sends a pointer event to the named tool button at once, without
+     * moving the clock.
+     */
+    const sendTo = (name: string, type: string, init: PointerEventInit) => {
+      button(name).then(($button) => {
+        const element = $button[0];
+        const rect = element.getBoundingClientRect();
+        const view = element.ownerDocument.defaultView as Window &
+          typeof globalThis;
+        element.dispatchEvent(
+          new view.PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+            ...init,
+          }),
+        );
+      });
+    };
+
+    /** Moves the pointer off the tool box onto the picture. */
+    const leaveToPicture = (): void => {
+      toolBox().then(($box) => {
+        const view = $box[0].ownerDocument.defaultView as Window &
+          typeof globalThis;
+        $box[0].dispatchEvent(
+          new view.PointerEvent('pointerleave', {
+            pointerId: 1,
+            pointerType: 'mouse',
+          }),
+        );
+      });
+    };
+
+    // Measured in Windows 95 Paint: the wait begun on a button runs on while
+    // the pointer is on the picture; back on the button before it ends, the
+    // tip shows when it ends, counted from the first arrival.
+    it('lets the wait run on while the pointer is off the buttons', () => {
+      button('Fill With Color').hover();
+      cy.tick(550);
+      leaveToPicture();
+      cy.tick(100);
+      sendTo('Fill With Color', 'pointermove', { button: -1, buttons: 0 });
+      cy.tick(delay - 651);
+      tip().should('not.be.visible');
+      cy.tick(1);
+      shows('Fill With Color');
+    });
+
+    // Measured in Windows 95 Paint: pressed on the Pencil with its tip shown,
+    // held onto the Brush and released there: no tip, also after a move.
+    it('shows no tip after a press held onto another button', () => {
+      restOn('Pencil');
+      sendTo('Pencil', 'pointerdown', { button: 0, buttons: 1 });
+      sendTo('Brush', 'pointermove', { button: -1, buttons: 1 });
+      sendTo('Brush', 'pointerup', { button: 0, buttons: 0 });
+      sendTo('Brush', 'pointermove', { button: -1, buttons: 0 });
+      cy.tick(3000);
+      tip().should('not.be.visible');
+    });
+
+    // Measured in Windows 95 Paint: a click on the button before its tip
+    // shows: no tip; then onto the next button: its tip at once.
+    it("shows the neighbour's tip at once after a click before the tip", () => {
+      button('Pencil').hover();
+      cy.tick(550);
+      sendTo('Pencil', 'pointerdown', { button: 0, buttons: 1 });
+      sendTo('Pencil', 'pointerup', { button: 0, buttons: 0 });
+      cy.tick(3000);
+      tip().should('not.be.visible');
+      sendTo('Brush', 'pointermove', { button: -1, buttons: 0 });
+      shows('Brush');
+    });
+
+    // Measured in Windows 95 Paint: onto the options box below the buttons,
+    // the tip goes; back on a button after 2 seconds, its tip at once.
+    it('shows the tip at once back from the options box', () => {
+      restOn('Pencil');
+      toolBox()
+        .find('paint-inset-container')
+        .then(($options) => {
+          const rect = $options[0].getBoundingClientRect();
+          moveTo(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        });
+      tip().should('not.be.visible');
+      cy.tick(2000);
+      sendTo('Pencil', 'pointermove', { button: -1, buttons: 0 });
+      shows('Pencil');
+    });
   });
 
   (
