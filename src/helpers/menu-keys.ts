@@ -99,6 +99,27 @@ export function getMenuKeyResult(
 }
 
 /**
+ * Returns whether the keys are kept from the menu of a selection: while the
+ * right mouse button is held, given as the buttons of the pointer's last
+ * event (2 for the right one). They change nothing then.
+ *
+ * Measured in Windows 95 Paint, with the Select and the Free-Form Select
+ * tool: a right press inside the box opens its menu at the press; Esc while
+ * the right button is still held leaves the menu open, the release of the
+ * button leaves it open as well, and the next Esc closes it; the box stays
+ * selected and unmoved (two runs each). Shift+Esc, Down then Up, Enter and
+ * the mnemonic of Invert Colors (I) change nothing as well: nothing is
+ * highlighted or chosen; after the release on the menu's corner, Esc closes
+ * the menu with the box still selected (two runs each). Not measured: the
+ * other keys while the button is held, which are kept the same way; keys
+ * after the release other than Esc, which act in the menu here; a pen's
+ * button, whose keys are not kept here (only a mouse's buttons count).
+ */
+export function isMenuKeyKeptByRightButton(buttons: number): boolean {
+  return (buttons & 2) !== 0;
+}
+
+/**
  * Highlights the next entry in the given direction, skipping separators and
  * going on at the other end of the menu.
  */

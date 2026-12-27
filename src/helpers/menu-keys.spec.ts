@@ -1,5 +1,10 @@
 import type { MenuEntry, MenuSeparator } from '../models/menu';
-import { getMenuKeyResult, MenuKey, MenuKeyResult } from './menu-keys';
+import {
+  getMenuKeyResult,
+  isMenuKeyKeptByRightButton,
+  MenuKey,
+  MenuKeyResult,
+} from './menu-keys';
 
 /**
  * A menu shaped like the menu of a selection: the captions with their
@@ -150,5 +155,21 @@ describe('getMenuKeyResult in a menu without mnemonics', () => {
     expect(getMenuKeyResult(entries, -1, menuKey('z'), () => true)).toEqual({
       type: 'none',
     });
+  });
+});
+
+describe('isMenuKeyKeptByRightButton', () => {
+  // Measured in the menu of a selection opened by a right press: Esc,
+  // Shift+Esc, Down, Up, Enter and a mnemonic change nothing while the
+  // right button is held; after the release, Esc closes the menu.
+  test.each<[number, boolean]>([
+    [2, true],
+    [3, true],
+    [6, true],
+    [0, false],
+    [1, false],
+    [4, false],
+  ])('with the buttons %d: %s', (buttons, kept) => {
+    expect(isMenuKeyKeptByRightButton(buttons)).toBe(kept);
   });
 });

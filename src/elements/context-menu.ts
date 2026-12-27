@@ -5,6 +5,7 @@ import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
 import { getFocusedElement } from '../helpers/get-focused-element';
 import { inlineStyle } from '../helpers/inline-style';
+import { isMenuKeyKeptByRightButton } from '../helpers/menu-keys';
 import { keepMenuOnScreen } from '../helpers/selection-menu';
 import type { MenuEntry, MenuSeparator } from '../models/menu';
 import type { Point } from '../models/point';
@@ -63,8 +64,9 @@ export class ContextMenu extends LitElement {
   @property({ attribute: false }) position?: Point;
   /**
    * Whether this is the menu of a selection, which follows rules of the
-   * mouse buttons that were measured there only, see
-   * Menu.leftClickStopsRightChoice.
+   * mouse buttons that were measured there only: the keys while the right
+   * button is held, see isMenuKeyKeptByRightButton(), and the left click
+   * while it is held, see Menu.leftClickStopsRightChoice.
    */
   @property({ type: Boolean }) isSelectionMenu = false;
   /**
@@ -76,11 +78,17 @@ export class ContextMenu extends LitElement {
    * What had the focus before the menu opened and took it.
    */
   private previousFocus: Element | null = null;
+  /**
+   * The mouse buttons that the pointer's last event told of as held.
+   */
+  private heldButtons = 0;
 
   private readonly keyDownListener = (event: KeyboardEvent): void =>
     this.onKeyDown(event);
   private readonly pointerDownListener = (event: PointerEvent): void =>
     this.onPointerDown(event);
+  private readonly buttonsListener = (event: PointerEvent): void =>
+    this.followButtons(event);
   private readonly resizeListener = (): void => this.close();
   private stopFollowingActivity?: () => void;
 
@@ -105,6 +113,8 @@ export class ContextMenu extends LitElement {
     // Before anything else of the application hears of a key or a press.
     window.addEventListener('keydown', this.keyDownListener, true);
     window.addEventListener('pointerdown', this.pointerDownListener, true);
+    window.addEventListener('pointermove', this.buttonsListener, true);
+    window.addEventListener('pointerup', this.buttonsListener, true);
     // The window of a browser can change its size while the menu is open,
     // and the menu might no longer lie where it can be seen as a whole. It
     // closes then, as the menus of the system do. Not measured: the screen
@@ -123,6 +133,8 @@ export class ContextMenu extends LitElement {
     openMenus.delete(this);
     window.removeEventListener('keydown', this.keyDownListener, true);
     window.removeEventListener('pointerdown', this.pointerDownListener, true);
+    window.removeEventListener('pointermove', this.buttonsListener, true);
+    window.removeEventListener('pointerup', this.buttonsListener, true);
     window.removeEventListener('resize', this.resizeListener);
     this.stopFollowingActivity?.();
   }
@@ -240,12 +252,23 @@ export class ContextMenu extends LitElement {
 
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (this.isSelectionMenu && isMenuKeyKeptByRightButton(this.heldButtons)) {
+      return;
+    }
     if (this.menu.handleKey(event)) {
       this.close();
     }
   }
 
+  /**
+   * Notes which mouse buttons are held, see isSelectionMenu.
+   */
+  private followButtons(event: PointerEvent): void {
+    this.heldButtons = event.pointerType === 'mouse' ? event.buttons : 0;
+  }
+
   private onPointerDown(event: PointerEvent): void {
+    this.followButtons(event);
     if (
       this.position &&
       this.menu &&
