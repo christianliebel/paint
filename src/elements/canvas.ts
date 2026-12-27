@@ -1741,11 +1741,13 @@ export class Canvas extends LitElement {
    * navy turns ffff7f. The outline shows for drags of 5 pixels and more,
    * also for those that end as a click, see isTextEndClick(), and for a
    * drag of 25 pixels with the right button, the one drag of that button
-   * read. Not measured: drags of 1 to 4 pixels, whose outline lies under
-   * the pointer. Known difference: the dashes lie still on the picture
-   * here, see getDragOutline(); in Windows 95 Paint they lie still on the
-   * screen, which only shows when the picture scrolls while the button is
-   * held.
+   * read. Measured in Windows 95 Paint for drags of 1 to 4 pixels, whose
+   * outline lies under the pointer (2 of 2): the outline is drawn there as
+   * well; from 2 pixels on some of its pixels show beside the pointer, at 1
+   * pixel nothing shows beside it. Known difference: the dashes lie still
+   * on the picture here, see getDragOutline(); in Windows 95 Paint they lie
+   * still on the screen, which only shows when the picture scrolls while
+   * the button is held.
    */
   private showTextEndBand(end: TextEnd, pointer: Point): void {
     const { canvas } = this.drawingContext;
@@ -2498,9 +2500,9 @@ export class Canvas extends LitElement {
       !this.pictureDrag
     ) {
       // Measured in Windows 95 Paint: a handle takes hold in its three by
-      // three pixels. Not measured: the right button on a handle, which does
-      // nothing here. A handle that is held already stays with the pointer
-      // that holds it.
+      // three pixels. The right button on a handle does nothing (one
+      // reading). A handle that is held already stays with the pointer that
+      // holds it.
       this.pressPictureHandle(handle, event);
     }
   }

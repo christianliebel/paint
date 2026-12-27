@@ -85,9 +85,12 @@ export abstract class ShapeTool implements Tool {
    * and line widths, a drag with Shift whose shorter side is 0, and a drag
    * without height or back to the pixel of the press: for the Rectangle in
    * every fill style and line width, for the Ellipse and the Rounded
-   * Rectangle with the outline in the line widths 1 and 3. Not measured:
-   * those two drags for the other two shapes in the other styles and
-   * widths, built here as measured for the Rectangle.
+   * Rectangle with the outline in the line widths 1 and 3. Measured in
+   * Windows 95 Paint for those two as well (2 of 2 each): a drag without
+   * height with the outline in the widths 2 and 5, with outline and fill
+   * in the width 4, and filled only; a drag back to the pixel of the press
+   * in one style and width each. Not measured: the other styles and widths
+   * of these two drags, built here as measured for the Rectangle.
    */
   private getStep(end: Point, { history }: DrawingContext): boolean {
     const start = this.startPosition;

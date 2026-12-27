@@ -89,9 +89,10 @@ export abstract class FreehandTool implements Tool {
    * the grey or the tool box, the Brush over the grey, the color box, the
    * menu bar, the status bar, the tool box or outside of the window, and
    * the Eraser over the grey, the color box, the menu bar or outside of the
-   * window. Not measured: the Pencil over the color box, the menu bar, the
-   * status bar or outside of the window, and the Eraser over the status bar
-   * or the tool box, a step here as well.
+   * window. Measured in Windows 95 Paint as well (2 of 2 each): the Pencil
+   * over the color box, the menu bar and the status bar, and the Eraser
+   * over the status bar and the tool box. Not measured: the Pencil outside
+   * of the window, a step here as well.
    */
   onPointerUp(): boolean {
     return true;
