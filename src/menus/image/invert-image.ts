@@ -21,11 +21,13 @@ export class InvertColorsAction implements MenuAction {
       // Not measured: the command after the trail of an emptied box, which
       // forgets the hole kept, see keepStaleHole().
       selection.staleHole = undefined;
-      // Measured in Windows 95 Paint at True Color: a box stretched with the
-      // transparent option draws every inverted pixel, also the light ones,
-      // see stretchSelection(). Not measured: an area, which goes on
-      // leaving out its light pixels here.
-      if (!selection.path) {
+      // Measured in Windows 95 Paint at True Color: a stretched box with
+      // the transparent option, and a stretched area with either option,
+      // draw every inverted pixel, also the light ones, see
+      // stretchSelection(); read once each. Not measured: a picture in
+      // black and white, which keeps its own rule here: a stretched area
+      // goes on leaving out white, also where black was inverted.
+      if (selection.leftOutLight?.light) {
         selection.leftOutLight = undefined;
       }
       const { data } = selection.pixels;

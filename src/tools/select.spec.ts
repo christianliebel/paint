@@ -6,6 +6,7 @@ import { palette, Picture } from '../testing/picture';
 import { rightButtonColor, ToolStage } from '../testing/win95-shapes';
 import { POINTERS } from '../helpers/pointers';
 import { scaleSelection } from '../helpers/scale-selection';
+import { chooseDrawOpaque } from '../helpers/selection';
 import { SelectTool } from './select';
 
 /**
@@ -348,7 +349,7 @@ function runStep(stage: MoveStage, step: string): void {
       picture.fillRect(x, y, dx + 1, dy + 1);
       break;
     case 'option':
-      drawingContext.drawOpaque = value === 'opaque';
+      chooseDrawOpaque(drawingContext, value === 'opaque');
       break;
     default:
       dragAlong(stage, [[122, 94]]);
@@ -361,7 +362,7 @@ describe('SelectTool with a selected box', () => {
     (option, secondary, key, box, positions, before, after) => {
       const stage = createMoveStage(before, palette[secondary]);
       const { drawingContext, picture } = stage;
-      drawingContext.drawOpaque = option === 'opaque';
+      chooseDrawOpaque(drawingContext, option === 'opaque');
       const [x, y] = box.split(',').map(Number);
       // The box is 30 by 20 pixels. It is taken hold of at its pixel (10, 10).
       dragAlong(stage, [

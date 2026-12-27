@@ -57,16 +57,15 @@ export interface Selection extends Box {
   path?: Point[];
 
   /**
-   * Set when the box or the area is stretched: the secondary color and the
-   * option of that moment, and whether its light pixels are left out from
-   * then on or, in black and white, only the white pixels of an area. That
-   * lasts until either of the two is changed, see stretchSelection(), and
-   * whether a press inside of the selection has ended it, see
-   * pressScaledSelection().
+   * Set when the box or the area is stretched: the secondary color of that
+   * moment, and whether its light pixels are left out from then on or, in
+   * black and white, only the white pixels of an area. That lasts until the
+   * secondary color or the option is changed, see stretchSelection() and
+   * chooseDrawOpaque(), and tells whether a press inside of the selection
+   * has ended it, see pressScaledSelection().
    */
   leftOutLight?: {
     secondary: string;
-    drawOpaque: boolean;
     light: boolean;
     pressed?: boolean;
   };

@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { chooseDrawOpaque } from '../helpers/selection';
 import { updateContext } from '../helpers/update-context';
 
 @customElement('paint-tool-draw-opaque')
@@ -167,7 +168,7 @@ export class ToolDrawOpaque extends LitElement {
   }
 
   selectValue(value: boolean): void {
-    this.drawingContext.drawOpaque = value;
+    chooseDrawOpaque(this.drawingContext, value);
     updateContext(this);
   }
 }

@@ -5,6 +5,7 @@ import { History } from '../helpers/history';
 import { pasteImage } from '../helpers/paste-image';
 import { scaleSelection } from '../helpers/scale-selection';
 import {
+  chooseDrawOpaque,
   chooseSecondaryColor,
   getSelectionPixels,
   stampSelection,
@@ -488,7 +489,7 @@ function runStep(scene: Scene, step: string): void {
     case 'option:transparent':
     case 'option:opaque':
       // As a click on the options box does.
-      drawingContext.drawOpaque = value === 'opaque';
+      chooseDrawOpaque(drawingContext, value === 'opaque');
       return;
     case 'fill:blue':
       // The Fill tool fills the white picture, and its release is a step.
@@ -1072,7 +1073,7 @@ describe('FreeFormSelectTool with the Shift key', () => {
   // not cover the diagonal where it was.
   function runTransparent(steps: string[]): Scene {
     const scene = createScene();
-    scene.drawingContext.drawOpaque = false;
+    chooseDrawOpaque(scene.drawingContext, false);
     return runSteps(steps, scene);
   }
 

@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../../models/drawing-context';
+import { chooseDrawOpaque } from '../../helpers/selection';
 import { updateContext } from '../../helpers/update-context';
 import type { MenuAction } from '../../models/menu-action';
 
@@ -8,7 +9,7 @@ export class DrawOpaque implements MenuAction {
   }
 
   execute(drawingContext: DrawingContext): void {
-    drawingContext.drawOpaque = !drawingContext.drawOpaque;
+    chooseDrawOpaque(drawingContext, !drawingContext.drawOpaque);
     updateContext(drawingContext.element);
   }
 }

@@ -3,6 +3,7 @@ import type { Selection } from '../models/selection';
 import { palette, Picture } from '../testing/picture';
 import { getFreeFormSelection } from './free-form';
 import {
+  chooseDrawOpaque,
   chooseSecondaryColor,
   clearSelection,
   discardSelection,
@@ -522,8 +523,8 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
     [
       'the option is changed and changed back',
       [
-        (drawingContext) => (drawingContext.drawOpaque = false),
-        (drawingContext) => (drawingContext.drawOpaque = true),
+        (drawingContext) => chooseDrawOpaque(drawingContext, false),
+        (drawingContext) => chooseDrawOpaque(drawingContext, true),
       ],
     ],
   ])(
@@ -547,7 +548,7 @@ describe('the helpers with an area of the Free-Form Select tool', () => {
   test.each<[string, (drawingContext: DrawingContext) => void]>([
     [
       'the option that is chosen already is chosen again',
-      (drawingContext) => (drawingContext.drawOpaque = true),
+      (drawingContext) => chooseDrawOpaque(drawingContext, true),
     ],
     [
       'the secondary color is written in another way',
@@ -822,6 +823,50 @@ describe('the pixels that a stretched selection draws', () => {
 
     expect(shownColors(stage)).toBe(sorted(DRAWN));
   });
+
+  // Measured in Windows 95 Paint at True Color: changing the option ends
+  // the hiding for good, also when it is changed back; choosing the option
+  // that is chosen already changes nothing.
+  test.each<['box' | 'area', boolean[], string]>([
+    ['box', [true, false], COLORS.replace('.', '')],
+    ['area', [true, false], COLORS.replace('.', '')],
+    ['box', [false], DRAWN],
+  ])('shows the light pixels of a %s after %p', (shape, options, shown) => {
+    const stage = stretch({ shape, drawOpaque: false });
+
+    options.forEach((drawOpaque) =>
+      chooseDrawOpaque(stage.drawingContext, drawOpaque),
+    );
+
+    expect(shownColors(stage)).toBe(sorted(shown));
+  });
+
+  // Measured in Windows 95 Paint at True Color: an area that had the
+  // opaque option when it was scaled draws its light pixels once the
+  // transparent option is chosen (read once).
+  test('shows the light pixels of an opaque area given the transparent option', () => {
+    const stage = stretch({ shape: 'area', drawOpaque: true });
+
+    chooseDrawOpaque(stage.drawingContext, false);
+
+    expect(shownColors(stage)).toBe(sorted(COLORS.replace('.', '')));
+  });
+
+  // A secondary color that is changed in its place, as Edit Colors does,
+  // ends the hiding for good, also when it is changed back.
+  test.each([['#feffff'], ['#fffeff'], ['#fffffe']])(
+    'shows the light pixels once the secondary color becomes %s',
+    (changed) => {
+      const stage = stretch({ shape: 'box', drawOpaque: false });
+      const { colors } = stage.drawingContext;
+
+      colors.secondary = changed;
+      shownColors(stage);
+      colors.secondary = palette['.'];
+
+      expect(shownColors(stage)).toBe(sorted(COLORS.replace('.', '')));
+    },
+  );
 
   // Measured in Windows 95 Paint: Copy of a stretched box takes its light
   // pixels.

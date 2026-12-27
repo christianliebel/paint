@@ -213,6 +213,30 @@ describe('FlipRotateAction', () => {
       expect(count(picture, '#')).toBe(19);
     });
 
+    // Measured in Windows 95 Paint at True Color: a stretched box turned by
+    // 90 degrees draws its light pixels; a flip keeps them hidden.
+    test.each<[string, FlipRotateResult, boolean]>([
+      ['90 degrees', rotate(90), false],
+      ['Flip horizontal', FLIP_HORIZONTAL, true],
+    ])(
+      'hides the light pixels of a stretched box after %s: %p',
+      async (_name, result, hidden) => {
+        const { drawingContext } = createContext();
+        liftSelection(drawingContext, false);
+        const leftOutLight = {
+          secondary: '#ffffff',
+          light: true,
+        };
+        Object.assign(drawingContext.selection ?? {}, { leftOutLight });
+
+        await run(drawingContext, result);
+
+        expect(drawingContext.selection?.leftOutLight).toEqual(
+          hidden ? leftOutLight : undefined,
+        );
+      },
+    );
+
     // Measured in Windows 95 Paint: 60 by 20 pixels at (100, 100) become 20
     // by 60 at (120, 80), and 800 pixels of the old place get the secondary
     // color, the 1200 of the box but the 400 that the new box covers.

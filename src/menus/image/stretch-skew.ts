@@ -180,8 +180,9 @@ export class StretchSkewAction implements MenuAction {
       getPixelColor(colors.secondary, drawingContext),
     );
     // Measured in Windows 95 Paint: an area that was stretched before draws
-    // its white pixels again once it is skewed. Not measured: its other
-    // light pixels, and a box, which are drawn again too.
+    // its white pixels again once it is skewed. At True Color a box and an
+    // area draw all their light pixels after a skew by 20 degrees (read
+    // twice each).
     selection.leftOutLight = undefined;
     Object.assign(selection, box);
   }
