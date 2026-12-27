@@ -1,3 +1,4 @@
+import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
 import { HELP_SHADOW } from './dialog-help';
@@ -78,6 +79,205 @@ export function getTopicKey(
     o: 'options',
   };
   return keys[key] ?? (letter === undefined ? undefined : letters[letter]);
+}
+
+/**
+ * How far an arrow key moves a help window whose title is held, in
+ * pixels.
+ */
+export const HELD_KEY_STEP = 9;
+
+/**
+ * What a key does while the title of a help window is held: put the
+ * window back, end the move where it is, move the window by a step, or
+ * nothing at all.
+ */
+export type HeldKey = 'back' | 'end' | 'drop' | 'move';
+
+/**
+ * Returns what a key does to the help window whose title is held by the
+ * pointer, see HeldKey.
+ *
+ * Measured in Windows 95 Paint, on Help Topics and the topic window, with
+ * the title dragged 80 pixels to the right: Esc put the window back at
+ * once, and it stayed open (3 of 3 each); Enter ended the move at the new
+ * place (2 of 2 and 3 of 3), and on Help Topics it pressed no push button
+ * (the book stayed closed). Either way the pointer moved the window no
+ * more, and the release did nothing. With the topic window's title held,
+ * Tab, the letter of a push button, Alt with a letter and F1 did nothing,
+ * also not at the release, and the move went on (2 of 2); with Help
+ * Topics' title held, Tab and a letter did nothing
+ * (2 of 2). With the topic window's title held, each arrow moved the
+ * window 9 pixels its way at once, and the drag went on from there (top
+ * 59, 68 after Down, 98 after the pointer moved 30 more; 2 of 2 each);
+ * with Help Topics' title held, each arrow did the same (2 of 2 each).
+ * The arrows did not stop at the screen's edge: 5 pixels from the right
+ * edge, Right moved the window on beyond it; from a top of 5, Up moved it
+ * to -4, -13 and -22, further than the pointer can take it; Esc put it
+ * back (2 of 2 each). With a term of the topic window focused and its
+ * title held, Enter ended the move at the new place and showed no pop-up
+ * (2 of 2). Not measured: the other keys, which do nothing here; seen
+ * once and not explained, after such an Enter the release over the
+ * Options button opened its menu, which it does not here, the press
+ * having been on the title.
+ */
+export function getTitleDragKey(key: string): HeldKey {
+  const keys: Partial<Record<string, HeldKey>> = {
+    Escape: 'back',
+    Enter: 'end',
+    ArrowLeft: 'move',
+    ArrowRight: 'move',
+    ArrowUp: 'move',
+    ArrowDown: 'move',
+  };
+  return keys[key] ?? 'drop';
+}
+
+/**
+ * Returns which way and how far an arrow key moves, see getTitleDragKey():
+ * nowhere for any other key.
+ */
+export function getHeldKeyStep(key: string): Point {
+  const steps: Partial<Record<string, Point>> = {
+    ArrowLeft: { x: -HELD_KEY_STEP, y: 0 },
+    ArrowRight: { x: HELD_KEY_STEP, y: 0 },
+    ArrowUp: { x: 0, y: -HELD_KEY_STEP },
+    ArrowDown: { x: 0, y: HELD_KEY_STEP },
+  };
+  return steps[key] ?? { x: 0, y: 0 };
+}
+
+/**
+ * Returns whether a key belongs to the browser rather than to the help:
+ * with Ctrl or the Command key, F5 and F12, a modifier alone, and a key
+ * that an input method composes. While a help window's title is held
+ * such a key does nothing in the help either, but the browser still does
+ * with it what it does.
+ */
+export function isBrowserKey(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'isComposing'>,
+): boolean {
+  return (
+    event.ctrlKey ||
+    event.metaKey ||
+    event.isComposing ||
+    [
+      'F5',
+      'F12',
+      'Process',
+      'Shift',
+      'Control',
+      'Alt',
+      'AltGraph',
+      'Meta',
+    ].includes(event.key)
+  );
+}
+
+/**
+ * Takes a key away from the help while the title of one of its windows
+ * is held, and returns what the key does then, see
+ * getTitleDragKey(): nothing for a key of the browser's, see
+ * isBrowserKey(), which keeps what the browser does with it.
+ */
+export function takeHeldKey(event: KeyboardEvent): HeldKey {
+  event.stopPropagation();
+  if (isBrowserKey(event)) {
+    return 'drop';
+  }
+  event.preventDefault();
+  return getTitleDragKey(event.key);
+}
+
+/**
+ * Ends or goes on with the move of a help window by its title with a key
+ * while the title is held, see getTitleDragKey(): an arrow moves the
+ * window, and the drag goes on from there. Returns whether the title was
+ * held: then the key does nothing else.
+ */
+export function endTitleDragByKey(
+  event: KeyboardEvent,
+  window:
+    | {
+        mousePosition: unknown;
+        position: Point;
+        moveWindow(): void;
+        endTitleDrag(back: boolean): boolean;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!window?.mousePosition) {
+    return false;
+  }
+  const does = takeHeldKey(event);
+  if (does === 'move') {
+    const step = getHeldKeyStep(event.key);
+    window.position = {
+      x: window.position.x + step.x,
+      y: window.position.y + step.y,
+    };
+    window.moveWindow();
+  } else if (does !== 'drop') {
+    window.endTitleDrag(does === 'back');
+  }
+  return true;
+}
+
+/**
+ * Returns whether the pointer that holds a title has been let
+ * go without its release being heard: by the next move of the same
+ * pointer, or of the mouse, with no button held. The application's own,
+ * as the drag of a bar: a finger that holds a title ends its hold when the
+ * mouse moves. The window losing the focus and the page being hidden end
+ * the hold as well, see watchLostHold().
+ */
+export function isHoldLost(
+  held: number | undefined,
+  {
+    pointerId,
+    pointerType,
+    buttons,
+  }: Pick<PointerEvent, 'pointerId' | 'pointerType' | 'buttons'>,
+): boolean {
+  return (
+    held !== undefined &&
+    buttons === 0 &&
+    (pointerId === held || pointerType === 'mouse')
+  );
+}
+
+/**
+ * Ends a hold whose release was not heard, see isHoldLost(): the pointer
+ * held is given by held(). Returns a function that ends the watch.
+ */
+export function watchLostHold(
+  held: () => number | undefined,
+  end: () => void,
+): () => void {
+  const onPointer = (event: PointerEvent): void => {
+    if (isHoldLost(held(), event)) {
+      end();
+    }
+  };
+  const onHidden = (): void => {
+    if (document.visibilityState === 'hidden' && held() !== undefined) {
+      end();
+    }
+  };
+  const onBlur = (): void => {
+    if (held() !== undefined) {
+      end();
+    }
+  };
+  document.addEventListener('pointermove', onPointer, true);
+  document.addEventListener('visibilitychange', onHidden);
+  globalThis.addEventListener('blur', onBlur);
+  return () => {
+    document.removeEventListener('pointermove', onPointer, true);
+    document.removeEventListener('visibilitychange', onHidden);
+    globalThis.removeEventListener('blur', onBlur);
+  };
 }
 
 /**

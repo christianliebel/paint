@@ -53,6 +53,7 @@ import {
 } from '../../helpers/help-list-keys';
 import { scrollByWheel } from '../../helpers/help-wheel';
 import type { HelpSession } from '../../helpers/help-session';
+import { endTitleDragByKey, watchLostHold } from '../../helpers/help-topic';
 import {
   getHelpButtons,
   getHelpTopicsSize,
@@ -587,10 +588,23 @@ export class HelpTopicsDialog extends LitElement {
     ];
   }
 
+  connectedCallback(): void {
+    super.connectedCallback();
+    // A title let go unheard, see watchLostHold().
+    const window = () => this.getWindow();
+    this.stopWatchingHold = watchLostHold(
+      () => window()?.getTitlePointer(),
+      () => window()?.endTitleDrag(false),
+    );
+  }
+
   disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this.findTimer);
+    this.stopWatchingHold?.();
   }
+
+  private stopWatchingHold?: () => void;
 
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has('content')) {
@@ -598,6 +612,16 @@ export class HelpTopicsDialog extends LitElement {
       this.indexRows = undefined;
       this.found = this.findNow();
     }
+  }
+
+  constructor() {
+    super();
+    // Heard before the parts of the window, which have keys of their own.
+    this.addEventListener(
+      'keydown',
+      (event) => endTitleDragByKey(event, this.getWindow()),
+      { capture: true },
+    );
   }
 
   protected firstUpdated(changed: PropertyValues): void {
