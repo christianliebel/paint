@@ -127,12 +127,30 @@ interface Popup {
  * is a program of its own; this window belongs to the application
  * instead, see HelpElement.
  */
+/**
+ * The events of a press that a blocked topic window does not take, see
+ * HelpTopicWindow.dropBlockedPress().
+ */
+const BLOCKED_EVENTS = [
+  'pointerdown',
+  'mousedown',
+  'touchstart',
+  'click',
+  'dblclick',
+  'contextmenu',
+] as const;
+
 @customElement('paint-dialog-help-topic')
 export class HelpTopicWindow extends LitElement {
   @property({ attribute: false }) topic?: HelpTopic;
   @property({ type: Boolean }) canGoBack = false;
   @property({ type: Boolean }) active = false;
   @property({ type: Boolean }) maximized = false;
+  /**
+   * Whether the window takes no presses, while Help Topics is open, see
+   * dropBlockedPress().
+   */
+  @property({ type: Boolean }) blocked = false;
   /**
    * The topics that are printed, while they are: they show alone on paper.
    */
@@ -199,6 +217,15 @@ export class HelpTopicWindow extends LitElement {
     return css`
       [slot='icon'] {
         display: flex;
+      }
+
+      /*
+       * The blocked window shows the arrow all over it, also over its
+       * frame, its terms and its text, see dropBlockedPress().
+       */
+      :host([blocked]) paint-window,
+      :host([blocked]) paint-window * {
+        cursor: default !important;
       }
 
       /* The frame held and moved shows the arrow, see followFrame(). */
@@ -647,6 +674,35 @@ export class HelpTopicWindow extends LitElement {
         void this.takeFocus();
       }
     });
+    for (const type of BLOCKED_EVENTS) {
+      this.addEventListener(type, (event) => this.dropBlockedPress(event), {
+        capture: true,
+      });
+    }
+  }
+
+  /**
+   * Takes a press, and what follows it, away from the window while it is
+   * blocked: it shows no pop-up, pushes no button, and neither moves, sizes
+   * nor comes to the front; the pointer is the arrow all over it.
+   *
+   * Measured in Windows 95 Paint: while Help Topics is open, a click on a
+   * term of the topic window behind it showed no pop-up, a click on its
+   * title changed nothing and its caption stayed inactive, and the pointer
+   * was the arrow over its frame, its corner and a term; a drag of its
+   * title moved nothing, a drag of its right side sized nothing, a click on
+   * the Options button or on the empty bar did nothing, and a right press
+   * on its text opened no menu, Help Topics' caption staying active (2 of
+   * 2 each). Not measured, taken as the same: the other push buttons, which
+   * Help Topics covered. Not measured: its caption buttons and its scroll
+   * bar, taken as the same; the wheel, which scrolls the text here; the
+   * keys go to Help Topics.
+   */
+  private dropBlockedPress(event: Event): void {
+    if (this.blocked) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   }
 
   protected firstUpdated(changed: PropertyValues): void {
@@ -698,6 +754,10 @@ export class HelpTopicWindow extends LitElement {
     if (changed.has('topic')) {
       this.textTop = 0;
       this.popup = undefined;
+    }
+    // Blocked while its frame is held, the window lets go of it.
+    if (this.blocked && this.sizing) {
+      this.letGoOfFrame();
     }
     if (changed.get('popup') && !this.popup) {
       this.tabFromStart = true;
@@ -1241,7 +1301,7 @@ export class HelpTopicWindow extends LitElement {
   private showFramePointer(event: PointerEvent): void {
     const window = this.getWindow();
     const handle =
-      window && !this.maximized
+      window && !this.maximized && !this.blocked
         ? hitTopicWindowFrame(this.getPointInWindow(event, window), this.box)
         : undefined;
     this.frameCursor = handle ? getSelectionPointer(handle) : '';

@@ -672,6 +672,7 @@ export class HelpElement extends LitElement {
             ?canGoBack="${session.history.length > 1}"
             ?active="${this.active === 'topic'}"
             ?maximized="${!!this.maximized}"
+            ?blocked="${this.topicsOpen}"
             .box="${box}"
             .printed="${this.getPrinted()}"
             .room="${this.getRoom()}"

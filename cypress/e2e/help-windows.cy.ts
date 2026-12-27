@@ -822,4 +822,63 @@ describe('the help windows', () => {
     setTopicWidth(139);
     expectTitleCut(true);
   });
+
+  // The application's own: blocked while its frame is held, as only a
+  // script can do, the window lets go of the frame.
+  it('lets go of the frame when the window is blocked', () => {
+    showTopic(1);
+    boxOf(topicWindow).then((box) => {
+      holdFrame(box.width - 2, 200, 20, 0).then(({ frame, x, y }) => {
+        topicWindow().then(($topic) =>
+          $topic[0].shadowRoot
+            ?.querySelector<HTMLElement>('.bar button')
+            ?.click(),
+        );
+        helpTopics().should('exist');
+        topicWindow().should('have.attr', 'blocked');
+        cy.wrap(null).then(() => pointAt(frame, 'pointermove', x + 40, y));
+        settle();
+        boxOf(topicWindow).then((after) =>
+          expect(after.width).to.equal(box.width + 20),
+        );
+        cy.wrap(null).then(() => pointAt(frame, 'pointerup', x + 40, y, 0));
+      });
+    });
+  });
+
+  // Measured in Windows 95 Paint: while Help Topics is open, the topic
+  // window behind it takes no presses and shows the arrow over a term;
+  // closed, it takes them again.
+  it('takes no presses while Help Topics is open', () => {
+    showTopic(0);
+    cy.pressKeys('t');
+    cy.dialog(HELP_TOPICS);
+    topicWindow()
+      .find('.term')
+      .should('have.css', 'cursor', 'default')
+      .click({ force: true });
+    topicWindow().find('.popup').should('not.exist');
+    // Nor does a press give the window the focus, which it would have
+    // taken by then.
+    topicWindow()
+      .find('paint-window')
+      .trigger('mousedown', { force: true, composed: true });
+    settle();
+    topicWindow().then(($topic) =>
+      cy.wrap($topic[0].shadowRoot?.activeElement ?? null).should('be.null'),
+    );
+    boxOf(topicWindow).then((before) => {
+      holdTitle(topicWindow, 40, 30).then(({ x, y }) =>
+        movePointer(x, y, 'pointerup'),
+      );
+      expectBox(topicWindow, (box) => {
+        expect(box.left).to.equal(before.left);
+        expect(box.top).to.equal(before.top);
+      });
+    });
+    cy.pressKeys('Escape');
+    helpTopics().should('not.exist');
+    topicWindow().find('.term').should('have.css', 'cursor', 'pointer').click();
+    topicWindow().find('.popup').should('exist');
+  });
 });
