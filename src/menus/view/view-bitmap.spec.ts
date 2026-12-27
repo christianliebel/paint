@@ -113,31 +113,23 @@ describe('ViewBitmapAction', () => {
     });
 
     // Measured in Windows 95 Paint: the view shows the picture as it is,
-    // without the pixels of a box that do not show, and a frame around the
+    // without the pixels of a box that do not show, and a frame around every
     // box. "?" stands for the navy of the frame.
-    test('shows a frame around a box whose pixels are hidden', async () => {
-      const { calls, copy, drawingContext } = createFloatingStage([
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-      ]);
+    test.each<[string, object]>([
+      ['whose pixels are hidden', { hidden: true }],
+      ['emptied by a press with Shift', { hidden: true, emptied: 'paste' }],
+      ['only selected', { pixels: undefined }],
+    ])('shows a frame around a box %s', async (_, state) => {
+      const { calls, copy, drawingContext } = createFloatingStage(
+        Array.from({ length: 13 }, () => '##############'),
+      );
       Object.assign(drawingContext.selection ?? {}, {
         x: 3,
         y: 3,
         width: 10,
         height: 9,
         pixels: new Picture(['r'.repeat(10)]).getImageData(0, 0, 10, 1),
-        hidden: true,
+        ...state,
       });
 
       await sut.execute(drawingContext);
@@ -151,24 +143,20 @@ describe('ViewBitmapAction', () => {
         '#?######.#####',
         '##############',
         '###..??#######',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
-        '##############',
+        ...Array.from({ length: 5 }, () => '##############'),
       ]);
       expect(calls).toEqual(['append', 'fullscreen']);
     });
 
-    // Not measured: a box whose pixels a press with Shift has taken. The
-    // view shows the picture as the screen does, without them.
-    test('shows the picture itself with an emptied box', async () => {
+    // Not measured: an area of the Free-Form Select tool only selected. The
+    // view shows the picture itself.
+    test('shows the picture itself with an area only selected', async () => {
       const { calls, drawingContext } = createFloatingStage();
       const requestFullscreen = jest.fn();
       Object.assign(drawingContext.canvas ?? {}, { requestFullscreen });
       Object.assign(drawingContext.selection ?? {}, {
-        hidden: true,
-        emptied: 'box',
+        pixels: undefined,
+        path: [{ x: 2, y: 0 }],
       });
 
       await sut.execute(drawingContext);

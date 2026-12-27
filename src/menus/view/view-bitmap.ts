@@ -1,9 +1,23 @@
 import { adoptIntoApp } from '../../helpers/active-app';
-import { drawHiddenBoxViewFrame } from '../../helpers/hidden-box-view-frame';
 import { stampSelection } from '../../helpers/selection';
 import { getTextEditing } from '../../helpers/text-editing';
+import { drawViewFrame } from '../../helpers/view-frame';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
+
+/**
+ * Returns whether Windows 95 Paint would show the picture in the middle of
+ * the screen, see getViewFrame(): when it fits on the screen. Not measured:
+ * a picture of the size of the screen or a few pixels smaller.
+ */
+function isCentered({
+  width,
+  height,
+  ownerDocument,
+}: HTMLCanvasElement): boolean {
+  const screen = ownerDocument.defaultView?.screen;
+  return !!screen && width <= screen.width && height <= screen.height;
+}
 
 /**
  * Shows the picture alone, as large as the screen.
@@ -26,25 +40,29 @@ export class ViewBitmapAction implements MenuAction {
     // the keys again only when it is clicked.
     getTextEditing(drawingContext)?.blockKeys();
 
-    // Not measured: a box whose pixels a press with Shift has taken, see
-    // Selection.emptied; the view shows the picture without it, as the
-    // screen does.
-    if (!selection?.pixels || selection.emptied) {
+    // Measured in Windows 95 Paint: every box of the Select tool has a
+    // frame in the view, see getViewFrame(). Its pixels show where they
+    // show on the screen: those of a box that does not show, see
+    // Selection.hidden and Selection.emptied, do not, and the view shows the
+    // picture below. Not measured: an area of the Free-Form Select tool,
+    // which has no frame here; a moved box, which has one here.
+    const hasFrame = !!selection && !selection.path;
+    const showsBox =
+      !!selection?.pixels && !selection.hidden && !selection.emptied;
+    if (!selection || (!hasFrame && !showsBox)) {
       await canvas.requestFullscreen();
       return;
     }
 
-    // The moved box is not part of the picture yet, and the canvas of the
-    // picture is all that the view shows. So the view shows a copy of the
-    // picture that holds the box, for as long as it is open. Measured in
-    // Windows 95 Paint: a box whose pixels do not show, see
-    // Selection.hidden, does not show in the view either, but a frame
-    // around it does, see getHiddenBoxViewFrame().
+    // The moved box and the frame are not part of the picture, and the
+    // canvas of the picture is all that the view shows. So the view shows a
+    // copy of the picture that holds them, for as long as it is open.
     const { view, discard } = this.createView(canvas, (context) => {
-      if (selection.hidden) {
-        drawHiddenBoxViewFrame(context, selection);
-      } else {
+      if (showsBox) {
         stampSelection({ ...drawingContext, context });
+      }
+      if (hasFrame) {
+        drawViewFrame(context, selection, isCentered(canvas));
       }
     });
     try {
