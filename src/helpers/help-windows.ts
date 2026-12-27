@@ -568,10 +568,13 @@ export interface FrameHold {
  * moved nothing but put the pointer 10 pixels inside the side, where the
  * side would have gone, less one; Right then moved the side 9 pixels out
  * and left the pointer there, so that a move of one pixel took the side
- * back to the least width (2 of 2 each). The browser cannot move the
- * pointer, and the step is kept here, as at a wider window. Not
- * measured: the room's edge, which stands for the screen's here; the
- * left side at the least size.
+ * back to the least width (2 of 2 each). The mirror at the left side held
+ * at the least width: Right moved nothing but put the pointer 10 pixels
+ * inside the side, Left then moved the side 9 pixels out at once and
+ * left the pointer there, and a move of one pixel took the side back to
+ * the least width (2 of 2). The browser cannot move the pointer, and the
+ * step is kept here at both sides, as at a wider window. Not measured:
+ * the room's edge, which stands for the screen's here.
  *
  * Measured in Windows 95 Paint, with the bottom side held: an arrow moved it 9
  * pixels only where its new place lay at least one row above the row where it

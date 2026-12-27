@@ -727,6 +727,24 @@ describe('the help windows', () => {
       expect(to.width).toBe(121);
     });
 
+    // Measured: the left side held at the least width, Right did nothing
+    // and Left moved it 9 pixels at once. Known difference: a move of one
+    // pixel then keeps the step here, see stepTopicFrame().
+    it('moves the left side at the least width', () => {
+      const drag = { x: 200, y: 0 };
+      const held = hold('left', 'middle', drag);
+      expect(stepTopicFrame(held, RIGHT, room).box).toMatchObject({
+        x: 679,
+        width: 112,
+      });
+      expect(stepTopicFrame(held, LEFT, room).box).toMatchObject({
+        x: 670,
+        width: 121,
+      });
+      const to = run('left', 'middle', drag, [RIGHT, LEFT], { x: 1, y: 0 });
+      expect(to).toMatchObject({ x: 671, width: 120 });
+    });
+
     // Measured: at the least size the arrow toward smaller did nothing.
     it('keeps nothing at the least size', () => {
       const least = { ...hold('right', 'middle'), box: { ...box, width: 112 } };
