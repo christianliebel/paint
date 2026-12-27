@@ -161,12 +161,16 @@ export class HelpElement extends LitElement {
    * also after the window was made taller (3 of 3) or shorter (fitted,
    * where no scroll bar showed; for a scroll bar, see getTopicRoom()).
    * Restored from being maximized, the window has its size from before,
-   * as measured (2 of 2). Not built: the original wrapped the text of a
-   * restored window 16 pixels wider than before it was maximized (3 of 3
-   * and 1).
+   * as measured (2 of 2), its text wrapped wider, see topicWideWrap.
    */
   @state() private topicWidth?: number;
   @state() private topicHeight?: number;
+  /**
+   * Whether the text of the topic window wraps as if no scroll bar showed,
+   * see TOPIC_WRAP_EXTRA: from its restoring until the next topic is
+   * displayed or its size changes.
+   */
+  @state() private topicWideWrap = false;
   /**
    * Where Help Topics opened this time, to tell whether it was moved.
    */
@@ -320,6 +324,7 @@ export class HelpElement extends LitElement {
     this.topic = topic;
     this.topicRoom = this.getTopicRoom();
     this.topicHeight = undefined;
+    this.topicWideWrap = false;
     this.topicBehind = false;
     this.related = undefined;
     this.setActive('topic');
@@ -418,6 +423,7 @@ export class HelpElement extends LitElement {
       case 'size':
         this.topicWidth = request.width;
         this.topicHeight = request.height;
+        this.topicWideWrap = false;
         break;
       case 'text-height':
         this.textHeight = request.height;
@@ -440,6 +446,7 @@ export class HelpElement extends LitElement {
     } else {
       this.maximized = this.getTopicPlace();
     }
+    this.topicWideWrap = !this.maximized;
   }
 
   /**
@@ -451,6 +458,7 @@ export class HelpElement extends LitElement {
     this.topicRoom = undefined;
     this.topicWidth = undefined;
     this.topicHeight = undefined;
+    this.topicWideWrap = false;
   }
 
   /**
@@ -673,6 +681,7 @@ export class HelpElement extends LitElement {
             ?active="${this.active === 'topic'}"
             ?maximized="${!!this.maximized}"
             ?blocked="${this.topicsOpen}"
+            ?wideWrap="${this.topicWideWrap}"
             .box="${box}"
             .printed="${this.getPrinted()}"
             .room="${this.getRoom()}"

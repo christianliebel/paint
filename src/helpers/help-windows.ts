@@ -296,6 +296,43 @@ export function resizeTopicWindow(
 }
 
 /**
+ * How wide the scroll bar of the topic window's text is, in pixels.
+ */
+export const TOPIC_SCROLL_BAR = 16;
+
+/**
+ * How far the lines of the topic window's text keep from the right edge
+ * of the text, in pixels.
+ */
+export const TOPIC_TEXT_RIGHT = 10;
+
+/**
+ * How much wider than the room beside the scroll bar the text of the
+ * topic window wraps, in pixels, while a scroll bar shows in a window
+ * restored from being maximized: as much as the lines keep from the right
+ * edge, so that they end before the scroll bar.
+ *
+ * Measured in Windows 95 Paint, the original's quirk: maximized and
+ * restored, a window whose topic had a scroll bar had its frame and its
+ * scroll bar as before, but its text wrapped 16 pixels wider, as with no
+ * scroll bar (28 lines became 26; 4 of 4); a topic with no scroll bar
+ * wrapped as before. Sized by its right side first, the window did the
+ * same (2 of 2). The ink always ended before the scroll bar (the last ink
+ * at 757 with the scroll bar from 769, at 716 with it from 729). The topic
+ * displayed anew, the window sized by 1 pixel and back, or closed and
+ * opened again, it wrapped as before (1 reading each). Known difference:
+ * here the text wraps only 10 pixels wider, as far as its lines keep from
+ * the scroll bar, so that no line ends under it. A topic displayed by Back
+ * wrapped as before, also the same topic after its own restoring (2 of
+ * 2). Not measured: a topic displayed by a jump inside the text, which
+ * wraps as before here; a text that fits once it wraps this
+ * much wider, whose scroll bar goes here after the restoring, the text
+ * then wrapping at the full width, where the original kept its scroll bar
+ * in the cases read.
+ */
+export const TOPIC_WRAP_EXTRA = Math.min(TOPIC_SCROLL_BAR, TOPIC_TEXT_RIGHT);
+
+/**
  * What an arrow key does to the frame of the topic window while it is
  * held: which sides are held afterwards, how far the sides held move at
  * once, and on which axes that step is kept for the moves of the pointer

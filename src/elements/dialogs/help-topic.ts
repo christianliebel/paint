@@ -53,6 +53,8 @@ import {
   resizeTopicWindow,
   stepTopicFrame,
   TOPIC_BAR_ROW,
+  TOPIC_TEXT_RIGHT,
+  TOPIC_WRAP_EXTRA,
   TOPIC_WINDOW,
 } from '../../helpers/help-windows';
 import { limitFrameDrag } from '../../helpers/sizing-frame';
@@ -151,6 +153,11 @@ export class HelpTopicWindow extends LitElement {
    * dropBlockedPress().
    */
   @property({ type: Boolean }) blocked = false;
+  /**
+   * Whether the text wraps as if no scroll bar showed while one shows,
+   * see TOPIC_WRAP_EXTRA.
+   */
+  @property({ type: Boolean }) wideWrap = false;
   /**
    * The topics that are printed, while they are: they show alone on paper.
    */
@@ -357,7 +364,7 @@ export class HelpTopicWindow extends LitElement {
        * below it.
        */
       .body {
-        padding: 8px 10px ${TEXT_BELOW}px 16px;
+        padding: 8px ${TOPIC_TEXT_RIGHT}px ${TEXT_BELOW}px 16px;
       }
 
       .body > :last-child > li:last-child,
@@ -1705,6 +1712,11 @@ export class HelpTopicWindow extends LitElement {
                 class="body"
                 style="${inlineStyle({
                   transform: `translateY(${-this.textTop}px)`,
+                  'margin-right': `${
+                    this.wideWrap && this.textHeight > visible
+                      ? -TOPIC_WRAP_EXTRA
+                      : 0
+                  }px`,
                 })}"
               >
                 ${topic ? this.renderTopic(topic) : nothing}

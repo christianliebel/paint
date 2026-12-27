@@ -25,6 +25,9 @@ import {
   resizeTopicWindow,
   storeHelpTab,
   storeHelpTopicsPlace,
+  TOPIC_SCROLL_BAR,
+  TOPIC_TEXT_RIGHT,
+  TOPIC_WRAP_EXTRA,
 } from './help-windows';
 import { limitFrameDrag } from './sizing-frame';
 
@@ -528,4 +531,13 @@ describe('the help windows', () => {
       ).toEqual({ x, y });
     },
   );
+
+  // Measured: restored from being maximized, a topic with a scroll bar
+  // wrapped 16 pixels wider, its ink ending before the scroll bar. Here
+  // 10, so that no line ends under it.
+  it('wraps a restored text no wider than its lines keep from the edge', () => {
+    expect(TOPIC_SCROLL_BAR).toBe(16);
+    expect(TOPIC_TEXT_RIGHT).toBe(10);
+    expect(TOPIC_WRAP_EXTRA).toBe(10);
+  });
 });
