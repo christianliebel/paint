@@ -219,10 +219,10 @@ export class SelectTool implements Tool {
     this.ignoresDrag = false;
 
     const { selection } = drawingContext;
-    if (forgetLeftOutline(drawingContext)) {
+    const hit = this.hit(drawingContext, position);
+    if (!this.keepsLeftOutline(hit) && forgetLeftOutline(drawingContext)) {
       updateContext(drawingContext.element);
     }
-    const hit = this.hit(drawingContext, position);
     if (selection && hit && this.opensMenu) {
       this.ignoresDrag = true;
       if (movesBox(hit)) {
@@ -261,6 +261,23 @@ export class SelectTool implements Tool {
 
     this.letGoAtPress(drawingContext);
     updateContext(drawingContext.element);
+  }
+
+  /**
+   * Returns whether the outline that Esc has left stays at a press on the
+   * frame, see Selection.leftOutline.
+   *
+   * Measured in Windows 95 Paint with the Select tool: a press on a handle
+   * leaves it while the button is held, and the release takes it away, see
+   * endStretch(). A press of the other button on the box opens the menu of
+   * the box and leaves it, also after Esc has closed the menu. Not
+   * measured: the Free-Form Select tool, which does the same here; a move
+   * of the handle, after which the outline of the box as it will be shows
+   * in its place here, see getShownOutlines(); the other button on a
+   * handle, which takes it away here.
+   */
+  private keepsLeftOutline(hit: FrameHandle | undefined): boolean {
+    return !!hit && movesBox(hit) === this.opensMenu;
   }
 
   /**
@@ -532,12 +549,12 @@ export class SelectTool implements Tool {
    * release, while the pointer rests or moves across it and when a menu
    * opens over it and closes again. A press on the box, a move of the box
    * and a press outside of it take it away, and so do Del, another tool and
-   * a scroll of the picture, see forgetLeftOutline(). The other button
-   * leaves no outline. Not measured: a press on a handle and a press of the
-   * other button on the box, which opens its menu, take it away here as
-   * well; the plus or the minus key afterwards leave it; at 400 % it is
-   * drawn as at normal size, on the outermost pixels of the screen of its
-   * box.
+   * a scroll of the picture, see forgetLeftOutline(), and the plus and the
+   * minus key, see scaleSelection(). A press on a handle takes it away at
+   * the release, and a press of the other button on the box leaves it, see
+   * keepsLeftOutline(). The other button leaves no outline. Not measured:
+   * at 400 % it is drawn as at normal size, on the outermost pixels of the
+   * screen of its box.
    */
   onDragCancel(
     drawingContext: DrawingContext,
@@ -581,6 +598,9 @@ export class SelectTool implements Tool {
 
     this.handle = undefined;
     selection.outline = undefined;
+    // Not measured: the outline that Esc has left before the press of this
+    // handle, see keepsLeftOutline(), which goes here.
+    selection.leftOutline = undefined;
     if (cause === 'escape') {
       selection.leftOutline = selection.lostOutline;
       this.lift(drawingContext, false);
@@ -1625,6 +1645,9 @@ export class SelectTool implements Tool {
     const { element, selection } = drawingContext;
     const handle = this.handle;
     this.handle = undefined;
+    // Measured in Windows 95 Paint: the outline that Esc has left goes at
+    // the release, see keepsLeftOutline().
+    forgetLeftOutline(drawingContext);
     if (!selection || !handle) {
       return;
     }

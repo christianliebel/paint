@@ -24,7 +24,7 @@ import type { MenuAction } from '../models/menu-action';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Size } from '../models/size';
-import type { Tool } from '../models/tool';
+import type { Tool, ToolColor } from '../models/tool';
 import { parseRows, readFixture } from '../testing/fixtures';
 import { palette, Picture } from '../testing/picture';
 import { FreeFormSelectTool } from './free-form-select';
@@ -1534,16 +1534,55 @@ describe('SelectTool with a key while a handle is held', () => {
     });
   });
 
-  // Not measured: a press on a handle. It takes the outline away as well.
-  test('takes the outline that Esc has left away at a press on a handle', () => {
+  // Measured in Windows 95 Paint: the outline stays while the handle is
+  // held and goes at the release.
+  test('takes the outline that Esc has left away at the release of a handle', () => {
     const scene = holdHandleAndScale();
-
     ['key:esc', 'up', 'at:148,115', 'down'].forEach((step) =>
       runStep(scene, step),
     );
+    expect(scene.drawingContext.selection?.leftOutline).toEqual({
+      x: 100,
+      y: 100,
+      width: 46,
+      height: 31,
+    });
+
+    runStep(scene, 'up');
 
     expect(scene.drawingContext.selection?.leftOutline).toBeUndefined();
   });
+
+  // Measured in Windows 95 Paint: the menu of the box opens, and the outline
+  // stays with it.
+  test('keeps the outline that Esc has left at the other button on the box', () => {
+    const scene = holdHandleAndScale();
+    ['key:esc', 'up', 'at:110,105'].forEach((step) => runStep(scene, step));
+    const { drawingContext, tool } = scene;
+    const secondary = { stroke: { key: 'secondary' } } as ToolColor;
+
+    tool.onPointerDown(110, 105, drawingContext, secondary);
+    tool.onPointerUp(110, 105, drawingContext, secondary);
+
+    expect(drawingContext.selection?.leftOutline).toEqual({
+      x: 100,
+      y: 100,
+      width: 46,
+      height: 31,
+    });
+  });
+
+  // Measured in Windows 95 Paint: the outline goes with either key.
+  test.each(['key:kp_add', 'key:kp_subtract'])(
+    'takes the outline that Esc has left away at %s',
+    (key) => {
+      const scene = holdHandleAndScale();
+
+      ['key:esc', 'up', key].forEach((step) => runStep(scene, step));
+
+      expect(scene.drawingContext.selection?.leftOutline).toBeUndefined();
+    },
+  );
 
   test('gives the picture back at the other button, the frame scaled', () => {
     const scene = holdHandleAndScale();
