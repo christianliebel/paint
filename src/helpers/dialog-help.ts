@@ -360,6 +360,15 @@ export interface HelpStep {
    */
   titleMenu?: true;
   /**
+   * Keeps the key until the left button is released, see getHeldKeyStep().
+   */
+  keep?: true;
+  /**
+   * Lets the keys kept meanwhile act now, one after the other, by the rules
+   * of the question mark, see getQuestionKeyStep().
+   */
+  replay?: true;
+  /**
    * Keeps the input from the dialog and from the application.
    */
   swallow: boolean;
@@ -544,10 +553,9 @@ function getHeldStep(
     case 'close-held':
       return { state: 'idle', swallow: false };
     case 'held-again':
-      return {
-        state: target === 'help-button' ? 'question' : 'idle',
-        swallow: true,
-      };
+      return target === 'help-button'
+        ? { state: 'question', replay: true, swallow: true }
+        : { state: 'idle', swallow: true };
     case 'closing':
       return target === 'close-button'
         ? { state: 'idle', close: true, swallow: true }
@@ -639,7 +647,10 @@ const QUESTION_PRESSES: Partial<Record<HelpTarget, HelpState>> = {
   'title-bar': 'title-held',
 };
 
-type KeyInput = Extract<HelpInput, { type: 'key' }>;
+/**
+ * A key that the help of a dialog hears, see HelpInput.
+ */
+export type KeyInput = Extract<HelpInput, { type: 'key' }>;
 
 /**
  * Returns whether a key is left to the field that has the focus while the
@@ -865,12 +876,25 @@ function keepsHelpWindow({
  * acted on Paint's main window (Alt+I opened its Image menu, F1 its Help
  * Topics, Alt+F4 closed Paint). Here the keys do nothing.
  *
+ * On the question-mark button pressed again with the question mark,
+ * measured the same way, x, Tab and Enter did nothing at once and were
+ * kept until the release on the button, which kept the question mark; then
+ * they acted by its rules: x was typed into Width, Tab and Enter did
+ * nothing. So a key is kept until the release here, and a typed character
+ * goes into the field that has the focus then, see getKeptText(). Not
+ * measured: several keys while it is held, which act one after the other
+ * here; a key that a field handles otherwise (Backspace, an arrow, Ctrl
+ * with a letter) and the keys of the colour cells, which the page cannot
+ * send again and so do nothing here; the space bar on a push button or an
+ * option button, which ends the question mark here and presses nothing; a
+ * dead key, which is kept as such and does nothing here, while the letter
+ * after it is kept and typed as the browser reports it (the base letter
+ * when nothing was composed); and the keys before a release off the
+ * button, which ends the question mark, and which do nothing here.
+ *
  * Not measured: with the left button held, the other keys on the help
- * window (as without the button here); the keys other than Esc on the
- * question-mark button pressed again with the question mark (nothing
- * here, though held without it the button keeps them for its release);
- * and the keys on the title bar pressed with the question mark (as
- * without it here).
+ * window (as without the button here); and the keys on the title bar
+ * pressed with the question mark (as without it here).
  */
 function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
   const { key, shiftKey, ctrlKey, inField } = input;
@@ -923,9 +947,32 @@ function getHeldKeyStep(
   // Measured: while the close button is held, with the question mark and
   // without it, a key does nothing at once; it acts on Paint's main window
   // after the close, which is not built: here it does nothing, see
-  // getKeyStep(). Not measured: the keys other than Esc while the
-  // question-mark button is pressed again, kept from the dialog here.
+  // getKeyStep().
+  if (state === 'held-again') {
+    return { state, keep: true, swallow: true };
+  }
   return HELD_STATES.has(state) ? { state, swallow: true } : undefined;
+}
+
+/**
+ * Returns the character that a key kept until a release types into a field,
+ * see getKeyStep(), or nothing for a key that types none: a key of one
+ * character, with Shift or AltGr (Ctrl and Alt together) too, but not with
+ * Ctrl, Alt or the Command key alone, nor one that an input method
+ * composes.
+ */
+export function getKeptText({
+  key,
+  ctrlKey,
+  altKey,
+  metaKey,
+  isComposing,
+}: KeyInput): string | undefined {
+  const altGr = !!ctrlKey && !!altKey && !metaKey;
+  const plain = !ctrlKey && !altKey && !metaKey;
+  return [...key].length === 1 && !isComposing && (plain || altGr)
+    ? key
+    : undefined;
 }
 
 /**

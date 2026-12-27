@@ -21,6 +21,8 @@ import {
   type HelpState,
   type HelpStep,
   type HelpTarget,
+  type KeyInput,
+  getKeptText,
   getOpenMenuKeyStep,
   holdsPress,
   joinBoxes,
@@ -104,6 +106,11 @@ export class WindowHelp extends LitElement {
    */
   private focusBeforeMenu: Element | null = null;
   private stopFollowingActivity?: () => void;
+  /**
+   * The keys kept while the question-mark button is pressed again, see
+   * getHelpStep().
+   */
+  private keptKeys: KeyInput[] = [];
   /**
    * The finger or pen whose press the layer took and that has not been
    * lifted yet, see endTap().
@@ -400,7 +407,60 @@ export class WindowHelp extends LitElement {
       this.openMenu(step.menu, point);
     }
     this.setHelpState(helpState, step.menu === 'focused' ? undefined : point);
+    this.followKeptKeys(input, step, point);
     return step;
+  }
+
+  /**
+   * Keeps a key until a release or lets the keys kept act, see keep and
+   * replay of HelpStep; they are dropped once the question-mark button is no
+   * longer pressed again.
+   */
+  private followKeptKeys(input: HelpInput, step: HelpStep, point?: Point) {
+    if (step.keep && input.type === 'key') {
+      this.keptKeys.push(input);
+    }
+    const kept = this.keptKeys;
+    if (this.helpState !== 'held-again') {
+      this.keptKeys = [];
+    }
+    if (step.replay) {
+      kept.forEach((key) => this.replayKey(key, point));
+    }
+  }
+
+  /**
+   * Lets a key kept until a release act, see getHelpStep(). The page cannot
+   * send a key again as the user's, so a character that the field with the
+   * focus would get is put into it here, as typing does.
+   */
+  private replayKey(input: KeyInput, point?: Point): void {
+    const step = this.handle(input, point);
+    const text = getKeptText(input);
+    const field = this.getFocused();
+    if (
+      step.swallow ||
+      !text ||
+      !(field instanceof HTMLInputElement) ||
+      field.type !== 'text' ||
+      field.disabled
+    ) {
+      return;
+    }
+    field.setRangeText(
+      text,
+      field.selectionStart ?? field.value.length,
+      field.selectionEnd ?? field.value.length,
+      'end',
+    );
+    field.dispatchEvent(
+      new InputEvent('input', {
+        bubbles: true,
+        composed: true,
+        inputType: 'insertText',
+        data: text,
+      }),
+    );
   }
 
   /**
