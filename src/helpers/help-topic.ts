@@ -120,8 +120,10 @@ export type HeldKey = 'back' | 'end' | 'drop' | 'move';
  * on beyond it; from a top of 5, Up moved it to -4, -13 and -22, further
  * than the pointer can take it; Esc put it back (2 of 2 each). With a term
  * of the topic window focused and its title held, Enter ended the move at
- * the new place and showed no pop-up (2 of 2). Not measured: the other
- * keys, which do nothing here. For the arrows on the frame, see
+ * the new place and showed no pop-up (2 of 2). With the topic window's
+ * title held, Home, Backspace and x did nothing as well, and the window
+ * followed each move after them (2 of 2). Not measured: the keys not
+ * named, which do nothing here. For the arrows on the frame, see
  * getFrameKeyStep().
  */
 export function getTitleDragKey(key: string): HeldKey {
@@ -341,8 +343,9 @@ const POPUP_LEAST_LINE = 211;
  * stop at 211, the bound lying on the lines as well as on the frame (at
  * least 244 wide). A third pop-up was framed as the rule says at widths
  * of 281, 260, 247, 230 and 341 (264, 244, 244, 244 and 330 wide; 2 of 2
- * each). Not measured: pop-ups other than the three read so. The
- * help windows of the dialogs break their texts by another rule, see
+ * each). Two more pop-ups follow the rule as well in a window sized to
+ * 360 pixels, and so does the third one at 360 (2 of 2 each). The help
+ * windows of the dialogs break their texts by another rule, see
  * breakHelpText().
  */
 export function getPopupLineWidth(windowWidth: number): number {

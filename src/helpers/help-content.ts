@@ -214,8 +214,9 @@ function addCopiedBlock(lines: string[], block: HelpBlock): void {
  * the content here holds no pictures. A topic with Related Topics ends
  * there with three empty lines and a line of the original's own for its
  * button, which is left out here on purpose.
- * Not measured: a paragraph that is no step (an empty line after it
- * here), bullets under a step (as other bullets here) and the list of
+ * In the help of Windows 95 itself, a paragraph that is no step as a line
+ * of its own without a tab, an empty line after it (one reading). Not
+ * measured: bullets under a step (as other bullets here) and the list of
  * keys, a form of this application's own (its rows one under the other,
  * an empty line after the last).
  */
