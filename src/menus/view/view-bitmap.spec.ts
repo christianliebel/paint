@@ -6,12 +6,12 @@ import { ViewBitmapAction } from './view-bitmap';
 jest.mock('../../helpers/active-app', () => ({ adoptIntoApp: jest.fn() }));
 
 /**
- * A picture of four by two pixels and a red box of two by one pixels that
- * has been moved to the end of its first row. The copy of the picture that
+ * A picture, white and of four by two pixels unless given, and a red box of
+ * two by one pixels that has been moved to the end of its first row. The copy of the picture that
  * the view shows is empty at first; "drawImage" fills it with the picture.
  * The listeners are those of the copy and of the page, by their event.
  */
-function createFloatingStage(): {
+function createFloatingStage(rows?: string[]): {
   calls: string[];
   copy: Picture;
   listeners: Record<string, (event?: object) => void>;
@@ -19,13 +19,18 @@ function createFloatingStage(): {
   view: { requestFullscreen: jest.Mock };
   drawingContext: DrawingContext;
 } {
+  const picture = rows ?? ['....', '....'];
   const calls: string[] = [];
   const listeners: Record<string, (event?: object) => void> = {};
-  const copy = new Picture(['    ', '    ']);
+  const copy = new Picture(picture.map((row) => ' '.repeat(row.length)));
   Object.assign(copy, {
     drawImage: () => {
-      copy.fillStyle = palette['.'];
-      copy.fillRect(0, 0, 4, 2);
+      picture.forEach((row, y) => {
+        [...row].forEach((symbol, x) => {
+          copy.fillStyle = palette[symbol];
+          copy.fillRect(x, y, 1, 1);
+        });
+      });
     },
   });
   const view = {
@@ -54,7 +59,11 @@ function createFloatingStage(): {
     },
   };
   const drawingContext = {
-    canvas: { width: 4, height: 2, ownerDocument: page },
+    canvas: {
+      width: picture[0].length,
+      height: picture.length,
+      ownerDocument: page,
+    },
     colors: { primary: palette['#'], secondary: palette['.'] },
     drawOpaque: true,
     selection: {
@@ -103,13 +112,64 @@ describe('ViewBitmapAction', () => {
       expect(drawingContext.selection?.pixels).toBeTruthy();
     });
 
-    // Not measured: a box whose pixels are hidden. The view shows the
-    // picture as the screen does, without them.
-    test('shows the picture itself with a box whose pixels are hidden', async () => {
+    // Measured in Windows 95 Paint: the view shows the picture as it is,
+    // without the pixels of a box that do not show, and a frame around the
+    // box. "?" stands for the navy of the frame.
+    test('shows a frame around a box whose pixels are hidden', async () => {
+      const { calls, copy, drawingContext } = createFloatingStage([
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+      ]);
+      Object.assign(drawingContext.selection ?? {}, {
+        x: 3,
+        y: 3,
+        width: 10,
+        height: 9,
+        pixels: new Picture(['r'.repeat(10)]).getImageData(0, 0, 10, 1),
+        hidden: true,
+      });
+
+      await sut.execute(drawingContext);
+
+      expect(copy.rows).toEqual([
+        '##############',
+        '###..??#######',
+        '##############',
+        '#?######.#####',
+        '#?######.#####',
+        '#?######.#####',
+        '##############',
+        '###..??#######',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+        '##############',
+      ]);
+      expect(calls).toEqual(['append', 'fullscreen']);
+    });
+
+    // Not measured: a box whose pixels a press with Shift has taken. The
+    // view shows the picture as the screen does, without them.
+    test('shows the picture itself with an emptied box', async () => {
       const { calls, drawingContext } = createFloatingStage();
       const requestFullscreen = jest.fn();
       Object.assign(drawingContext.canvas ?? {}, { requestFullscreen });
-      Object.assign(drawingContext.selection ?? {}, { hidden: true });
+      Object.assign(drawingContext.selection ?? {}, {
+        hidden: true,
+        emptied: 'box',
+      });
 
       await sut.execute(drawingContext);
 
