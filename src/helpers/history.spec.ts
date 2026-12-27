@@ -191,6 +191,23 @@ describe('History', () => {
       expect(history.wipeLeftPixels()).toBe(false);
     });
 
+    test('makes the ones in the blocks of a step part of it', () => {
+      const { picture, history } = createSteps(['rrrrr']);
+      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(1, 0, 1, 1);
+      history.commit([
+        { x: 1, y: 0, width: 1, height: 1 },
+        { x: 3, y: 0, width: 1, height: 1 },
+      ]);
+
+      expect(picture.rows).toEqual(['bg###']);
+      history.wipeLeftPixels();
+      expect(picture.rows).toEqual(['bgr#r']);
+      history.undo();
+      expect(picture.rows).toEqual(['b#r#r']);
+    });
+
     test('leaves them over a step whose box does not cover them', () => {
       const { picture, history } = createLeft();
       dot(picture, history, 1, '#00ff00');

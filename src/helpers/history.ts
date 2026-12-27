@@ -250,7 +250,7 @@ export class History {
    * The box is the part of the picture that the step changes, see
    * bakeLeftPixels(); without it, the whole picture.
    */
-  commit(box?: PixelBlock): void {
+  commit(box?: PixelBlock | PixelBlock[]): void {
     const entry = this.readEntry();
     if (entry) {
       this.bakeLeftPixels(entry, box);
@@ -380,7 +380,10 @@ export class History {
    * every step but the Pencil's and Flip horizontal, which count as ones of
    * the whole picture here.
    */
-  private bakeLeftPixels(entry: CanvasHistoryEntry, box?: PixelBlock): void {
+  private bakeLeftPixels(
+    entry: CanvasHistoryEntry,
+    box?: PixelBlock | PixelBlock[],
+  ): void {
     const { leftPixels } = this;
     const current = this.stack[this.stackPointer];
     if (!leftPixels || leftPixels.isHidden || !current) {
@@ -389,8 +392,13 @@ export class History {
 
     leftPixels.isHeld = true;
     const { blocks, value } = leftPixels;
-    const inside = box ? intersectBox(blocks, box) : blocks;
-    const outside = box ? subtractBox(blocks, box) : [];
+    const boxes = box && (Array.isArray(box) ? box : [box]);
+    const inside = boxes
+      ? boxes.flatMap((part) => intersectBox(blocks, part))
+      : blocks;
+    const outside = boxes
+      ? boxes.reduce((rest, part) => subtractBox(rest, part), blocks)
+      : [];
     copyBlocks(current.imageData, entry.imageData, outside);
     for (const { imageData } of this.stack.slice(0, this.stackPointer + 1)) {
       setBlocks(imageData, inside, value);

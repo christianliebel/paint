@@ -142,6 +142,24 @@ describe('Airbrush', () => {
     jest.useRealTimers();
   });
 
+  // Measured in Windows 95 Paint (four readings, two of them one pixel
+  // more).
+  test('changes only the pixels of its dots', () => {
+    const { tool, drawingContext, dots } = createStage();
+
+    tool.onPointerDown(20, 10, drawingContext, color);
+    tool.onPointerMove(40, 30, drawingContext);
+    tool.onPointerUp();
+
+    expect(tool.getStepBox()).toEqual(
+      dots.map(([x, y]) => ({ x, y, width: 1, height: 1 })),
+    );
+    expect(tool.getStepBox()).toHaveLength(20);
+    tool.onPointerDown(5, 6, drawingContext, color);
+    tool.onPointerUp();
+    expect(tool.getStepBox()).toHaveLength(10);
+  });
+
   // Measured in Windows 95 Paint: however short the press is, it leaves ten
   // dots.
   test('sprays a burst of ten dots when the button is pressed', () => {

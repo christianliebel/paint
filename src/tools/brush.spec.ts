@@ -8,6 +8,7 @@ import {
   readStrokes,
   ToolStage,
 } from '../testing/win95-shapes';
+import { expectStepBoxes } from '../testing/step-box';
 import { BrushTool } from './brush';
 
 const types: BrushType[] = [
@@ -44,6 +45,15 @@ describe('BrushTool', () => {
       );
     },
   );
+
+  // Measured in Windows 95 Paint (2 of 2): with the round brush of four
+  // pixels.
+  test('changes the box around the stroke, twice the size wider on every side', () => {
+    stage.drawingContext.brush = { type: 'circle', size: 4 };
+    expectStepBoxes(stage, 8);
+    stage.drawingContext.brush = { type: 'square', size: 2 };
+    expectStepBoxes(stage, 4);
+  });
 
   test('leaves the brush where it is pressed', () => {
     stage.press([10, 5]);

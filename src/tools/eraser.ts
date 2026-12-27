@@ -62,6 +62,21 @@ export class EraserTool extends FreehandTool {
     return [x - offset, y - offset, eraserSize, eraserSize];
   }
 
+  /**
+   * Returns twice the size of the eraser. Measured in Windows 95 Paint with
+   * the eraser of eight pixels, over the sides of a polygon that Undo left
+   * on the screen: a stroke from (270, 90) to (310, 130) makes the part of
+   * them in the box around it, 16 pixels wider on the left and below, part
+   * of the picture (2 of 2), a click the part up to 16 pixels to its right
+   * (1 of 1), and a stroke elsewhere none (1 of 1). Not measured: the other
+   * sizes, which take twice their size here. Seen once each, not built: the
+   * square under the pointer takes the sides off the screen wherever it
+   * passes; here it is drawn above the picture and leaves them.
+   */
+  protected getStepBoxMargin({ eraserSize }: DrawingContext): number {
+    return 2 * eraserSize;
+  }
+
   protected getStroke(
     from: Point,
     to: Point,

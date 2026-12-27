@@ -1,4 +1,5 @@
 import { getCurrentContext } from '../helpers/current-context';
+import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Tool, ToolColor } from '../models/tool';
@@ -57,6 +58,10 @@ export function getSprayArea(size: number): Point[] {
 export class Airbrush implements Tool {
   private intervalHandle?: NodeJS.Timeout;
   private currentPosition?: Point;
+  /**
+   * The dots that the spray has drawn, see getStepBox().
+   */
+  private dots: PixelBlock[] = [];
 
   onPointerDown(
     x: number,
@@ -69,6 +74,7 @@ export class Airbrush implements Tool {
     }
 
     this.currentPosition = { x, y };
+    this.dots = [];
     this.spray(drawingContext);
     this.intervalHandle = setInterval(
       () => this.spray(drawingContext),
@@ -86,12 +92,26 @@ export class Airbrush implements Tool {
     if (this.currentPosition && context) {
       const { x, y } = this.currentPosition;
       const points = getSprayArea(airbrushSize);
-
       for (let i = 0; i < DOTS_PER_BURST; i++) {
         const point = points[Math.floor(Math.random() * points.length)];
         context.fillRect(x + point.x, y + point.y, 1, 1);
+        this.dots.push({ x: x + point.x, y: y + point.y, width: 1, height: 1 });
       }
     }
+  }
+
+  /**
+   * Returns the part of the picture that the spray changes: its dots.
+   *
+   * Measured in Windows 95 Paint: a burst on a side of a polygon that Undo
+   * left on the screen makes none of the side's pixels beside the dots part
+   * of the picture in two of four readings, one pixel next to them in the
+   * other two, the same pixel both times, and a burst elsewhere none (1 of
+   * 1). Not measured: what decides whether that pixel is taken; none is
+   * built here.
+   */
+  getStepBox(): PixelBlock[] {
+    return this.dots;
   }
 
   onPointerMove(x: number, y: number, drawingContext: DrawingContext): void {

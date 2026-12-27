@@ -68,9 +68,10 @@ export interface Tool {
   ): boolean | void;
   /**
    * Returns the part of the picture that the step of the last release has
-   * changed, see History.commit(). Without an answer, the whole picture.
+   * changed, see History.commit(): a box or the blocks of its pixels.
+   * Without an answer, the whole picture.
    */
-  getStepBox?(): PixelBlock | undefined;
+  getStepBox?(): PixelBlock | PixelBlock[] | undefined;
   /**
    * Returns whether the tool is in the middle of something that Undo takes
    * back, like a selected box that has been moved. Undo is offered for it

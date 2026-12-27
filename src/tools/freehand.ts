@@ -1,6 +1,7 @@
 import { fillBlocks } from '../helpers/fill-line';
 import type { StrokeLock } from '../helpers/stroke-lock';
 import { followStrokeLock, getStrokeLock } from '../helpers/stroke-lock';
+import { StepBox } from '../helpers/step-box';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -46,6 +47,11 @@ export abstract class FreehandTool implements Tool {
    */
   private color?: ToolColor;
 
+  /**
+   * The part of the picture that the stroke changes, see getStepBox().
+   */
+  private readonly stepBox = new StepBox();
+
   onPointerDown(
     x: number,
     y: number,
@@ -55,8 +61,24 @@ export abstract class FreehandTool implements Tool {
     this.color = color;
     this.from = this.to = this.pointer = { x, y };
     this.lock = undefined;
+    this.stepBox.clear();
     this.draw(drawingContext);
   }
+
+  /**
+   * Returns the part of the picture that the stroke changes: the box around
+   * its points, wider by the tool's margin on every side, see
+   * getStepBoxMargin().
+   */
+  getStepBox(): PixelBlock | undefined {
+    return this.stepBox.get();
+  }
+
+  /**
+   * Returns how many pixels the part of the picture that a stroke changes
+   * reaches beyond the points that the stroke has reached.
+   */
+  protected abstract getStepBoxMargin(drawingContext: DrawingContext): number;
 
   /**
    * Measured in Windows 95 Paint: when the size of the tool changes during a
@@ -146,6 +168,10 @@ export abstract class FreehandTool implements Tool {
   }
 
   private draw(drawingContext: DrawingContext): void {
+    // Every piece ends where the next one starts, and the first one is the
+    // point of the press.
+    const margin = this.getStepBoxMargin(drawingContext);
+    this.stepBox.add(this.to.x, this.to.y, margin);
     if (this.color) {
       this.paint(
         this.getStroke(this.from, this.to, drawingContext),
