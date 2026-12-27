@@ -1321,6 +1321,7 @@ export class HelpTopicWindow extends LitElement {
     const { sizing } = this;
     if (sizing) {
       sizing.by = by;
+      sizing.pointerBy = undefined;
       this.resizeTo(
         resizeTopicWindow(
           sizing.box,

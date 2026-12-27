@@ -426,6 +426,12 @@ export interface FrameHold {
   start: Point;
   box: Box;
   by: Point;
+  /**
+   * How far the pointer lies from the start, while arrows have moved the
+   * sides since its last move: where it put them, or where a kept step put
+   * them, as the next move goes on from there, see stepTopicFrame().
+   */
+  pointerBy?: Point;
 }
 
 /**
@@ -452,12 +458,46 @@ export interface FrameHold {
  * pointer, and the step is kept here, as at a wider window. Not
  * measured: the room's edge, which stands for the screen's here; the
  * left side at the least size.
+ *
+ * Measured in Windows 95 Paint, with the bottom side held: an arrow moved
+ * it 9 pixels only where its new place lay at least one row above the row
+ * where it was pressed, or where Down took it no lower than the pointer
+ * had put it last, else nothing: with the bottom at the press on row 339,
+ * Up moved it from 339 (no move), 340, 343 and 347, but not from 348 and
+ * 359; Down did nothing from 339, 340, 338, 331 and 330, and moved it from
+ * 329, 328 and 309; Down after Ups took it back to 339, 340, 343 and 347
+ * (Up, Down) and to 339 (Up, Up, Down, Down), but no further (Up, Down,
+ * Down); from 359 Up and Down did nothing (2 of 2 each, 3 of 3 with no
+ * move). Why Down may go back that far was not found. With the top side
+ * held, pressed on row 60, an arrow moved it 9 pixels only where its new
+ * place lay at or below that row: Down from 59 and 68, Up neither from 59,
+ * 68 nor 50, and Down not from 50 (2 of 2 each). The next move put the
+ * side back under the pointer. At the least height Down moved the bottom 9
+ * pixels (2 of 2). The right side has no such limit: Right moved it 9
+ * pixels from 700, 701, 691 and 690 with the press at 700 (2 of 2 each),
+ * and so did Left with no move, and Down at the bottom right corner with
+ * no move (3 of 3 each); an arrow that joined a corner was followed by
+ * Down moving the bottom back to 339 (2 of 2), as a corner has no limit.
+ * Not measured: Up after Down at the top side, which takes it back to
+ * where the pointer put it here, as Down does at the bottom; a new top on
+ * the row of the press itself, which moves here; the left side, which has
+ * no limit here; Left at the right side after a drag, and the right side
+ * dragged 1, 8 or 30 pixels in, which move 9 pixels here. One reading, not
+ * built: Down at the bottom with no move laid the text out anew with a
+ * scroll bar at the same size of the window.
  */
 export function stepTopicFrame(
   hold: FrameHold,
   step: Point,
   room: Box,
 ): { hold: FrameHold; box: Box } {
+  // A side that joins lay where it was taken hold of: nothing of it is
+  // held yet, see getFrameDelta(), and its step is not kept.
+  const before = getHeldSidesWay(hold, room);
+  const pointerBy = hold.pointerBy ?? hold.by;
+  if (isRefusedAtSide(hold.handle, step, before, pointerBy)) {
+    return { hold: { ...hold, pointerBy }, box: getHeldBox(hold, room) };
+  }
   const { handle, by, kept } = getFrameKeyStep(hold.handle, step);
   const joined = {
     x: handle.horizontal !== hold.handle.horizontal,
@@ -467,9 +507,10 @@ export function stepTopicFrame(
     x: hold.start.x + (joined.x ? hold.by.x : 0),
     y: hold.start.y + (joined.y ? hold.by.y : 0),
   };
-  // A side that joins lay where it was taken hold of: nothing of it is
-  // held yet, see getFrameDelta(), and its step is not kept.
-  const before = getHeldSidesWay(hold, room);
+  const pointer = {
+    x: pointerBy.x - (joined.x ? hold.by.x : 0),
+    y: pointerBy.y - (joined.y ? hold.by.y : 0),
+  };
   const box = resizeTopicWindow(
     hold.box,
     handle,
@@ -490,12 +531,49 @@ export function stepTopicFrame(
         y: handle.vertical === 'middle' ? hold.by.y : moved.y,
       },
       start: {
-        x: start.x - (kept.x ? moved.x - hold.by.x : 0),
-        y: start.y - (kept.y ? moved.y - hold.by.y : 0),
+        x: start.x - (kept.x ? moved.x - pointer.x : 0),
+        y: start.y - (kept.y ? moved.y - pointer.y : 0),
+      },
+      pointerBy: {
+        x: kept.x ? moved.x : pointer.x,
+        y: kept.y ? moved.y : pointer.y,
       },
     },
     box,
   };
+}
+
+/**
+ * Returns whether an arrow at the top or the bottom side held alone moves
+ * nothing: where the side would lie on the row where it lay at the press or
+ * outward of it, but for a step outwards that goes no further than the pointer
+ * put the side, given how far the sides lie and how far the pointer put them.
+ */
+function isRefusedAtSide(
+  handle: FrameHandle,
+  step: Point,
+  before: Point,
+  pointerBy: Point,
+): boolean {
+  const inward = getInward(handle);
+  const next = -inward * (before.y + step.y);
+  return (
+    inward !== 0 &&
+    step.y !== 0 &&
+    next >= 0 &&
+    !(inward * step.y < 0 && next <= -inward * pointerBy.y)
+  );
+}
+
+/**
+ * Returns which way the side held alone at the top or the bottom lies
+ * inwards: down for the top, up for the bottom, else nowhere.
+ */
+function getInward({ horizontal, vertical }: FrameHandle): number {
+  if (horizontal !== 'middle') {
+    return 0;
+  }
+  return { top: 1, bottom: -1, middle: 0 }[vertical];
 }
 
 /**
@@ -504,14 +582,17 @@ export function stepTopicFrame(
  * pointer may have gone on.
  */
 function getHeldSidesWay(hold: FrameHold, room: Box): Point {
-  return getFrameDelta(
+  return getFrameDelta(hold.box, getHeldBox(hold, room), hold.handle);
+}
+
+/**
+ * Returns the window's box while its frame is held, see FrameHold.
+ */
+function getHeldBox(hold: FrameHold, room: Box): Box {
+  return resizeTopicWindow(
     hold.box,
-    resizeTopicWindow(
-      hold.box,
-      hold.handle,
-      limitFrameDrag(hold.box, hold.handle, hold.by, room),
-    ),
     hold.handle,
+    limitFrameDrag(hold.box, hold.handle, hold.by, room),
   );
 }
 
