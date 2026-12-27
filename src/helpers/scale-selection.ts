@@ -3,6 +3,7 @@ import type { Box } from '../models/selection';
 import { getToolSizeStep } from './change-tool-size';
 import { isPointerHeld } from './is-pointer-held';
 import { liftSelection, stretchSelection } from './selection';
+import { forgetLeftOutline } from './selection-outline';
 
 /**
  * The largest width or height a box gets with the plus key.
@@ -118,6 +119,12 @@ export function scaleSelection(
     return false;
   }
 
+  // Measured in Windows 95 Paint with the Select tool: the outline that
+  // Esc has left after the drag of a handle goes with the plus and with the
+  // minus key, see SelectTool.onDragCancel(). Not measured: the Free-Form
+  // Select tool, and a key while a button is held, which take it away here
+  // as well.
+  forgetLeftOutline(drawingContext);
   liftSelection(drawingContext, true);
   // A box of one pixel stays as it is with the minus key: nothing is
   // stretched then, and an area keeps its path.

@@ -77,6 +77,35 @@ function useMemoryClipboard(): void {
   });
 }
 
+/**
+ * Drags the right handle of the box around the block 5 pixels to the
+ * right, scales the box by the plus key of the keypad meanwhile and takes
+ * the drag back with Esc: the outline of the drag stays on the screen.
+ */
+function leaveOutline(): void {
+  selectAroundBlock();
+  cy.pointer('down', [31, 23]);
+  cy.pointer('move', [36, 23]);
+  cy.pressKeys('NumpadAdd');
+  cy.pressKeys('Escape');
+  cy.pointer('up', [36, 23]);
+  expectLeftOutline({ x: 18, y: 18, width: 18, height: 10 });
+}
+
+/**
+ * Expects the outline that Esc has left, or none.
+ */
+function expectLeftOutline(outline?: object): void {
+  cy.paintApp().should(($app) => {
+    const { selection } = (
+      $app[0] as unknown as {
+        drawingContext: { selection?: { leftOutline?: object } };
+      }
+    ).drawingContext;
+    expect(selection?.leftOutline).to.deep.equal(outline);
+  });
+}
+
 describe('Selection', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -302,5 +331,34 @@ describe('Selection', () => {
     cy.pressKeys('Delete');
     expectRows(20, 20, NOTHING);
     expectRows(35, 35, ['#']);
+  });
+  // Measured in Windows 95 Paint: the outline that Esc has left stays while
+  // a handle is held and goes at its release; it stays with the menu of the
+  // box, and the minus key takes it away.
+  it('keeps the outline that Esc has left until a handle is released', () => {
+    leaveOutline();
+    cy.pointer('down', [37, 23]);
+    expectLeftOutline({ x: 18, y: 18, width: 18, height: 10 });
+    cy.pointer('up', [37, 23]);
+    expectLeftOutline();
+  });
+
+  it('keeps the outline that Esc has left with the menu of the box', () => {
+    leaveOutline();
+    cy.pointer('down', [22, 22], { button: 'right' });
+    cy.pointer('up', [22, 22], { button: 'right' });
+    cy.paintApp()
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('be.visible');
+    expectLeftOutline({ x: 18, y: 18, width: 18, height: 10 });
+    cy.pressKeys('Escape');
+    cy.paintApp()
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('not.exist');
+    expectLeftOutline({ x: 18, y: 18, width: 18, height: 10 });
+    cy.pressKeys('NumpadSubtract');
+    expectLeftOutline();
   });
 });
