@@ -19,6 +19,7 @@ import {
   hitSelectionFrame,
   movesBox,
 } from '../helpers/selection-frame';
+import { restoreStaleBox } from '../helpers/stale-before';
 import type { SelectionMenuRequest } from '../helpers/selection-menu';
 import { getSelectionPointer } from '../helpers/pointers';
 import { forgetLeftOutline } from '../helpers/selection-outline';
@@ -215,6 +216,7 @@ export class SelectTool implements Tool {
         this.shiftAtPress = drawingContext.shiftKey && !drawingContext.ctrlKey;
         this.shiftAtBoxPressBefore = drawingContext.boxPress.shift;
         drawingContext.boxPress.shift = this.shiftAtPress;
+        this.pressBox(drawingContext, selection);
         this.hidePaste(drawingContext, selection);
       } else {
         this.handle = hit;
@@ -496,12 +498,18 @@ export class SelectTool implements Tool {
       // pasted box, on a box only selected and on a stretched or a skewed
       // box, cancelled by the other button, and on a box only selected,
       // cancelled by Esc after Shift was released (one reading with the
-      // Shift before set, one with it clear). Not measured: a box that
-      // floats for another reason, which does so here as well.
+      // Shift before set, one with it clear), and on a box scaled by the
+      // plus key, turned, flipped or inverted by the commands of the Image
+      // menu. Cancelled before the first move, a press without a key and
+      // one with Ctrl leave it as well.
       drawingContext.boxPress.shift = this.shiftAtBoxPressBefore;
     }
     if (!this.handle || !selection) {
-      if (this.grip && this.ctrlAtPress && selection?.moving) {
+      if (
+        this.grip &&
+        selection &&
+        this.takesBackLastStep(drawingContext, selection)
+      ) {
         this.cancelCopy(drawingContext);
         return true;
       }
@@ -576,8 +584,16 @@ export class SelectTool implements Tool {
    * away, the picture before the paste stays, and the first Undo takes
    * back the step before the paste, whether the Shift before was set or
    * not. Not measured: Esc after Shift was released with these boxes,
-   * which does here what the other button does; a box changed by the plus
-   * key or Image > Flip/Rotate, which goes back to the last step here.
+   * which does here what the other button does.
+   *
+   * Measured in Windows 95 Paint with the Select tool, for a box scaled by
+   * the plus key or turned by 90 or 270 degrees, which floats: with the
+   * Shift before clear, the press has put it down and the other button
+   * leaves it there; with it set, the box is gone. A box flipped, turned by
+   * 180 degrees or inverted acts as a box only selected: the other button
+   * leaves the changed picture, nothing selected and nothing recorded. An
+   * area of the Free-Form Select tool scaled or turned does what the box
+   * does.
    */
   private restoreDirty({ document }: DrawingContext): void {
     if (this.dirtyBeforeMove !== undefined) {
@@ -633,15 +649,33 @@ export class SelectTool implements Tool {
    * Undo takes back the step before the paste. Put down, a pasted box goes
    * away as well, and the first Undo changes nothing that shows.
    *
-   * Not measured: a cancel before the first move, which takes back nothing
-   * here; the box that the other button has left hidden and a box changed
-   * by the plus key or Image > Flip/Rotate, which go back to the step
-   * before their put-down here as the moved box does, and to the last step
-   * if they were not put down; Undo before the drag of a box that the press
-   * did not put down, which brings back nothing here.
+   * Measured in Windows 95 Paint with the Select tool, cancelled by Esc
+   * after Ctrl was released and by the other button: a box scaled by the
+   * plus key or turned by 90 or 270 degrees goes back to the step before
+   * its put-down as the moved box does, and to the last step if the press
+   * did not put it down. A box flipped, turned by 180 degrees or inverted
+   * acts as a box only selected and loses the command, see
+   * restoreStaleBox(). An area of the Free-Form Select tool scaled or
+   * turned does what the box does.
+   *
+   * Measured in Windows 95 Paint with the Select tool, cancelled before the
+   * first move: a press without a key on a box only selected does what Ctrl
+   * does, the last step is lost; on a box that floats it is left to the
+   * canvas, see onDragCancel(). A press with Ctrl has put a floating box
+   * down already, see pressBox(): a moved box goes back to the picture
+   * before the move, and the first and the second Undo change nothing that
+   * shows; a pasted box goes away, and the first Undo changes nothing that
+   * shows; not put down, as the Shift before was set, the paste goes away
+   * and the first Undo takes back the step before it. The same holds for an
+   * area of the Free-Form Select tool only selected.
+   *
+   * Not measured: the box that the other button has left hidden, which
+   * goes back to the step before its put-down here as the moved box does,
+   * and to the last step if it was not put down; Undo before the drag of a
+   * box that the press did not put down, which brings back nothing here.
    */
   private cancelCopy(drawingContext: DrawingContext): void {
-    const { element, history, previewContext } = drawingContext;
+    const { element, history, previewContext, selection } = drawingContext;
     this.grip = undefined;
     this.dirtyBeforeMove = undefined;
     clearContext(previewContext);
@@ -652,8 +686,36 @@ export class SelectTool implements Tool {
       history.redo();
     } else {
       history?.dropLast();
+      // Read only for a drag with Ctrl that has moved. Not measured: a
+      // cancel before the first move, which leaves the box as the step
+      // before shows it here.
+      if (this.ctrlAtPress && selection?.moving && selection.before) {
+        restoreStaleBox(drawingContext, selection.before);
+      }
     }
     updateContext(element);
+  }
+
+  /**
+   * Returns whether the drag of the box that is cancelled now takes back
+   * the last step, see cancelCopy(): one that began with Ctrl, and one
+   * without a key of a box that was only selected, before its first move.
+   * The others are taken back by the canvas, see onDragCancel().
+   *
+   * After an Undo, that was read only for a drag with Ctrl that has moved.
+   * Not measured: after an Undo, a cancel before the first move, which is
+   * left to the canvas here and brings back nothing.
+   */
+  private takesBackLastStep(
+    { history }: DrawingContext,
+    selection: Selection,
+  ): boolean {
+    if (this.ctrlAtPress && selection.moving) {
+      return true;
+    }
+    const takesBack =
+      this.ctrlAtPress || (!this.shiftAtPress && !selection.pixels);
+    return takesBack && !history?.canRedo();
   }
 
   /**
@@ -890,21 +952,22 @@ export class SelectTool implements Tool {
    * Stretch/Skew, or turned by Image > Flip/Rotate: the first Undo after it
    * is let go of gives back the changed box in its place, the second the
    * picture before the command; after a skew or a stretch, the third Undo
-   * changes nothing that shows either. For a horizontal skew, which lifted
-   * the box without a step (lifted without a step, see
-   * Selection.liftedWithoutStep), the press records one more step before
-   * it puts the box down, with Ctrl as with Shift; an area of the Free-Form
-   * Select tool stretched horizontally, which is lifted without a step as
-   * well, does the same with either key. Not put down, after a skew or a
-   * stretch: with Shift, the first Undo gives back the picture with the box
-   * lifted, the second the picture before the command, the third takes
-   * back the step before; with Ctrl, the first Undo gives back the picture
-   * before the command, the second changes nothing that shows, the third
-   * takes back the step before. The step more after a horizontal skew is
-   * recorded there as well. Not measured: the steps of a box scaled by the
-   * plus key or turned by Image > Flip/Rotate that is not put down, which
-   * records no step more here; an area skewed horizontally, which does what
-   * the stretched one does here.
+   * changes nothing that shows either. For a box that Image > Stretch/Skew
+   * lifted without a step, as the Shift before was set then (lifted without
+   * a step, see Selection.liftedWithoutStep), the press records one more
+   * step before it puts the box down, with Ctrl as with Shift; an area of
+   * the Free-Form Select tool lifted so does the same with either key. Not
+   * put down, after a skew or a stretch: with Shift, the first Undo gives
+   * back the picture with the box lifted, the second the picture before the
+   * command, the third takes back the step before; with Ctrl, the first
+   * Undo gives back the picture before the command, the second changes
+   * nothing that shows, the third takes back the step before. The step
+   * more of a box lifted without a step is recorded there as well. Not put
+   * down, a box scaled by the plus key
+   * records no step more, and one turned by 90 or 270 degrees has the
+   * picture with the box lifted recorded with Shift, as a stretched one,
+   * see FlipRotateAction. An area of the Free-Form Select tool scaled or
+   * turned does what the box does.
    *
    * A pasted box is not put down by Shift, whatever the press before was:
    * the place of the paste keeps the picture as it was before, the trail
@@ -942,31 +1005,69 @@ export class SelectTool implements Tool {
     drawingContext: DrawingContext,
     selection: Selection,
   ): void {
-    const { liftedWithoutStep, liftedWithStep } = selection;
     selection.moving = true;
     selection.hidden = undefined;
     selection.liftedWithoutStep = undefined;
     selection.liftedWithStep = undefined;
     if (selection.pixels) {
-      if (this.shiftAtBoxPressBefore) {
-        this.keptFloating = true;
-        this.keepFloating(drawingContext, liftedWithoutStep, liftedWithStep);
-      } else if (this.ctrlAtPress || (this.shiftAtPress && !selection.pasted)) {
-        if (liftedWithoutStep) {
-          drawingContext.history?.repeatLast();
-        }
-        stampSelection(drawingContext);
-        drawingContext.history?.commit();
-      }
       return;
     }
 
     // Without a document, there is nothing to keep.
     this.dirtyBeforeMove = drawingContext.document?.dirty;
+    // Only a copy that Ctrl leaves can bring back the picture before a
+    // flip or an inversion, see restoreStaleCopyPlace().
+    selection.copiedWithCtrl = this.ctrlAtPress || undefined;
     if (this.leavesCopy()) {
       liftSelection(drawingContext, true);
     } else {
       this.lift(drawingContext, false);
+    }
+  }
+
+  /**
+   * The press of a drag of a floating box with Ctrl or Shift, see
+   * beginMove(): it puts the box down where it floats or leaves it
+   * floating, before the box has moved.
+   *
+   * Measured in Windows 95 Paint with the Select tool: a press with Ctrl or
+   * Shift that is cancelled before the first move, or a press with Shift
+   * that is released without a move, has done that already: put down, a
+   * moved box stays where it floats, over its hole, also after a release; a
+   * cancel by the other button leaves it there, nothing selected, and Esc
+   * after Ctrl was released goes back to the picture before the move, see
+   * cancelCopy(). A press with Ctrl released without a move does the same,
+   * by the Shift before: with it clear, a moved box, a pasted one and one
+   * scaled by the plus key are put down where they float, as one step, and
+   * stay floating, so that a drag without a key afterwards leaves a copy
+   * behind; with it set, the scaled box is not put down. Not measured: a
+   * press with Ctrl without a move on a pasted box while the Shift before
+   * is set.
+   */
+  private pressBox(drawingContext: DrawingContext, selection: Selection): void {
+    if (selection.pixels) {
+      // A copy left with Ctrl before is a box like any other now: without
+      // the pixels from before, its mark does nothing, see
+      // restoreStaleCopyPlace(), and nothing sets them again while the box
+      // floats.
+      selection.before = undefined;
+    }
+    if (!selection.pixels || !this.leavesCopy()) {
+      return;
+    }
+
+    const { liftedWithoutStep, liftedWithStep } = selection;
+    selection.liftedWithoutStep = undefined;
+    selection.liftedWithStep = undefined;
+    if (this.shiftAtBoxPressBefore) {
+      this.keptFloating = true;
+      this.keepFloating(drawingContext, liftedWithoutStep, liftedWithStep);
+    } else if (this.ctrlAtPress || !selection.pasted) {
+      if (liftedWithoutStep) {
+        drawingContext.history?.repeatLast();
+      }
+      stampSelection(drawingContext);
+      drawingContext.history?.commit();
     }
   }
 
@@ -1108,6 +1209,13 @@ export class SelectTool implements Tool {
       updateContext(element);
     } else if (this.shiftAtPress && selection.pasted && selection.hidden) {
       this.emptyPaste(drawingContext, selection);
+    } else if (this.shiftAtPress && !selection.pixels) {
+      // Measured in Windows 95 Paint with the Select tool: a press with
+      // Shift on a box only selected, released without a move, also after
+      // Esc while Shift was held, leaves the box where it is and records a
+      // step that changes nothing that shows, with the Shift before set or
+      // not. Cancelled by the other button, it records nothing.
+      drawingContext.history?.commit();
     }
     this.grip = undefined;
   }

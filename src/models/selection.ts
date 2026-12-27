@@ -17,6 +17,13 @@ export interface Box extends Point {
 }
 
 /**
+ * The pixels of a box and where they lie in the picture.
+ */
+export interface StaleBox extends Point {
+  pixels: ImageData;
+}
+
+/**
  * Defines the box that is selected in the picture: its first pixel and its
  * size in pixels of the picture. The two selection tools and the Select All
  * command create it, and the canvas shows a frame around it. See the helpers in
@@ -76,6 +83,22 @@ export interface Selection extends Box {
   copyMask?: Uint8Array;
 
   /**
+   * The pixels of the box as they were before Image > Flip/Rotate or Image
+   * > Invert Colors changed them in the picture, while it is only selected:
+   * a copy that Ctrl leaves takes them back where it lies, see
+   * restoreStaleCopyPlace(), and a cancelled drag with Ctrl puts them back,
+   * see restoreStaleBox(). After a turn by 180 degrees, they are those of
+   * the box flipped horizontally, see FlipRotateAction.
+   */
+  before?: StaleBox;
+
+  /**
+   * Whether the box floats as the copy that a drag with Ctrl has left,
+   * see restoreStaleCopyPlace().
+   */
+  copiedWithCtrl?: boolean;
+
+  /**
    * Whether the box was pasted and floats since: it is not a step yet, and
    * Del drops it without one, see ClearSelectionAction. The press of a drag
    * with Shift does not put it down, see SelectTool.beginMove(). The other
@@ -85,15 +108,17 @@ export interface Selection extends Box {
 
   /**
    * Whether Image > Stretch/Skew has lifted the box off the picture without
-   * recording the picture before as a step, as a horizontal skew does. The
+   * recording the picture before as a step, as it does while the Shift
+   * before is set, see StretchSkewAction. The
    * press of a drag with Ctrl or Shift records one more step then, whether
    * it puts the box down or not, see SelectTool.beginMove().
    */
   liftedWithoutStep?: boolean;
 
   /**
-   * Whether Image > Stretch/Skew has lifted the box off the picture and
-   * recorded the picture before as a step, as a stretch does. A press with
+   * Whether a command has lifted the box off the picture and recorded the
+   * picture before as a step: Image > Stretch/Skew while the Shift before
+   * is clear, and a turn by 90 or 270 degrees. A press with
    * Shift that does not put the box down records the picture with the box
    * lifted in place of that step, see SelectTool.beginMove(); a press with
    * Ctrl, also with Shift together, does not.

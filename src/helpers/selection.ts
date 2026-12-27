@@ -3,6 +3,7 @@ import type { Box, Selection } from '../models/selection';
 import { clearContext } from './clear-context';
 import { colorToRgb } from './color-to-rgb';
 import { getPathMask } from './free-form';
+import { restoreStaleCopyPlace } from './stale-before';
 import { stretchFreeFormPath, stretchPixels } from './stretch';
 
 /**
@@ -193,8 +194,12 @@ export function showSelection(drawingContext: DrawingContext): void {
  * step for the caller to record.
  */
 export function letGoOfSelection(drawingContext: DrawingContext): boolean {
-  const isFloating = !!drawingContext.selection?.pixels;
+  const { selection } = drawingContext;
+  const isFloating = !!selection?.pixels;
   if (isFloating) {
+    if (selection.copiedWithCtrl) {
+      restoreStaleCopyPlace(drawingContext, selection);
+    }
     stampSelection(drawingContext);
     clearContext(drawingContext.previewContext);
   }

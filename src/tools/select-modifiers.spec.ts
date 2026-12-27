@@ -953,29 +953,43 @@ describe('SelectTool with a key at the press of a box that floats', () => {
   });
 });
 
-describe('SelectTool with a drag with Ctrl that is cancelled', () => {
-  // Not measured: a cancel before the first move. Nothing has been done with
-  // the box then, and the cancel takes back nothing here: the line is still
-  // the last step.
-  test.each(['key:esc', 'down:right'])(
-    'takes back nothing before the first move, by %s',
-    (cancel) => {
-      const scene = runSteps([
-        ...BOX,
-        'line:100,140,30,0',
-        'at:115,115',
-        'keydown:ctrl',
-        'down',
-        cancel,
-        'up',
-        'keyup:ctrl',
-      ]);
-      expect(scene.picture.rows[140][110]).toBe('#');
+describe('SelectTool with a drag that is cancelled before the first move', () => {
+  // Measured in Windows 95 Paint: a press without a key or with Ctrl on a
+  // box only selected, cancelled before the first move, takes back the
+  // last step, see SelectTool.cancelCopy(): the line is gone, nothing is
+  // selected, the first Undo changes nothing that shows, the second takes
+  // back the step before. The Shift before stays as it was.
+  test.each([
+    ['without a key', 'key:esc', 'clear'],
+    ['without a key', 'down:right', 'set'],
+    ['with Ctrl', 'key:esc', 'set'],
+    ['with Ctrl', 'down:right', 'clear'],
+  ])(
+    'takes back the last step %s, by %s, the Shift before %s',
+    (key, cancel, before) => {
+      const keys =
+        key === 'with Ctrl' ? ['keydown:ctrl', 'keyup:ctrl'] : ['', ''];
+      const scene = runSteps(
+        [
+          ...(before === 'set' ? ['flag:shift'] : []),
+          ...BOX,
+          'line:100,140,30,0',
+          'at:115,115',
+          keys[0],
+          'down',
+          cancel,
+          'up',
+          keys[1],
+        ].filter(Boolean),
+      );
+      expect(scene.picture.rows[140][110]).toBe('.');
+      expect(scene.drawingContext.selection).toBeNull();
+      expect(scene.drawingContext.boxPress.shift).toBe(before === 'set');
 
       runStep(scene, 'key:ctrl-z');
-
-      expect(scene.picture.rows[140][110]).toBe('.');
       expect(scene.picture.rows[110][110]).toBe('#');
+      runStep(scene, 'key:ctrl-z');
+      expect(scene.picture.rows[110][110]).toBe('.');
     },
   );
 });
@@ -1363,12 +1377,15 @@ describe('SelectTool and a floating box that the press does not put down', () =>
   });
 
   // Not measured, see SelectTool.beginMove() and StretchSkewAction.lift():
-  // this pins what the application does for a box scaled by the plus key or
-  // turned, for a box stretched twice and for one stretched while it
-  // floated after a move.
+  // this pins what the application does for a box stretched twice and for
+  // one stretched while it floated after a move. Measured in Windows 95
+  // Paint: a box scaled by the plus key adds no step, one turned by 90 or
+  // 270 degrees has the picture with the box lifted recorded, see
+  // FlipRotateAction.
   test.each<[string, string[], string[]]>([
     ['scaled by the plus key', ['key:kp_add'], []],
-    ['turned', ['rotate:90'], []],
+    ['turned by 90 degrees', ['rotate:90'], ['replaceLast']],
+    ['turned by 270 degrees', ['rotate:270'], ['replaceLast']],
     [
       'stretched twice',
       ['stretch:100,200', 'stretch:100,200'],

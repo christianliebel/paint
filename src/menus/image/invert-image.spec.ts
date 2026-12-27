@@ -12,10 +12,16 @@ function createContext(selection: Selection | null): {
   drawingContext: DrawingContext;
 } {
   const fillRect = jest.fn();
+  const getImageData = jest.fn((...box: number[]) => ({ box }));
   const onFinish = jest.fn(() => false);
   const drawingContext = {
     canvas: { width: 40, height: 30 },
-    context: { fillRect, fillStyle: '', globalCompositeOperation: '' },
+    context: {
+      fillRect,
+      getImageData,
+      fillStyle: '',
+      globalCompositeOperation: '',
+    },
     selection,
     history: { commit: jest.fn() },
     tool: { instance: { onFinish } },
@@ -65,7 +71,7 @@ describe('InvertColorsAction', () => {
     ['box', undefined],
     ['box around an area', new Uint8Array(35)],
   ])('inverts only the selected %s and leaves it selected', (_name, mask) => {
-    const selection = { x: 10, y: 5, width: 7, height: 5, mask };
+    const selection: Selection = { x: 10, y: 5, width: 7, height: 5, mask };
     const { fillRect, onFinish, drawingContext } = createContext(selection);
 
     action.execute(drawingContext);
@@ -74,5 +80,11 @@ describe('InvertColorsAction', () => {
     expect(fillRect.mock.calls).toEqual([[10, 5, 7, 5]]);
     expect(drawingContext.selection).toBe(selection);
     expect(drawingContext.history?.commit).toHaveBeenCalledTimes(1);
+    // The pixels before, for a copy that Ctrl leaves, see Selection.before.
+    expect(selection.before).toEqual({
+      x: 10,
+      y: 5,
+      pixels: { box: [10, 5, 7, 5] },
+    });
   });
 });
