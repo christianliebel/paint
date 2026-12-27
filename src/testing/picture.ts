@@ -14,7 +14,8 @@ export const palette: Record<string, string> = {
   // Greys and others on both sides of the rule of light colors, see
   // becomesWhite(): red + 2 green + blue is 500, 504, 507, 508, 510, 520
   // and 800, then 220 and 500 for two inverted ones, grey 808080, and the
-  // inverted ones of the first three.
+  // inverted ones of the first three; the darker colors of the color box
+  // and their inverted ones.
   a: '#649664',
   c: '#7e7e7e',
   p: '#ff00fc',
@@ -28,6 +29,18 @@ export const palette: Record<string, string> = {
   v: '#9b699b',
   u: '#818181',
   w: '#00ff03',
+  f: '#000080',
+  i: '#008080',
+  j: '#800080',
+  o: '#808000',
+  q: '#008000',
+  t: '#800000',
+  x: '#7fffff',
+  z: '#7f7fff',
+  F: '#ff7fff',
+  Y: '#ffff7f',
+  R: '#ff7f7f',
+  G: '#7fff7f',
 };
 
 /**

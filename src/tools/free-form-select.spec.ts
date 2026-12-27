@@ -1,7 +1,11 @@
 import { cancelDrag } from '../helpers/cancel-drag';
 import { History } from '../helpers/history';
 import { scaleSelection } from '../helpers/scale-selection';
-import { clearSelection, stampSelection } from '../helpers/selection';
+import {
+  chooseDrawOpaque,
+  clearSelection,
+  stampSelection,
+} from '../helpers/selection';
 import { POINTERS } from '../helpers/pointers';
 import { getSelectionFrame } from '../helpers/selection-frame';
 import { ClearSelectionAction } from '../menus/edit/clear-selection';
@@ -649,7 +653,7 @@ function runSceneStep(
       drawingContext.ctrlKey = drawingContext.shiftKey = false;
       break;
     case 'option':
-      drawingContext.drawOpaque = value === 'opaque';
+      chooseDrawOpaque(drawingContext, value === 'opaque');
       break;
     case 'secondary':
       drawingContext.colors.secondary = palette[value];
@@ -677,7 +681,7 @@ describe('FreeFormSelectTool in scenes', () => {
     'acts like Windows 95: %s, secondary color %s, %s',
     (option, secondary, _name, steps, before, after) => {
       const stage = createStage(before, palette[secondary]);
-      stage.drawingContext.drawOpaque = option === 'opaque';
+      chooseDrawOpaque(stage.drawingContext, option === 'opaque');
 
       steps.split('|').forEach((step) => runSceneStep(stage, step));
       // An area that floats shows where it lies.

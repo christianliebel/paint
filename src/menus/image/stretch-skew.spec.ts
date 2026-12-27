@@ -10,6 +10,7 @@ import { getFreeFormSelection } from '../../helpers/free-form';
 import { resizePicture } from '../../helpers/resize-picture';
 import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import {
+  chooseDrawOpaque,
   chooseSecondaryColor,
   letGoOfSelection,
   liftSelection,
@@ -550,7 +551,7 @@ describe('StretchSkewAction', () => {
       const { drawingContext } = createSelection();
       Object.assign(drawingContext.selection ?? {}, {
         mask: Uint8Array.from([1, 1, 1, 0, 1, 1, 0, 0]),
-        leftOutLight: { secondary: '#ff0000', drawOpaque: true, light: true },
+        leftOutLight: { secondary: '#ff0000', light: true },
       });
       showDialogMock.mockResolvedValue({ ...RESULT, degrees: 45 });
 
@@ -626,7 +627,7 @@ describe('StretchSkewAction', () => {
         if (kind === 'secondary') {
           chooseSecondaryColor(drawingContext, palette[value]);
         } else {
-          drawingContext.drawOpaque = value === 'opaque';
+          chooseDrawOpaque(drawingContext, value === 'opaque');
         }
         showSelection(drawingContext);
       }

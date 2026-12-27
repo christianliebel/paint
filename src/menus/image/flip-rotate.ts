@@ -141,6 +141,16 @@ export class FlipRotateAction implements MenuAction {
     // Not measured: the command after the trail of an emptied box, which
     // forgets the hole kept, see keepStaleHole().
     selection.staleHole = undefined;
+    // Measured in Windows 95 Paint at True Color: a stretched box turned by
+    // 90 degrees (read three times) or by 270 degrees (read twice) draws its
+    // light pixels, see stretchSelection(); one turned by 180 degrees keeps
+    // them hidden, as after a flip (read twice). An area turned by 90 or
+    // 180 degrees keeps them hidden (read twice each). Not measured: the
+    // light pixels of an area turned by 270 degrees, which stay hidden
+    // here.
+    if (turns && !selection.mask) {
+      selection.leftOutLight = undefined;
+    }
     // Measured in Windows 95 Paint: a press with Shift on the turned box
     // that does not put it down records the picture with the box lifted,
     // as after a stretch, see SelectTool.beginMove(), for a box and for an

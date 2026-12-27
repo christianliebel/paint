@@ -94,8 +94,10 @@ export function liftSelection(
  * yellow, an area with black and with yellow, an area and a box stretched by
  * Image > Stretch/Skew, a box scaled by the plus key once and twice and by the
  * minus key, an area scaled by the plus key, a pasted box, and an area flipped
- * or inverted before. Not measured: 508 for a box scaled by a key, an area
- * scaled by the minus key, which follow the same rule here.
+ * or inverted before. The plus key on a box draws 507 and leaves out 508 (read
+ * twice); the minus key on a box and on an area draws 507 and leaves out 510
+ * (read twice each). Not measured: 508 for the minus key, which follows the
+ * same rule here.
  *
  * Measured in Windows 95 Paint at True Color: the stretched pixels keep their
  * light colors; they are only hidden while the last that was done with the
@@ -105,21 +107,57 @@ export function liftSelection(
  * pressScaledSelection(): from then on only the secondary color is left out, as
  * for a moved box. They show as soon as the selection moves, and the copy that
  * a drag with Ctrl leaves and the trail of one with Shift have them; after a
- * press without a move they still do not show, but letting go of the selection
- * draws them. A selection let go of without such a press, by a click outside of
- * it or by Esc, leaves them out. Invert Colors ends the hiding of a box, see
- * InvertColorsAction. With the opaque option an area goes on hiding them
- * through a press without a move, moves, the trail of Shift, the copies of Ctrl
- * and a second stretch, and a paste of its copy draws them. Read twice: a move
- * and let go by a click outside or by Esc; read once: the rest.
+ * press without a move they still do not show, but letting go of the selection,
+ * also by Esc, draws them. A selection let go of without such a press, by a
+ * click outside of it or by Esc, leaves them out, and so does Repeat after Undo
+ * of the scale, which puts it down at once. Esc while the button is held takes
+ * back the selection with its scale. Invert Colors ends the hiding, and so does
+ * a turn by 90 degrees of a box, see InvertColorsAction and FlipRotateAction.
+ * Changing the option ends it for good, see chooseDrawOpaque(). An area that
+ * has the opaque option when it is scaled goes on hiding them through a press
+ * without a move, moves, the trail of Shift, the copies of Ctrl and a second
+ * stretch, and a paste of its copy draws them. Read twice: a move and let go by
+ * a click outside or by Esc, the press without a move followed by Esc, Esc
+ * while held, Undo and Repeat after the scale and after the let-go, and the
+ * option changed; read once: the rest, and Invert Colors of an area and the
+ * turn with the colors of the color box.
  *
- * Not measured: a turn after the stretch, Invert Colors of a stretched area,
- * which goes on hiding them here, a press after a flip, Esc after a press
- * without a move, which draws them here, Repeat after Undo of a scale, which
- * puts the box down with them hidden here, a skew, the picture enlarged, and
- * pictures in black and white, where a stretched area leaves out only its white
- * pixels, and with the transparent option the secondary color as well, and a
- * box draws its pixels as a moved box does.
+ * Measured in Windows 95 Paint at True Color: a new scale hides the light
+ * pixels again, whatever ended the hiding before: the option changed twice,
+ * Invert Colors (the inverted colors count then), a turn by 90 degrees followed
+ * by the plus key, a move; the click outside puts the selection down with them
+ * left out (read twice each for the first three, once with red and once with
+ * black as the secondary color, the move once). A box turned by 180 degrees
+ * keeps them hidden, as after a flip; one turned by 270 degrees draws them, as
+ * by 90 (read twice each). An area that had the opaque option when it was
+ * scaled draws them once the option is changed to the transparent one and back
+ * (read once). Undo and Repeat after the option was changed twice put the box
+ * down with every pixel drawn (read once); whether Repeat repeats the stretch
+ * or gives back the selection as it was when let go of is not known. With black
+ * as the secondary color, a box whose hiding has ended leaves out black (read
+ * once).
+ *
+ * Measured in Windows 95 Paint at True Color: an area turned by 90 degrees
+ * keeps its light pixels hidden (read twice); whether its shape turns with its
+ * pixels is not known. An area turned by 180 degrees keeps them hidden (read
+ * twice). A flip and Stretch/Skew's stretch keep the hiding, its skew ends it
+ * for a box and an area alike (read twice each); a press after a flip ends it
+ * as after a stretch, a press after a skew changes nothing (read once each).
+ * Esc on a stretched box puts it down with them left out, so that red or black
+ * as the secondary color shows through where the hole is; Undo gives back the
+ * picture before the selection; Invert Colors draws every inverted color, and
+ * with black as the secondary color leaves out the inverted white (read once
+ * each). A box with the opaque option draws them also after a change to the
+ * transparent one (read once), and the option changed by the tool box ends the
+ * hiding for a box put down at the click outside (read once). Measured in
+ * Windows 95 Paint, not built: an area turned by 270 degrees shows its dark
+ * pixels only in the bottom rows of the turned box, as its shape is not turned
+ * (read twice); here the shape turns with it. Not measured: the light pixels of
+ * that area, the picture enlarged, the option changed by the tool box, after
+ * which a box vanished at the click outside in one other reading, and pictures
+ * in black and white, where a stretched area leaves out only its white pixels,
+ * and with the transparent option the secondary color as well, and a box draws
+ * its pixels as a moved box does.
  *
  * Measured in Windows 95 Paint: a stretched area draws its hidden pixels
  * again as soon as a secondary color is chosen, see chooseSecondaryColor(),
@@ -155,8 +193,7 @@ export function stretchSelection(
   { x, y, width, height }: Box,
   leftOut?: ScaledLeftOut,
 ): void {
-  const { blackAndWhite, colors, context, drawOpaque, selection } =
-    drawingContext;
+  const { blackAndWhite, colors, context, selection } = drawingContext;
   const { area = true } = leftOut ?? {};
   if (!context || !selection) {
     return;
@@ -170,7 +207,7 @@ export function stretchSelection(
     }
     const leavesOut = selection.path ? area : !blackAndWhite;
     selection.leftOutLight = leavesOut
-      ? { secondary: colors.secondary, drawOpaque, light: !blackAndWhite }
+      ? { secondary: colors.secondary, light: !blackAndWhite }
       : undefined;
     selection.pixels = stretchPixels(
       context,
@@ -216,6 +253,30 @@ export function pressScaledSelection(
 export function moveScaledSelection(selection: Selection): void {
   if (selection.leftOutLight?.pressed) {
     selection.leftOutLight = undefined;
+  }
+}
+
+/**
+ * Chooses the transparent or the opaque option.
+ *
+ * Measured in Windows 95 Paint at True Color: changing the option ends the
+ * hiding of the light pixels of a scaled box or area for good, also when
+ * it is changed back, see stretchSelection(); choosing the option that is
+ * chosen already changes nothing (read once). Read twice each, by the
+ * Options menu and by the tool box, for a box and an area with the
+ * transparent option and a box with the opaque one.
+ */
+export function chooseDrawOpaque(
+  drawingContext: DrawingContext,
+  drawOpaque: boolean,
+): void {
+  if (drawingContext.drawOpaque === drawOpaque) {
+    return;
+  }
+
+  drawingContext.drawOpaque = drawOpaque;
+  if (drawingContext.selection) {
+    drawingContext.selection.leftOutLight = undefined;
   }
 }
 
@@ -546,7 +607,7 @@ function getLeftOutTest(
     return isUnselected;
   }
 
-  const state = getLeftOutState(selection, secondary, drawOpaque);
+  const state = getLeftOutState(selection, secondary);
   if (state?.light && (isShown || !state.pressed)) {
     const isLight = getLightTest(pixels);
     return (index) => isUnselected(index) || isLight(4 * index);
@@ -563,15 +624,14 @@ function getLeftOutTest(
 
 /**
  * Returns what a stretched box or area leaves out, and ends that for good
- * once the option or the secondary color is another one than when it was
- * stretched, see stretchSelection(). The canvas shows a floating box anew
- * with every such change, so none of them is missed. A secondary color that
- * is chosen ends it by itself, see chooseSecondaryColor().
+ * once the secondary color is another one than when it was stretched, see
+ * stretchSelection(): this covers a color that is changed in its place.
+ * Choosing the option or a secondary color ends it by itself, see
+ * chooseDrawOpaque() and chooseSecondaryColor().
  */
 function getLeftOutState(
   selection: Selection,
   secondary: string,
-  drawOpaque: boolean,
 ): Selection['leftOutLight'] {
   const state = selection.leftOutLight;
   if (!state) {
@@ -580,11 +640,7 @@ function getLeftOutState(
 
   const now = colorToRgb(secondary);
   const then = colorToRgb(state.secondary);
-  const isUnchanged =
-    state.drawOpaque === drawOpaque &&
-    now.r === then.r &&
-    now.g === then.g &&
-    now.b === then.b;
+  const isUnchanged = now.r === then.r && now.g === then.g && now.b === then.b;
   if (!isUnchanged) {
     selection.leftOutLight = undefined;
   }

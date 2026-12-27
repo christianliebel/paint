@@ -115,7 +115,7 @@ describe('ViewBitmapAction', () => {
 
     // Measured in Windows 95 Paint: the view shows the picture as it is,
     // without the pixels of a box that do not show, and a frame around every
-    // box. "?" stands for the navy of the frame.
+    // box. "f" stands for the navy of the frame.
     test.each<[string, object]>([
       ['whose pixels are hidden', { hidden: true }],
       ['emptied by a press with Shift', { hidden: true, emptied: 'paste' }],
@@ -137,13 +137,13 @@ describe('ViewBitmapAction', () => {
 
       expect(copy.rows).toEqual([
         '##############',
-        '###..??#######',
+        '###..ff#######',
         '##############',
-        '#?######.#####',
-        '#?######.#####',
-        '#?######.#####',
+        '#f######.#####',
+        '#f######.#####',
+        '#f######.#####',
         '##############',
-        '###..??#######',
+        '###..ff#######',
         ...Array.from({ length: 5 }, () => '##############'),
       ]);
       expect(calls).toEqual(['append', 'fullscreen']);
@@ -171,8 +171,8 @@ describe('ViewBitmapAction', () => {
       await sut.execute(drawingContext);
 
       const pasted = 'pixels' in state ? '##########' : 'rrrrrrrrrr';
-      expect(copy.rows[1]).toBe('###..??#######');
-      expect(copy.rows[3]).toBe(`#?#${pasted.slice(0, 5)}.${pasted.slice(6)}#`);
+      expect(copy.rows[1]).toBe('###..ff#######');
+      expect(copy.rows[3]).toBe(`#f#${pasted.slice(0, 5)}.${pasted.slice(6)}#`);
     });
 
     test('removes the copy when the view is closed', async () => {
