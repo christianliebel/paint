@@ -415,7 +415,8 @@ describe('the question mark', () => {
       window-held | release left help-window | idle hide swallow
       window-held | key Escape | idle hide swallow
       window-held | key Enter | idle hide swallow
-      held-again | release left face | question swallow (not measured)
+      held-again | release left title-bar | idle swallow
+      held-again | release left face | idle swallow (rule)
       closing | release left face | idle swallow (not measured)
       held-again | key Tab | held-again swallow (not measured)
       held-ending | key Escape | held-ending swallow (not measured)
