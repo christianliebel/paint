@@ -207,7 +207,9 @@ function keepShown(index: number, top: number, count: number): number {
 
 /**
  * Returns the first row to show after a book was opened: its last entry
- * shows if it can, but the book itself stays in view.
+ * shows if it can, but the book itself stays in view, unless `toEnd`
+ * says that the view ends at that entry whatever it hides, see
+ * openAllBooks().
  *
  * Measured in Windows 95 Paint: Enter on the sixth row opened a book of
  * eight topics, and the list scrolled so that the last of them was the
@@ -217,6 +219,7 @@ function showOpened(
   rows: ContentsRow[],
   bookIndex: number,
   top: number,
+  toEnd = false,
 ): number {
   const level = rows[bookIndex].level;
   let lastChild = bookIndex;
@@ -224,7 +227,7 @@ function showOpened(
     lastChild++;
   }
   const wanted = keepShown(lastChild, top, rows.length);
-  return Math.min(wanted, bookIndex);
+  return toEnd ? wanted : Math.min(wanted, bookIndex);
 }
 
 /**
@@ -240,6 +243,7 @@ function settle(
     button?: 'row' | ContentsButton;
     topicLine?: boolean;
     opened?: string;
+    toEnd?: boolean;
   },
 ): ContentsState {
   const expanded = change.expanded ?? state.expanded;
@@ -260,7 +264,7 @@ function settle(
     : -1;
   const top =
     opened >= 0
-      ? showOpened(rows, opened, state.top)
+      ? showOpened(rows, opened, state.top, change.toEnd)
       : keepShown(index, state.top, rows.length);
   return {
     expanded,
@@ -364,15 +368,10 @@ function toggleOrDisplay(
  * and the button keeps "Open", on the open one it selects its first
  * entry; Left on an entry goes to the book it lies in, on an open book it
  * closes it, on a closed one it goes to the book it lies in, as Backspace
- * does; + and - open and close it, the button keeps "Open"; * on a book
- * whose books inside are closed opens it and every book inside it, down
- * to the deepest (one reading), and * on a closed book whose books inside
- * are still open opens it with that book as the top row (one reading).
- * Known difference: after that first *, the original showed the tree
- * scrolled to its end, the selected book out of view, and a horizontal
- * scroll bar (one reading); here the book stays in view as after Enter,
- * see showOpened(). Not measured, as no such book was found: Right on an
- * open book without entries (stays on it here).
+ * does; + and - open and close it, the button keeps "Open"; * opens it
+ * and every book inside, see openAllBooks(). Not measured, as no such
+ * book was found: Right on an open book without entries (stays on it
+ * here).
  */
 export function getContentsStep(
   content: HelpContent,
@@ -487,12 +486,14 @@ function openBooks(
   row: ContentsRow,
   ids: string[],
   button?: ContentsButton,
+  toEnd = false,
 ): ContentsStep {
   return {
     state: settle(content, state, {
       expanded: withBook(state.expanded, ids, true),
       button,
       opened: row.id,
+      toEnd,
     }),
   };
 }
@@ -560,6 +561,69 @@ function getBookStep(
 }
 
 /**
+ * Returns the step of star on a book: it opens the book and every book
+ * inside it; where all of them are open already, it does nothing. Where
+ * it opens a book inside, or the book lies above the view, the view ends
+ * at the book's last entry, the deepest open, scrolling no further than
+ * needed, even where that hides the book, which stays selected; else the
+ * book stays in view, as after plus, as the top row where its entries do
+ * not fit below it.
+ *
+ * Measured in Windows' own help, which the same program shows (2 of 2
+ * each unless said): star on a closed book holding closed books opened it
+ * and every book inside it down to the deepest, the view ended at the
+ * book's last entry and the selected book was out of view (3 of 3), also
+ * where the rows after the book showed already; the same with one of four
+ * books inside open, and on an open book whose books inside were closed;
+ * star again with everything open changed nothing. Star on a closed book
+ * whose books inside were all still open made the book the top row, from
+ * the view's rows 0, 2, 5, 11 and 13; with the book above the view the
+ * view ended at its last entry. On a book whose entries fit in the view
+ * the list scrolled only as far as needed for its last entry, not at all
+ * where that showed: a book of 4 topics on the top row kept the view, one
+ * of 5 topics on the last whole row brought its last topic to the last
+ * whole row, one of 12 topics at the top level scrolled by 4 rows. Known
+ * difference: a horizontal scroll bar showed where a row was wider than
+ * the list, which the tree view here does not have, and the last entry
+ * ended on the last whole row above it. In the readings with books inside
+ * the original showed 14 whole rows where this one shows 15, its top row
+ * one entry further down the list than here; a closed book of 3 topics,
+ * one of them wider than the list, on the view's row 11 with row 2 on
+ * top: star brought up the bar and the view scrolled by one row, so that
+ * its last topic was the last whole row above the bar, where the view
+ * stays here. Not measured: a book larger than the view whose last entry
+ * already shows; a star that opens only the book where its open entries
+ * fit; a closed book without books inside and with more entries than the
+ * view shows, which becomes the top row here, as after plus; a star that
+ * opens only the book while the book lies below the view, which goes as
+ * after plus here; plus on a book above the view, which becomes the top
+ * row here.
+ */
+function openAllBooks(
+  content: HelpContent,
+  state: ContentsState,
+  book: ContentsRow,
+): ContentsStep | undefined {
+  const inner = getInnerBooks(content, book.id);
+  const opensInner = inner.some((id) => !state.expanded.has(id));
+  if (book.open && !opensInner) {
+    return undefined;
+  }
+  const above =
+    getContentsRows(content, state.expanded).findIndex(
+      (row) => row.id === book.id,
+    ) < state.top;
+  return openBooks(
+    content,
+    state,
+    book,
+    [book.id, ...inner],
+    undefined,
+    opensInner || above,
+  );
+}
+
+/**
  * Returns what the keys that only open or close a book do: plus, minus,
  * star and the underlined letters of Open and Close, or nothing.
  */
@@ -573,12 +637,7 @@ function getToggleStep(
     case 'plus':
       return book.open ? undefined : openBooks(content, state, book, [book.id]);
     case 'star':
-      return book.open
-        ? undefined
-        : openBooks(content, state, book, [
-            book.id,
-            ...getInnerBooks(content, book.id),
-          ]);
+      return openAllBooks(content, state, book);
     case 'minus':
       return book.open ? closeBook(content, state, book) : undefined;
     case 'open':
