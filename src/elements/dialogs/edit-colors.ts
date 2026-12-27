@@ -870,8 +870,17 @@ export class EditColors extends LitElement {
     };
     // The letters alone do nothing while the cells have the focus, see
     // choosesLetterHere().
+    // Measured in Windows 95 Paint, in the small dialog with the focus on
+    // Define Custom Colors or on OK: O alone gave the focus to the basic
+    // colors, the dotted frame on the framed cell, where it was already.
+    // Not measured: Alt+O in the small dialog, and the dotted frame on
+    // another cell than the framed one, where it stays here.
     if (!this.expanded) {
-      return { ...groups, d: () => this.expand() };
+      return {
+        ...groups,
+        d: () => this.expand(),
+        o: () => this.focusGroup('basic'),
+      };
     }
     const fields = Object.fromEntries(
       FIELDS.map((field) => [
