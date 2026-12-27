@@ -192,6 +192,26 @@ function keysWhileHelpHeld(keys: string[], off = false): void {
   });
 }
 
+/**
+ * Opens Image > Attributes on a picture of 192 by 96 pixels, smaller than
+ * the view (a larger one brings scroll bars, whose layout makes the browser
+ * report a loop of its ResizeObserver on some machines), and lets Inches
+ * click late: Shift+F1 while the left button holds it, then Esc.
+ */
+function lateClickOfInches(): void {
+  setSize(192, 96, 'OK');
+  cy.menu('Image', 'Attributes...');
+  inAttributes('input[value="inches"]').then(($inches) => {
+    const inches = $inches[0] as HTMLInputElement;
+    const [x, y] = middleOf(inches);
+    inches.focus();
+    sendPointer(inches, 'pointerdown', x, y);
+    cy.pressKeys('Shift+F1');
+    cy.then(() => sendPointer(inches, 'pointerup', x, y));
+  });
+  cy.pressKeys('Escape');
+}
+
 describe('Dialogs', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -839,18 +859,7 @@ describe('Dialogs', () => {
   // Measured in Windows 95 Paint: after the late click of Inches, the unit
   // is Inches with the dot on Pels, and a click on Pels shows pixels again.
   it('shows pixels again at a click on Pels after a late click of Inches', () => {
-    // Smaller than the view, see the scene before.
-    setSize(192, 96, 'OK');
-    cy.menu('Image', 'Attributes...');
-    inAttributes('input[value="inches"]').then(($inches) => {
-      const inches = $inches[0] as HTMLInputElement;
-      const [x, y] = middleOf(inches);
-      inches.focus();
-      sendPointer(inches, 'pointerdown', x, y);
-      cy.pressKeys('Shift+F1');
-      cy.then(() => sendPointer(inches, 'pointerup', x, y));
-    });
-    cy.pressKeys('Escape');
+    lateClickOfInches();
     inAttributes('input[name="width"]').should('have.value', '2');
     inAttributes('label.pels').click();
     inAttributes('input[name="width"]').should('have.value', '192');
@@ -906,6 +915,86 @@ describe('Dialogs', () => {
       .find('paint-context-menu')
       .its('0.position')
       .should('exist');
+  });
+
+  // Measured in Windows 95 Paint: after the late click of Inches, the space
+  // bar on Pels, which has the dot, shows pixels again.
+  it('shows pixels again at the space bar on Pels after a late click', () => {
+    lateClickOfInches();
+    inAttributes('input[name="width"]').should('have.value', '2');
+    inAttributes('input[value="pels"]').then(($pels) => $pels[0].focus());
+    cy.pressKeys('space');
+    inAttributes('input[name="width"]').should('have.value', '192');
+  });
+
+  // Measured in Windows 95 Paint: the space bar kept on a focused option
+  // button chooses it at the release and ends the question mark; Home kept
+  // in a field moves the caret and the question mark stays.
+  it('acts on the option button and the field at the release', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[value="inches"]').then(($inches) => $inches[0].focus());
+    keysWhileHelpHeld(['space']);
+    helpState().should('equal', 'idle');
+    inAttributes('input[value="inches"]').should('be.checked');
+    inAttributes('input[name="width"]').then(($field) => {
+      const field = $field[0] as HTMLInputElement;
+      field.focus();
+      field.setSelectionRange(2, 2);
+    });
+    keysWhileHelpHeld(['home']);
+    helpState().should('equal', 'question');
+    inAttributes('input[name="width"]').should(($field) =>
+      expect(($field[0] as HTMLInputElement).selectionStart).to.equal(0),
+    );
+  });
+
+  // Measured in Windows 95 Paint: keys kept until a release off the
+  // question-mark button act as without the question mark: Tab moves the
+  // focus to Height, Esc closes the dialog.
+  it('lets kept keys act as without the question mark off the button', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => $field[0].focus());
+    keysWhileHelpHeld(['Tab'], true);
+    helpState().should('equal', 'idle');
+    inAttributes('input[name="height"]').should('have.focus');
+    keysWhileHelpHeld(['Escape'], true);
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+  });
+
+  // A kept key that closed the dialog leaves the keys after it unsent: the
+  // application does not take them (Ctrl+E would open Attributes again).
+  it('sends no kept key after the one that closed the dialog', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => $field[0].focus());
+    keysWhileHelpHeld(['Escape', 'ctrl+e'], true);
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+    cy.paintApp().find('paint-window-help').should('not.exist');
+  });
+
+  // A kept key that a listener of the dialog prevented is not put into the
+  // field: the application does only what the browser would do.
+  it('does not type a kept key that was prevented', () => {
+    cy.menu('Image', 'Attributes...');
+    inAttributes('input[name="width"]').then(($field) => {
+      const field = $field[0] as HTMLInputElement;
+      field.focus();
+      field.select();
+      field.addEventListener('keydown', (event) => event.preventDefault());
+    });
+    keysWhileHelpHeld(['x']);
+    helpState().should('equal', 'question');
+    inAttributes('input[name="width"]').should('not.have.value', 'x');
+  });
+
+  // Only the option button with the dot shows its unit at the space bar
+  // after a late click: a key that the page sends, which chooses nothing,
+  // on Cm leaves the fields in the late unit.
+  it('shows the unit of the dot only at the space bar on the dot', () => {
+    lateClickOfInches();
+    inAttributes('input[value="cm"]').then(($cm) => $cm[0].focus());
+    cy.pressKeys('space');
+    inAttributes('input[name="width"]').should('have.value', '2');
+    inAttributes('input[value="pels"]').should('be.checked');
   });
 
   it('closes About Paint with Esc', () => {
