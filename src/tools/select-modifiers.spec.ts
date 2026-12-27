@@ -3295,6 +3295,31 @@ describe('SelectTool and the colors a scaled box draws, as measured in Windows 9
   );
 });
 
+// Measured in Windows 95 Paint, with the transparent option: the light
+// pixels of a stretched box show again as soon as it moves after a press
+// inside of it; after the press alone they do not show yet.
+describe('SelectTool and the light pixels of a stretched box while it is held', () => {
+  test.each<[string, Record<string, unknown> | undefined]>([
+    ['down', { light: true, pressed: true }],
+    ['down|move:10,0', undefined],
+  ])('after %s', async (held, expected) => {
+    const scene = createScene();
+    await runAll(
+      scene,
+      `option:transparent|drag:97,96,150,17|at:172,115|down|move:0,20|up|at:130,104|${held}`.split(
+        '|',
+      ),
+    );
+
+    const state = scene.drawingContext.selection?.leftOutLight;
+    if (expected) {
+      expect(state).toMatchObject(expected);
+    } else {
+      expect(state).toBeUndefined();
+    }
+  });
+});
+
 /**
  * Paints the given rows of symbols into the picture from the corner of the
  * given part.

@@ -89,26 +89,44 @@ export function liftSelection(
  * The secondary color plays no part: with the transparent option a dark
  * secondary color is drawn too, a light one left out like any light color.
  * The colors count as they are when the selection is scaled: after Invert
- * Colors, the inverted ones. Not measured: the minus key, which an area
- * follows as the plus key here, and a box stretched by Image > Stretch/Skew
- * or by a key, which draws as a moved box does here: every pixel, or with
- * the transparent option all but those of the secondary color.
+ * Colors, the inverted ones. Read twice: an area stretched by a handle with
+ * either option and with white, a dark or a light secondary color, and a
+ * box with white; once: a box with a dark and with a light secondary
+ * color, an area stretched by Image > Stretch/Skew, one scaled by the plus
+ * key, and one flipped or inverted before. Not measured: the minus key, which an
+ * area follows as the plus key here, and a box stretched by Image >
+ * Stretch/Skew or by a key, which draws as a moved box does here: every
+ * pixel, or with the transparent option all but those of the secondary
+ * color.
  *
- * Measured in Windows 95 Paint: a stretched area goes on leaving out the
- * same pixels when it is moved. It draws them again as soon as a secondary
- * color is chosen, see chooseSecondaryColor(), or the option is changed,
- * also if that is undone, and after a skew, until it is stretched once more.
- * Choosing the option that is chosen already and changing the primary
- * color change nothing. Colors that are inverted afterwards leave the shape
- * as it is, and the pixels that were white are drawn. These were read with
- * white pixels and black or red ones; that the lighter colors follow white
- * is not measured, and neither is a box with the transparent option, which
- * follows the same rules here. Measured in Windows 95 Paint, not built: an
- * area stretched with the transparent option, then moved and let go of,
- * drew its light colors and left out only those of the secondary color,
- * white or red. Not measured: whether the move or the let-go draws them.
- * Here such an area, once it is moved, leaves out its white pixels and the
- * secondary color, and a box the secondary color, see keepLeftOutOnMove().
+ * Measured in Windows 95 Paint at True Color: the stretched pixels keep
+ * their light colors; they are only hidden while the stretch is the last
+ * that was done with the selection, also a second stretch and one after a
+ * move. Copy takes them. With the transparent option, the next press of
+ * the left button inside of the selection ends the hiding, see
+ * pressScaledSelection(): from then on only the secondary color is left
+ * out, as for a moved box. They show as soon as the selection moves, and
+ * the copy that a drag with Ctrl leaves and the trail of one with Shift
+ * have them; after a press without a move they still do not show, but
+ * letting go of the selection draws them. A selection let go of without
+ * such a press, by a click outside of it or by Esc, leaves them out. With
+ * the opaque option an area goes on hiding them through moves and the
+ * copies of Ctrl. Read twice: a move and let go by a click outside or by
+ * Esc; once: the press without a move, Ctrl, Shift, a move before the
+ * stretch, a second stretch after a move, Copy, each with white as the
+ * secondary color. Not measured: the opaque option with the press without
+ * a move, with Shift, with a second stretch and with Copy, which go on
+ * hiding them here, and other secondary colors.
+ *
+ * Measured in Windows 95 Paint: a stretched area draws its hidden pixels
+ * again as soon as a secondary color is chosen, see chooseSecondaryColor(),
+ * or the option is changed, also if that is undone, and after a skew,
+ * until it is stretched once more. Choosing the option that is chosen
+ * already and changing the primary color change nothing. Colors that are
+ * inverted afterwards leave the shape as it is, and the pixels that were
+ * white are drawn. These were read with white pixels and black or red
+ * ones; that the lighter colors follow white is not measured, and neither
+ * is a box with the transparent option, which follows the same rules here.
  *
  * Measured in Windows 95 Paint: an area stretched vertically by Image >
  * Stretch/Skew draws its white pixels at once; the caller tells by the last
@@ -132,9 +150,9 @@ export function liftSelection(
  * the light pixels it has afterwards. They are left out here.
  *
  * Not measured for the light colors: pictures in black and white, a pasted
- * box, the picture enlarged, and near the threshold a second stretch, a
- * stretch after a skew and one after a turn by 90 degrees (read with black,
- * red, blue, grey, yellow and white). A picture in black and white leaves
+ * box, the picture enlarged, a flip after the stretch, and near the
+ * threshold a stretch after a skew and one after a turn by 90 degrees (read
+ * with black, red, blue, grey, yellow and white). A picture in black and white leaves
  * out only the white pixels of a stretched area here, and with the
  * transparent option the secondary color as well; a box there, and a
  * pasted box that floats since the paste, draw their pixels as a moved box
@@ -187,20 +205,28 @@ export interface ScaledLeftOut {
 }
 
 /**
- * Lets a stretched selection that is moved go on leaving out what it did
- * before, see stretchSelection(): with the transparent option, an area
- * leaves out only its white pixels and the secondary color from then on,
- * and a box only the secondary color.
+ * Ends the hiding of the light pixels of a scaled selection at a press of
+ * the left button inside of it with the transparent option, see
+ * stretchSelection(): they are drawn from then on, and shown once it moves,
+ * see moveScaledSelection(). A picture in black and white keeps its rule.
  */
-export function keepLeftOutOnMove(
+export function pressScaledSelection(
   selection: Selection,
   drawOpaque: boolean,
 ): void {
   const state = selection.leftOutLight;
-  if (state && !drawOpaque) {
-    selection.leftOutLight = selection.mask
-      ? { ...state, light: false }
-      : undefined;
+  if (state?.light && !drawOpaque) {
+    state.pressed = true;
+  }
+}
+
+/**
+ * Shows the light pixels of a scaled selection that a press has ended the
+ * hiding of, as soon as it moves, see pressScaledSelection().
+ */
+export function moveScaledSelection(selection: Selection): void {
+  if (selection.leftOutLight?.pressed) {
+    selection.leftOutLight = undefined;
   }
 }
 
@@ -266,7 +292,12 @@ export function showSelection(drawingContext: DrawingContext): void {
   // picture, it must not read back what the canvas holds.
   const { width, height } = pixels;
   const shown = previewContext.createImageData(width, height);
-  const isLeftOut = getLeftOutTest(selection, colors.secondary, drawOpaque);
+  const isLeftOut = getLeftOutTest(
+    selection,
+    colors.secondary,
+    drawOpaque,
+    true,
+  );
   for (let index = 0; index < width * height; index++) {
     if (!isLeftOut(index)) {
       const start = 4 * index;
@@ -510,12 +541,15 @@ function drawSelection({
  * the given number (row by row) is left out where the box is shown or
  * drawn: a pixel that is not selected, one of the secondary color with the
  * transparent option, and a light one of a stretched box or area, see
- * stretchSelection(), which leaves the secondary color out of it.
+ * stretchSelection(), which leaves the secondary color out of it. Where
+ * the box is shown, the light pixels stay hidden after a press that has
+ * ended their hiding until the box moves, see pressScaledSelection().
  */
 function getLeftOutTest(
   selection: Selection,
   secondary: string,
   drawOpaque: boolean,
+  isShown = false,
 ): (index: number) => boolean {
   const { pixels, mask } = selection;
   const isUnselected = (index: number): boolean => !!mask && !mask[index];
@@ -524,14 +558,16 @@ function getLeftOutTest(
   }
 
   const state = getLeftOutState(selection, secondary, drawOpaque);
-  if (state?.light) {
+  if (state?.light && (isShown || !state.pressed)) {
     const isLight = getLightTest(pixels);
     return (index) => isUnselected(index) || isLight(4 * index);
   }
 
   const never = (): boolean => false;
   const hasSecondary = drawOpaque ? never : getColorTest(pixels, secondary);
-  const isWhite = state && mask ? getColorTest(pixels, '#ffffff') : never;
+  // Only an area in black and white has a state without light pixels.
+  const isWhite =
+    state?.light === false ? getColorTest(pixels, '#ffffff') : never;
   return (index) =>
     isUnselected(index) || hasSecondary(4 * index) || isWhite(4 * index);
 }

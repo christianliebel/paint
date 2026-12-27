@@ -60,9 +60,16 @@ export interface Selection extends Box {
    * Set when the box or the area is stretched: the secondary color and the
    * option of that moment, and whether its light pixels are left out from
    * then on or, in black and white, only the white pixels of an area. That
-   * lasts until either of the two is changed, see stretchSelection().
+   * lasts until either of the two is changed, see stretchSelection(), and
+   * whether a press inside of the selection has ended it, see
+   * pressScaledSelection().
    */
-  leftOutLight?: { secondary: string; drawOpaque: boolean; light: boolean };
+  leftOutLight?: {
+    secondary: string;
+    drawOpaque: boolean;
+    light: boolean;
+    pressed?: boolean;
+  };
 
   /**
    * Whether the pixels of the floating box do not show: the picture shows

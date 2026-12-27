@@ -254,6 +254,28 @@ describe('scaleSelection', () => {
     expect(drawingContext.selection?.pixels).toBeDefined();
   });
 
+  // Not measured: a box scaled by the plus key, which leaves out only the
+  // secondary color with the transparent option, as a moved box does.
+  // Measured in Windows 95 Paint: an area leaves out its light pixels.
+  test('lets only a scaled area leave out its light pixels', () => {
+    const rows = ['......', '.#r#..', '.r#r..', '......'];
+    const box = createContext(rows, 'b', { x: 1, y: 1, width: 3, height: 2 });
+    const area = createContext(rows, 'b', { x: 0, y: 0, width: 5, height: 4 });
+    Object.assign(area, {
+      selection: getFreeFormSelection([
+        { x: 1, y: 1 },
+        { x: 3, y: 1 },
+        { x: 3, y: 2 },
+      ]),
+    });
+
+    scaleSelection(box, 1);
+    scaleSelection(area, 1);
+
+    expect(box.selection?.leftOutLight).toBeUndefined();
+    expect(area.selection?.leftOutLight).toMatchObject({ light: true });
+  });
+
   test('does nothing without a selected box', () => {
     const drawingContext = { selection: null } as DrawingContext;
     expect(scaleSelection(drawingContext, 1)).toBe(false);
