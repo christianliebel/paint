@@ -13,9 +13,25 @@ export class ExitAction implements MenuAction {
       if (drawingContext.selection?.pixels) {
         finishDrawing(drawingContext);
       }
-      // A text that is being typed is drawn before the question as well,
-      // and it stays in the picture if the answer is Cancel.
-      drawingContext.element?.endText?.();
+      // An open box for a text is ended before the question as well, as a
+      // click next to it ends it: a text is drawn, and it stays in the
+      // picture if the answer is Cancel. Measured in Windows 95 Paint, for
+      // File > Exit, Alt+F4, the close button of the title bar and a double
+      // click on the icon of the system menu: a box whose text was typed
+      // and deleted again is a step that changes no pixel, so Paint asks
+      // even about a picture that has just been saved, and the step stays
+      // after Cancel. A box in which nothing was typed is nothing then,
+      // although a click next to it marks the picture as changed: an
+      // unchanged picture closes without a question. Other commands, such
+      // as File > New, end such boxes without a step. Not measured: the
+      // answer No with such a box and what the file holds then, and the
+      // close by Alt+Space and C.
+      const { element } = drawingContext;
+      const isStep = !!element?.holdsDeletedText;
+      element?.endText?.();
+      if (isStep) {
+        drawingContext.history?.commit();
+      }
 
       await handleUnsavedChanges(drawingContext);
 

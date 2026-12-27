@@ -536,6 +536,72 @@ describe('Text', () => {
     expectText('picture', true);
   });
 
+  /**
+   * Opens a box for a text and types the given keys into it.
+   */
+  function typeInNewBox(typed?: string): void {
+    cy.window().then((win) => cy.stub(win, 'close').as('close'));
+    cy.selectTool('Text');
+    cy.drag([
+      [20, 20],
+      [140, 60],
+    ]);
+    if (typed) {
+      cy.paintApp().find('paint-text-area').find('textarea').type(typed);
+    }
+    waitForApp();
+  }
+
+  /**
+   * Chooses File > Exit. The Fonts window lies over the menu bar while a
+   * box for a text is open: the keys open the menu.
+   */
+  function exitPaint(): void {
+    cy.pressKeys('Alt+F');
+    cy.pressKeys('X');
+  }
+
+  // A box whose text was typed and deleted again is a step when File > Exit
+  // ends it, so the application asks then as well. Either box makes one
+  // step: the text, or the step without a pixel changed.
+  for (const [box, typed, black] of [
+    ['a text', 'abc', true],
+    ['a text typed and deleted', 'abc{backspace}{backspace}{backspace}', false],
+  ] as const) {
+    it(`asks for File > Exit with a box holding ${box}`, () => {
+      typeInNewBox(typed);
+      exitPaint();
+      cy.paintApp()
+        .find('paint-dialog-message-box')
+        .find('#prompt')
+        .should('contain.text', 'Save changes to untitled?');
+      cy.paintApp().find('paint-dialog-message-box').clickButton('Cancel');
+      cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+      cy.get('@close').should('not.have.been.called');
+      expectChanged(true);
+      expectSteps(1);
+      expectText('picture', black);
+    });
+  }
+
+  // Esc ends the box without a step, so File > Exit has nothing to ask.
+  for (const [box, typed] of [
+    ['an empty box', undefined],
+    [
+      'a box after Esc ended its deleted text',
+      'abc{backspace}{backspace}{backspace}{esc}',
+    ],
+  ] as const) {
+    it(`closes for File > Exit with ${box} without asking`, () => {
+      typeInNewBox(typed);
+      exitPaint();
+      cy.get('@close').should('have.been.calledOnce');
+      cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+      expectChanged(false);
+      expectSteps(0);
+    });
+  }
+
   it('shows the Fonts window while a box for a text is open', () => {
     cy.selectTool('Text');
     cy.paintApp().find('paint-dialog-text-toolbar').should('not.exist');

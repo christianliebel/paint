@@ -61,6 +61,40 @@ describe('ExitAction', () => {
     expect(calls.slice(0, 2)).toEqual(['end text', 'unsaved changes']);
   });
 
+  /**
+   * Rows: "<box>: <what happens before the question>", where "text" is a
+   * box with a text, which ending the box makes a step of its own,
+   * "deleted" one whose text was typed and deleted again, and "empty" one
+   * in which nothing was typed. Measured in Windows 95 Paint: the deleted
+   * text is a step as well, and an empty box is nothing.
+   */
+  test.each([
+    'text: end text, unsaved changes',
+    'deleted: end text, step, unsaved changes',
+    'empty: end text, unsaved changes',
+  ])('%s', async (row) => {
+    const [box] = row.split(': ');
+    // Ending the box leaves nothing open, as in the application.
+    const element = {
+      endText: () => {
+        element.holdsTypedText = false;
+        element.holdsDeletedText = false;
+        calls.push('end text');
+      },
+      holdsTypedText: box === 'text',
+      holdsDeletedText: box === 'deleted',
+    };
+    drawingContext.element = element as unknown as DrawingContext['element'];
+    drawingContext.history = {
+      commit: () => calls.push('step'),
+    } as unknown as DrawingContext['history'];
+
+    await new ExitAction().execute(drawingContext);
+
+    const before = calls.slice(0, calls.indexOf('unsaved changes') + 1);
+    expect(`${box}: ${before.join(', ')}`).toBe(row);
+  });
+
   // Measured in Windows 95: File > Exit asks whether to save and leaves an
   // open polygon as it is. The browser is told not to ask a second time
   // while the window closes.

@@ -16,10 +16,13 @@ import { showMessageBox } from './message-box';
  * the picture yet: with a saved picture and such a box, Paint asks.
  *
  * So does an open box that holds typed text: in Windows 95 Paint, Alt+F4
- * draws the text into the picture before it asks. The browser closes a tab
- * without giving the text that chance, so the text counts as it is. Not
- * measured: Alt+F4 with typed text on a saved picture; the text is a step
- * once it is drawn, and every step marks the picture changed.
+ * draws the text into the picture before it asks, also on a picture that
+ * has just been saved, as the text is a step once it is drawn, see
+ * ExitAction. The browser closes a tab without giving the text that
+ * chance, so the text counts as it is. A box whose text was typed and
+ * deleted again counts for File > Exit only, which makes it a step first;
+ * the browser's own close of the tab, which has nothing to match in
+ * Windows 95 Paint, does not count it.
  */
 export function hasUnsavedChanges(drawingContext: DrawingContext): boolean {
   const { document, element, selection } = drawingContext;

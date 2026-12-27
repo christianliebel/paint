@@ -284,6 +284,7 @@ export interface DrawingContext {
         endsTextBox?: boolean;
         cancel?: () => void;
         holdsTypedText?: boolean;
+        holdsDeletedText?: boolean;
         releaseTextBox?: () => void;
         endedTextBoxDrag?: boolean;
         forgetTool?: () => void;
