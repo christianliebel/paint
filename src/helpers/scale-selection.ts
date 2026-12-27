@@ -91,11 +91,12 @@ export function getScaledBox(box: Box, step: number): Box {
  * the area is a step as the box is: Undo after the key, with or without
  * Esc, takes back only the area, and a press outside of it puts it down;
  * Del and a move count as in Windows 95 Paint. Measured in Windows 95
- * Paint, not built either: the scaled area shows each pixel of its box
- * doubled where that pixel is not white, and the picture below where it
- * is white, without a hole; a frame of 49 by 37 pixels at (97, 97) becomes
- * one of 98 by 74 pixels at (73, 79). Here the scaled area also shows a
- * top row and a left column of the secondary color and a row more.
+ * Paint: the scaled area shows each pixel of its box doubled where that
+ * pixel is dark, and the picture below where it is light, without a hole,
+ * see stretchSelection(). Not built: a frame of 49 by 37 pixels at
+ * (97, 97) becomes one of 98 by 74 pixels at (73, 79); here the scaled
+ * area also shows a top row and a left column of the secondary color and
+ * a row more.
  */
 export function scaleSelection(
   drawingContext: DrawingContext,
@@ -129,7 +130,7 @@ export function scaleSelection(
   // A box of one pixel stays as it is with the minus key: nothing is
   // stretched then, and an area keeps its path.
   if (box.width !== selection.width || box.height !== selection.height) {
-    stretchSelection(drawingContext, box);
+    stretchSelection(drawingContext, box, { box: false });
   }
   return true;
 }

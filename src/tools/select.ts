@@ -7,6 +7,7 @@ import {
 import { drawAreaRectangle } from '../helpers/draw-area-rectangle';
 import {
   discardSelection,
+  keepLeftOutOnMove,
   letGoOfSelection,
   liftSelection,
   putDownSelection,
@@ -1031,6 +1032,7 @@ export class SelectTool implements Tool {
     selection.hiddenWhileHeld = undefined;
     if (!selection.moving) {
       this.beginMove(drawingContext, selection);
+      keepLeftOutOnMove(selection, drawingContext.drawOpaque);
       // The frame goes, and there is something for Undo to take back.
       updateContext(element);
     }

@@ -1,5 +1,6 @@
 import type { DrawingContext } from '../models/drawing-context';
 import type { Box, Selection } from '../models/selection';
+import { becomesWhite } from './black-and-white';
 import { clearContext } from './clear-context';
 import { colorToRgb } from './color-to-rgb';
 import { getPathMask } from './free-form';
@@ -74,18 +75,45 @@ export function liftSelection(
  * reaches them, which it does when the box gets smaller. The plus and the
  * minus key stretch an area by the same rules, see scaleSelection().
  *
- * Measured in Windows 95 Paint: a stretched area leaves out its white
- * pixels, also with red or black as the secondary color, and goes on doing
- * so when it is moved. It draws them again as soon as a secondary color is
- * chosen, see chooseSecondaryColor(), or the option is changed, also if
- * that is undone, and after a skew, until it is stretched once more.
+ * Measured in Windows 95 Paint at True Color: a scaled selection draws only
+ * its dark pixels, those with red + 2 green + blue below 508 (see
+ * becomesWhite()), and leaves out every lighter one, so that the picture
+ * below shows there: a stretched picture in colors loses its light parts.
+ * This is Windows 95 Paint's own result, copied as it is. It holds for an
+ * area of the Free-Form Select tool with either option, stretched by a
+ * handle, by Image > Stretch/Skew horizontally and by the plus key, and for
+ * a box stretched by a handle with the transparent option; a box with the
+ * opaque option draws every pixel. 507 is drawn and 508 left out (red,
+ * blue, (100,150,100), (126,126,126), (255,0,252) drawn; (127,127,127),
+ * (255,0,255), (130,130,130), (200,200,200), yellow and white left out).
+ * The secondary color plays no part: with the transparent option a dark
+ * secondary color is drawn too, a light one left out like any light color.
+ * The colors count as they are when the selection is scaled: after Invert
+ * Colors, the inverted ones. Not measured: the minus key, which an area
+ * follows as the plus key here, and a box stretched by Image > Stretch/Skew
+ * or by a key, which draws as a moved box does here: every pixel, or with
+ * the transparent option all but those of the secondary color.
+ *
+ * Measured in Windows 95 Paint: a stretched area goes on leaving out the
+ * same pixels when it is moved. It draws them again as soon as a secondary
+ * color is chosen, see chooseSecondaryColor(), or the option is changed,
+ * also if that is undone, and after a skew, until it is stretched once more.
  * Choosing the option that is chosen already and changing the primary
- * color change nothing. Colors that are inverted leave the shape as it is,
- * and the pixels that were white are drawn.
+ * color change nothing. Colors that are inverted afterwards leave the shape
+ * as it is, and the pixels that were white are drawn. These were read with
+ * white pixels and black or red ones; that the lighter colors follow white
+ * is not measured, and neither is a box with the transparent option, which
+ * follows the same rules here. Measured in Windows 95 Paint, not built: an
+ * area stretched with the transparent option, then moved and let go of,
+ * drew its light colors and left out only those of the secondary color,
+ * white or red. Not measured: whether the move or the let-go draws them.
+ * Here such an area, once it is moved, leaves out its white pixels and the
+ * secondary color, and a box the secondary color, see keepLeftOutOnMove().
  *
  * Measured in Windows 95 Paint: an area stretched vertically by Image >
  * Stretch/Skew draws its white pixels at once; the caller tells by the last
- * argument that the white pixels are not left out.
+ * argument that no light pixels are left out. Not measured: its other
+ * light colors, which are drawn too.
  *
  * Where the area was when it was lifted, the picture keeps the secondary
  * color of that moment: it is not filled again when the area is let go.
@@ -100,16 +128,26 @@ export function liftSelection(
  * time; they take the same rules here. Not measured either: a box in a
  * picture that was put back into colors, which takes the rules in colors.
  *
- * Not measured: an area whose colors were inverted, for the pixels that are
- * white afterwards. They are left out here.
+ * Not measured: an area whose colors were inverted after the stretch, for
+ * the light pixels it has afterwards. They are left out here.
+ *
+ * Not measured for the light colors: pictures in black and white, a pasted
+ * box, the picture enlarged, and near the threshold a second stretch, a
+ * stretch after a skew and one after a turn by 90 degrees (read with black,
+ * red, blue, grey, yellow and white). A picture in black and white leaves
+ * out only the white pixels of a stretched area here, and with the
+ * transparent option the secondary color as well; a box there, and a
+ * pasted box that floats since the paste, draw their pixels as a moved box
+ * does.
  */
 export function stretchSelection(
   drawingContext: DrawingContext,
   { x, y, width, height }: Box,
-  leavesOutWhite = true,
+  leftOut?: ScaledLeftOut,
 ): void {
   const { blackAndWhite, colors, context, drawOpaque, selection } =
     drawingContext;
+  const { area = true, box = true } = leftOut ?? {};
   if (!context || !selection) {
     return;
   }
@@ -119,10 +157,13 @@ export function stretchSelection(
     if (selection.path) {
       selection.path = stretchFreeFormPath(selection.path, { width, height });
       selection.mask = getPathMask(selection.path, width, height);
-      selection.leftOutWhite = leavesOutWhite
-        ? { secondary: colors.secondary, drawOpaque }
-        : undefined;
     }
+    const leavesOut = selection.path
+      ? area
+      : box && !blackAndWhite && !selection.pasted;
+    selection.leftOutLight = leavesOut
+      ? { secondary: colors.secondary, drawOpaque, light: !blackAndWhite }
+      : undefined;
     selection.pixels = stretchPixels(
       context,
       selection.pixels,
@@ -136,11 +177,40 @@ export function stretchSelection(
 }
 
 /**
+ * Which selections leave out their light pixels when they are stretched,
+ * see stretchSelection(): an area of the Free-Form Select tool and a box.
+ * Both do unless told otherwise.
+ */
+export interface ScaledLeftOut {
+  area?: boolean;
+  box?: boolean;
+}
+
+/**
+ * Lets a stretched selection that is moved go on leaving out what it did
+ * before, see stretchSelection(): with the transparent option, an area
+ * leaves out only its white pixels and the secondary color from then on,
+ * and a box only the secondary color.
+ */
+export function keepLeftOutOnMove(
+  selection: Selection,
+  drawOpaque: boolean,
+): void {
+  const state = selection.leftOutLight;
+  if (state && !drawOpaque) {
+    selection.leftOutLight = selection.mask
+      ? { ...state, light: false }
+      : undefined;
+  }
+}
+
+/**
  * Makes the given color the secondary color.
  *
  * Measured in Windows 95 Paint: a stretched area that floats draws its white
  * pixels again as soon as a secondary color is chosen, also if it is the
- * color that was chosen before, see stretchSelection().
+ * color that was chosen before, see stretchSelection(). Not measured: its
+ * other light pixels and a stretched box, which are drawn again too.
  */
 export function chooseSecondaryColor(
   drawingContext: DrawingContext,
@@ -148,7 +218,7 @@ export function chooseSecondaryColor(
 ): void {
   drawingContext.colors.secondary = color;
   if (drawingContext.selection) {
-    drawingContext.selection.leftOutWhite = undefined;
+    drawingContext.selection.leftOutLight = undefined;
   }
 }
 
@@ -439,8 +509,8 @@ function drawSelection({
  * Returns a function that tells whether the pixel of the floating box with
  * the given number (row by row) is left out where the box is shown or
  * drawn: a pixel that is not selected, one of the secondary color with the
- * transparent option, and a white one of a stretched area, see
- * stretchSelection().
+ * transparent option, and a light one of a stretched box or area, see
+ * stretchSelection(), which leaves the secondary color out of it.
  */
 function getLeftOutTest(
   selection: Selection,
@@ -448,33 +518,39 @@ function getLeftOutTest(
   drawOpaque: boolean,
 ): (index: number) => boolean {
   const { pixels, mask } = selection;
+  const isUnselected = (index: number): boolean => !!mask && !mask[index];
+  if (!pixels) {
+    return isUnselected;
+  }
+
+  const state = getLeftOutState(selection, secondary, drawOpaque);
+  if (state?.light) {
+    const isLight = getLightTest(pixels);
+    return (index) => isUnselected(index) || isLight(4 * index);
+  }
+
   const never = (): boolean => false;
-  const hasSecondary =
-    pixels && !drawOpaque ? getColorTest(pixels, secondary) : never;
-  const isWhite =
-    pixels && isWhiteLeftOut(selection, secondary, drawOpaque)
-      ? getColorTest(pixels, '#ffffff')
-      : never;
+  const hasSecondary = drawOpaque ? never : getColorTest(pixels, secondary);
+  const isWhite = state && mask ? getColorTest(pixels, '#ffffff') : never;
   return (index) =>
-    (!!mask && !mask[index]) || hasSecondary(4 * index) || isWhite(4 * index);
+    isUnselected(index) || hasSecondary(4 * index) || isWhite(4 * index);
 }
 
 /**
- * Returns whether a stretched area leaves out its white pixels, and ends
- * that for good once the option or the secondary color is another one than
- * when the area was stretched, see stretchSelection(). The canvas shows a
- * floating area anew with every such change, so none of them is missed. A
- * secondary color that is chosen ends it by itself, see
- * chooseSecondaryColor().
+ * Returns what a stretched box or area leaves out, and ends that for good
+ * once the option or the secondary color is another one than when it was
+ * stretched, see stretchSelection(). The canvas shows a floating box anew
+ * with every such change, so none of them is missed. A secondary color that
+ * is chosen ends it by itself, see chooseSecondaryColor().
  */
-function isWhiteLeftOut(
+function getLeftOutState(
   selection: Selection,
   secondary: string,
   drawOpaque: boolean,
-): boolean {
-  const state = selection.leftOutWhite;
+): Selection['leftOutLight'] {
+  const state = selection.leftOutLight;
   if (!state) {
-    return false;
+    return undefined;
   }
 
   const now = colorToRgb(secondary);
@@ -485,9 +561,18 @@ function isWhiteLeftOut(
     now.g === then.g &&
     now.b === then.b;
   if (!isUnchanged) {
-    selection.leftOutWhite = undefined;
+    selection.leftOutLight = undefined;
   }
-  return isUnchanged;
+  return isUnchanged ? state : undefined;
+}
+
+/**
+ * Returns a function that tells whether the pixel that begins at the given
+ * index of the data is light, see becomesWhite().
+ */
+function getLightTest({ data }: ImageData): (index: number) => boolean {
+  return (index) =>
+    becomesWhite({ r: data[index], g: data[index + 1], b: data[index + 2] });
 }
 
 /**

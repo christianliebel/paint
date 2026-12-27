@@ -244,7 +244,7 @@ describe('applyEditedColor', () => {
     // measured after Edit Colors.
     const drawingContext = createContext();
     drawingContext.selection = {
-      leftOutWhite: true,
+      leftOutLight: true,
     } as unknown as DrawingContext['selection'];
 
     applyEditedColor(
@@ -253,7 +253,7 @@ describe('applyEditedColor', () => {
       '#3C5A78',
     );
 
-    expect(drawingContext.selection?.leftOutWhite).toBeUndefined();
+    expect(drawingContext.selection?.leftOutLight).toBeUndefined();
   });
 });
 

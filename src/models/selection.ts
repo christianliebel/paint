@@ -57,12 +57,12 @@ export interface Selection extends Box {
   path?: Point[];
 
   /**
-   * Set when an area of the Free-Form Select tool is stretched: the
-   * secondary color and the option of that moment. Its white pixels are
-   * left out from then on, until either of the two is changed, see
-   * stretchSelection().
+   * Set when the box or the area is stretched: the secondary color and the
+   * option of that moment, and whether its light pixels are left out from
+   * then on or, in black and white, only the white pixels of an area. That
+   * lasts until either of the two is changed, see stretchSelection().
    */
-  leftOutWhite?: { secondary: string; drawOpaque: boolean };
+  leftOutLight?: { secondary: string; drawOpaque: boolean; light: boolean };
 
   /**
    * Whether the pixels of the floating box do not show: the picture shows
