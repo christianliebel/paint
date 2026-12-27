@@ -185,6 +185,47 @@ export function getHeldButton(
 }
 
 /**
+ * The keys that let go of a held push button when pressed, see
+ * dropsHeldButton().
+ */
+const DROPPING_KEYS = new Set(['Shift', 'Control', 'Meta']);
+
+/**
+ * The arrows that let go of a held push button with Alt, see
+ * dropsHeldButton().
+ */
+const DROPPING_ALT_ARROWS = new Set(['ArrowUp', 'ArrowDown']);
+
+/**
+ * Returns whether a key-down lets go of the push button that the space bar
+ * holds down: it shows at rest at once, and the release of the space bar
+ * presses nothing. Shift and Ctrl pressed (not their repeats, while they
+ * were down before), and Alt+Up and Alt+Down.
+ *
+ * Measured in Windows 95 Paint, with the space bar held on No of the
+ * question to save: Shift pressed alone showed No at rest at the press,
+ * and the release of the space bar pressed nothing; Ctrl the same, and so
+ * did Alt+Up and Alt+Down. Shift held down before the space bar did not
+ * let go of it: Right pressed No. With the space bar held on OK of Image >
+ * Attributes, Shift showed OK at rest at once and the releases pressed
+ * nothing; Shift+Left and Ctrl+Left showed OK at rest and moved the focus
+ * to Default (not built: an arrow moves no focus between the push buttons
+ * of a dialog here), and the release pressed nothing. Not measured: the Command key, taken as Ctrl; Ctrl alone and
+ * Alt+Up and Alt+Down in the dialogs; Alt+Left and Alt+Right, which keep
+ * the hold here.
+ */
+export function dropsHeldButton({
+  key,
+  altKey,
+  repeat,
+}: Pick<KeyboardEvent, 'key' | 'altKey' | 'repeat'>): boolean {
+  if (DROPPING_KEYS.has(key)) {
+    return !repeat;
+  }
+  return altKey && DROPPING_ALT_ARROWS.has(key);
+}
+
+/**
  * Returns whether a press of the mouse on a push button or an option button
  * is refused because the space bar is held on another push button of the
  * dialog: it chooses and presses nothing.
