@@ -99,6 +99,19 @@ declare global {
        */
       dragBy(dx: number, dy: number): Chainable<void>;
       /**
+       * Sends one pointer event to whatever lies at the given point of the
+       * window, as a real pointer would: a press, which must hit the
+       * subject, or a move or a release anywhere. The left button of a
+       * mouse by default; `init` changes any of the event's values. Yields
+       * the subject.
+       */
+      pointerAt(
+        type: PointerStep,
+        x: number,
+        y: number,
+        init?: PointerEventInit,
+      ): Chainable<JQuery>;
+      /**
        * Moves a mouse without a held button onto the subject's centre.
        */
       hover(): Chainable<void>;
@@ -349,6 +362,50 @@ Cypress.Commands.add(
     cy.wrap(null, { log: false }).then(() =>
       dispatchPointerAt(root, 'pointerup', x + dx, y + dy, {}),
     );
+  },
+);
+
+Cypress.Commands.add(
+  'pointerAt',
+  { prevSubject: 'element' },
+  (
+    subject: JQuery,
+    type: PointerStep,
+    x: number,
+    y: number,
+    init?: PointerEventInit,
+  ) => {
+    const element = subject[0];
+    const doc = element.ownerDocument;
+    const view = doc.defaultView as Window & typeof globalThis;
+    // As cy.pointer(): a press long after the last event, never a double
+    // click by chance.
+    cy.tick(type === 'down' ? 1000 : 20, { log: false });
+    cy.wrap(null, { log: false }).then(() => {
+      const target = elementAt(doc, x, y);
+      if (type === 'down') {
+        assert.isTrue(
+          isWithin(target, element),
+          `press at ${x},${y} hits ${target?.localName}.${target?.className}`,
+        );
+      }
+      target?.dispatchEvent(
+        new view.PointerEvent(`pointer${type}`, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          clientX: x,
+          clientY: y,
+          button: type === 'move' ? -1 : 0,
+          buttons: type === 'up' ? 0 : 1,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          ...init,
+        }),
+      );
+    });
+    return cy.wrap(subject, { log: false });
   },
 );
 

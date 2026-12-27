@@ -134,4 +134,43 @@ describe('Picture and windows', () => {
       );
     });
   });
+
+  // Measured in Windows 95 Paint: the window stays until the pointer is 2
+  // pixels right of or below the press or 3 left of or above it, then it
+  // jumps to follow it.
+  [
+    { name: 'right', steps: [1, 0, 2, 0, 3, 0], moved: [0, 0, 2, 0, 3, 0] },
+    { name: 'down', steps: [0, 1, 0, 2], moved: [0, 0, 0, 2] },
+    { name: 'left', steps: [-1, 0, -2, 0, -3, 0], moved: [0, 0, 0, 0, -3, 0] },
+    { name: 'up', steps: [0, -2, 0, -3, 0, -4], moved: [0, 0, 0, -3, 0, -4] },
+  ].forEach(({ name, steps, moved }) => {
+    it(`moves a dialog by its title only past a few pixels, ${name}`, () => {
+      cy.menu('Image', 'Attributes...');
+      cy.dialog('Attributes').then(($dialog) => {
+        const before = $dialog[0].getBoundingClientRect();
+        cy.dialog('Attributes')
+          .find('div.title-bar')
+          .then(($title) => {
+            const box = $title[0].getBoundingClientRect();
+            const press = { x: box.left + 20, y: box.top + 6 };
+            cy.wrap($title).pointerAt('down', press.x, press.y);
+            for (let index = 0; index < steps.length; index += 2) {
+              cy.wrap($title).pointerAt(
+                'move',
+                press.x + steps[index],
+                press.y + steps[index + 1],
+              );
+              cy.dialog('Attributes').should(($moved) => {
+                const after = $moved[0].getBoundingClientRect();
+                expect([
+                  after.left - before.left,
+                  after.top - before.top,
+                ]).to.eql(moved.slice(index, index + 2));
+              });
+            }
+            cy.wrap($title).pointerAt('up', press.x, press.y);
+          });
+      });
+    });
+  });
 });
