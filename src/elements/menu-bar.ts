@@ -613,6 +613,13 @@ export class MenuBar extends LitElement {
     if (next.open && (next.item !== before.item || next.sub !== before.sub)) {
       this.resting = {};
     }
+    // Measured in Windows 95 Paint: Down from an entry that the pointer
+    // moved to while the sub menu of another one still showed highlights
+    // the entry with the sub menu, which does not open then, also after the
+    // delay: the delay ends with the highlight that a key moves.
+    if (next.highlight !== before.highlight || next.item !== before.item) {
+      clearTimeout(this.subMenuTimer);
+    }
     const takes =
       (type === 'down' && isMenuBarActive(before)) ||
       (!isMenuBarActive(before) && isMenuBarActive(step.state)) ||

@@ -457,13 +457,14 @@ describe('Down and Up in a sub menu that the pointer opened', () => {
     expect(keys(taken, 'Enter').chosen).toBe('Large Size');
   });
 
-  // Not measured: Enter after the pointer left the sub menu for the
-  // picture, nothing highlighted in it: it closes everything here, as
-  // Enter with nothing highlighted in a menu does.
+  // Measured: Enter after the pointer left the sub menu for the picture,
+  // nothing highlighted in it, changes nothing.
   test('Enter after the pointer left the sub menu', () => {
     const [inSub] = highlightMenuBarEntry(shown, 1, 0);
     const out = leaveMenuBarEntry(leaveMenuBarEntry(inSub, 1), 0);
-    expect(keys(out, 'Enter').state).toEqual(MENU_BAR_OFF);
+    const result = keys(out, 'Enter');
+    expect(result.state).toEqual(out);
+    expect(result.chosen).toBeUndefined();
   });
 
   // Enter in a sub menu that shows a highlight chooses it, also where the
@@ -500,6 +501,163 @@ describe('Down and Up in a sub menu that the pointer opened', () => {
   });
 });
 
+/**
+ * Returns the parts of the state that the readings are about after each
+ * further Esc, until the bar is no longer active.
+ */
+function escapeChain(state: MenuBarState) {
+  const chain = [];
+  for (let next = state; next.item >= 0 && chain.length < 5;) {
+    next = keys(next, 'Escape').state;
+    chain.push(shape(next));
+  }
+  return chain;
+}
+
+const STATUS_BAR = 2;
+const TEXT_TOOLBAR = 6;
+
+describe('the pointer gone on from the sub menu', () => {
+  const shown = open(VIEW, ZOOM, { sub: ZOOM });
+  const [inSub] = highlightMenuBarEntry(shown, 1, 0);
+  const left = leaveMenuBarEntry(inSub, 1);
+  const [back] = highlightMenuBarEntry(left, 0, ZOOM);
+  const lingering = (index: number) =>
+    highlightMenuBarEntry(leaveMenuBarEntry(back, 0), 0, index);
+  const withSub = { sub: ZOOM, subHighlight: 0 };
+  const zoomOpen = open(VIEW, ZOOM, withSub);
+
+  // Measured: from Zoom (back from the sub menu, Normal Size highlighted)
+  // onto Status Bar, View Bitmap or the grey Text Toolbar: that entry is
+  // highlighted at once, the sub menu still shows with Normal Size
+  // highlighted until the delay has passed.
+  test.each([STATUS_BAR, VIEW_BITMAP, TEXT_TOOLBAR])(
+    'onto the entry %s',
+    (index) => {
+      const [moved, restarts] = lingering(index);
+      expect(restarts).toBe(true);
+      expect(shape(moved)).toEqual(shape(open(VIEW, index, withSub)));
+      expect(shape(passSubMenuDelay(moved, MENUS))).toEqual(
+        shape(open(VIEW, index)),
+      );
+    },
+  );
+
+  // Measured: while the sub menu still shows, the keys act in View's menu
+  // from Status Bar; Esc 1 closes the menu, Esc 2 ends the bar.
+  test.each<[string, MenuBarState, string | undefined]>([
+    ['ArrowDown', open(VIEW, ZOOM), undefined],
+    ['ArrowUp', open(VIEW, 1), undefined],
+    ['Enter', MENU_BAR_OFF, 'Status Bar'],
+    ['ArrowRight', open(IMAGE, 0), undefined],
+    ['ArrowLeft', open(EDIT, 0), undefined],
+    ['Escape', active(VIEW), undefined],
+  ])('%s from Status Bar', (key, expected, chosen) => {
+    const [moved] = lingering(STATUS_BAR);
+    const result = keys(moved, key);
+    expect(shape(result.state)).toEqual(shape(expected));
+    expect(result.chosen).toBe(chosen);
+  });
+
+  // Measured: Down from View Bitmap highlights the grey Text Toolbar, Enter
+  // chooses View Bitmap.
+  test('the keys from View Bitmap', () => {
+    const [moved] = lingering(VIEW_BITMAP);
+    expect(shape(keys(moved, 'ArrowDown').state)).toEqual(
+      shape(open(VIEW, TEXT_TOOLBAR)),
+    );
+    expect(keys(moved, 'Enter').chosen).toBe('View Bitmap');
+  });
+
+  // Measured: up from Zoom onto the separator, nothing is highlighted and
+  // the sub menu closes at once.
+  test('onto the separator', () => {
+    const [moved, restarts] = highlightMenuBarEntry(back, 0, -1);
+    expect(restarts).toBe(false);
+    expect(shape(moved)).toEqual(shape(open(VIEW)));
+  });
+
+  // Measured, the pointer out of the sub menu onto the picture: Enter and
+  // V change nothing, Down highlights Normal Size; then each Esc: Normal
+  // Size highlighted, the sub menu closed, the menu, the bar.
+  test.each(['Enter', 'v', 'ArrowDown'])('%s outside of the menus', (key) => {
+    const out = leaveMenuBarEntry(left, 0);
+    const result = keys(out, key);
+    expect(result.chosen).toBeUndefined();
+    expect(escapeChain(result.state)).toEqual([
+      shape(zoomOpen),
+      shape(open(VIEW, ZOOM)),
+      shape(active(VIEW)),
+      shape(MENU_BAR_OFF),
+    ]);
+  });
+
+  // Measured: Left there highlights Normal Size, the sub menu staying; each
+  // Esc then closes one level.
+  test('Left outside of the menus', () => {
+    const out = leaveMenuBarEntry(left, 0);
+    const result = keys(out, 'ArrowLeft').state;
+    expect(shape(result)).toEqual(shape(zoomOpen));
+    expect(escapeChain(result)).toEqual([
+      shape(open(VIEW, ZOOM)),
+      shape(active(VIEW)),
+      shape(MENU_BAR_OFF),
+    ]);
+  });
+});
+
+describe('the pointer on a sub menu opened by keys', () => {
+  const opened = keys(open(VIEW), 'z').state;
+  const zoomOpen = open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 });
+
+  test('the keys open the sub menu', () => {
+    expect(shape(opened)).toEqual(shape(zoomOpen));
+  });
+
+  // Measured: the pointer from the tool box onto Zoom takes the highlight
+  // from Normal Size. Down highlights it again, and the first Esc keeps it;
+  // Enter changes nothing, and the first Esc highlights it.
+  test.each(['ArrowDown', 'Enter'])('%s with the pointer on Zoom', (key) => {
+    const [onZoom] = highlightMenuBarEntry(opened, 0, ZOOM);
+    expect(shape(onZoom)).toEqual(shape(open(VIEW, ZOOM, { sub: ZOOM })));
+    const result = keys(onZoom, key);
+    expect(result.chosen).toBeUndefined();
+    expect(escapeChain(result.state)).toEqual([
+      shape(zoomOpen),
+      shape(open(VIEW, ZOOM)),
+      shape(active(VIEW)),
+      shape(MENU_BAR_OFF),
+    ]);
+  });
+
+  // Measured: the pointer onto Status Bar; Down highlights Zoom without its
+  // sub menu, Enter chooses Status Bar.
+  test('the pointer on Status Bar', () => {
+    const [onStatusBar] = highlightMenuBarEntry(opened, 0, STATUS_BAR);
+    expect(passSubMenuDelay(onStatusBar, MENUS).sub).toBe(-1);
+    expect(shape(keys(onStatusBar, 'ArrowDown').state)).toEqual(
+      shape(open(VIEW, ZOOM)),
+    );
+    expect(keys(onStatusBar, 'Enter').chosen).toBe('Status Bar');
+  });
+
+  // Measured: the pointer over Zoom into the sub menu and out onto the
+  // picture. Down highlights Normal Size, Enter changes nothing; the first
+  // Esc closes the sub menu either way.
+  test.each(['ArrowDown', 'Enter'])('%s after the sub menu', (key) => {
+    const [onZoom] = highlightMenuBarEntry(opened, 0, ZOOM);
+    const [inSub] = highlightMenuBarEntry(onZoom, 1, 0);
+    const out = leaveMenuBarEntry(leaveMenuBarEntry(inSub, 1), 0);
+    const result = keys(out, key);
+    expect(result.chosen).toBeUndefined();
+    expect(escapeChain(result.state)).toEqual([
+      shape(open(VIEW, ZOOM)),
+      shape(active(VIEW)),
+      shape(MENU_BAR_OFF),
+    ]);
+  });
+});
+
 describe('the pointer in a menu and the sub menu', () => {
   // Measured: the highlight moves at once; the open sub menu stays until
   // the delay has passed, then it closes.
@@ -533,7 +691,12 @@ describe('the pointer in a menu and the sub menu', () => {
     expect(leaveMenuBarEntry(shown, 0).highlight).toBe(ZOOM);
     expect(leaveMenuBarEntry(shown, 1).subHighlight).toBe(-1);
     const [inSub] = highlightMenuBarEntry(shown, 1, 2);
-    expect(inSub).toEqual({ ...shown, subHighlight: 2, subActive: true });
+    expect(inSub).toEqual({
+      ...shown,
+      subHighlight: 2,
+      subActive: true,
+      subPointerAway: false,
+    });
   });
 
   // Not measured: from Zoom across View Bitmap into the sub menu before it
@@ -733,7 +896,11 @@ describe('the keys', () => {
     ],
     [
       'Esc after the pointer left the sub menu',
-      open(VIEW, ZOOM, { sub: ZOOM, subActive: true }),
+      open(VIEW, ZOOM, {
+        sub: ZOOM,
+        subActive: true,
+        subEscapeHighlights: true,
+      }),
       ['Escape'],
       open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 0 }),
     ],
@@ -878,13 +1045,6 @@ describe('not measured', () => {
   test("Alt with an entry's mnemonic in the open menu does nothing", () => {
     expect(shape(keys(open(VIEW, 0), 'Alt+s').state)).toEqual(
       shape(open(VIEW, 0)),
-    );
-  });
-
-  test('the keys in a sub menu that still shows on another entry', () => {
-    const passing = open(VIEW, VIEW_BITMAP, { sub: ZOOM });
-    expect(shape(keys(passing, 'ArrowDown').state)).toEqual(
-      shape(open(VIEW, 6)),
     );
   });
 
