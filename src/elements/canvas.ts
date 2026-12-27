@@ -51,7 +51,7 @@ import {
   getPicturePointer,
   showsHandlePointers,
 } from '../helpers/picture-pointer';
-import { resizePicture } from '../helpers/resize-picture';
+import { resizeWithShape } from '../helpers/resize-with-shape';
 import {
   getScrollMetrics,
   getVisibleBars,
@@ -97,6 +97,7 @@ import { updateContext } from '../helpers/update-context';
 import { PICTURE_MARGIN, getVisiblePicture } from '../helpers/visible-picture';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
+import { CURVE, POLYGON } from '../tools/all';
 import type { PointerPosition } from '../models/pointer-position';
 import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
@@ -107,6 +108,12 @@ import type { TextArea } from './text-area';
 import { MIN_GRID_MAGNIFICATION } from '../data/magnifier-sizes';
 import { userTextStyles } from './user-text-styles';
 import { getTextEndRelease, type TextEnd } from '../helpers/text-end';
+
+/**
+ * The tools whose unfinished shape stays through a drag of a handle of the
+ * picture, see Canvas.showPictureSize().
+ */
+const KEPT_SHAPE_TOOLS = new Set([POLYGON, CURVE]);
 
 @customElement('paint-canvas')
 export class Canvas extends LitElement {
@@ -1960,7 +1967,7 @@ export class Canvas extends LitElement {
     }
 
     if (this.pictureDrag) {
-      this.cancelPictureDrag();
+      this.cancelPictureDrag(cause);
       return;
     }
 
@@ -2074,7 +2081,8 @@ export class Canvas extends LitElement {
   /**
    * Gives the picture the size that the handle shows, as one step for Undo.
    * A release without a move, or at the size the picture has, changes
-   * nothing.
+   * nothing: measured in Windows 95 Paint, it leaves no step and an open
+   * polygon open, see resizeWithShape().
    */
   private releasePictureHandle(event: PointerEvent): void {
     // The moves on the way may not have arrived.
@@ -2082,17 +2090,36 @@ export class Canvas extends LitElement {
     const size = this.pictureDrag?.size;
     this.pictureDrag = undefined;
     dispatchAreaEndEvent(this);
-    const { canvas, history } = this.drawingContext;
+    const { canvas } = this.drawingContext;
     const hasNewSize =
       size && (size.width !== canvas?.width || size.height !== canvas.height);
     if (hasNewSize) {
-      resizePicture(this.drawingContext, size.width, size.height);
-      history?.commit();
+      resizeWithShape(this.drawingContext, size, this.hasUnfinishedShape());
       // The next visit starts with a picture of this size.
       storeCanvasSize(size);
     }
     this.requestUpdate();
     this.updateCursor();
+  }
+
+  /**
+   * Returns whether the tool is drawing a shape that a drag of a handle of
+   * the picture leaves unfinished, see showPictureSize(): an open polygon or
+   * a curve, which lie on the preview canvas.
+   */
+  private hasUnfinishedShape(): boolean {
+    const { previewCanvas, previewContext, tool } = this.drawingContext;
+    if (!KEPT_SHAPE_TOOLS.has(tool) || !previewCanvas || !previewContext) {
+      return false;
+    }
+
+    const { data } = previewContext.getImageData(
+      0,
+      0,
+      previewCanvas.width,
+      previewCanvas.height,
+    );
+    return data.some((value, index) => index % 4 === 3 && value > 0);
   }
 
   /**
@@ -2105,7 +2132,14 @@ export class Canvas extends LitElement {
    * it also takes back the last step of the picture, for good: Undo does
    * not bring it back. That loss is not copied.
    */
-  private cancelPictureDrag(): void {
+  private cancelPictureDrag(cause: DragCancelCause): void {
+    // Measured in Windows 95 Paint: the other button takes the sides of an
+    // open polygon off the screen at once, but the polygon stays open, and
+    // the next click draws them again with the new side. Esc leaves them.
+    // Not measured: an unfinished curve, which stays here.
+    if (cause === 'other-button' && this.drawingContext.tool === POLYGON) {
+      clearContext(this.drawingContext.previewContext);
+    }
     this.cancelled = true;
     this.discardPictureDrag();
   }
@@ -2139,14 +2173,21 @@ export class Canvas extends LitElement {
    * itself and its handles stay as they are until the release.
    *
    * When the drag begins, the tool finishes what it is drawing, as it does
-   * for the commands of the Image menu. Known difference: in Windows 95
-   * Paint an open polygon stayed open through the press, the drag and a
-   * change of size, in a single reading; that is not copied here. Known
-   * difference: an open box for a text is closed here when the drag
-   * begins, while in Windows 95 Paint it stays open with its text and
-   * keeps the keys. No box is selected when the drag begins: the handles
-   * do not show then, see the style of paint-handle. Not measured: what
-   * the Shift and the Ctrl key do: nothing, here.
+   * for the commands of the Image menu, except for an open polygon and a
+   * curve that is still being drawn. Measured in Windows 95 Paint: those
+   * stay unfinished through the press, the drag and a change of size (the
+   * polygon and the curve with each of the three handles), and the polygon
+   * also after Esc and after the other button
+   * during the drag; the next click adds a side to the polygon, the next
+   * drag bends the curve, and choosing another tool ends them. See
+   * resizeWithShape() for what the steps hold and what Undo, Repeat and Esc
+   * do afterwards, and cancelPictureDrag() for the other button. Known
+   * difference: an open box for a text is closed here when the drag begins,
+   * while in Windows 95 Paint it stays open with its text and keeps the
+   * keys. No box is selected when the drag begins: the handles do not show
+   * then, see the style of paint-handle. Measured as well: the Shift and the
+   * Ctrl key change nothing, held throughout, only at the press or only at
+   * the release.
    */
   private showPictureSize(position: Point): void {
     const drag = this.pictureDrag;
@@ -2157,11 +2198,13 @@ export class Canvas extends LitElement {
 
     if (!drag.size) {
       this.endText();
-      finishDrawing(this.drawingContext);
-      // The tool has finished, and the pointer is not the tool's while the
-      // handle is held: what the tool shows under the pointer, like the
-      // shape of the brush, goes.
-      clearContext(this.drawingContext.previewContext);
+      if (!KEPT_SHAPE_TOOLS.has(this.drawingContext.tool)) {
+        finishDrawing(this.drawingContext);
+        // The tool has finished, and the pointer is not the tool's while
+        // the handle is held: what the tool shows under the pointer, like
+        // the shape of the brush, goes.
+        clearContext(this.drawingContext.previewContext);
+      }
     }
     drag.size = getResizedPictureSize(
       drag.handle,
