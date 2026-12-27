@@ -247,11 +247,13 @@ export class Menu extends LitElement {
    * Where a transform turns the application, a menu would move the other
    * way: it is then left where it opens on that side, as it was before.
    *
-   * Not measured: which arrow key opens a sub menu that lies at the left:
-   * Right opens it and Left closes it on either side; and a title that lies
-   * above the page's first row, as where a page that embeds the application
-   * was scrolled: its menu opens below it, also where that is above the
-   * page in part.
+   * Measured in Windows 95 Paint with the sub menu of View > Zoom at the
+   * left: Right opens it with its first entry highlighted, Left closes it
+   * and Zoom stays highlighted, and Left on Zoom with the sub menu closed
+   * opens the Edit menu, as with the sub menu at the right (2 of 2). Not
+   * measured: a title that lies above the page's first row, as where a
+   * page that embeds the application was scrolled: its menu opens below
+   * it, also where that is above the page in part.
    */
   private keepOnPage(): void {
     this.style.marginLeft = '';
@@ -470,8 +472,11 @@ export class Menu extends LitElement {
    * release of the pointer then. This holds for every menu that the menu
    * bar does not control: the menu of a selection, of an open box for a
    * text, "What's This?" and the menus of the title bars of the dialogs and
-   * of the thumbnail. Not measured for the menus other than the
-   * selection's: they follow their rule for a plain release of the right
+   * of the thumbnail. Measured in Windows 95 Paint for the menu of an open
+   * box for a text and the title menu of a dialog: the right release with
+   * the middle button held chooses the entry under the pointer, as without
+   * it (2 of 2 each). Not measured for "What's This?" and the title menu of
+   * the thumbnail: they follow their rule for a plain release of the right
    * button. The menus of the menu bar are left as they are.
    */
   private onPointerMove(

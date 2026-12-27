@@ -40,11 +40,13 @@ export function getMenuBarMenuLeft(
  * menu's first one, so that it covered the menu's first 3 columns. Its top
  * is the same either way.
  *
- * Not measured: where exactly it begins to open to the left (here as soon
- * as its last column would lie past the page's last one), and a page too
- * narrow for it on either side of its menu. There it is moved to the left
- * from the right side until it ends at the page's last column, so that all
- * of its entries can be reached, but not before the page's first column.
+ * Measured as well: it opens to the left exactly when its last column
+ * would lie past the screen's last one (last column 799 still to the
+ * right, one column more to the left; 2 of 2 on each side). Not measured,
+ * as a screen of 800 columns cannot show it: a page too narrow for it on
+ * either side of its menu. There it is moved to the left from the right
+ * side until it ends at the page's last column, so that all of its
+ * entries can be reached, but not before the page's first column.
  */
 export function getSubMenuLeft(
   rightLeft: number,

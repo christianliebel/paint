@@ -105,8 +105,9 @@ export const SUB_MENU_DELAY = 400;
  * at 510 ms once of 10, from 515 ms closed every time, the bar not active.
  * The spread around 500 ms is the time a press takes to arrive. That
  * Windows had no double-click time of its own set, so this is its default.
- * Not measured: whether other places (the picture, the title bar) use the
- * same time.
+ * Measured in Windows 95 Paint as well: the picture (two presses of the
+ * Polygon tool closed it at 480 ms, not at 520 ms; 2 of 2 each), the icon
+ * of the title bar and a colour well use the same 500 ms.
  */
 export const DOUBLE_CLICK_TIME = 500;
 
@@ -119,12 +120,18 @@ export const DOUBLE_CLICK_TIME = 500;
  * Measured in Windows 95 Paint: with the pointer moved between two quick
  * presses on View, by -2, -1, 0 and +1 columns the menu stayed open, by -3,
  * +2, +3, +6 and +12 it closed (three tries each); by -2, -1 and +1 rows it
- * stayed open, by -3, +2 and +3 it closed. Not measured: moves in both
- * directions at once; taken here as the box that the two ranges span. The
- * readings are in pixels of the screen at its own size; here they are the
- * page's pixels, whatever the zoom of the page. The box lies around the
- * first press, also when the pointer moved before its release, which was
- * not read.
+ * stayed open, by -3, +2 and +3 it closed. Moves in both directions at
+ * once: the four corners of the box stayed open, one step further out on
+ * each diagonal closed (three tries each), so it is the box that the two
+ * ranges span. The readings are in pixels of the screen at its own size;
+ * here they are the page's pixels, whatever the zoom of the page. The box
+ * lies around the first press, also when the pointer moved before its
+ * release: moved while held and pressed again at the release, the menu
+ * stayed open at +1 and -1 columns and at -2 columns or rows, and closed at
+ * +2 columns or rows and at 5 columns either way; moved by 2 or 5 columns
+ * either way and pressed again at the first press's place, it stayed open
+ * (three tries each). Not measured: a move of 1 pixel and the second press
+ * back at the first press's place.
  */
 export const DOUBLE_CLICK_BOX = { left: 2, top: 2, right: 1, bottom: 1 };
 
@@ -555,10 +562,12 @@ const isCtrlLetter = (key: MenuBarKey) =>
  * the bar stays active: after Alt and after F10, Ctrl+1, Ctrl+comma and
  * Ctrl+PgDn changed nothing (Ctrl+PgDn did not zoom in, as it does without
  * the bar), and one Esc then ended the bar. Ctrl alone, pressed and
- * released, kept the bar active. Not measured: F10, which ends it here like
- * Alt; Ctrl with the other keys that are no letter, which do nothing here
- * as those read; the Command key, which acts as Ctrl here, as it stands in
- * for Ctrl in the shortcuts.
+ * released, kept the bar active. Also measured in Windows 95 Paint: F10 on
+ * the bar made active by F10 ends it at its press, as Alt does; its release
+ * and one Esc then changed nothing (2 of 2). After Alt, Ctrl+F5, Ctrl+Home
+ * and Ctrl+Del each changed nothing and the bar stayed active (2 of 2
+ * each). Not measured: the Command key, which acts as Ctrl here, as it
+ * stands in for Ctrl in the shortcuts.
  *
  * The application's own rule: Left from File and Right from Help go on at
  * the other end of the bar. In Windows 95, the icon of Paint's own window
@@ -795,7 +804,8 @@ export function getMenuBarKeyStep(
   }
   // Measured in Windows 95 Paint: F1 with the File menu open closed the
   // menu and opened Help Topics, without help on the highlighted entry.
-  // Not measured: F1 on the active bar without a menu, the same here.
+  // Measured in Windows 95 Paint as well: F1 on the active bar without a
+  // menu opened Help Topics and ended the bar (2 of 2).
   if (isHelpKey(key)) {
     return { state: MENU_BAR_OFF, choose: getHelpTopicsEntry(menus) };
   }

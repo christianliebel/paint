@@ -69,9 +69,10 @@ const isTextField = (target: EventTarget | undefined): boolean =>
  * left to the field.
  *
  * Measured in Windows 95 Paint: Alt+V with the menu of a selection open
- * closes that menu and opens View. Not measured: Alt+F4 while the bar is
- * active: Alt ends the bar at its press (measured), so F4 then quits as
- * with the bar not active (reasoned, never sent to Windows 95).
+ * closes that menu and opens View. Alt+F4 while the bar is active, with
+ * the picture unchanged, quits Paint (2 of 2): Alt ends the bar at its
+ * press, so F4 then quits as with the bar not active. Not measured: the
+ * same with a changed picture.
  */
 @customElement('paint-menu-bar')
 export class MenuBar extends LitElement {
@@ -491,8 +492,9 @@ export class MenuBar extends LitElement {
   /**
    * Returns whether an event comes from an item of the bar or from its open
    * menu, which lies inside of its item. The bar's free part right of its
-   * items counts as outside. Not measured: a press there, which closes the
-   * menu here as a press elsewhere does.
+   * items counts as outside. Measured in Windows 95 Paint: a press there
+   * with a menu open closes the menu and ends the active bar at the press,
+   * the release changes nothing (2 of 2), as a press elsewhere does.
    */
   private isOnBar(event: Event): boolean {
     const items = new Set<EventTarget>(this.shadowRoot?.querySelectorAll('li'));
