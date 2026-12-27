@@ -179,8 +179,8 @@ export function isOnColors(
  * Measured in Windows 95 Paint: Hue round(x * 239 / 174) (x 0 is 0, 1 is 1,
  * 61 is 84, 173 is 238, 174 is 239; 30 clicks), Sat round((186 - y) * 240 /
  * 186) (y 0 is 240, 93 is 120, 186 is 0; 24 clicks); a drag that went on
- * to (261, 228) chose 239/0, to (-39, -52) 0/240. Not measured: a half of
- * the hue (x 87), rounded up here.
+ * to (261, 228) chose 239/0, to (-39, -52) 0/240; a half of the hue (x 87)
+ * is rounded up to 120, with 118 at x 86 and 121 at x 88 (2 of 2).
  */
 export function getMatrixColor({ x, y }: Point): Pick<Hls, 'h' | 's'> {
   return {
@@ -257,9 +257,11 @@ export type CrossEvent =
  * the press and of the numbers never differ, so only x tells the press's
  * place from the numbers'.
  *
- * Not measured: a refused keystroke and an emptied field, which leave the
- * cross here; text pasted into a field, which counts as typed; a cell
- * chosen with the space bar, which counts as a click on it.
+ * Measured as well (2 of 2 each): a refused letter in Hue, a field emptied
+ * with Delete and Tab afterwards leave the cross; text pasted into a field
+ * counts as typed (Lum's 90 pasted into Hue moved the cross at once to the
+ * place of 90); a cell chosen with the arrows and the space bar puts the
+ * cross where a click on it does.
  */
 export function getNextCrossPlace(
   before: Point,
