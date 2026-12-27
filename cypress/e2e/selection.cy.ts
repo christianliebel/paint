@@ -78,6 +78,25 @@ function useMemoryClipboard(): void {
 }
 
 /**
+ * Presses the other mouse button while the left one is held, at the given
+ * pixel of the picture.
+ */
+function pressOtherButton([x, y]: Pixel): void {
+  cy.picture().then(($canvas) => {
+    const rect = $canvas[0].getBoundingClientRect();
+    cy.wrap($canvas).pointerAt(
+      'move',
+      rect.left + x + 0.5,
+      rect.top + y + 0.5,
+      {
+        button: 2,
+        buttons: 3,
+      },
+    );
+  });
+}
+
+/**
  * Drags the right handle of the box around the block 5 pixels to the
  * right, scales the box by the plus key of the keypad meanwhile and takes
  * the drag back with Esc: the outline of the drag stays on the screen.
@@ -360,5 +379,32 @@ describe('Selection', () => {
     expectLeftOutline({ x: 18, y: 18, width: 18, height: 10 });
     cy.pressKeys('NumpadSubtract');
     expectLeftOutline();
+  });
+
+  // Measured in Windows 95 Paint: Del of a paste that the other button has
+  // hidden records no step, so Undo takes back the step before the paste.
+  it('records no step for Del of a paste hidden by the other button', () => {
+    useMemoryClipboard();
+    cy.selectTool('Pencil');
+    cy.clickPixel([60, 60]);
+    selectAroundBlock();
+    cy.pressKeys('Ctrl+C');
+    cy.pressKeys('Ctrl+V');
+    cy.paintApp()
+      .its('0.drawingContext.selection')
+      .should('include', { x: 0, y: 0, width: 12, height: 10 });
+    cy.pointer('down', [13, 5]);
+    cy.pointer('move', [18, 5]);
+    cy.pressKeys('NumpadAdd');
+    pressOtherButton([18, 5]);
+    cy.pointer('up', [18, 5]);
+    cy.paintApp()
+      .its('0.drawingContext.selection')
+      .should('include', { hidden: true });
+    cy.menu('Edit', 'Clear Selection');
+    cy.clickPixel([100, 80]);
+    cy.pressKeys('Ctrl+Z');
+    expectRows(60, 60, ['.']);
+    expectRows(20, 20, BLOCK);
   });
 });
