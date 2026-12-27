@@ -1,6 +1,7 @@
 import type { Box } from '../models/selection';
 import {
   breakHelpText,
+  getKeptText,
   getOpenMenuKeyStep,
   type DialogHelpKey,
   findHelpPart,
@@ -398,7 +399,7 @@ describe('the question mark', () => {
       question | press left outside | idle swallow
       question | press left help-button | held-again swallow
       question | press left close-button | closing swallow
-      held-again | release left help-button | question swallow
+      held-again | release left help-button | question replay swallow
       held-again | key Escape | held-ending swallow
       held-ending | release left help-button | idle swallow
       closing | key Escape | closing swallow
@@ -412,7 +413,9 @@ describe('the question mark', () => {
       held-again | release left title-bar | idle swallow
       held-again | release left face | idle swallow (rule)
       closing | release left face | idle swallow (not measured)
-      held-again | key Tab | held-again swallow (not measured)
+      held-again | key Tab | held-again keep swallow
+      held-again | key Enter | held-again keep swallow
+      held-again | key x - field | held-again keep swallow
       held-ending | key Escape | held-ending swallow (not measured)
       closing | key Enter | closing swallow (not measured)
       title-held | key x | title-held (not measured)
@@ -657,6 +660,39 @@ describe('holdsPress', () => {
     `),
   )('%s: %s', (state, holds) => {
     expect(holdsPress(state as HelpState)).toBe(holds === 'true');
+  });
+});
+
+describe('getKeptText', () => {
+  // Measured in Windows 95 Paint: x kept while the question-mark button was
+  // pressed again was typed into Width at the release; Tab and Enter typed
+  // nothing. The other keys follow the rule.
+  test.each([
+    ['x', '', 'x'],
+    ['X', 'shift', 'X'],
+    ['5', '', '5'],
+    [' ', '', ' '],
+    ['@', 'altgr', '@'],
+    ['Tab', '', undefined],
+    ['Enter', '', undefined],
+    ['Backspace', '', undefined],
+    ['a', 'ctrl', undefined],
+    ['i', 'alt', undefined],
+    ['v', 'meta', undefined],
+    ['a', 'composing', undefined],
+    ['@', 'altgr-meta', undefined],
+  ])('%p with %p: %p', (key, modifiers, text) => {
+    expect(
+      getKeptText({
+        type: 'key',
+        key,
+        shiftKey: modifiers === 'shift',
+        ctrlKey: ['ctrl', 'altgr', 'altgr-meta'].includes(modifiers),
+        altKey: ['alt', 'altgr', 'altgr-meta'].includes(modifiers),
+        metaKey: modifiers === 'meta' || modifiers === 'altgr-meta',
+        isComposing: modifiers === 'composing',
+      }),
+    ).toBe(text);
   });
 });
 
