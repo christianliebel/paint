@@ -192,9 +192,12 @@ export const TOPIC_WINDOW = {
  * fitted to it, up to the highest height, which a taller text scrolls in;
  * no higher than the room below the window's top.
  *
- * Not measured: a screen too low for the window, where it ends at the
- * room's bottom here; the one reading where a topic kept the height of the
- * one before and showed a scroll bar.
+ * Measured in Windows 95 Paint: 15 topics displayed one after another
+ * into the window at its own place were each fitted (15 of 15), also
+ * after the window had been made taller (3 of 3). Not measured: a screen
+ * too low for the window, where it ends at the room's bottom here. For a
+ * taller topic displayed while the window shows a scroll bar, see
+ * HelpElement.getTopicRoom().
  */
 export function getTopicWindowHeight(
   textHeight: number,

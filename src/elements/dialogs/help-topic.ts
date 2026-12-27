@@ -159,11 +159,14 @@ export class HelpTopicWindow extends LitElement {
   @query('.options') private readonly optionsButton?: HTMLElement;
 
   // The text is measured anew when it changes, and its scroll position is
-  // kept in the range, see updated().
-  private readonly resizeObserver = new ResizeObserver(() => {
-    this.measureText();
-    this.scrollText(this.textTop);
-  });
+  // kept in the range, see updated(). After the frame: the window's new
+  // height can show or hide the scroll bar, which wraps the text anew.
+  private readonly resizeObserver = new ResizeObserver(() =>
+    requestAnimationFrame(() => {
+      this.measureText();
+      this.scrollText(this.textTop);
+    }),
+  );
   private static canvas?: CanvasRenderingContext2D | null;
 
   static get styles(): CSSResultGroup {
@@ -611,6 +614,18 @@ export class HelpTopicWindow extends LitElement {
   getPlace(): Point {
     const { x, y } = this.box;
     return { ...(this.getWindow()?.position ?? { x, y }) };
+  }
+
+  /**
+   * Puts the window at a place, as when it is restored from being
+   * maximized.
+   */
+  setPlace(place: Point): void {
+    const window = this.getWindow();
+    if (window) {
+      window.position = { ...place };
+      window.moveWindow();
+    }
   }
 
   private getWindow(): Window | null | undefined {
