@@ -515,6 +515,53 @@ describe('Menus', () => {
     handle().should('have.css', 'cursor').and('contain', 'nwse-resize');
   });
 
+  it('shows no text of a tool in the status bar while a menu is open', () => {
+    const fill = (): Cypress.Chainable<JQuery> =>
+      cy
+        .paintApp()
+        .find('paint-tool-box')
+        .find('paint-tool[aria-label="Fill With Color"]');
+    const emptyHelpText = (): void => {
+      cy.paintApp().then(
+        ($app) => ($app[0] as HTMLElement & Updating).updateComplete,
+      );
+      cy.paintApp()
+        .find('paint-status-bar')
+        .find('paint-inset-container')
+        .first()
+        .should(($text) => expect($text.text().trim()).to.have.length(0));
+    };
+    cy.menu('View');
+    fill().hover();
+    emptyHelpText();
+    fill().then(($tool) => leave($tool));
+    emptyHelpText();
+    cy.pressKeys('Escape');
+    cy.pressKeys('Escape');
+    cy.paintApp()
+      .find('paint-status-bar')
+      .find('paint-inset-container')
+      .first()
+      .should('contain.text', 'For Help');
+  });
+
+  it('shows no text of a tool in the status bar while the bar is active', () => {
+    cy.pressKeys('Alt');
+    menuBar().find('li.active').should('contain.text', 'File');
+    cy.paintApp()
+      .find('paint-tool-box')
+      .find('paint-tool[aria-label="Fill With Color"]')
+      .hover();
+    cy.paintApp().then(
+      ($app) => ($app[0] as HTMLElement & Updating).updateComplete,
+    );
+    cy.paintApp()
+      .find('paint-status-bar')
+      .find('paint-inset-container')
+      .first()
+      .should(($text) => expect($text.text().trim()).to.have.length(0));
+  });
+
   it('shows the tool tip of a tool when the pointer rests on it', () => {
     cy.paintApp()
       .find('paint-tool-box')

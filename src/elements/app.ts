@@ -321,6 +321,10 @@ export class App extends LitElement {
     // TODO: Overall architecture…
     this.drawingContext.history = new History(this.drawingContext);
     this.addEventListener('set-help-text', ((event: CustomEvent) => {
+      const bar = this.shadowRoot?.querySelector<MenuBar>('paint-menu-bar');
+      if (bar && !bar.takesHelpText(event)) {
+        return;
+      }
       this.helpText = event.detail ?? defaultHelpText;
     }) as EventListener);
     this.addEventListener('menu-bar-active', ((event: CustomEvent<boolean>) => {

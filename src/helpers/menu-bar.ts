@@ -1079,6 +1079,26 @@ export function getMenuBarHelpText(
 }
 
 /**
+ * Returns whether the status bar takes a text while the bar is in the given
+ * state: from the bar and its menus always, from other parts of the
+ * application (the tools) only while the bar is not active.
+ *
+ * Measured in Windows 95 Paint, with View's menu open and the pointer gone
+ * out of it to the left over the tool box (Magnifier, Fill With Color) and
+ * from there over the picture: the status bar stays empty, no tool's text
+ * (two runs of each); the first Esc leaves it empty, the second gives the
+ * usual text. With the bar active by Alt, no menu open, the pointer moved
+ * onto the Line tool or a colour well: the status bar empty (two runs of
+ * each). Not measured: the thumbnail under the pointer.
+ */
+export function takesHelpText(
+  state: MenuBarState,
+  fromMenuBar: boolean,
+): boolean {
+  return fromMenuBar || !isMenuBarActive(state);
+}
+
+/**
  * Returns what the bar does when the browser's window loses the focus or
  * the page is hidden: everything closes, and a key held since then counts
  * no longer, so Alt pressed before and released after does not make the

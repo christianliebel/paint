@@ -6,6 +6,7 @@ import {
   enterMenuBarItem,
   getMenuBarHelpText,
   reachMenuBarSeparator,
+  takesHelpText,
   getMenuBarItem,
   getMenuBarKeyStep,
   highlightMenuBarEntry,
@@ -1009,6 +1010,20 @@ describe('the keys', () => {
   test('the letter of an item counts by its place', () => {
     expect(getMenuBarItem(MENUS, { key: 'ı', code: 'KeyI' })).toBe(IMAGE);
     expect(getMenuBarItem(MENUS, { key: '1', code: 'Digit1' })).toBe(-1);
+  });
+});
+
+// Measured: with a menu open, or with the bar only active, a tool under
+// the pointer outside of the menus gives the status bar no text.
+describe('takesHelpText', () => {
+  test.each<[string, MenuBarState, boolean, boolean]>([
+    ['a tool with a menu open', open(VIEW, -1), false, false],
+    ['the bar with a menu open', open(VIEW, -1), true, true],
+    ['a tool with the bar not active', MENU_BAR_OFF, false, true],
+    ['a tool with the bar only active', active(VIEW), false, false],
+    ['the bar with the bar only active', active(VIEW), true, true],
+  ])('%s', (_, state, fromMenuBar, expected) => {
+    expect(takesHelpText(state, fromMenuBar)).toBe(expected);
   });
 });
 

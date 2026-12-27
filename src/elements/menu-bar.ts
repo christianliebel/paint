@@ -27,6 +27,7 @@ import {
   releaseMenuBarItem,
   releaseOutsideMenuBar,
   SUB_MENU_DELAY,
+  takesHelpText,
 } from '../helpers/menu-bar';
 import {
   blockNextClick,
@@ -318,6 +319,14 @@ export class MenuBar extends LitElement {
    */
   close(): void {
     this.setState(MENU_BAR_OFF);
+  }
+
+  /**
+   * Returns whether the status bar takes a text from the given event, see
+   * takesHelpText().
+   */
+  takesHelpText(event: Event): boolean {
+    return takesHelpText(this.state, event.composedPath().includes(this));
   }
 
   private readonly isEnabled = (entry: MenuEntry): boolean =>
