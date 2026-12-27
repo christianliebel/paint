@@ -48,11 +48,65 @@ export interface DialogTitleMenu {
 const waitingDialogs = new WeakSet<Element>();
 
 /**
+ * The dialogs whose title menu waits for the next key after it was closed,
+ * see startTitleMenuWaiting().
+ */
+const menuWaitingDialogs = new WeakSet<Element>();
+
+/**
+ * Notes that the menu of a dialog's title bar waits for the next key after
+ * it was closed, see leavesMenuWaiting(): the dialog then counts as waiting
+ * for its help, see isWaitingAfterAlt(), until endTitleMenuWaiting().
+ */
+export function startTitleMenuWaiting(dialog: Element): void {
+  menuWaitingDialogs.add(dialog);
+}
+
+/**
+ * Notes that the menu of a dialog's title bar no longer waits, see
+ * startTitleMenuWaiting().
+ */
+export function endTitleMenuWaiting(dialog: Element): void {
+  menuWaitingDialogs.delete(dialog);
+}
+
+/**
+ * Moves the waiting of a title menu from the window it was for to the one
+ * it is for now, either of them none, see startTitleMenuWaiting(). A
+ * window counts by the host of the shadow root that holds it: the dialog
+ * or message box for their windows, the application for its tool windows
+ * (which no dialog keys follow).
+ */
+export function moveTitleMenuWaiting(
+  before: Node | undefined,
+  after: Node | undefined,
+): void {
+  const hostOf = (window: Node | undefined) =>
+    (window?.getRootNode() as Partial<ShadowRoot> | undefined)?.host;
+  const from = hostOf(before);
+  if (from) {
+    endTitleMenuWaiting(from);
+  }
+  const to = hostOf(after);
+  if (to) {
+    startTitleMenuWaiting(to);
+  }
+}
+
+/**
  * Returns whether a dialog waits after Alt pressed and released alone, see
- * getAltTapKeyDownStep(): its help then opens no menu, see DialogKeys.
+ * getAltTapKeyDownStep(), or after its title menu was closed, see
+ * startTitleMenuWaiting(): its help then opens no menu and hears only the
+ * left button, see DialogKeys.
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes after an Alt tap,
+ * Down and Esc: a right click on Width, on Inches or on OK opened nothing,
+ * and the second Esc closed the dialog.
  */
 export function isWaitingAfterAlt(dialog: Element | undefined): boolean {
-  return !!dialog && waitingDialogs.has(dialog);
+  return (
+    !!dialog && (waitingDialogs.has(dialog) || menuWaitingDialogs.has(dialog))
+  );
 }
 
 /**
@@ -126,6 +180,18 @@ export class DialogKeys implements ReactiveController {
    * the buttons of the title bar, which act here as they do without the
    * waiting, and end it.
    *
+   * The same holds while the menu of the title bar waits after it was
+   * closed, see isWaitingAfterAlt(). Measured in Windows 95 Paint, in
+   * Image > Attributes after an Alt tap, Down and Esc: a right click on OK
+   * changed only the pointer's pixels, and Width kept the focus. Measured
+   * as well, two rounds each: in this waiting a right click on the title,
+   * on "?" and on Close opened nothing and pushed nothing, and a middle
+   * click on OK, Cancel, Default, Width, Inches, the face and the title
+   * changed nothing (the focus and the default frame stayed); after each
+   * the dialog still waited. A middle click on OK and on Width after the
+   * Alt tap did nothing either. Not measured: a pen's barrel press, and a
+   * left click on "?" or on Close while the title menu waits.
+   *
    * A press beside the dialog, which lies over the whole application,
    * leaves the focus where it is in the dialog. Measured in Windows 95
    * Paint, after the Alt tap: the click on the picture changed nothing on
@@ -134,7 +200,7 @@ export class DialogKeys implements ReactiveController {
    * of Width, so the focus stayed in the dialog (2 of 2).
    */
   private readonly pointerListener = (event: Event): void => {
-    if (this.altTap === 'waiting' && keepsWaiting(event as MouseEvent)) {
+    if (isWaitingAfterAlt(this.host) && keepsWaiting(event as MouseEvent)) {
       event.preventDefault();
       event.stopPropagation();
     } else if (event.type === 'pointerdown') {

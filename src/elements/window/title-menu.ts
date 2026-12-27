@@ -6,6 +6,7 @@ import {
   onActiveAppChange,
 } from '../../helpers/active-app';
 import { getAppRoom } from '../../helpers/app-room';
+import { moveTitleMenuWaiting } from '../../helpers/dialog-key-controller';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
 import { getOwnApp } from '../../helpers/own-app';
@@ -93,7 +94,21 @@ export class WindowTitleMenu extends LitElement {
   /**
    * The window whose menu waits for the next key, see leavesMenuWaiting().
    */
-  private waiting?: Window;
+  private waitingWindow?: Window;
+
+  private get waiting(): Window | undefined {
+    return this.waitingWindow;
+  }
+
+  /**
+   * The dialog of the window counts as waiting meanwhile, see
+   * moveTitleMenuWaiting().
+   */
+  private set waiting(window: Window | undefined) {
+    moveTitleMenuWaiting(this.waitingWindow, window);
+    this.waitingWindow = window;
+  }
+
   /**
    * The window on whose title the right button was pressed, see
    * pressTitle().
@@ -328,8 +343,10 @@ export class WindowTitleMenu extends LitElement {
    * waiting: the next Esc left the dialog open, the one after closed it.
    * A middle click on the dialog's face did not end it either (two
    * readings), nor did a right click on Width, on Inches or on OK, which
-   * opened nothing and chose nothing. Not measured: the middle button on a
-   * control, taken here as on the face.
+   * opened nothing and chose nothing. Neither did, two rounds each, a
+   * right click on the title, on "?" or on Close, nor a middle click on
+   * OK, Cancel, Default, Width, Inches or the title. A left click on the
+   * title, single or double, ended it without moving the dialog.
    */
   endWaiting(button: number): void {
     if (button !== 1 && button !== 2) {
