@@ -504,7 +504,51 @@ describe('the help windows', () => {
       expect(next.by).toEqual({ x: 0, y: 20 });
     });
 
-    // Not measured: at the least size nothing moves, so nothing is kept.
+    // Measured: the bottom right corner dragged to the least size, Right
+    // moved the right side 9 pixels at once, and the next move sized the
+    // window at the corner from there, both sides following at once.
+    it('moves a corner at the least size from where it lies', () => {
+      const drag = { x: -300, y: -300 };
+      const held = hold('right', 'bottom', drag);
+      expect(stepTopicFrame(held, RIGHT, room).box).toEqual({
+        ...box,
+        width: 121,
+        height: 27,
+      });
+      const to = run('right', 'bottom', drag, [RIGHT], { x: 150, y: 150 });
+      expect(to).toEqual({ ...box, width: 271, height: 177 });
+    });
+
+    // Taken as the same as Right: Down at the corner dragged to the least
+    // size makes the window taller at once.
+    it('moves a corner at the least height from where it lies', () => {
+      const drag = { x: -300, y: -300 };
+      const held = hold('right', 'bottom', drag);
+      expect(stepTopicFrame(held, DOWN, room).box.height).toBe(36);
+      const to = run('right', 'bottom', drag, [DOWN], { x: 150, y: 150 });
+      expect(to).toEqual({ ...box, width: 262, height: 186 });
+    });
+
+    // Not measured: a side dragged past the room's edge steps from the
+    // edge, so the arrow back moves it at once.
+    it("steps a side dragged past the room's edge from the edge", () => {
+      const held = hold('right', 'middle', { x: 400, y: 0 });
+      expect(stepTopicFrame(held, LEFT, room).box.width).toBe(505);
+    });
+
+    // Measured: the right side held at the least width, Left did nothing
+    // and Right moved it 9 pixels at once. Known difference: the step is
+    // kept by the next move here, see stepTopicFrame().
+    it('moves the right side at the least width', () => {
+      const drag = { x: -300, y: 0 };
+      const held = hold('right', 'middle', drag);
+      expect(stepTopicFrame(held, LEFT, room).box.width).toBe(112);
+      expect(stepTopicFrame(held, RIGHT, room).box.width).toBe(121);
+      const to = run('right', 'middle', drag, [LEFT, RIGHT], { x: 0, y: 30 });
+      expect(to.width).toBe(121);
+    });
+
+    // Measured: at the least size the arrow toward smaller did nothing.
     it('keeps nothing at the least size', () => {
       const least = { ...hold('right', 'middle'), box: { ...box, width: 112 } };
       const { hold: next, box: to } = stepTopicFrame(
