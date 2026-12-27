@@ -1,4 +1,9 @@
-import { type HelpFocusCandidate, takesHelpFocus } from './help-focus';
+import {
+  choosesListRow,
+  type HelpFocusCandidate,
+  holdListRowPress,
+  takesHelpFocus,
+} from './help-focus';
 
 function part(
   localName: string,
@@ -54,5 +59,30 @@ describe('a press in a window of the help', () => {
       true,
     );
     expect(takesHelpFocus([part('div'), part('span')], window)).toBe(false);
+  });
+});
+
+describe('a press on a row of a list of the help', () => {
+  // Measured: the middle and the right button on the rows of the tree,
+  // the Index and Topics Found chose no row. Not measured: the buttons
+  // 3 and 4 (back and forward).
+  it.each`
+    button | chooses
+    ${0}   | ${true}
+    ${1}   | ${false}
+    ${2}   | ${false}
+    ${3}   | ${false}
+    ${4}   | ${false}
+  `('chooses the row with button $button: $chooses', ({ button, chooses }) => {
+    expect(choosesListRow(button)).toBe(chooses);
+  });
+
+  it('keeps the browser from acting on the middle and the right button', () => {
+    const preventDefault = jest.fn();
+    holdListRowPress({ button: 0, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+    holdListRowPress({ button: 1, preventDefault });
+    holdListRowPress({ button: 2, preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(2);
   });
 });

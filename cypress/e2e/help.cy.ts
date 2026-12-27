@@ -555,6 +555,124 @@ describe('Help Topics', () => {
         });
     });
 
+    it('chooses no row with the middle or the right button', () => {
+      /**
+       * Presses a button on the element as the browser does, and yields
+       * whether the page kept the browser from acting on the mousedown,
+       * once the page has drawn the result.
+       */
+      const press = (
+        element: Cypress.Chainable<JQuery<HTMLElement>>,
+        button: number,
+      ) =>
+        element.then(($element) => {
+          const target = $element[0];
+          const view = target.ownerDocument.defaultView!;
+          const { left, top, height } = target.getBoundingClientRect();
+          const init = {
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+            button,
+            buttons: [1, 4, 2][button],
+            clientX: left + 3,
+            clientY: top + height / 2,
+          };
+          const pointer = { ...init, pointerId: 1, pointerType: 'mouse' };
+          target.dispatchEvent(new view.PointerEvent('pointerdown', pointer));
+          const down = new view.MouseEvent('mousedown', init);
+          target.dispatchEvent(down);
+          target.dispatchEvent(
+            new view.PointerEvent('pointerup', { ...pointer, buttons: 0 }),
+          );
+          target.dispatchEvent(
+            new view.MouseEvent('mouseup', { ...init, buttons: 0 }),
+          );
+          // After the next frame, when the help has drawn what changed.
+          return new Cypress.Promise<boolean>((resolve) =>
+            view.requestAnimationFrame(() => resolve(down.defaultPrevented)),
+          );
+        });
+      /**
+       * The texts of the selected rows in the given part of Help Topics.
+       */
+      const texts = (root: ParentNode | null | undefined, selector: string) =>
+        [...(root?.querySelectorAll(selector) ?? [])]
+          .map((row) => row.textContent?.trim())
+          .join(' ');
+      const selected = (selector: string) => (root: ShadowRoot) =>
+        texts(root, `${selector}.selected`);
+      const chooser = () => helpTopics().find('paint-dialog-help-chooser');
+      const lists = [
+        {
+          // On the caption: a press right of it does nothing anyway.
+          press: () => helpTopics().find('[role="treeitem"] .caption').eq(2),
+          selected: (root: ShadowRoot) =>
+            texts(root, '[role="treeitem"][aria-selected="true"] .caption'),
+          before: 'Book 1',
+          after: 'Topic 01',
+          open: () => cy.pressKeys('Enter'),
+        },
+        {
+          press: () => helpTopics().find('.index-list .row').eq(2),
+          selected: selected('.index-list .row'),
+          before: '',
+          after: 'key 02',
+          open: () =>
+            helpTopics().find('[role="tab"]').contains('Index').click(),
+        },
+        {
+          press: () => helpTopics().find('.find-topics .row').eq(2),
+          selected: selected('.find-topics .row'),
+          before: 'Topic 00',
+          after: 'Topic 02',
+          open: () =>
+            helpTopics().find('[role="tab"]').contains('Find').click(),
+        },
+        {
+          press: () => helpTopics().find('.find-words .row').eq(2),
+          selected: selected('.find-words .row'),
+          before: '00 01 02 03 04 05 06',
+          after: '02',
+        },
+        {
+          press: () => chooser().find('.row').eq(2),
+          selected: (root: ShadowRoot) =>
+            texts(
+              root.querySelector('paint-dialog-help-chooser')?.shadowRoot,
+              '.row.selected',
+            ),
+          before: 'Topic 00',
+          after: 'Topic 02',
+          open: () => {
+            helpTopics().find('[role="tab"]').contains('Index').click();
+            helpTopics()
+              .find('input')
+              .then(($input) => {
+                const input = $input[0] as HTMLInputElement;
+                input.value = 'shared';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+              });
+            cy.pressKeys('Enter');
+          },
+        },
+      ];
+      lists.forEach((list) => {
+        const shows = (text: string) =>
+          helpTopics().should(($topics) => {
+            expect(list.selected($topics[0].shadowRoot!)).to.equal(text);
+          });
+        list.open?.();
+        shows(list.before);
+        [1, 2].forEach((button) => {
+          press(list.press(), button).should('be.true');
+          shows(list.before);
+        });
+        press(list.press(), 0).should('be.false');
+        shows(list.after);
+      });
+    });
+
     it('moves seven rows with PgDn in the list of topics found', () => {
       cy.pressKeys('Ctrl+Tab');
       cy.pressKeys('Ctrl+Tab');
