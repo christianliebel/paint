@@ -1584,6 +1584,92 @@ describe('SelectTool with a key while a handle is held', () => {
     },
   );
 
+  // Measured in Windows 95 Paint: the outline that Esc has left stays while
+  // the handle is moved by 1 and by 10 pixels, the outline of the box as it
+  // will be shows with it, and the release takes it away.
+  test('shows the outline that Esc has left while a handle is moved', () => {
+    const scene = holdHandleAndScale();
+    ['key:esc', 'up', 'at:147,115', 'down', 'move:1,0'].forEach((step) =>
+      runStep(scene, step),
+    );
+    const left = { x: 100, y: 100, width: 46, height: 31 };
+    expect(getShownOutlines(scene.drawingContext.selection)).toEqual([
+      left,
+      { x: 85, y: 85, width: 63, height: 62 },
+    ]);
+
+    runStep(scene, 'move:9,0');
+    expect(getShownOutlines(scene.drawingContext.selection)).toEqual([
+      left,
+      { x: 85, y: 85, width: 72, height: 62 },
+    ]);
+
+    runStep(scene, 'up');
+    expect(scene.drawingContext.selection).toMatchObject({
+      width: 72,
+      leftOutline: undefined,
+    });
+  });
+
+  // Measured in Windows 95 Paint: the other button on a handle opens no
+  // menu and leaves the outline, also after its release; Esc then puts the
+  // box down, and the outline goes with it.
+  test('keeps the outline that Esc has left at the other button on a handle', () => {
+    const scene = holdHandleAndScale();
+    ['key:esc', 'up', 'at:148,115'].forEach((step) => runStep(scene, step));
+    const { drawingContext, tool } = scene;
+    const events: string[] = [];
+    const { element } = drawingContext as unknown as {
+      element: { dispatchEvent: (event: Event) => boolean };
+    };
+    const dispatch = element.dispatchEvent;
+    element.dispatchEvent = (event) => {
+      events.push(event.type);
+      return dispatch(event);
+    };
+    const secondary = { stroke: { key: 'secondary' } } as ToolColor;
+
+    tool.onPointerDown(148, 115, drawingContext, secondary);
+    tool.onPointerUp(148, 115, drawingContext, secondary);
+
+    expect(events).not.toContain('selection-menu');
+    expect(drawingContext.selection?.leftOutline).toEqual({
+      x: 100,
+      y: 100,
+      width: 46,
+      height: 31,
+    });
+    runStep(scene, 'key:esc');
+    expect(scene.drawingContext.selection).toBeNull();
+  });
+
+  // Measured in Windows 95 Paint: a left press inside the box takes the
+  // outline away at the press; plus while the box is held scales it, and
+  // after the release it is selected, its pixels drawn.
+  test('takes the outline that Esc has left away at a press inside the box', () => {
+    const scene = holdHandleAndScale();
+    ['key:esc', 'up', 'at:110,105', 'down'].forEach((step) =>
+      runStep(scene, step),
+    );
+    expect(scene.drawingContext.selection?.leftOutline).toBeUndefined();
+
+    const preview = scene.drawingContext.previewContext as unknown as Picture;
+    runStep(scene, 'key:kp_add');
+    // The box and its frame are gone while the button is held.
+    expect(scene.drawingContext.selection?.hiddenWhileHeld).toBe(true);
+    expect(preview.rows.join('').trim()).toBe('');
+
+    runStep(scene, 'up');
+
+    const { selection } = scene.drawingContext;
+    expect(selection?.hiddenWhileHeld).toBeUndefined();
+    // The scaled diagonal shows.
+    expect(preview.rows[110]).toContain('#');
+    expect(selection).toMatchObject({ x: 54, y: 54, width: 124, height: 124 });
+    expect(selection?.hidden).toBeFalsy();
+    expect(getShownOutlines(selection)).toEqual([]);
+  });
+
   test('gives the picture back at the other button, the frame scaled', () => {
     const scene = holdHandleAndScale();
 
@@ -2013,6 +2099,66 @@ describe('SelectTool with a key while a handle is held', () => {
       height: 31,
     });
     expect(scene.picture.rows[110][100]).toBe('r');
+  });
+});
+
+describe('FreeFormSelectTool with the outline that Esc has left', () => {
+  // Measured in Windows 95 Paint, once each: an area drawn around the box,
+  // its right handle dragged 15 pixels to the right, plus, Esc, released.
+  function leaveOutline(): Scene {
+    const scene = runSteps([
+      'diag:100,100,31',
+      'tool:freeform',
+      'at:98,98',
+      'down',
+      'move:46,0',
+      'move:0,34',
+      'move:-46,0',
+      'move:0,-34',
+      'up',
+      'at:146,115',
+      'down',
+      'move:15,0',
+      'key:kp_add',
+      'key:esc',
+      'up',
+    ]);
+    expect(scene.drawingContext.selection?.leftOutline).toBeDefined();
+    return scene;
+  }
+
+  test('keeps it while a handle is held and takes it away at the release', () => {
+    const scene = leaveOutline();
+    const selection = scene.drawingContext.selection;
+    const { x = 0, y = 0, width = 0, height = 0 } = selection ?? {};
+    // The pixel before the line on the right of the frame.
+    [`at:${x + width},${y + Math.floor(height / 2)}`, 'down'].forEach((step) =>
+      runStep(scene, step),
+    );
+    expect(scene.drawingContext.selection?.leftOutline).toBeDefined();
+
+    runStep(scene, 'up');
+
+    expect(scene.drawingContext.selection?.leftOutline).toBeUndefined();
+  });
+
+  test('keeps it at the other button on the area', () => {
+    const scene = leaveOutline();
+    const { drawingContext, tool } = scene;
+    const secondary = { stroke: { key: 'secondary' } } as ToolColor;
+
+    tool.onPointerDown(110, 105, drawingContext, secondary);
+    tool.onPointerUp(110, 105, drawingContext, secondary);
+
+    expect(drawingContext.selection?.leftOutline).toBeDefined();
+  });
+
+  test.each(['key:kp_add', 'key:kp_subtract'])('takes it away at %s', (key) => {
+    const scene = leaveOutline();
+
+    runStep(scene, key);
+
+    expect(scene.drawingContext.selection?.leftOutline).toBeUndefined();
   });
 });
 

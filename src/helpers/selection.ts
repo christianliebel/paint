@@ -182,7 +182,7 @@ export function showSelection(drawingContext: DrawingContext): void {
 
   clearContext(previewContext);
   const { x, y, pixels, mask } = selection;
-  if (selection.hidden) {
+  if (selection.hidden || selection.hiddenWhileHeld) {
     return;
   }
 

@@ -149,6 +149,13 @@ export interface Selection extends Box {
   revertedPaste?: boolean;
 
   /**
+   * Whether the box and its frame are off the screen while the box is held
+   * after the plus or the minus key has scaled it, see
+   * SelectTool.onScaleWhileHeld(). They show again at the release.
+   */
+  hiddenWhileHeld?: boolean;
+
+  /**
    * Whether Image > Stretch/Skew has lifted the box off the picture without
    * recording the picture before as a step, as it does while the Shift
    * before is set, see StretchSkewAction. The
