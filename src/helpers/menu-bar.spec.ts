@@ -5,6 +5,7 @@ import {
   endMenuBarPointer,
   enterMenuBarItem,
   getMenuBarHelpText,
+  reachMenuBarSeparator,
   getMenuBarItem,
   getMenuBarKeyStep,
   highlightMenuBarEntry,
@@ -515,6 +516,7 @@ function escapeChain(state: MenuBarState) {
 }
 
 const STATUS_BAR = 2;
+const SEPARATOR = 3;
 const TEXT_TOOLBAR = 6;
 
 describe('the pointer gone on from the sub menu', () => {
@@ -522,8 +524,7 @@ describe('the pointer gone on from the sub menu', () => {
   const [inSub] = highlightMenuBarEntry(shown, 1, 0);
   const left = leaveMenuBarEntry(inSub, 1);
   const [back] = highlightMenuBarEntry(left, 0, ZOOM);
-  const lingering = (index: number) =>
-    highlightMenuBarEntry(leaveMenuBarEntry(back, 0), 0, index);
+  const lingering = (index: number) => highlightMenuBarEntry(back, 0, index);
   const withSub = { sub: ZOOM, subHighlight: 0 };
   const zoomOpen = open(VIEW, ZOOM, withSub);
 
@@ -557,6 +558,15 @@ describe('the pointer gone on from the sub menu', () => {
     const result = keys(moved, key);
     expect(shape(result.state)).toEqual(shape(expected));
     expect(result.chosen).toBe(chosen);
+  });
+
+  // Not measured: out of the menu from Status Bar while the sub menu of
+  // Zoom waits for its delay: that sub menu closes after the delay.
+  test('out of the menu from the entry the pointer moved to', () => {
+    const [moved] = lingering(STATUS_BAR);
+    const out = leaveMenuBarEntry(moved, 0);
+    expect(shape(out)).toEqual(shape(open(VIEW, -1, withSub)));
+    expect(shape(passSubMenuDelay(out, MENUS))).toEqual(shape(open(VIEW)));
   });
 
   // Measured: the status bar tells of the entry the pointer moved to, not
@@ -618,10 +628,35 @@ describe('the pointer gone on from the sub menu', () => {
 
   // Measured: up from Zoom onto the separator, nothing is highlighted and
   // the sub menu closes at once.
+  // Then the keys count from the separator's place: Down highlights Zoom
+  // without its sub menu, Up Status Bar, Right opens Image's menu, Enter
+  // closes all and chooses nothing, Esc closes the menu.
   test('onto the separator', () => {
-    const [moved, restarts] = highlightMenuBarEntry(back, 0, -1);
-    expect(restarts).toBe(false);
-    expect(shape(moved)).toEqual(shape(open(VIEW)));
+    const moved = reachMenuBarSeparator(back, SEPARATOR);
+    expect(shape(moved)).toEqual(shape(open(VIEW, SEPARATOR)));
+    expect(getMenuBarHelpText(moved, MENUS)).toBe('');
+    const down = keys(moved, 'ArrowDown').state;
+    expect(shape(down)).toEqual(shape(open(VIEW, ZOOM)));
+    expect(passSubMenuDelay(down, MENUS)).toEqual(
+      passSubMenuDelay(open(VIEW, ZOOM), MENUS),
+    );
+    expect(shape(keys(moved, 'ArrowUp').state)).toEqual(
+      shape(open(VIEW, STATUS_BAR)),
+    );
+    expect(shape(keys(moved, 'ArrowRight').state)).toEqual(
+      shape(open(IMAGE, 0)),
+    );
+    const enter = keys(moved, 'Enter');
+    expect(enter.state).toEqual(MENU_BAR_OFF);
+    expect(enter.chosen).toBeUndefined();
+    expect(shape(keys(moved, 'Escape').state)).toEqual(shape(active(VIEW)));
+  });
+
+  // Measured: out of View's menu to the left, or onto its left frame
+  // column, from Zoom: nothing highlighted, the sub menu closed.
+  test('out of the menu from Zoom', () => {
+    expect(shape(leaveMenuBarEntry(back, 0))).toEqual(shape(open(VIEW)));
+    expect(shape(leaveMenuBarEntry(shown, 0))).toEqual(shape(open(VIEW)));
   });
 
   // Measured, the pointer out of the sub menu onto the picture: Enter and
@@ -730,12 +765,13 @@ describe('the pointer in a menu and the sub menu', () => {
   });
 
   // Measured: Zoom stays highlighted while the pointer is in the sub menu
-  // or outside of the menus; a separator or a place outside takes the
+  // or has gone out of the menus through it; a place outside takes the
   // highlight away otherwise.
   test('leaving an entry', () => {
     expect(leaveMenuBarEntry(open(VIEW, 2), 0).highlight).toBe(-1);
     const shown = open(VIEW, ZOOM, { sub: ZOOM, subHighlight: 1 });
-    expect(leaveMenuBarEntry(shown, 0).highlight).toBe(ZOOM);
+    const out = leaveMenuBarEntry(leaveMenuBarEntry(shown, 1), 0);
+    expect(shape(out)).toEqual(shape(open(VIEW, ZOOM, { sub: ZOOM })));
     expect(leaveMenuBarEntry(shown, 1).subHighlight).toBe(-1);
     const [inSub] = highlightMenuBarEntry(shown, 1, 2);
     expect(inSub).toEqual({

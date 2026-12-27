@@ -21,6 +21,7 @@ import {
   passSubMenuDelay,
   pressMenuBarItem,
   pressOutsideMenuBar,
+  reachMenuBarSeparator,
   endMenuBarPointer,
   releaseMenuBarEntry,
   releaseMenuBarItem,
@@ -105,6 +106,10 @@ export class MenuBar extends LitElement {
    */
   private resting?: { at?: string };
   /**
+   * Where the pointer was at its last move on the page, see isResting().
+   */
+  private pointerAt?: string;
+  /**
    * What had the focus before a menu opened and took it.
    */
   private focusBefore: Element | null = null;
@@ -121,6 +126,9 @@ export class MenuBar extends LitElement {
     this.onPagePointerDown(event);
   private readonly pointerUpListener = (event: PointerEvent): void =>
     this.onPagePointerUp(event);
+  private readonly pointerMoveListener = (event: PointerEvent): void => {
+    this.pointerAt = `${event.clientX},${event.clientY}`;
+  };
   private readonly pointerCancelListener = (): void => this.onPointerEnd();
   private readonly contextMenuListener = (event: Event): void =>
     this.onPageContextMenu(event);
@@ -185,6 +193,10 @@ export class MenuBar extends LitElement {
     window.addEventListener('keyup', this.keyUpListener, true);
     window.addEventListener('pointerdown', this.pointerDownListener, true);
     window.addEventListener('pointerup', this.pointerUpListener, true);
+    window.addEventListener('pointermove', this.pointerMoveListener, {
+      capture: true,
+      passive: true,
+    });
     window.addEventListener('pointercancel', this.pointerCancelListener, true);
     window.addEventListener('contextmenu', this.contextMenuListener, true);
     // As the other menus: a menu that might no longer be seen as a whole
@@ -205,6 +217,7 @@ export class MenuBar extends LitElement {
     window.removeEventListener('keyup', this.keyUpListener, true);
     window.removeEventListener('pointerdown', this.pointerDownListener, true);
     window.removeEventListener('pointerup', this.pointerUpListener, true);
+    window.removeEventListener('pointermove', this.pointerMoveListener, true);
     window.removeEventListener(
       'pointercancel',
       this.pointerCancelListener,
@@ -437,6 +450,8 @@ export class MenuBar extends LitElement {
       }
     } else if (type === 'leave') {
       this.setState(leaveMenuBarEntry(state, level));
+    } else if (type === 'separator') {
+      this.setState(reachMenuBarSeparator(state, index));
     } else if (type === 'click' && level === 0) {
       this.setState(clickMenuBarEntry(state, entries, index));
     } else if (type === 'release' && button === 0) {
@@ -451,7 +466,12 @@ export class MenuBar extends LitElement {
    * Returns whether the pointer only rests where the keys have just shown a
    * menu. A browser tells of the entry that comes to lie under a pointer
    * that does not move; the screen of Windows 95 does not, so the entry the
-   * keys highlight stays highlighted until the pointer moves.
+   * keys highlight stays highlighted until the pointer moves. Measured in
+   * Windows 95 Paint, with the pointer resting on the separator of View's
+   * menu and the menu opened by Alt, V, by Alt+V and by F10, Right, Right,
+   * Down: Tool Box stays highlighted until the first move by one pixel,
+   * which takes the highlight away; Down then highlights Zoom without
+   * opening its sub menu (two runs of each).
    */
   private isResting({ type, clientX, clientY }: MenuPointerDetail): boolean {
     const { resting } = this;
@@ -611,7 +631,7 @@ export class MenuBar extends LitElement {
     this.apply(step);
     const next = step.state;
     if (next.open && (next.item !== before.item || next.sub !== before.sub)) {
-      this.resting = {};
+      this.resting = { at: this.pointerAt };
     }
     // Measured in Windows 95 Paint: Down from an entry that the pointer
     // moved to while the sub menu of another one still showed highlights

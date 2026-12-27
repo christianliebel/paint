@@ -16,10 +16,10 @@ export interface SeparatorBox {
  * the room above and below it. The frame's border and the rest of its room
  * do not count.
  *
- * Measured in Windows 95 Paint: from Zoom, its sub menu open, up onto the
- * separator above it, nothing is highlighted, and the sub menu closes at
- * once; out of the menu by the frame's border, Zoom stays highlighted and
- * the sub menu open.
+ * Measured in Windows 95 Paint: the separator of View's menu takes the
+ * rows of its line and of its room above and below; the frame's column
+ * left of the entries is no part of it (two runs). Not measured: the keys
+ * with the pointer on that column.
  */
 export function isOnSeparator(
   x: number,

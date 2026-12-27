@@ -51,8 +51,8 @@ export interface MenuBarState {
    */
   subEscapeHighlights?: boolean;
   /**
-   * Whether the pointer has left the entry whose sub menu shows for a place
-   * outside of the menus, or the keys opened the sub menu, so that it comes
+   * Whether the pointer has gone out of the menus through the sub menu, or
+   * the keys opened the sub menu, so that the pointer comes
    * back onto that entry from outside, see backOnSubMenuEntry().
    */
   subPointerAway?: boolean;
@@ -384,22 +384,12 @@ export function enterMenuBarItem(
  * later: it closes at once and opens again after the delay (one reading).
  * While the sub menu still shows, the keys act in the menu, from the entry
  * the pointer is on, see isKeyForSubMenu().
- *
- * The index -1 stands for a separator of the menu (level 0). Measured in
- * Windows 95 Paint: from Zoom, its sub menu open, up onto the separator
- * above it, nothing is highlighted, and the sub menu had closed in the
- * first picture, 160 to 210 ms after the move (two runs): it closes at
- * once. Not measured: a separator of a sub menu, and a separator reached
- * while the sub menu of another entry still shows.
  */
 export function highlightMenuBarEntry(
   state: MenuBarState,
   level: 0 | 1,
   index: number,
 ): [MenuBarState, boolean] {
-  if (level === 0 && index < 0) {
-    return [{ ...state, ...NO_SUB, highlight: -1 }, false];
-  }
   if (level === 1) {
     // Zoom is highlighted again while the pointer is in its sub menu, so
     // the delay that began on another entry does not close it. Not
@@ -490,12 +480,47 @@ function backOnSubMenuEntry(state: MenuBarState): MenuBarState {
 }
 
 /**
+ * Returns what the pointer does when it comes onto a separator of the menu
+ * (level 0), the one with the given index: nothing is highlighted, an open
+ * sub menu closes, and the status bar is empty, while the keys count from
+ * the separator's place.
+ *
+ * Measured in Windows 95 Paint, two runs of each: from Zoom, its sub menu
+ * open, up onto the separator above it, the sub menu had closed in the
+ * first picture, 160 to 210 ms after the move: it closes at once. The same
+ * on the separator reached from outside of the menu on the left, from the
+ * right above the sub menu, from the sub menu's top frame, along the
+ * menu's left frame column, and from Status Bar; in Edit's menu from Cut
+ * and from the grey Repeat. Then Down highlights Zoom without opening its
+ * sub menu, Up Status Bar, Right opens Image's menu, Enter closes all and
+ * chooses nothing, Esc closes the menu. Not measured: a separator of a sub
+ * menu, Down and Up after the separator in Edit's menu, Enter there in a
+ * menu opened by keys, and the keys after the pointer left the menu from
+ * the separator (here they still count from its place).
+ */
+export function reachMenuBarSeparator(
+  state: MenuBarState,
+  index: number,
+): MenuBarState {
+  return { ...state, ...NO_SUB, highlight: index };
+}
+
+/**
  * Returns what the pointer does when it leaves an entry for a place that is
- * no entry: a separator, or a place outside of the menus.
+ * no entry, outside of the menus, or a place of the frame. For a separator
+ * see reachMenuBarSeparator().
  *
  * Measured in Windows 95 Paint: the highlight goes away, and the status bar
- * is empty. The entry whose sub menu shows stays highlighted, also while
- * the pointer is in the sub menu or outside of all menus.
+ * is empty. Out of View's menu to the left, and onto its left frame
+ * column, Zoom loses its highlight and its sub menu closes; so does
+ * Status Bar (two runs of each). Only the pointer that goes out through
+ * the sub menu keeps Zoom highlighted and the sub menu shown, also outside
+ * of all menus (two runs). Not measured: the frame's right and bottom
+ * column and its top row, and whether the sub menu closes at once there;
+ * the pointer that jumps from Zoom out to the right or the upper right
+ * without passing through the sub menu (it clears Zoom here); and leaving
+ * an entry while the sub menu of another one still waits for its delay
+ * (that sub menu closes after the delay here).
  *
  * The pointer that leaves the sub menu for outside of the menus leaves its
  * entry in the sub menu (level 1) and the entry that holds the sub menu
@@ -516,17 +541,20 @@ export function leaveMenuBarEntry(
       subLeft: state.subHighlight >= 0 ? state.subHighlight : -1,
     };
   }
-  if (state.sub >= 0 && state.sub === state.highlight) {
-    const left = state.subLeft !== undefined;
+  if (
+    state.sub >= 0 &&
+    state.sub === state.highlight &&
+    state.subLeft !== undefined
+  ) {
     return {
       ...state,
       subLeft: undefined,
       subPointerAway: state.subActive,
-      subEscapeHighlights:
-        left !== !!state.subEscapeHighlights && state.subActive,
+      subEscapeHighlights: !state.subEscapeHighlights && state.subActive,
     };
   }
-  return { ...state, highlight: -1 };
+  const closes = state.sub >= 0 && state.sub === state.highlight;
+  return { ...state, ...(closes ? NO_SUB : {}), highlight: -1 };
 }
 
 /**
