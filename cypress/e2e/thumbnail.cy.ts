@@ -1,4 +1,4 @@
-import { BLACK, pixelAt, readArea, WHITE } from '../support/pixels';
+import { BLACK, countColor, pixelAt, readArea, WHITE } from '../support/pixels';
 
 /**
  * A box of the page, as [left, top, width, height].
@@ -564,5 +564,47 @@ describe('Thumbnail docking', () => {
       });
     });
     expectThumbnail([12, 12, 120, 104], true);
+  });
+});
+
+describe('Thumbnail view', () => {
+  beforeEach(() => {
+    cy.openPaint();
+    showThumbnail();
+  });
+
+  /**
+   * Yields the thumbnail's menu, open or not.
+   */
+  const thumbnailMenu = (): Cypress.Chainable<JQuery<HTMLElement>> =>
+    cy.paintApp().find('paint-dialog-thumbnail').find('paint-context-menu');
+
+  /**
+   * Expects the thumbnail's menu to be open or closed.
+   */
+  const expectMenu = (open: boolean): void => {
+    thumbnailMenu().should(($menu) => {
+      const { position } = $menu[0] as unknown as { position?: unknown };
+      expect(position !== undefined, 'menu').to.eq(open);
+    });
+  };
+
+  it('opens no menu on the sunken edge around the view', () => {
+    const edge = (): Cypress.Chainable<JQuery<HTMLElement>> =>
+      thumbnail().find('.edge');
+    // Measured in Windows 95 Paint: the left and the top side of the edge.
+    [
+      [0, 40],
+      [1, 40],
+      [40, 0],
+      [40, 1],
+    ].forEach(([x, y]) => {
+      edge().rightclick(x, y);
+      expectMenu(false);
+      thumbnail().should('not.have.attr', 'inactive');
+    });
+    // The first pixel inside the edge belongs to the view.
+    edge().rightclick(2, 40);
+    expectMenu(true);
   });
 });
