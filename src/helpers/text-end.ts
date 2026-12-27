@@ -46,10 +46,12 @@ const CLICK_DISTANCE = 10;
  * down are clicks, and one 11 pixels to the right and down is not. With
  * the right button, a click without a move is a click, and a drag of 25
  * pixels to the right and down is not. Next to the edge of the picture, the distance counts as
- * far as the pointer went, beyond the picture as well. Not measured: where
- * the 10 pixels come from; with the right button, the limit of 10 pixels
- * and a drag that comes back, and with a box whose text was typed and
- * deleted again, a drag that comes back, taken as above.
+ * far as the pointer went, beyond the picture as well. Measured in Windows
+ * 95 Paint (2 of 2): with the right button, a release 10 pixels to the
+ * right is a click and one 11 pixels to the right is not; with a box whose
+ * text was typed and deleted again, a drag of 40 pixels that comes back
+ * onto the press's pixel is a click. Not measured: where the 10 pixels come
+ * from, and with the right button a drag that comes back, taken as above.
  */
 export function isTextEndClick({ at }: TextEnd, release: Point): boolean {
   return (
@@ -71,7 +73,11 @@ export function isTextEndClick({ at }: TextEnd, release: Point): boolean {
  * click marks the picture as changed; ended by a drag it marks nothing, as
  * the drag begins the next box. A click opens no new box; a drag opens one,
  * of the size of the drag. So it is for a drag released over the tool box.
- * Not measured: a drag released outside of the window.
+ * Measured in Windows 95 Paint for a drag beside an empty box released
+ * outside of the window, over the desktop (2 of 2): the old box goes, and
+ * the new box runs from the picture's first column to the press's column
+ * and down from the press's row, as the release is held to the visible part
+ * of the picture.
  */
 export function getTextEndRelease(
   end: TextEnd,

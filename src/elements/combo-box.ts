@@ -421,8 +421,11 @@ export class ComboBox extends LitElement {
    *
    * Measured in Windows 95 Paint, in the Fonts window: the right button on
    * the font name box and on its arrow opened nothing, the list did not
-   * drop, and nothing changed on the screen (two rounds). Not measured: the
-   * middle button, and the right button on a box without the focus.
+   * drop, and nothing changed on the screen (two rounds). The same with the
+   * keys in the size field, where they stayed (2 of 2). The middle button on
+   * the font name box and its arrow showed nothing either (2 of 2), with the
+   * keys in the box's text or in the size field; whether that press reaches
+   * Windows 95 there is not known.
    */
   private onPress(event: PointerEvent): void {
     if (event.button !== 0) {
