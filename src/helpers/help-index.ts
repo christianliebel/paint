@@ -240,9 +240,12 @@ export type IndexDisplay =
  * topics of all of them; a typed text that is no entry and begins none
  * brings a message that the word is not in the index (three readings); an
  * empty field does nothing; a text that only begins the selected entry
- * acts on that entry. Not measured: such an entry whose second-level
- * entries have one topic between them (shown at once here, as a keyword
- * of one topic).
+ * acts on that entry. Measured in Windows' own help, which the same
+ * program shows: an entry with a single second-level entry shows that
+ * entry's topic at once and Help Topics closes, without Topics Found (2
+ * of 2, two entries), as here for an entry whose second-level entries
+ * have one topic between them. Not measured: several second-level
+ * entries that share their only topic.
  */
 export function getIndexDisplay(
   rows: readonly IndexRow[],

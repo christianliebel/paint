@@ -48,9 +48,16 @@ const TOPICS_FOUND_ROWS = 10;
 
 /**
  * How far PgDn and PgUp move in Topics Found, and a press in its scroll
- * bar's track. Measured in Windows 95 Paint for the keys: nine rows (from
- * the first row to the tenth, then to the last one; from the 16th back to
- * the seventh). Not measured: the track, which scrolls as far here.
+ * bar's track: one row less than the list shows.
+ *
+ * Measured in Windows 95 Paint for the keys: nine rows (from the first row
+ * to the tenth, then to the last one; from the 16th back to the seventh).
+ * Measured in Windows' own help, which the same program shows, with 60
+ * topics: from the first topic PgDn selects the tenth, then the 19th with
+ * the tenth as the top row, and the 28th; PgUp goes back by nine as far
+ * (2 of 2); a press in the track below the thumb scrolls by nine rows (top
+ * row 1, 10, 19, 28) and one above it by nine as well (50, 41, 32, 23),
+ * leaving the selection where it was (7 of 7).
  */
 const TOPICS_FOUND_PAGE = 9;
 
@@ -87,10 +94,18 @@ const INSIDE_LEFT = 3;
  * click on a row shows its topic. With more than ten topics the list has
  * a vertical scroll bar, whose arrow buttons scroll a row and repeat when
  * held, whose thumb scrolls the list while it is dragged and is as long
- * as the track times ten by the number of topics.
- * Not measured, as no keyword of the original has enough topics: how far
- * a press in the track scrolls, see TOPICS_FOUND_PAGE, and whether a
- * press held there repeats (it does here).
+ * as the track times ten by the number of topics, rounded (17 pixels of
+ * 99 for 60 topics, 12 for about 82; in Windows' own help). A press in
+ * the track scrolls by a page, see TOPICS_FOUND_PAGE; held, it repeats a
+ * page at a time and stops when the thumb reaches the pointer (one
+ * reading each way: held 0.25 seconds one page, 0.5 seconds three, 1
+ * second to the end, 2 of 2); a press on the thumb itself scrolls
+ * nothing; a selected topic scrolled out of view stays selected, and Down
+ * or Up then selects the next one and scrolls it to the top row.
+ * Not measured: the least height of the thumb, which no list was long
+ * enough to show. Known difference: in the original, Home with the first
+ * topic selected and scrolled out of view did nothing, also no
+ * scrolling (one reading); here it scrolls the first topic into view.
  */
 @customElement('paint-dialog-help-chooser')
 export class HelpChooser extends LitElement {
