@@ -27,6 +27,7 @@ import {
   getHandleCursor,
 } from '../../helpers/selection-frame';
 import { setThumbnailShown } from '../../helpers/show-thumbnail';
+import { storeThumbnail } from '../../helpers/stored-thumbnail';
 import {
   fitThumbnailWindow,
   getOwnThumbnailPlace,
@@ -578,7 +579,8 @@ export class ThumbnailDialog extends LitElement {
 
   /**
    * Remembers where the window was put and how large it is, for the next
-   * time it shows, see getOwnThumbnailPlace(). Its title moves it by itself.
+   * time it shows, see getOwnThumbnailPlace(), and for the next visit with
+   * its docked place, see storeThumbnail(). Its title moves it by itself.
    * The docked window keeps its place in the view's state as it changes.
    */
   private keepPlace(): void {
@@ -590,6 +592,7 @@ export class ThumbnailDialog extends LitElement {
         ...this.size,
       };
     }
+    storeThumbnail(view);
   }
 
   /**

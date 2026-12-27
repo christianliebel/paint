@@ -160,6 +160,102 @@ describe('Thumbnail docking', () => {
     expectThumbnail([12, 12, 120, 104], true);
   });
 
+  it('comes back docked at the view’s corner after a restart', () => {
+    dock();
+    cy.openPaint();
+    cy.menu('View', 'Zoom', 'Large Size');
+    expectThumbnail([0, 0, 120, 104], true);
+  });
+
+  /**
+   * Expects the docked thumbnail at the view's corner in the largest size a
+   * docking gives, from the view's room without its scroll bars.
+   */
+  function expectDockedAtCap(): void {
+    // Both scroll bars show at 400 % before the view's room is read.
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('paint-scroll-bar')
+      .should('have.length', 2);
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('div.scroll-container')
+      .then(($view) => {
+        const { clientWidth, clientHeight } = $view[0];
+        expectThumbnail(
+          [
+            0,
+            0,
+            Math.floor((clientWidth - 1) / 2),
+            Math.floor(clientHeight / 2),
+          ],
+          true,
+        );
+      });
+  }
+
+  [
+    { name: 'zooming in', shown: true },
+    { name: 'Show Thumbnail', shown: false },
+  ].forEach(({ name, shown }) => {
+    it(`comes back docked no larger than the view allows, by ${name}`, () => {
+      // A view wide enough that half of it is more than the thumbnail's
+      // size before the scroll bars show.
+      cy.viewport(1322, 900);
+      cy.window().then((win) => {
+        win.localStorage.setItem(
+          'paint.thumbnailWindow',
+          JSON.stringify({ docked: { width: 1000, height: 784 } }),
+        );
+        win.localStorage.setItem('paint.showThumbnail', String(shown));
+      });
+      cy.openPaint();
+      cy.pressKeys('Ctrl+PageDown');
+      if (!shown) {
+        cy.menu('View', 'Zoom', 'Show Thumbnail');
+      }
+      expectDockedAtCap();
+    });
+  });
+
+  it('comes back docked at 72 by 72 after docking the smallest window', () => {
+    cy.window().then((win) =>
+      win.localStorage.setItem(
+        'paint.thumbnailWindow',
+        JSON.stringify({ window: { x: 200, y: 100, width: 64, height: 64 } }),
+      ),
+    );
+    cy.openPaint();
+    cy.menu('View', 'Zoom', 'Large Size');
+    viewRect().then(([viewLeft, viewTop]) =>
+      thumbnail().then(($window) => {
+        const [left, top] = toRect($window[0]);
+        dragTitle([[viewLeft + 12 - left, viewTop + 12 - top]]);
+        expectThumbnail([left - viewLeft, top - viewTop, 72, 72], true);
+      }),
+    );
+    cy.window().should((win) =>
+      expect(
+        JSON.parse(win.localStorage.getItem('paint.thumbnailWindow') ?? '')
+          .docked,
+      ).to.eql({ width: 64, height: 48 }),
+    );
+    cy.openPaint();
+    cy.menu('View', 'Zoom', 'Large Size');
+    expectThumbnail([0, 0, 72, 72], true);
+  });
+
+  it('comes back floating where it was after a restart', () => {
+    dragTitle([
+      [100, 100],
+      [150, 120],
+    ]);
+    expectThumbnail([162, 132, 120, 120], false);
+    cy.openPaint();
+    cy.menu('View', 'Zoom', 'Large Size');
+    expectThumbnail([162, 132, 120, 120], false);
+  });
+
   /**
    * Presses the docked window 60 pixels right of and 54 below its corner,
    * moves the pointer by the given distance and yields the outline's box
@@ -314,6 +410,39 @@ describe('Thumbnail docking', () => {
     holdInside(1, 0).should('eql', [1, 0, 120, 120]);
     release();
     expectThumbnail([13, 48, 120, 120], false);
+  });
+
+  it('keeps its docked size when the view gets smaller', () => {
+    cy.window().then((win) =>
+      win.localStorage.setItem(
+        'paint.thumbnailWindow',
+        JSON.stringify({ window: { x: 200, y: 100, width: 120, height: 400 } }),
+      ),
+    );
+    cy.openPaint();
+    cy.menu('View', 'Zoom', 'Large Size');
+    thumbnail().should('be.visible');
+    cy.menu('View', 'Color Box');
+    viewRect().then(([viewLeft, viewTop, , viewHeight]) =>
+      thumbnail().then(($window) => {
+        const [left, top] = toRect($window[0]);
+        dragTitle([[viewLeft + 12 - left, viewTop + 12 - top]]);
+        const height = Math.floor(viewHeight / 2);
+        expectThumbnail([left - viewLeft, top - viewTop, 120, height], true);
+        cy.menu('View', 'Color Box');
+        viewRect().should(([, , , smaller]) =>
+          expect(Math.floor(smaller / 2), 'cap').to.be.lessThan(height),
+        );
+        expectThumbnail([left - viewLeft, top - viewTop, 120, height], true);
+        // Kept is the size it docked from, less the title bar.
+        cy.window().should((win) =>
+          expect(
+            JSON.parse(win.localStorage.getItem('paint.thumbnailWindow') ?? '')
+              .docked,
+          ).to.eql({ width: 120, height: 384 }),
+        );
+      }),
+    );
   });
 
   it('counts the dotted outline’s checker from the frame', () => {
