@@ -210,13 +210,18 @@ export function getHelpWindowSize(
  * the screen it is pushed to x 2, near the right edge until its shadow ends
  * 2 pixels before the edge (an OK button of a dialog dragged to the lower
  * right, window from 526 to 791 with its shadow to 797 on a screen of 800).
- * Where it would reach below the screen it lies above the part instead, the
- * last row of its shadow 10 pixels above the part's top (one reading: a
+ * Where its shadow would reach below the screen it lies above the part
+ * instead, the last row of its shadow 10 pixels above the part's top (a
  * window that would have ended at 615 on a screen of 600 lay from 493 to
- * 537 above a part at 554).
+ * 537 above a part at 554). Where its shadow fits, it stays below and is
+ * pushed up until its shadow ends 2 pixels before the edge: with a dialog
+ * dragged down, Width's window, 30 pixels high, lay at 562 for a field at
+ * 552, 553 and 554, and above at 509 for one at 555; Pels' window, 45 high,
+ * lay at 547 for Pels at 537, 538 and 539, and above at 479 for 540.
  *
- * Not measured: the lower edge exactly, a part near the upper edge too, and
- * a window wider than the screen, which is pushed to the left edge here.
+ * Not measured: a part near the upper edge (out of reach on that screen),
+ * and a window wider than the screen, which is pushed to the left edge
+ * here.
  */
 export function placeHelpWindow(
   part: Box,
@@ -229,9 +234,9 @@ export function placeHelpWindow(
   const x = Math.max(EDGE, Math.min(centred, screen.width - EDGE - outerWidth));
   const below = part.y + GAP;
   const y =
-    below + outerHeight > screen.height - EDGE
+    below + outerHeight > screen.height
       ? part.y - GAP - outerHeight
-      : below;
+      : Math.min(below, screen.height - EDGE - outerHeight);
   return { x, y };
 }
 
