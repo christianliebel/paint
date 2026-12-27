@@ -21,6 +21,7 @@ import {
   addTypedLetter,
   findTypedRow,
   getListKeyRow,
+  getTopAfterKey,
   keepRowInView,
   type TypedSearch,
 } from '../../helpers/help-list-keys';
@@ -102,10 +103,9 @@ const INSIDE_LEFT = 3;
  * second to the end, 2 of 2); a press on the thumb itself scrolls
  * nothing; a selected topic scrolled out of view stays selected, and Down
  * or Up then selects the next one and scrolls it to the top row.
- * Not measured: the least height of the thumb, which no list was long
- * enough to show. Known difference: in the original, Home with the first
- * topic selected and scrolled out of view did nothing, also no
- * scrolling (one reading); here it scrolls the first topic into view.
+ * A key that keeps the selection where it is does not scroll the list,
+ * but a letter does, see getTopAfterKey(). Not measured: the least
+ * height of the thumb, which no list was long enough to show.
  */
 @customElement('paint-dialog-help-chooser')
 export class HelpChooser extends LitElement {
@@ -362,7 +362,8 @@ export class HelpChooser extends LitElement {
       this.topics.length,
       TOPICS_FOUND_PAGE,
     );
-    if (row === undefined && plain && event.key.length === 1) {
+    const letter = row === undefined && plain && event.key.length === 1;
+    if (letter) {
       this.search = addTypedLetter(this.search, event.key, event.timeStamp);
       row = findTypedRow(
         this.topics.map((topic) => topic.title),
@@ -373,9 +374,18 @@ export class HelpChooser extends LitElement {
       return;
     }
     event.preventDefault();
-    if (row !== undefined) {
+    if (row === undefined) {
+      return;
+    }
+    // A letter scrolls the row it selects into view, also the one already
+    // selected; the other keys keep the view where they keep the
+    // selection, see getTopAfterKey().
+    const top = letter
+      ? keepRowInView(this.top, row, TOPICS_FOUND_ROWS)
+      : getTopAfterKey(this.top, this.selected, row, TOPICS_FOUND_ROWS);
+    if (top !== undefined) {
       this.selected = row;
-      this.top = keepRowInView(this.top, row, TOPICS_FOUND_ROWS);
+      this.top = top;
     }
   }
 

@@ -2,6 +2,7 @@ import {
   addTypedLetter,
   findTypedRow,
   getListKeyRow,
+  getTopAfterKey,
   keepRowInView,
   TREE_TYPED_SEARCH_PAUSE,
   TYPED_SEARCH_PAUSE,
@@ -28,16 +29,58 @@ describe('the keys of the help list boxes', () => {
     expect(getListKeyRow(key, row, 20, 9)).toBe(expected);
   });
 
+  // Measured: Home, End and Up with the first or last topic selected and
+  // scrolled out of view change nothing; another row scrolls into view.
+  it.each`
+    top   | selected | row   | expected
+    ${18} | ${0}     | ${0}  | ${undefined}
+    ${0}  | ${59}    | ${59} | ${undefined}
+    ${18} | ${0}     | ${1}  | ${1}
+    ${0}  | ${50}    | ${59} | ${50}
+  `(
+    'shows row $expected from $top when row $row follows $selected',
+    ({ top, selected, row, expected }) => {
+      expect(getTopAfterKey(top, selected, row, 10)).toBe(expected);
+    },
+  );
+
+  // Measured in Windows' own help, in Topics Found of 27 topics with the
+  // selection scrolled out of view: PgDn and PgUp move nine from the
+  // selected topic and scroll no further than needed; Down and PgDn on
+  // the last topic and PgUp on the first change nothing.
+  it.each`
+    key            | selected | top   | row   | shown
+    ${'PageDown'}  | ${0}     | ${17} | ${9}  | ${9}
+    ${'PageDown'}  | ${0}     | ${3}  | ${9}  | ${3}
+    ${'PageUp'}    | ${26}    | ${7}  | ${17} | ${8}
+    ${'PageUp'}    | ${26}    | ${13} | ${17} | ${13}
+    ${'ArrowDown'} | ${26}    | ${4}  | ${26} | ${undefined}
+    ${'PageDown'}  | ${26}    | ${0}  | ${26} | ${undefined}
+    ${'PageUp'}    | ${0}     | ${17} | ${0}  | ${undefined}
+  `(
+    'moves $key from $selected with row $top on top to $row, $shown on top',
+    ({ key, selected, top, row, shown }) => {
+      const next = getListKeyRow(key, selected, 27, 9);
+      expect(next).toBe(row);
+      expect(getTopAfterKey(top, selected, next!, 10)).toBe(shown);
+    },
+  );
+
   it('moves nowhere in an empty list', () => {
     expect(getListKeyRow('End', -1, 0, 9)).toBeUndefined();
   });
 
+  // Measured in Topics Found of 27 topics, the first one selected and
+  // the 18th on top: a letter that selects the first one or the sixth
+  // brings it to the top row (2 of 2 each).
   it.each`
-    top  | row   | expected
-    ${0} | ${9}  | ${0}
-    ${0} | ${10} | ${1}
-    ${5} | ${2}  | ${2}
-    ${5} | ${19} | ${10}
+    top   | row   | expected
+    ${0}  | ${9}  | ${0}
+    ${0}  | ${10} | ${1}
+    ${5}  | ${2}  | ${2}
+    ${5}  | ${19} | ${10}
+    ${17} | ${0}  | ${0}
+    ${17} | ${5}  | ${5}
   `(
     'shows row $row from row $top on at $expected',
     ({ top, row, expected }) => {

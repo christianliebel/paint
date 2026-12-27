@@ -40,6 +40,33 @@ export function keepRowInView(
 }
 
 /**
+ * Returns the first row Topics Found shows after a key chose the given
+ * row, or nothing where the key leaves everything as it was: a key that
+ * keeps the selection where it is does not scroll the list either; else
+ * the list scrolls no further than needed, see keepRowInView(). Not for
+ * letters, which Topics Found scrolls into view with keepRowInView() in
+ * any case (the reading is named below).
+ *
+ * Measured in Windows' own help, which the same program shows, with the
+ * selected topic scrolled out of view by the scroll bar: Home with the
+ * first topic selected (3 readings), End with the last one, Up with the
+ * first one, Down with the last one, PgDn with the last one and PgUp with
+ * the first one (2 each) changed nothing on the screen; PgDn and PgUp
+ * moved nine topics from the selected one and the list scrolled no
+ * further than needed, not at all where the new topic showed (2 of 2
+ * each); a letter scrolled the topic it selected into view as far as
+ * needed, also where that was the topic already selected (2 of 2 each).
+ */
+export function getTopAfterKey(
+  top: number,
+  selected: number,
+  row: number,
+  visible: number,
+): number | undefined {
+  return row === selected ? undefined : keepRowInView(top, row, visible);
+}
+
+/**
  * How long, in milliseconds, a list box joins letters typed one after the
  * other into one search.
  *
