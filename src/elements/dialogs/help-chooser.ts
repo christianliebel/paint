@@ -153,6 +153,17 @@ export class HelpChooser extends LitElement {
         span.mnemonic {
           text-decoration: underline;
         }
+
+        /*
+         * Measured in Windows 95: the dotted rectangle of the focused
+         * row alternates ffff7f with the navy of the selection, ffff7f
+         * at its top left corner, over a row that is navy to its edges;
+         * none while Display or Cancel has the focus (2 of 2).
+         */
+        .list-frame:focus .row.focused.selected {
+          --focus-corner: rgb(255 255 127);
+          --focus-dot: var(--highlight);
+        }
       `,
     ];
   }

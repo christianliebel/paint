@@ -13,8 +13,7 @@ import { sunkenFrameLayers } from '../edit-control';
  * pixels wide inside the frame. The focused row has a dotted rectangle
  * whose pixels alternate, black in its corner: black and white on a row
  * that is not selected, black and ffff7f on a selected one, the navy only
- * inside it. Topics Found's list draws it as the Index list does; it was
- * not read there separately.
+ * inside it. Topics Found's list draws it otherwise, see its own styles.
  */
 export const helpListStyles = css`
   .list-frame {
@@ -62,18 +61,23 @@ export const helpListStyles = css`
   }
 
   /*
-   * The dots as a pattern of 2 by 2 pixels from the row's corner, black at
-   * the corner, under a fill of the row's own colour inside the border.
+   * The dots as a pattern of 2 by 2 pixels from the row's corner, the
+   * corner's colour (black) at the corner, under a fill of the row's own
+   * colour inside the border.
    */
   .list-frame:focus .row.focused {
     --focus-fill: white;
     --focus-dot: white;
+    --focus-corner: black;
     border-left-width: 1px;
     border-right-width: 1px;
     padding-left: 2px;
     background-image:
       linear-gradient(var(--focus-fill), var(--focus-fill)),
-      repeating-conic-gradient(var(--focus-dot) 0 25%, black 0 50%);
+      repeating-conic-gradient(
+        var(--focus-dot) 0 25%,
+        var(--focus-corner) 0 50%
+      );
     background-size:
       auto,
       2px 2px;

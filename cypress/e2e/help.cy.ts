@@ -446,6 +446,36 @@ describe('Help Topics', () => {
     fitsTitle(520);
   });
 
+  it('dots the focus rectangle of Topics Found in yellow and navy', () => {
+    const corner = (root: ShadowRoot | null | undefined, selector: string) =>
+      getComputedStyle(root!.querySelector(selector)!)
+        .getPropertyValue('--focus-corner')
+        .trim();
+    typeInIndex(CONTENT, 'shared');
+    cy.pressKeys('ArrowDown');
+    helpTopics().then(($topics) => {
+      $topics[0].shadowRoot!.querySelector<HTMLElement>('.index-list')!.focus();
+    });
+    helpTopics().should(($topics) => {
+      expect(
+        corner($topics[0].shadowRoot, '.index-list .row.focused'),
+      ).to.equal('black');
+    });
+    cy.pressKeys('Enter');
+    helpTopics()
+      .find('paint-dialog-help-chooser')
+      .should(($chooser) => {
+        expect(corner($chooser[0].shadowRoot, '.row.focused')).to.equal(
+          'rgb(255 255 127)',
+        );
+        expect(
+          getComputedStyle(
+            $chooser[0].shadowRoot!.querySelector('.row.focused')!,
+          ).getPropertyValue('--focus-dot'),
+        ).to.match(/rgb\(0,? 0,? 128\)|navy|000080/);
+      });
+  });
+
   describe('with content', () => {
     beforeEach(() => {
       cy.paintApp()
