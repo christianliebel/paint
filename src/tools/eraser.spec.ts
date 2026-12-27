@@ -8,6 +8,7 @@ import {
   readStrokes,
   ToolStage,
 } from '../testing/win95-shapes';
+import { expectStepBoxes } from '../testing/step-box';
 import { EraserTool } from './eraser';
 
 const strokes = readStrokes(join(__dirname, '__fixtures__'), [
@@ -67,6 +68,17 @@ describe('EraserTool', () => {
           drawingContext.eraserSize = size;
         },
       );
+    },
+  );
+
+  // Measured in Windows 95 Paint with the size 8 (2 of 2, a click 1 of 1).
+  test.each([8, 4])(
+    'changes the box around the stroke, twice the size %i wider on every side',
+    (size) => {
+      const stage = new ToolStage(new EraserTool());
+      stage.drawingContext.eraserSize = size;
+
+      expectStepBoxes(stage, 2 * size);
     },
   );
 

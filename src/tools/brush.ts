@@ -12,6 +12,18 @@ import { FreehandTool } from './freehand';
  * and shows the brush under the pointer while no button is held.
  */
 export class BrushTool extends FreehandTool {
+  /**
+   * Returns twice the size of the brush. Measured in Windows 95 Paint (2 of
+   * 2): a stroke of the round brush of four pixels from (250, 90) down to
+   * (250, 110) across a side that Undo left on the screen draws x 248 to
+   * 251 and makes x 242 to 258 of that side part of the picture; a stroke
+   * elsewhere keeps none of it. Not measured: the other brushes, and the
+   * margin above and below a stroke, which take twice their size here.
+   */
+  protected getStepBoxMargin({ brush }: DrawingContext): number {
+    return 2 * brush.size;
+  }
+
   onPointerHover(
     x: number,
     y: number,

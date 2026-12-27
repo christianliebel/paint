@@ -5,6 +5,7 @@ import {
   ToolStage,
 } from '../testing/win95-shapes';
 import type { ToolColor } from '../models/tool';
+import { expectStepBoxes } from '../testing/step-box';
 import { PencilTool } from './pencil';
 
 // The second file holds strokes during which the plus or the minus key
@@ -82,6 +83,14 @@ describe('PencilTool', () => {
     stage.drag([10, 10], [10, 14]);
 
     expect(stage.context.draw(10, 10, 1, 5)).toEqual(['#', '#', '#', '#', '#']);
+  });
+
+  // Measured in Windows 95 Paint: a stroke (every scene twice) and clicks
+  // (1 of 1) at size 1.
+  test('changes the box around the stroke, twice the size wider on every side', () => {
+    expectStepBoxes(stage, 2);
+    stage.drawingContext.pencilSize = 3;
+    expectStepBoxes(stage, 6);
   });
 
   test('leaves a pixel where it is pressed', () => {
