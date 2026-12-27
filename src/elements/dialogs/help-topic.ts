@@ -740,10 +740,11 @@ export class HelpTopicWindow extends LitElement {
    * title moved nothing, a drag of its right side sized nothing, a click on
    * the Options button or on the empty bar did nothing, and a right press
    * on its text opened no menu, Help Topics' caption staying active (2 of
-   * 2 each). Not measured, taken as the same: the other push buttons, which
-   * Help Topics covered. Not measured: its caption buttons and its scroll
-   * bar, taken as the same; the wheel, which scrolls the text here; the
-   * keys go to Help Topics.
+   * 2 each). The same for its Back and Help Topics push buttons, moved out
+   * from under Help Topics: hover, press and release showed no pushed look
+   * and did nothing, Help Topics' caption staying active (2 of 2 each). Not
+   * measured: its caption buttons and its scroll bar, taken as the same;
+   * the wheel, which scrolls the text here; the keys go to Help Topics.
    */
   private dropBlockedPress(event: Event): void {
     if (this.blocked) {
@@ -1317,10 +1318,12 @@ export class HelpTopicWindow extends LitElement {
    *
    * Measured in Windows 95 Paint: the maximized window shows the arrow at
    * every edge and corner, nothing sizes it, and its title dragged moves
-   * nothing (2 of 2). Not measured: a press of another button while the
-   * frame is held, which neither ends nor cancels the sizing here and
-   * leaves the keys with the window; a finger taken away by the browser
-   * (touchcancel), which leaves the size it had reached here.
+   * nothing (2 of 2). With the right side held, a press and a release of
+   * the right button changed nothing and opened no menu, the sizing went on
+   * with every move, and the left release ended it (2 of 2), as here
+   * another button neither ends nor cancels the sizing. Not measured: the
+   * keys meanwhile, which stay with the window here; a finger taken away by
+   * the browser (touchcancel), which leaves the size it had reached here.
    *
    * A press that the browser gives to the scroll bar, as it may do with a
    * finger next to it, is the scroll bar's alone: the frame takes no hold
