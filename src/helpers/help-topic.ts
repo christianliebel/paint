@@ -105,23 +105,23 @@ export type HeldKey = 'back' | 'end' | 'drop' | 'move';
  * once, and it stayed open (3 of 3 each); Enter ended the move at the new
  * place (2 of 2 and 3 of 3), and on Help Topics it pressed no push button
  * (the book stayed closed). Either way the pointer moved the window no
- * more, and the release did nothing. With the topic window's title or
- * frame held, Tab, the letter of a push button, Alt with a letter and F1
- * did nothing, also not at the release, and the move or the sizing went
- * on (2 of 2); with Help Topics' title held, Tab and a letter did nothing
- * (2 of 2). With the topic window's title held, each arrow moved the
- * window 9 pixels its way at once, and the drag went on from there (top
- * 59, 68 after Down, 98 after the pointer moved 30 more; 2 of 2 each);
- * with Help Topics' title held, each arrow did the same (2 of 2 each).
- * The arrows did not stop at the screen's edge: 5 pixels from the right
- * edge, Right moved the window on beyond it; from a top of 5, Up moved it
- * to -4, -13 and -22, further than the pointer can take it; Esc put it
- * back (2 of 2 each). With a term of the topic window focused and its
- * title held, Enter ended the move at the new place and showed no pop-up
- * (2 of 2). Not measured: the other keys, which do nothing here; seen
- * once and not explained, after such an Enter the release over the
- * Options button opened its menu, which it does not here, the press
- * having been on the title. For the arrows on the frame, see
+ * more; on the topic window, the release over one of its push buttons
+ * pressed that button, see HelpTopicWindow.releaseLetGoTitle(). Not
+ * measured: the release over a push button of Help Topics, which does
+ * nothing here. With the topic window's title or frame held, Tab, the
+ * letter of a push button, Alt with a letter and F1 did nothing, also not
+ * at the release, and the move or the sizing went on (2 of 2); with Help
+ * Topics' title held, Tab and a letter did nothing (2 of 2). With the
+ * topic window's title held, each arrow moved the window 9 pixels its way
+ * at once, and the drag went on from there (top 59, 68 after Down, 98
+ * after the pointer moved 30 more; 2 of 2 each); with Help Topics' title
+ * held, each arrow did the same (2 of 2 each). The arrows did not stop at
+ * the screen's edge: 5 pixels from the right edge, Right moved the window
+ * on beyond it; from a top of 5, Up moved it to -4, -13 and -22, further
+ * than the pointer can take it; Esc put it back (2 of 2 each). With a term
+ * of the topic window focused and its title held, Enter ended the move at
+ * the new place and showed no pop-up (2 of 2). Not measured: the other
+ * keys, which do nothing here. For the arrows on the frame, see
  * getFrameKeyStep().
  */
 export function getTitleDragKey(key: string): HeldKey {

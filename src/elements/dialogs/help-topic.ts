@@ -643,12 +643,18 @@ export class HelpTopicWindow extends LitElement {
     document.fonts?.addEventListener('loadingdone', this.measureLater);
     this.stopListening = listenToPresses(this, (event) => this.onPress(event));
     this.stopWatchingHold = watchLostHold(
-      () => this.sizing?.pointerId ?? this.getWindow()?.getTitlePointer(),
+      () =>
+        this.sizing?.pointerId ??
+        this.getWindow()?.getTitlePointer() ??
+        this.titleLetGo,
       () => {
         this.letGoOfFrame();
         this.getWindow()?.endTitleDrag(false);
+        this.titleLetGo = undefined;
       },
     );
+    document.addEventListener('pointerup', this.releaseLetGoTitle, true);
+    document.addEventListener('pointercancel', this.releaseLetGoTitle, true);
     // Put back into the page, the window follows its text again.
     if (this.hasUpdated && this.body) {
       this.observeText();
@@ -661,6 +667,9 @@ export class HelpTopicWindow extends LitElement {
     document.fonts?.removeEventListener('loadingdone', this.measureLater);
     this.stopListening?.();
     this.stopWatchingHold?.();
+    document.removeEventListener('pointerup', this.releaseLetGoTitle, true);
+    document.removeEventListener('pointercancel', this.releaseLetGoTitle, true);
+    this.titleLetGo = undefined;
     this.stopHoldingPopup?.();
     blockClickOfLift(this.barTouch?.id, blockBrowserClick);
     if (this.barTouch) {
@@ -697,9 +706,7 @@ export class HelpTopicWindow extends LitElement {
     // Heard before the parts of the window, which have keys of their own.
     this.addEventListener(
       'keydown',
-      (event) =>
-        this.endSizingByKey(event) ||
-        endTitleDragByKey(event, this.getWindow()),
+      (event) => this.endSizingByKey(event) || this.endTitleDragByKey(event),
       { capture: true },
     );
     // The application's own: a press of another button while the frame is
@@ -1019,6 +1026,7 @@ export class HelpTopicWindow extends LitElement {
    * right button opens no menu).
    */
   private onPress(event: PointerEvent): void {
+    this.titleLetGo = undefined;
     if (!this.popup || this.isPopupMenuPress(event)) {
       return;
     }
@@ -1191,6 +1199,65 @@ export class HelpTopicWindow extends LitElement {
       }
     }
   }
+
+  /**
+   * The pointer still held after a key ended the move by the title, see
+   * endTitleDragByKey().
+   */
+  private titleLetGo?: number;
+
+  /**
+   * Ends the move of the window by its title with a key while the title is
+   * held, see endTitleDragByKey() in the helpers. After Esc or Enter, the
+   * push button of the bar that the button held is released over acts, see
+   * releaseLetGoTitle(). Returns whether the title was held.
+   */
+  private endTitleDragByKey(event: KeyboardEvent): boolean {
+    const window = this.getWindow();
+    const pointer = window?.getTitlePointer();
+    const held = endTitleDragByKey(event, window);
+    if (held && window?.getTitlePointer() === undefined) {
+      this.titleLetGo = pointer;
+    }
+    return held;
+  }
+
+  /**
+   * Acts as a click of the push button of the bar that the pointer is
+   * released over, after a key ended the move by the title, see
+   * endTitleDragByKey(). The button is never drawn pushed: it was not the
+   * one pressed.
+   *
+   * Measured in Windows 95 Paint: after Enter ended the move by the title,
+   * the release over Options opened its menu at once, over Help Topics
+   * opened Help Topics, and over an enabled Back showed the topic before
+   * (3 of 3 each); after Esc, the release over Options opened its menu (3
+   * of 3). No push button was drawn pushed while the button was held over
+   * it, also not Help Topics and Back (3 of 3 each). Moved off the button
+   * before the release, or released over the title bar's Maximize button,
+   * nothing happened (3 of 3 each). Not measured: Help Topics and Back
+   * after Esc, taken as after Enter; the other buttons of the title bar,
+   * which do nothing here either; a finger, whose release lands on the
+   * title it pressed in the browser, so that nothing acts. The
+   * application's own: a press in between, a release that the browser
+   * cancels, or a hold whose release went unheard, see watchLostHold(),
+   * ends the watch for the release.
+   */
+  private readonly releaseLetGoTitle = (event: PointerEvent): void => {
+    if (event.pointerId !== this.titleLetGo) {
+      return;
+    }
+    this.titleLetGo = undefined;
+    const path = event.composedPath();
+    const buttons =
+      this.shadowRoot?.querySelectorAll<HTMLButtonElement>('.bar button');
+    const button = [...(buttons ?? [])].find((one) => path.includes(one));
+    // A grey button takes no click, nor does a blocked window, see
+    // dropBlockedPress().
+    if (event.type === 'pointerup') {
+      button?.click();
+    }
+  };
 
   // -------------------------------------------------------- sizing frame
 
