@@ -82,6 +82,11 @@ export class Attributes extends LitElement {
    */
   @state() fields: SizeFields = showSize({ width: 0, height: 0 }, 'pels');
   @state() color: AttributesColor = 'colors';
+  /**
+   * The unit whose option button shows as chosen while the fields show
+   * another one, see DEFERRED_CLICK; otherwise the fields' unit.
+   */
+  @state() private dotUnit?: AttributesUnit;
 
   /**
    * Keeps the unit for the next opening of the dialog. OK keeps the unit it
@@ -287,7 +292,10 @@ export class Attributes extends LitElement {
 
           <fieldset>
             <legend>Units</legend>
-            <div class="options">
+            <div
+              class="options"
+              @paint-deferred-click="${this.onDeferredClick}"
+            >
               ${this.units.map(({ value, label, mnemonic }) =>
                 renderOptionButton({
                   name: 'unit',
@@ -295,7 +303,7 @@ export class Attributes extends LitElement {
                   caption: label,
                   mnemonic,
                   className: value,
-                  checked: this.fields.unit === value,
+                  checked: (this.dotUnit ?? this.fields.unit) === value,
                   onChange: () => void this.chooseUnit(value),
                 }),
               )}
@@ -361,8 +369,16 @@ export class Attributes extends LitElement {
    * The option button that was clicked shows as chosen while the message is
    * up: with the message moved aside, Inches showed chosen and Pels not,
    * the fields still showed the typed text (one reading).
+   *
+   * The option button of the given `dot` shows as chosen instead, see
+   * onDeferredClick().
    */
-  private async chooseUnit(unit: AttributesUnit, focus = false): Promise<void> {
+  private async chooseUnit(
+    unit: AttributesUnit,
+    focus = false,
+    dot?: AttributesUnit,
+  ): Promise<void> {
+    this.dotUnit = dot;
     const tooLong = findTooLongForUnit(this.fields, unit);
     if (tooLong) {
       await this.showTooLongMessage(1, async () => {
@@ -400,6 +416,27 @@ export class Attributes extends LitElement {
       }
       await then();
     });
+  }
+
+  /**
+   * Shows the size in the unit of an option button whose click came late,
+   * while the dot stays where it is, see DEFERRED_CLICK. Not measured: with
+   * a typed text of more than five characters, which brings the message
+   * here as a click does; a click on the option button with the dot
+   * afterwards, which does nothing here (the browser reports no change for
+   * an option button already chosen), so the fields keep the late unit;
+   * and OK afterwards, which takes the fields in the unit they show and
+   * keeps that unit, so the dialog opens with it next time here.
+   */
+  private onDeferredClick(event: Event): void {
+    const { target } = event;
+    const unit = this.units.find(
+      ({ value }) =>
+        target instanceof HTMLInputElement && target.value === value,
+    );
+    if (unit) {
+      void this.chooseUnit(unit.value, false, this.dotUnit ?? this.fields.unit);
+    }
   }
 
   /**

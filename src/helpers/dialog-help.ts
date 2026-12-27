@@ -978,6 +978,26 @@ export function getKeptText({
 }
 
 /**
+ * The event that the help sends to an option button whose press the help
+ * window of Shift+F1 interrupted, at the Esc that takes the window away.
+ *
+ * Measured in Windows 95 Paint, in Image > Attributes: with the left button
+ * held on Inches (which took the focus at the press), Shift+F1 showed
+ * Inches' help window and the release did nothing; at the Esc that took the
+ * window away the fields turned to Inches ("10.67" by "8" for 1024 by 768)
+ * while the dot stayed on Pels, and the next Esc closed the dialog as
+ * Cancel does (opened again, it showed Pels and 1024 by 768). This is
+ * Windows 95 Paint's own result: the dialog hears the click of the option
+ * button late, and the button itself does not take it. Held on Cancel and
+ * Default the same way, nothing happened at that Esc. Not measured: Cm,
+ * the option buttons of the other dialogs and of Colors (nothing listens
+ * to it there), and the help window taken away otherwise than by Esc
+ * (nothing happens then here); the press released off Inches, and Esc
+ * before the release, after which the fields turn to Inches here as well.
+ */
+export const DEFERRED_CLICK = 'paint-deferred-click';
+
+/**
  * Returns whether a key asks for the menu of what has the focus: the
  * context-menu key, or Shift+F10.
  *
