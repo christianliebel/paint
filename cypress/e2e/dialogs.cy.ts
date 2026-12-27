@@ -598,6 +598,38 @@ describe('Dialogs', () => {
       .should('equal', true);
   });
 
+  // Measured in Windows 95 Paint: with the focus on OK of the small Edit
+  // Colors, O alone gave the focus to the basic colors, C to the custom
+  // colors, and D expanded the dialog.
+  it('takes letters alone as underlined ones on the push buttons of Edit Colors', () => {
+    const focused = () =>
+      cy
+        .paintApp()
+        .find('paint-dialog-edit-colors')
+        .then(($dialog) => $dialog[0].shadowRoot?.activeElement);
+    // From the basic colors or the custom colors.
+    const toOk = (tabs: number) => {
+      for (let tab = 0; tab < tabs; tab++) {
+        cy.pressKeys('Tab');
+      }
+      focused().should('contain.text', 'OK');
+    };
+    cy.menu('Options', 'Edit Colors...');
+    cy.dialog('Edit Colors');
+    toOk(3);
+    cy.pressKeys('o');
+    focused().should('have.attr', 'data-group', 'basic');
+    toOk(3);
+    cy.pressKeys('c');
+    focused().should('have.attr', 'data-group', 'custom');
+    toOk(2);
+    cy.pressKeys('d');
+    cy.paintApp()
+      .find('paint-dialog-edit-colors')
+      .its('0.expanded')
+      .should('equal', true);
+  });
+
   it('closes About Paint with Esc', () => {
     cy.menu('Help', 'About Paint');
     cy.dialog('About Paint');

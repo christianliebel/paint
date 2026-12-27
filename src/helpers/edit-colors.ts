@@ -265,8 +265,11 @@ export function getNextCustomCell(index: number): number {
  * Measured in Windows 95 Paint, with the focus on the basic colors, two
  * rounds each: D and C alone in the small dialog, E and A alone in the
  * expanded one did nothing (no expansion, no focus moved, no color added).
- * Not measured: the letters alone with the focus on a push button, which
- * choose here as in the other dialogs.
+ * With the focus on Define Custom Colors or on OK of the small dialog, D
+ * alone expanded it, C gave the focus to the custom colors, O to the basic
+ * colors, and A did nothing. Not measured: the letters alone on a push
+ * button of the expanded dialog, which choose here as in the other
+ * dialogs.
  */
 export function choosesLetterHere(
   { altKey }: Pick<KeyboardEvent, 'altKey'>,
