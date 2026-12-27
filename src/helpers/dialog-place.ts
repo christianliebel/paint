@@ -637,8 +637,12 @@ export const CUSTOM_ZOOM_PLACE: Readonly<Point> = { x: 24, y: 26 };
  * (-85, -6), there kept at column 0), and are kept on the screen as
  * elsewhere.
  *
- * Not measured: Custom Zoom and Edit Colors with the thumbnail off the
- * screen's edges, and a thumbnail further off than (-85, -6).
+ * Measured as well (2 of 2 each): Custom Zoom and Edit Colors with the
+ * thumbnail at (-85, -6) at the same offsets, kept at column 0; with the
+ * thumbnail off the screen's right edge Custom Zoom ended at the screen's
+ * last column, and Edit Colors was placed as if expanded (453 wide) and
+ * ended at row 567; Flip and Rotate with the thumbnail at (-97, -8), at
+ * the same offset, kept at column 0.
  */
 export function placeBelowMenuBar(
   dialog: HTMLElement,
@@ -718,10 +722,10 @@ function getClientCorner(
  * window moved to those edges as well (5 readings); the screen's top
  * could not be reached.
  *
- * Not measured: Stretch and Skew's other messages, as "Please enter a
- * positive integer." for a letter in Skew, which are centred on the dialog
- * by the same rule; the message about too little memory, centred on
- * Paint's window.
+ * Measured as well: "Please enter a positive integer." for a letter in
+ * Skew is centred on the dialog by the same rule, with the halves rounded
+ * up (2 of 2). Not measured: the message about too little memory, centred
+ * on Paint's window.
  *
  * Paint's window has the same middle column as the application's box and
  * its middle row 9 rows higher: the window begins 22 rows above the box
@@ -759,8 +763,12 @@ export function centreOnApp(
  * Help > About Paint is centred on Paint's window also while the
  * thumbnail is active, by keys and by the mouse, see centreOnApp().
  *
- * Not measured: the other message boxes with the thumbnail active, which
- * follow the same rule here; a thumbnail further off than (-85, -6).
+ * Measured as well (2 of 2 each): the question about black and white of
+ * Attributes is centred on the thumbnail's frame too, also with Attributes
+ * dragged elsewhere first, and with the thumbnail at (-97, -8), the
+ * question to save and Attributes open at (0, 0). Not measured: the other
+ * message boxes with the thumbnail active, which follow the same rule
+ * here.
  */
 export function centreOnActiveWindow(
   dialog: HTMLElement,

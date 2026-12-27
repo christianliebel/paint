@@ -358,8 +358,9 @@ export class Attributes extends LitElement {
    * Pels), and neither does the unit that is chosen, chosen again with a
    * long text. Esc afterwards keeps no unit: the dialog opened again with
    * Pels after Inches had been chosen that way.
-   * Not measured: whether the radio button that was clicked shows as chosen
-   * while the message is up (the message covers it); here it does.
+   * The option button that was clicked shows as chosen while the message is
+   * up: with the message moved aside, Inches showed chosen and Pels not,
+   * the fields still showed the typed text (one reading).
    */
   private async chooseUnit(unit: AttributesUnit, focus = false): Promise<void> {
     const tooLong = findTooLongForUnit(this.fields, unit);

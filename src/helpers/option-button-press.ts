@@ -40,8 +40,8 @@ export function onOptionButtonMouseDown(event: OptionButtonEvent): void {
  *
  * Measured in Windows 95 Paint, in Image > Attributes: with the left
  * button held on Inches, the right arrow moved the focus and the choice to
- * cm, and the release chose nothing. Not measured: how Inches was drawn
- * meanwhile (at rest here, as OK was when Tab left it held).
+ * cm, and the release chose nothing. Inches showed at rest meanwhile, not
+ * chosen, as OK did when Tab left it held (2 of 2).
  */
 export function onOptionButtonBlur(event: { currentTarget: unknown }): void {
   const input = event.currentTarget as Element;

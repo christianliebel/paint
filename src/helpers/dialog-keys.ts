@@ -330,9 +330,12 @@ function swallow(event: KeyboardEvent): void {
  * button without pressing it (see DialogKeyActions.cancels): the button
  * shows at rest, the question stays, and the release of the space bar does
  * nothing (Yes held and Esc; No held, Esc, then Enter, which answered No;
- * two rounds each). Not measured: a message box with OK only; OK held with
- * a text of more than five characters, where Esc closes the dialog after
- * the messages here, as a letter acts after them.
+ * two rounds each). In a message box with OK only (the one of a width of
+ * 0), OK held and Esc closed it at once, before the space bar came up;
+ * whether Esc pressed OK or closed the box cannot be told apart, both close
+ * it (2 of 2). OK of Image > Attributes held with a text of more than five
+ * characters and Esc: the two messages of the refused OK came, and after
+ * them the dialog closed, as a letter acts after them (2 of 2).
  * Tab presses that button, and the focus goes on (Cancel closed View > Zoom
  * > Custom without a change, OK closed it with the zoom chosen, Default of
  * Image > Attributes filled in its size; Tab in a message box answered with
