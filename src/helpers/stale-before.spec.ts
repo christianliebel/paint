@@ -2,7 +2,9 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Box, Selection } from '../models/selection';
 import { Picture } from '../testing/picture';
 import {
+  commitStaleHole,
   getOverlap,
+  keepStaleHole,
   restoreStaleBox,
   restoreStaleCopyPlace,
 } from './stale-before';
@@ -25,6 +27,7 @@ function createContext() {
   const drawingContext = {
     context: picture,
     history: { replaceLast },
+    lastLift: {},
   } as unknown as DrawingContext;
   return {
     picture,
@@ -90,5 +93,52 @@ describe('restoreStaleBox()', () => {
     const rows = ['..........', '.rrrr.....', '.rrrr.....', '..........'];
     expect(recorded).toEqual([rows]);
     expect(picture.rows).toEqual(rows);
+  });
+});
+
+describe('keepStaleHole() and commitStaleHole()', () => {
+  // Measured in Windows 95 Paint: Del after the trail of an emptied box
+  // records the picture with the rectangle of the last box lifted, one
+  // column and one row larger, as it was before the trail, and the trail
+  // shows on. That box need not be the emptied one.
+  test('records the last lift as it was before the trail', () => {
+    const picture = new Picture(['yyy..', 'yyy..', '.....']);
+    const recorded: string[][] = [];
+    const commit = jest.fn(() => recorded.push(picture.rows));
+    const selection = {
+      x: 3,
+      y: 1,
+      width: 2,
+      height: 2,
+      hole: { x: 3, y: 1, width: 2, height: 2 },
+    } as Selection;
+    const drawingContext = {
+      context: picture,
+      history: { commit },
+      selection,
+      lastLift: { box: { x: 0, y: 0, width: 2, height: 1 } },
+    } as unknown as DrawingContext;
+
+    keepStaleHole(drawingContext, selection);
+    picture.fillStyle = '#ff0000';
+    picture.fillRect(0, 0, 5, 3);
+
+    expect(commitStaleHole(drawingContext)).toBe(true);
+    expect(recorded).toEqual([['yyyrr', 'yyyrr', 'rrrrr']]);
+    expect(picture.rows).toEqual(['rrrrr', 'rrrrr', 'rrrrr']);
+  });
+
+  test('records nothing for a box without a hole kept', () => {
+    const picture = new Picture(['...']);
+    const commit = jest.fn();
+    const drawingContext = {
+      context: picture,
+      history: { commit },
+      selection: { x: 0, y: 0, width: 1, height: 1 },
+      lastLift: {},
+    } as unknown as DrawingContext;
+
+    expect(commitStaleHole(drawingContext)).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
   });
 });

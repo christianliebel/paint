@@ -62,6 +62,7 @@ function createContext(
     colors: { primary: palette['#'], secondary: palette[secondary] },
     drawOpaque: true,
     selection: { ...selection },
+    lastLift: {},
   } as unknown as DrawingContext;
 }
 

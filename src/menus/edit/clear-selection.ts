@@ -1,7 +1,30 @@
 import { clearSelection } from '../../helpers/selection';
+import { commitStaleHole } from '../../helpers/stale-before';
 import { getTextEditing } from '../../helpers/text-editing';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
+
+/**
+ * Returns whether clearing an emptied box, see SelectTool.emptyBox(),
+ * records one step more, which changes nothing that shows.
+ *
+ * Measured in Windows 95 Paint: Del of an emptied box that is no paste, a
+ * box stretched by a handle, records that step after the one of the
+ * press that emptied it: after the click outside, the first and the second
+ * Undo give back the picture with its hole. Del of an emptied paste
+ * records none. Cut of an emptied paste takes its own pixels, leaves no
+ * hole and records that step after the one of the press, which Del stands
+ * for here. Cut of an emptied box that is no paste takes its own pixels,
+ * changes nothing in the picture and records what Del records. Not
+ * measured: Del of a Free-Form area emptied that way, which does here what
+ * Del of the box does; the steps of Cut beyond the three that Undo keeps.
+ */
+export function recordsEmptiedStep(
+  emptied: 'paste' | 'box' | undefined,
+  cut: boolean,
+): boolean {
+  return emptied === 'box' || (cut && emptied === 'paste');
+}
 
 export class ClearSelectionAction implements MenuAction {
   canExecute(drawingContext: DrawingContext): boolean {
@@ -9,7 +32,10 @@ export class ClearSelectionAction implements MenuAction {
     return editing ? editing.hasSelection() : !!drawingContext.selection;
   }
 
-  execute(drawingContext: DrawingContext): void {
+  /**
+   * Clears the selection, as Del does, or as the second half of Cut.
+   */
+  execute(drawingContext: DrawingContext, cut = false): void {
     const editing = getTextEditing(drawingContext);
     if (editing) {
       editing.clearSelection();
@@ -21,6 +47,11 @@ export class ClearSelectionAction implements MenuAction {
       // Measured in Windows 95 Paint: a box that has been moved just goes,
       // and what it left behind in the picture stays.
       const isPasted = !!selection.pasted;
+      const { emptied } = selection;
+      // Measured in Windows 95 Paint, see keepStaleHole(): Del and Cut after
+      // the trail of an emptied box record the hole as before the trail
+      // first.
+      commitStaleHole(drawingContext);
       clearSelection(drawingContext);
       // A step of its own: Undo takes it back, and a drag that is cancelled
       // afterwards does not bring the cleared pixels back. Measured in
@@ -45,6 +76,9 @@ export class ClearSelectionAction implements MenuAction {
         history?.commit();
       } else if (history?.commitIfChanged()) {
         history.commit();
+      }
+      if (recordsEmptiedStep(emptied, cut)) {
+        history?.commit();
       }
     }
   }

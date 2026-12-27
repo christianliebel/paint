@@ -216,6 +216,9 @@ export class StretchSkewAction implements MenuAction {
     liftSelection(drawingContext, false);
     if (selection) {
       selection.hidden = undefined;
+      // Not measured: the command after the trail of an emptied box, which
+      // forgets the hole kept, see keepStaleHole().
+      selection.staleHole = undefined;
       selection.liftedWithoutStep ||= liftsNow && !recordsStep;
       selection.liftedWithStep ||= liftsNow && recordsStep;
     }

@@ -60,6 +60,7 @@ function createContextFor(picture: Picture) {
     drawOpaque: true,
     history: { commit, revert, leaveOutPixels: jest.fn() },
     selection: { x: 100, y: 100, width: 60, height: 20 } as Selection,
+    lastLift: {},
   } as unknown as DrawingContext;
   return { drawingContext, picture, commit, revert };
 }
@@ -174,6 +175,7 @@ describe('FlipRotateAction', () => {
         previewCanvas,
         history: { commit, leaveOutPixels: jest.fn() },
         selection: null,
+        lastLift: {},
       } as unknown as DrawingContext;
 
       await run(drawingContext, result);
@@ -580,6 +582,7 @@ describe('FlipRotateAction', () => {
         document: { dirty: false },
         tool: { instance: new FreeFormSelectTool() },
         selection: null,
+        lastLift: {},
       } as unknown as DrawingContext;
       const history = new History(drawingContext);
       drawingContext.history = history;

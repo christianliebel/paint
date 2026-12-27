@@ -138,6 +138,9 @@ export class FlipRotateAction implements MenuAction {
       return;
     }
     selection.hidden = undefined;
+    // Not measured: the command after the trail of an emptied box, which
+    // forgets the hole kept, see keepStaleHole().
+    selection.staleHole = undefined;
     // Measured in Windows 95 Paint: a press with Shift on the turned box
     // that does not put it down records the picture with the box lifted,
     // as after a stretch, see SelectTool.beginMove(), for a box and for an

@@ -1,5 +1,4 @@
 import { clearContext } from '../helpers/clear-context';
-import { colorToRgb } from '../helpers/color-to-rgb';
 import {
   dispatchAreaEndEvent,
   dispatchAreaEvent,
@@ -10,6 +9,7 @@ import {
   discardSelection,
   letGoOfSelection,
   liftSelection,
+  putDownSelection,
   stampSelection,
   stretchSelection,
 } from '../helpers/selection';
@@ -19,7 +19,7 @@ import {
   hitSelectionFrame,
   movesBox,
 } from '../helpers/selection-frame';
-import { restoreStaleBox } from '../helpers/stale-before';
+import { keepStaleHole, restoreStaleBox } from '../helpers/stale-before';
 import type { SelectionMenuRequest } from '../helpers/selection-menu';
 import { getSelectionPointer } from '../helpers/pointers';
 import { forgetLeftOutline } from '../helpers/selection-outline';
@@ -138,6 +138,32 @@ export class SelectTool implements Tool {
    */
   private keptFloating = false;
   /**
+   * While the selected box is dragged: whether the press found it floating
+   * and put it down where it floats, see pressBox().
+   */
+  private putDownAtPress = false;
+  /**
+   * While the selected box is dragged: whether the press put down the box
+   * that the other button had left hidden, which shows it again, see
+   * pressBox().
+   */
+  private shownAtPress = false;
+  /**
+   * While the selected box is dragged: whether the press has taken its
+   * pixels off the screen, see hideAtPress().
+   */
+  private hidAtPress = false;
+  /**
+   * While the selected box is dragged: whether it had been emptied before
+   * the press, see emptyBox().
+   */
+  private emptiedAtPress = false;
+  /**
+   * Whether the floating box lies as the last press put it down, released
+   * without a move, see letGoAtPress().
+   */
+  private putDownAndKept = false;
+  /**
    * While a handle of the frame is dragged: that handle.
    */
   private handle?: FrameHandle;
@@ -217,9 +243,13 @@ export class SelectTool implements Tool {
         this.shiftAtBoxPressBefore = drawingContext.boxPress.shift;
         drawingContext.boxPress.shift = this.shiftAtPress;
         this.pressBox(drawingContext, selection);
-        this.hidePaste(drawingContext, selection);
+        this.hideAtPress(drawingContext, selection);
       } else {
         this.handle = hit;
+        this.putDownAndKept = false;
+        // Not measured: a handle after the trail of an emptied box, which
+        // forgets the hole kept, see keepStaleHole().
+        selection.staleHole = undefined;
         const { x: left, y: top, width, height } = selection;
         this.handleBox = { x: left, y: top, width, height };
         this.handleScroll = getScrollOffset(drawingContext);
@@ -229,13 +259,41 @@ export class SelectTool implements Tool {
 
     this.beginArea(x, y);
 
-    // Letting go of a floating box is a step that is recorded right away:
-    // if the drag that begins now is cancelled, the picture goes back to
-    // the last step, and that must not be the one before the box was moved.
-    if (letGoOfSelection(drawingContext)) {
+    this.letGoAtPress(drawingContext);
+    updateContext(drawingContext.element);
+  }
+
+  /**
+   * Lets go of the selected box at a press outside of it. Letting go of a
+   * floating box is a step that is recorded right away: if the drag that
+   * begins now is cancelled, the picture goes back to the last step, and
+   * that must not be the one before the box was moved.
+   *
+   * Measured in Windows 95 Paint, with the Shift before clear: a moved box
+   * and one stretched by a handle that a press with Shift has put down,
+   * released without a move, record nothing more when they are let go of
+   * unchanged by this press: the first Undo afterwards gives back the same
+   * picture, the second the picture before the move, while Undo without
+   * the press outside lets go of them as a step, and its third Undo gives
+   * that picture back. A drag after the click makes the let-go a step
+   * again. Not measured: a command or a key that changed the box after the
+   * click, which records a step here only if the picture changes; other
+   * floating boxes that such a press puts down, such as a box scaled by
+   * the plus key and a moved Free-Form area, which record nothing more here
+   * either; other ways of letting go, such as Esc, another tool and Select
+   * All, which keep the step of that press here.
+   */
+  private letGoAtPress(drawingContext: DrawingContext): void {
+    const keptOnly = this.putDownAndKept;
+    this.putDownAndKept = false;
+    if (!letGoOfSelection(drawingContext)) {
+      return;
+    }
+    if (keptOnly) {
+      drawingContext.history?.commitIfChanged();
+    } else {
       drawingContext.history?.commit();
     }
-    updateContext(drawingContext.element);
   }
 
   onPointerMove(
@@ -504,6 +562,10 @@ export class SelectTool implements Tool {
       // one with Ctrl leave it as well.
       drawingContext.boxPress.shift = this.shiftAtBoxPressBefore;
     }
+    if (this.grip && this.emptiedAtPress && !selection?.moving) {
+      this.cancelEmptiedPress(drawingContext);
+      return true;
+    }
     if (!this.handle || !selection) {
       if (
         this.grip &&
@@ -693,6 +755,31 @@ export class SelectTool implements Tool {
         restoreStaleBox(drawingContext, selection.before);
       }
     }
+    updateContext(element);
+  }
+
+  /**
+   * Ends the selection of an emptied box, see emptyBox(), whose press is
+   * cancelled before the first move. Nothing is put down, and the steps are
+   * those of the click outside of the box: one that changes nothing that
+   * shows. The press itself has put nothing down: the press that emptied
+   * the box has set the Shift before, see pressBox().
+   *
+   * Measured in Windows 95 Paint, for an emptied paste cancelled by the
+   * other button and by Esc, and for the emptied box that is no paste
+   * cancelled by the other button and by Esc, and with Ctrl and with Shift
+   * by the other button: nothing is selected afterwards, nothing of the box
+   * shows, and Undo walks the steps of the box let go of; the same for the
+   * paste with Ctrl and with Shift by the other button. Not measured: Esc
+   * with a key held; a Free-Form area, which does the same here.
+   */
+  private cancelEmptiedPress(drawingContext: DrawingContext): void {
+    const { element, history, previewContext } = drawingContext;
+    this.grip = undefined;
+    this.restoreDirty(drawingContext);
+    clearContext(previewContext);
+    drawingContext.selection = null;
+    history?.commit();
     updateContext(element);
   }
 
@@ -1006,10 +1093,21 @@ export class SelectTool implements Tool {
     selection: Selection,
   ): void {
     selection.moving = true;
+    const { emptied } = selection;
+    // Measured in Windows 95 Paint: a drag shows the pixels of an emptied
+    // box again, and letting go of it puts them down, see emptyBox(). Not
+    // measured: Free-Form areas, which do the same here.
+    selection.emptied = undefined;
     selection.hidden = undefined;
     selection.liftedWithoutStep = undefined;
     selection.liftedWithStep = undefined;
     if (selection.pixels) {
+      if (emptied) {
+        drawingContext.history?.commit();
+      }
+      if (emptied && this.shiftAtPress) {
+        keepStaleHole(drawingContext, selection);
+      }
       return;
     }
 
@@ -1045,6 +1143,10 @@ export class SelectTool implements Tool {
    * is set.
    */
   private pressBox(drawingContext: DrawingContext, selection: Selection): void {
+    this.putDownAtPress = false;
+    this.putDownAndKept = false;
+    this.shownAtPress = false;
+    this.emptiedAtPress = !!selection.emptied;
     if (selection.pixels) {
       // A copy left with Ctrl before is a box like any other now: without
       // the pixels from before, its mark does nothing, see
@@ -1066,8 +1168,15 @@ export class SelectTool implements Tool {
       if (liftedWithoutStep) {
         drawingContext.history?.repeatLast();
       }
-      stampSelection(drawingContext);
+      // Measured in Windows 95 Paint: the box that the other button has left
+      // hidden shows again, scaled, when a press with Shift puts it down.
+      this.shownAtPress = !!selection.hidden && !selection.emptied;
+      if (this.shownAtPress) {
+        selection.hidden = undefined;
+      }
+      putDownSelection(drawingContext);
       drawingContext.history?.commit();
+      this.putDownAtPress = true;
     }
   }
 
@@ -1194,6 +1303,14 @@ export class SelectTool implements Tool {
       x - grip.x !== selection.x ||
       y - grip.y !== selection.y ||
       !this.isAtPress(screenPosition);
+    // The click with Shift that records its step of its own, see
+    // recordsShiftClick() and letGoAtPress(). Not measured: a floating box
+    // other than a moved one or one stretched by a handle.
+    this.putDownAndKept =
+      !hasMoved &&
+      this.shiftAtPress &&
+      this.putDownAtPress &&
+      !this.shownAtPress;
     if (hasMoved) {
       // A box that a key has made larger or smaller while it was held
       // only follows moves of the pointer, see getScaleShift(). Measured in
@@ -1207,39 +1324,99 @@ export class SelectTool implements Tool {
       selection.moving = false;
       // The frame shows again.
       updateContext(element);
-    } else if (this.shiftAtPress && selection.pasted && selection.hidden) {
-      this.emptyPaste(drawingContext, selection);
-    } else if (this.shiftAtPress && !selection.pixels) {
+    } else if (this.emptiedAtPress) {
+      this.releaseEmptied(drawingContext, selection);
+    } else if (this.hidAtPress) {
+      this.emptyBox(drawingContext, selection);
+    } else if (this.recordsShiftClick(selection)) {
       // Measured in Windows 95 Paint with the Select tool: a press with
       // Shift on a box only selected, released without a move, also after
       // Esc while Shift was held, leaves the box where it is and records a
       // step that changes nothing that shows, with the Shift before set or
-      // not. Cancelled by the other button, it records nothing.
-      drawingContext.history?.commit();
+      // not. Cancelled by the other button, it records nothing. Not
+      // measured: such a click after an Undo, which records nothing here
+      // and keeps what Repeat can give back.
+      if (!drawingContext.history?.canRedo()) {
+        drawingContext.history?.commit();
+      }
     }
     this.grip = undefined;
   }
 
   /**
-   * Hides the pixels of a pasted box at a press with Shift inside of it.
-   * Measured in Windows 95 Paint: they are gone at once, before any move,
-   * see emptyPaste().
+   * Releases the press on an emptied box, see emptyBox(), without a move.
+   *
+   * Measured in Windows 95 Paint, for an emptied paste and for the emptied
+   * box that is no paste: released without a key or with Ctrl, nothing of
+   * the box shows, but it is emptied no more: the click outside puts its
+   * pixels down, and the steps are those of a drag without a key, see
+   * beginMove(). Released with Shift, the box stays emptied and the click
+   * records one step more that changes nothing that shows. After the click
+   * without a key, the box is an ordinary floating box: a handle drag and
+   * the plus key show it changed, and the click outside puts it down; Copy
+   * takes its pixels, and Esc afterwards puts it down; Flip horizontal shows
+   * it flipped, put down by the click outside, and Del removes it as any
+   * floating box; Esc puts it down, the paste where it was pasted. Not
+   * measured: a second click with Shift, which acts here as on any
+   * floating box; the Shift before after such a press, which is set as by
+   * any press here; a Free-Form area, which does the same here.
    */
-  private hidePaste(
+  private releaseEmptied(
     drawingContext: DrawingContext,
     selection: Selection,
   ): void {
-    if (this.shiftAtPress && selection.pasted && selection.pixels) {
+    if (this.hidAtPress) {
+      this.emptyBox(drawingContext, selection);
+    } else {
+      selection.emptied = undefined;
+    }
+    drawingContext.history?.commit();
+  }
+
+  /**
+   * Returns whether a press with Shift released without a move records a
+   * step that changes nothing that shows, see endMove(): on a box only
+   * selected, and on a floating box that the press has put down.
+   *
+   * Measured in Windows 95 Paint, with the Shift before clear: a moved box
+   * that the press has put down records that step after the one of the
+   * put-down. The box that the other button has left hidden, which the
+   * press shows and puts down, records none: after the click outside, the
+   * first Undo changes nothing that shows, the second gives back the
+   * picture before the press. Not measured: other floating boxes put down
+   * by the press, which record the step here.
+   */
+  private recordsShiftClick(selection: Selection): boolean {
+    if (!this.shiftAtPress) {
+      return false;
+    }
+    return !selection.pixels || (this.putDownAtPress && !this.shownAtPress);
+  }
+
+  /**
+   * Hides the pixels of a floating box at a press with Shift inside of it
+   * that does not put it down, see pressBox(): a pasted box, and another
+   * one while the Shift before is set. Measured in Windows 95 Paint: they
+   * are gone at once, before any move, see emptyBox().
+   */
+  private hideAtPress(
+    drawingContext: DrawingContext,
+    selection: Selection,
+  ): void {
+    this.hidAtPress =
+      this.shiftAtPress && !!selection.pixels && !this.putDownAtPress;
+    if (this.hidAtPress) {
       selection.hidden = true;
       updateContext(drawingContext.element);
     }
   }
 
   /**
-   * Leaves a pasted box that a press with Shift has taken the pixels of,
-   * see onPointerDown(), and that was released without a move, as a frame
-   * that shows the picture: from now on, its pixels are those of the
-   * picture below it.
+   * Leaves a floating box that a press with Shift has taken the pixels of,
+   * see hideAtPress(), and that was released without a move, as a frame
+   * that shows the picture below it: the box keeps its pixels, which a
+   * drag, a handle or a command shows again, and letting go of it puts
+   * nothing down unless a drag showed them, see Selection.emptied.
    *
    * Measured in Windows 95 Paint with the Select tool, a box pasted and
    * pressed with Shift, released without a move, also after Esc while the
@@ -1247,25 +1424,78 @@ export class SelectTool implements Tool {
    * pixels of the paste are gone from the press on, and an empty frame
    * stays where it was pasted. The first Undo changes nothing that shows,
    * the second and the third take back the steps before the paste. A click
-   * outside of the box puts nothing down, and Undo afterwards changes
-   * nothing that shows either. Moved, the box shows its pixels again and
-   * leaves its trail from the first move on, see beginMove(); the place of
-   * the paste shows the picture before it. Not measured: Del of the empty
-   * frame, which drops it without a step here as for any pasted box, and a
-   * drag of it afterwards, which carries the picture below it here; an
-   * emptied frame partly or wholly outside of the picture, which has the
-   * secondary color there here.
+   * outside of the box and Del put nothing down and are no step of their
+   * own: the first Undo afterwards changes nothing that shows, the second
+   * takes back the step before the paste. Dragged without a key or with
+   * Ctrl, the box shows the pixels of the paste again, leaves no copy, and
+   * the click outside puts them down: the first Undo gives back the
+   * picture before, the second changes nothing that shows, the third takes
+   * back the step before, see beginMove(). Dragged with Shift, it shows
+   * them as well and leaves a trail of them, and the click outside puts it
+   * down: the first Undo takes back the trail and the paste together. Del
+   * and Cut after that drag do the same unless a box was lifted before,
+   * see keepStaleHole(). A paste moved partly outside of the picture
+   * before it was emptied is shown and put down whole by a drag without a
+   * key, also what was outside. Not measured: where each copy of that trail lies, which is
+   * the trail of any box here; such a paste dragged with Ctrl or Shift.
+   *
+   * Measured in Windows 95 Paint, for an emptied paste and another emptied
+   * box: a handle drag, the plus and the minus key, Flip horizontal,
+   * Rotate by 90 degrees, a horizontal stretch to 150 %, a horizontal skew
+   * by 30 degrees and Invert Colors show the box's pixels again, changed,
+   * and record no step; the click outside puts nothing down. After Flip
+   * horizontal of the emptied paste, Esc puts nothing down either and
+   * Copy takes the flipped pixels. After Flip horizontal and the plus key,
+   * a drag without a key puts the changed pixels down as any drag does.
+   * Copy takes the box's own pixels and records no step, and Esc
+   * afterwards puts nothing down. Not measured: Esc, Copy and a drag after
+   * the other commands, which do the same here.
+   * Cut of the emptied paste takes them as well and is one step that
+   * changes nothing that shows. Measured, not built: after Esc, the
+   * changed pixels stay on the screen until that part is drawn anew; here
+   * the picture shows at once. Cut of the emptied box that is no paste
+   * takes its own pixels, changes nothing in the picture and is one step
+   * as Del. Not measured: the same with a Free-Form area, which is handled
+   * as a box here.
+   *
+   * Measured in Windows 95 Paint with the Select tool: a box stretched by
+   * a handle, pressed with Shift while the Shift before is set and released
+   * without a move, is emptied in the same way: the frame shows the hole,
+   * the click outside puts nothing down and the stretch is lost; the first
+   * Undo gives back the same picture, the second the picture before the
+   * stretch, the third takes back the step before. Del of that box changes
+   * nothing that shows and is one step, see ClearSelectionAction. A drag
+   * without a key shows the stretched box again at its new place, over its
+   * hole, and the click outside puts it down, see beginMove(): the first
+   * and the second Undo give back the emptied picture, the third the
+   * picture before the stretch. A drag with Ctrl does the same and leaves
+   * no copy. A drag with Shift leaves a trail of its own pixels from the
+   * first move on, none at the press place, and the click outside puts it
+   * down: trail and box go with the first Undo. Del after that drag leaves
+   * the trail and records the hole as it was before the trail first, also
+   * after a further drag without a key or with Ctrl and after the plus key,
+   * and Cut does the same, see keepStaleHole(). Esc on the emptied box ends
+   * the selection, the hole stays, and nothing is recorded. Del records one
+   * step more than the click outside does, a step that changes nothing
+   * that shows, see recordsEmptiedStep().
+   *
+   * A click without a move inside an emptied box, see releaseEmptied(),
+   * and a press on it cancelled before the first move, see
+   * cancelEmptiedPress(), show nothing of it. Measured in Windows 95
+   * Paint: a drag cancelled after a move, by the other button without a
+   * key, with Ctrl or with Shift, or by Esc without a key, ends the
+   * selection, puts nothing down, a trail included, and the steps are those
+   * of the box let go of. Del after a drag with Ctrl acts as after a drag
+   * without a key. Not measured: Esc with Ctrl or with Shift.
    */
-  private emptyPaste(
-    drawingContext: DrawingContext,
-    selection: Selection,
-  ): void {
-    const { colors, context, element } = drawingContext;
-    if (context) {
-      selection.pixels = getPictureUnder(context, selection, colors.secondary);
-    }
-    selection.hidden = undefined;
-    updateContext(element);
+  private emptyBox(drawingContext: DrawingContext, selection: Selection): void {
+    selection.hidden = true;
+    // A second press with Shift keeps the kind of the emptied box. Not
+    // measured: that second press itself.
+    selection.emptied ??= selection.pasted ? 'paste' : 'box';
+    // What is emptied is no paste any more, see ClearSelectionAction.
+    selection.pasted = undefined;
+    updateContext(drawingContext.element);
   }
 
   /**
@@ -1435,12 +1665,18 @@ export class SelectTool implements Tool {
     // dragged away and back to where the box ends does the same. With the
     // Free-Form Select tool, Undo after such a click keeps the last step
     // as well; Del and a move were not read with it.
+    const liftsNow = !selection.pixels;
     this.lift(drawingContext, false);
     // Measured in Windows 95 Paint: a click on a handle of the box that the
     // other button has left hidden shows it, see onDragCancel().
     selection.hidden = undefined;
     if (hasMoved && !isSameBox) {
       stretchSelection(drawingContext, box);
+      // Measured in Windows 95 Paint: a press with Shift on the stretched
+      // box that does not put it down records the picture with the box
+      // lifted, as after Image > Stretch/Skew, see beginMove(). Not
+      // measured: a box that a click on a handle has lifted.
+      selection.liftedWithStep ||= liftsNow;
     }
     dispatchAreaEndEvent(element);
     updateContext(element);
@@ -1575,36 +1811,4 @@ export class SelectTool implements Tool {
       y: Math.max(0, Math.min(canvas.height - 1, y)),
     };
   }
-}
-
-/**
- * Returns the pixels of the picture under the given box, with the given
- * color where the box lies outside of the picture.
- */
-function getPictureUnder(
-  context: CanvasRenderingContext2D,
-  { x, y, width, height }: Selection,
-  color: string,
-): ImageData {
-  const pixels = context.createImageData(width, height);
-  const { r, g, b } = colorToRgb(color);
-  for (let index = 0; index < width * height; index++) {
-    pixels.data.set([r, g, b, 255], 4 * index);
-  }
-  const { width: pictureWidth, height: pictureHeight } = context.canvas;
-  const left = Math.max(x, 0);
-  const top = Math.max(y, 0);
-  const right = Math.min(x + width, pictureWidth);
-  const bottom = Math.min(y + height, pictureHeight);
-  if (left < right && top < bottom) {
-    const inside = context.getImageData(left, top, right - left, bottom - top);
-    for (let row = 0; row < bottom - top; row++) {
-      const start = 4 * row * (right - left);
-      pixels.data.set(
-        inside.data.subarray(start, start + 4 * (right - left)),
-        4 * ((top - y + row) * width + left - x),
-      );
-    }
-  }
-  return pixels;
 }

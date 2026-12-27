@@ -111,6 +111,7 @@ function createScene(): Scene {
     ctrlKey: false,
     shiftKey: false,
     boxPress: { shift: false },
+    lastLift: {},
     tool: { instance: tool },
     element,
   } as unknown as DrawingContext;
@@ -396,7 +397,7 @@ function runKey(scene: Scene, step: string): boolean {
     case 'key:ctrl-x':
       // Cut: Copy, then Del.
       copy(scene);
-      new ClearSelectionAction().execute(drawingContext);
+      new ClearSelectionAction().execute(drawingContext, true);
       return true;
     case 'key:kp_add':
     case 'keydown:kp_add':
@@ -2332,93 +2333,80 @@ describe('SelectTool and a pasted box emptied by a press with Shift', () => {
     'key:ctrl-v',
   ];
 
-  // Not measured: an emptied frame partly or wholly outside of the
-  // picture, which has the secondary color there, see
-  // SelectTool.emptyPaste().
-  test.each([
-    ['partly', 24, 10, 120],
-    ['wholly', 60, -50, 200],
-  ])(
-    'puts no transparent pixels down from a frame %s outside of the picture',
-    async (_, left, at, right) => {
-      const scene = createScene();
-      await runAll(scene, [...PASTED, 'at:30,15', 'down', `move:-${left},0`]);
-      await runAll(scene, ['up', `at:${at},15`, 'keydown:shift', 'down']);
-      await runAll(scene, ['up', 'keyup:shift', 'down', `move:${right},0`]);
-      await runAll(scene, ['up', 'at:290,230', 'click']);
-      expect(scene.drawingContext.selection).toBeNull();
-      expect(scene.picture.rows.join('')).not.toContain(' ');
-      expect(scene.picture.rows[15].slice(0, 300)).toContain('y');
-    },
-  );
+  /**
+   * The picture before the paste: the diagonal of the copied box and a line
+   * below it, the last step.
+   */
+  const BEFORE = [
+    'secondary:yellow',
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'drag:100,100,39,29',
+    'key:ctrl-c',
+    'key:ctrl-v',
+  ];
+  const EMPTIED = ['at:15,15', 'keydown:shift', 'down', 'up', 'keyup:shift'];
 
   /**
-   * Moves the pasted box by the given amount, empties it by a press with
-   * Shift, drags it to (150, 150) and lets go of it there. Returns the rows
-   * of the box at its new place.
+   * Returns how many times Undo takes back a step whose pictures look the
+   * same before the line goes, at most three.
    */
-  async function emptyAt(
-    scene: Scene,
-    x: number,
-    y: number,
-  ): Promise<string[]> {
-    const at = `at:${Math.min(15 + x, 299)},${Math.min(15 + y, 239)}`;
-    await runAll(scene, [...PASTED, 'at:15,15', 'down', `move:${x},${y}`]);
-    await runAll(scene, ['up', at, 'keydown:shift', 'down', 'up']);
-    await runAll(scene, ['keyup:shift', 'down', `move:${150 - x},${150 - y}`]);
-    await runAll(scene, ['up', 'at:290,230', 'click']);
-    expect(scene.drawingContext.selection).toBeNull();
-    return scene.picture.rows.slice(150, 180).map((row) => row.slice(150, 190));
+  function countStepsBeforeLine(scene: Scene): number {
+    for (let count = 0; count < 3; count++) {
+      runStep(scene, 'key:ctrl-z');
+      if (scene.picture.rows[140][110] === '.') {
+        return count;
+      }
+    }
+    return 3;
   }
 
-  // Not measured either, see above.
-  test('keeps the picture below a frame over the right and the bottom edge', async () => {
+  // Measured in Windows 95 Paint, see SelectTool.emptyBox(): the emptied
+  // paste puts nothing down, let go of by a click outside or by Del. A drag
+  // puts it down, see the scenes of win95-select-modifiers.txt.
+  test.each([
+    ['let go of', EMPTIED, 1],
+    ['deleted', [...EMPTIED, 'key:delete'], 1],
+  ])('puts nothing down from an emptied paste %s', async (_, steps, count) => {
     const scene = createScene();
-    await runAll(scene, ['line:280,220,0,0', 'line:290,225,0,0']);
-    const rows = await emptyAt(scene, 280, 220);
-    expect(rows[0].slice(0, 21)).toBe('#' + '.'.repeat(19) + 'y');
-    expect(rows[5].slice(9, 12)).toBe('.#.');
-    expect(rows[19][19]).toBe('.');
-    expect(rows[20]).toBe('y'.repeat(40));
-    expect(rows.every((row) => row.endsWith('y'.repeat(20)))).toBe(true);
+    await runAll(scene, BEFORE);
+    const before = scene.picture.rows;
+    await runAll(scene, [...steps, 'at:290,230', 'click']);
+
+    expect(scene.drawingContext.selection).toBeNull();
+    expect(scene.picture.rows).toEqual(before);
+    expect(countStepsBeforeLine(scene)).toBe(count);
   });
 
-  test('keeps the picture below a frame over the left and the top edge', async () => {
+  // Measured in Windows 95 Paint: dragged with Shift, the emptied paste
+  // shows its pixels again, leaves a trail of them, and the click outside
+  // puts it down: the first Undo takes back the trail and the paste
+  // together, the second changes nothing that shows.
+  test('leaves a trail of its pixels dragged with Shift', async () => {
     const scene = createScene();
-    await runAll(scene, ['line:0,0,0,0', 'line:5,3,0,0']);
-    const rows = await emptyAt(scene, -25, -15);
-    expect(rows.slice(0, 15).every((row) => row === 'y'.repeat(40))).toBe(true);
-    expect(rows[15].slice(24, 27)).toBe('y#.');
-    expect(rows[18].slice(29, 32)).toBe('.#.');
-    expect(rows.every((row) => row.startsWith('y'.repeat(25)))).toBe(true);
-  });
+    await runAll(scene, BEFORE);
+    const shift = [
+      'keydown:shift',
+      'down',
+      'move:150,150',
+      'up',
+      'keyup:shift',
+    ];
+    await runAll(scene, [...EMPTIED, ...shift]);
 
-  test('takes no pixels from the picture for a frame that only touches it', async () => {
-    const scene = createScene();
-    const { picture } = scene;
-    // A canvas does not give zero pixels, as it does not give fewer.
-    const getImageData = picture.getImageData.bind(picture);
-    jest
-      .spyOn(picture, 'getImageData')
-      .mockImplementation((left, top, width, height) => {
-        if (width <= 0 || height <= 0) {
-          throw new RangeError('The source width or height is 0.');
-        }
-        return getImageData(left, top, width, height);
-      });
-    await runAll(scene, [...PASTED, 'at:15,15', 'down', 'move:-40,0', 'up']);
-    await runAll(scene, ['at:-20,15', 'keydown:shift', 'down', 'up']);
-    await runAll(scene, ['keyup:shift', 'down', 'move:100,0', 'up']);
+    expect(scene.drawingContext.selection?.hidden).toBeUndefined();
     await runAll(scene, ['at:290,230', 'click']);
-    const rows = picture.rows.slice(0, 30).map((row) => row.slice(60, 100));
-    expect(rows.every((row) => row === 'y'.repeat(40))).toBe(true);
+    // The diagonal of the paste where it was let go of.
+    expect(scene.picture.rows[160].slice(158, 163)).toBe('..#..');
+    expect(countStepsBeforeLine(scene)).toBe(2);
   });
 
-  // Not measured: a press with Shift and a release without a move on a box
-  // that is not pasted, which changes nothing here. Measured in Windows 95
-  // Paint: with a move, such a box is put down or leaves its trail, as the
-  // scenes above show, and a pasted box is emptied without one, see
-  // SelectTool.endMove().
+  // Measured in Windows 95 Paint: a press with Shift and a release without
+  // a move on a box that floats and is not pasted, while the Shift before
+  // is clear, puts it down where it floats, and it floats on as it was,
+  // see SelectTool.pressBox(), for a moved and a stretched box. Not
+  // measured: a box skewed by Image > Stretch/Skew, which does the same
+  // here.
   test.each([
     ['moved', ['at:110,105', 'down', 'move:20,0', 'up'], 'at:130,105'],
     ['stretched', ['stretch:200,100'], 'at:110,105'],
@@ -2439,20 +2427,564 @@ describe('SelectTool and a pasted box emptied by a press with Shift', () => {
     },
   );
 
-  // Not measured: the box that the other button has left hidden, pressed
-  // with Shift and released without a move, which stays as it was here.
-  test('leaves the hidden box as it was after a press with Shift', async () => {
+  // Measured in Windows 95 Paint, with the Shift before clear: the box
+  // that the other button has left hidden, pressed with Shift and released
+  // without a move, shows again, scaled, and stays after the click
+  // outside, see the scenes of win95-select-modifiers.txt.
+  test('shows the hidden box after a press with Shift', async () => {
     const scene = createScene();
     await runAll(scene, ['diag:100,100,31', 'drag:100,100,30,30']);
     await runAll(scene, ['at:131,115', 'down', 'move:15,0', 'key:kp_add']);
     await runAll(scene, ['down:right', 'up:right', 'up']);
     const { drawingContext } = scene;
-    const pixels = Array.from(drawingContext.selection?.pixels?.data ?? []);
     expect(drawingContext.selection?.hidden).toBe(true);
     await runAll(scene, ['at:115,115', 'keydown:shift', 'down', 'up']);
-    expect(drawingContext.selection?.hidden).toBe(true);
-    expect(Array.from(drawingContext.selection?.pixels?.data ?? [])).toEqual(
-      pixels,
+    expect(drawingContext.selection?.hidden).toBeUndefined();
+  });
+});
+
+describe('SelectTool and a box stretched by a handle, pressed with Shift', () => {
+  const STRETCHED = [
+    'secondary:yellow',
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'drag:100,100,39,29',
+    ...['at:140,115', 'down', 'move:10,0', 'up'],
+  ];
+  const CLICK = ['at:110,105', 'keydown:shift', 'down', 'up', 'keyup:shift'];
+
+  // Measured in Windows 95 Paint, released without a move and let go of by
+  // a click outside: with the Shift before clear, the press puts the box
+  // down, and the stretched box stays; with it set, the box is emptied,
+  // the hole shows and the stretch is lost, see SelectTool.emptyBox(). The
+  // first Undo gives back the picture after the click, the second the
+  // picture before the stretch, and the third changes nothing that shows
+  // or takes back the line.
+  test.each([
+    ['clear', false, '#', '#'],
+    ['set', true, 'y', '.'],
+  ])(
+    'keeps the stretch or not, the Shift before %s',
+    async (_, before, shown, third) => {
+      const scene = createScene();
+      await runAll(scene, [...STRETCHED, ...(before ? ['flag:shift'] : [])]);
+      await runAll(scene, [...CLICK, 'at:290,230', 'click']);
+      const after = scene.picture.rows;
+      expect(after[100][100]).toBe(shown);
+
+      runStep(scene, 'key:ctrl-z');
+      expect(scene.picture.rows).toEqual(after);
+      runStep(scene, 'key:ctrl-z');
+      expect(scene.picture.rows[100].slice(100, 142)).toBe(
+        '#' + '.'.repeat(39) + '..',
+      );
+      runStep(scene, 'key:ctrl-z');
+      expect(scene.picture.rows[140][110]).toBe(third);
+    },
+  );
+
+  // Measured in Windows 95 Paint, with the Shift before set: a drag without
+  // a key of the emptied box shows the stretched box again, over its hole,
+  // and the click outside puts it down. The first and the second Undo give
+  // back the emptied picture, the third the picture before the stretch.
+  test('shows the emptied box again in a drag without a key', async () => {
+    const scene = createScene();
+    await runAll(scene, STRETCHED.slice(0, 3));
+    const before = scene.picture.rows;
+    await runAll(scene, [...STRETCHED.slice(3), 'flag:shift', ...CLICK]);
+    const emptied = scene.picture.rows;
+    await runAll(scene, ['at:110,105', 'down', 'move:30,0', 'up']);
+    expect(scene.drawingContext.selection?.hidden).toBeUndefined();
+    await runAll(scene, ['at:290,230', 'click']);
+    // The stretched diagonal at the new place, two pixels in a row by turns.
+    expect(scene.picture.rows[101].slice(129, 134)).toBe('y.##.');
+    expect(scene.picture.rows[100][110]).toBe('y');
+
+    const undone = [1, 2, 3].map(() => {
+      runStep(scene, 'key:ctrl-z');
+      return scene.picture.rows;
+    });
+    expect(undone).toEqual([emptied, emptied, before]);
+  });
+});
+
+describe('SelectTool and the pixels of a box from before a command', () => {
+  // A box of 40 by 30 pixels whose diagonal and line tell a flip apart.
+  const FLIPPED = [
+    'diag:100,100,20',
+    'line:100,103,24,0',
+    'drag:100,100,39,29',
+    'flip:horizontal',
+  ];
+
+  /**
+   * Runs the steps and returns how often the last step was recorded anew.
+   */
+  async function countReplacedSteps(steps: string[]): Promise<number> {
+    const scene = createScene();
+    await runAll(scene, steps.slice(0, 4));
+    const replaceLast = jest.spyOn(
+      scene.drawingContext.history as History,
+      'replaceLast',
     );
+    await runAll(scene, steps.slice(4));
+    return replaceLast.mock.calls.length;
+  }
+
+  // Measured in Windows 95 Paint: a copy left with Ctrl brings back the
+  // pixels from before the flip where it lies, see restoreStaleCopyPlace();
+  // dragged again with Ctrl before it is let go of, the first Undo
+  // afterwards shows none of them. Not measured: a drag without a key that
+  // ends on the box's place, and a second drag with Ctrl that is
+  // cancelled, which take none of them back here either.
+  test.each<[string, string[], number]>([
+    ['a copy with Ctrl', ['at:110,105|keydown:ctrl|down|move:10,0|up'], 1],
+    [
+      'a copy with Ctrl dragged again with Ctrl',
+      [
+        'at:110,105|keydown:ctrl|down|move:10,0|up',
+        'at:120,105|down|move:10,0|up|keyup:ctrl',
+      ],
+      0,
+    ],
+    ['a drag without a key', ['at:110,105|down|move:10,0|up'], 0],
+    [
+      'a second drag with Ctrl, cancelled',
+      [
+        'at:110,105|keydown:ctrl|down|move:10,0|up',
+        'at:120,105|down|move:10,0|key:esc|up|keyup:ctrl',
+      ],
+      0,
+    ],
+  ])('takes them back for %s', async (_name, drags, replaced) => {
+    const steps = [...FLIPPED, ...drags.join('|').split('|')];
+
+    expect(await countReplacedSteps([...steps, 'at:300,300', 'click'])).toBe(
+      replaced,
+    );
+  });
+
+  // Measured in Windows 95 Paint: a drag with Ctrl of a box turned by 180
+  // degrees, cancelled after a move, leaves the pixels from before the turn
+  // flipped horizontally, see restoreStaleBox(). Not measured: a cancel
+  // before the first move, which takes back the turn here and leaves the
+  // box as the step before shows it.
+  test.each<[string, number]>([
+    ['at:110,105|keydown:ctrl|down|move:10,0|keyup:ctrl|key:esc|up', 1],
+    ['at:110,105|keydown:ctrl|down|down:right|up:right|up|keyup:ctrl', 0],
+    ['at:110,105|down|key:esc|up', 0],
+  ])('restores a box turned by 180 degrees for %s', async (drag, replaced) => {
+    const steps = [...FLIPPED.slice(0, 3), 'rotate:180', ...drag.split('|')];
+
+    expect(await countReplacedSteps(steps)).toBe(replaced);
+  });
+});
+
+describe('SelectTool with a press after an Undo', () => {
+  const UNDONE = [
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'key:ctrl-z',
+    'drag:100,100,39,29',
+  ];
+
+  // Measured in Windows 95 Paint: a press with Shift on a box only
+  // selected, released without a move, records a step that changes
+  // nothing that shows. Not measured: the same after an Undo, which
+  // records nothing here and keeps what Repeat gives back.
+  test.each<[string, string[], boolean]>([
+    ['without an Undo', [...BOX, 'line:100,140,30,0'], true],
+    ['after an Undo', UNDONE, false],
+  ])('records a Shift click on a box %s', async (_name, steps, records) => {
+    const scene = createScene();
+    await runAll(scene, steps);
+    const commit = jest.spyOn(
+      scene.drawingContext.history as History,
+      'commit',
+    );
+    await runAll(scene, ['at:110,105', 'keydown:shift', 'down', 'up']);
+
+    expect(commit.mock.calls.length > 0).toBe(records);
+  });
+
+  // Measured in Windows 95 Paint, only for a drag with Ctrl that has
+  // moved: after an Undo, the cancel brings back the undone step, see
+  // SelectTool.cancelCopy(). Not measured: a press without a key cancelled
+  // before the first move after an Undo, which brings back nothing here.
+  test.each<[string, boolean]>([
+    ['at:110,105|keydown:ctrl|down|move:10,0|keyup:ctrl|key:esc|up', true],
+    ['at:110,105|down|key:esc|up', false],
+  ])('brings back the undone step for %s', async (drag, redoes) => {
+    const scene = createScene();
+    await runAll(scene, UNDONE);
+    const redo = jest.spyOn(scene.drawingContext.history as History, 'redo');
+    await runAll(scene, drag.split('|'));
+
+    expect(redo.mock.calls.length > 0).toBe(redoes);
+  });
+});
+
+describe('SelectTool and an emptied paste put down at the press', () => {
+  // Not measured: a pasted box emptied, clicked without a key, which clears
+  // the Shift before, and dragged with Ctrl: the press puts nothing down
+  // and records a step, and the first move records none of its own.
+  test('records one step for the press and the drag', async () => {
+    const scene = createScene();
+    await runAll(scene, [
+      'diag:100,100,20',
+      'drag:100,100,39,29',
+      'key:ctrl-c',
+      'key:ctrl-v',
+      ...['at:15,15', 'keydown:shift', 'down', 'up', 'keyup:shift'],
+      ...['at:15,15', 'click'],
+    ]);
+    const commit = jest.spyOn(
+      scene.drawingContext.history as History,
+      'commit',
+    );
+    await runAll(scene, [
+      'at:15,15',
+      'keydown:ctrl',
+      'down',
+      'move:20,0',
+      'up',
+      'keyup:ctrl',
+    ]);
+
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SelectTool and a click on a handle', () => {
+  // Measured in Windows 95 Paint: a click on a handle without a move
+  // changes nothing that shows, but lifts the box with a step. After Esc,
+  // the first and the second Undo change nothing that shows, the third
+  // takes back the line; Undo at once lets go of the box, Repeat is
+  // enabled, and the second Undo changes nothing that shows either.
+  test.each([
+    ['Esc', ['key:esc']],
+    ['Undo at once', []],
+  ])('lifts the box with a step, then %s', async (_name, end) => {
+    const scene = createScene();
+    await runAll(scene, [
+      'diag:100,100,20',
+      'line:100,140,30,0',
+      'drag:100,100,39,29',
+    ]);
+    const before = scene.picture.rows;
+    await runAll(scene, ['at:140,115', 'down', 'up', ...end]);
+    const shown = [1, 2, 3].map(() => {
+      runStep(scene, 'key:ctrl-z');
+      const { drawingContext, picture } = scene;
+      const redo = new RedoAction().canExecute(drawingContext) ? 'R' : '-';
+      return `${picture.rows[140][110]}${drawingContext.selection ? 'S' : '-'}${redo}`;
+    });
+
+    expect(scene.picture.rows[100]).toBe(before[100]);
+    expect(shown).toEqual(['#-R', '#-R', '.-R']);
+  });
+});
+
+describe('SelectTool and a floating box clicked with a key', () => {
+  const MOVED = [
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'drag:100,100,39,29',
+    'drag:110,105,10,0',
+  ];
+
+  // Measured in Windows 95 Paint, with the Shift before clear: a press
+  // with Ctrl on a moved box, released without a move, puts it down where
+  // it floats as one step, and the box stays floating; a press with Shift
+  // does the same and records a step more that changes nothing that
+  // shows. The second Undo with Ctrl, the third with Shift, gives back
+  // the picture before the move.
+  test.each<[string, number]>([
+    ['ctrl', 1],
+    ['shift', 2],
+  ])('puts the box down with %s', async (key, steps) => {
+    const scene = createScene();
+    await runAll(scene, MOVED.slice(0, 3));
+    const before = scene.picture.rows;
+    await runAll(scene, MOVED.slice(3));
+    const commit = jest.spyOn(
+      scene.drawingContext.history as History,
+      'commit',
+    );
+    await runAll(scene, ['at:125,110', `keydown:${key}`, 'down', 'up']);
+    await runAll(scene, [`keyup:${key}`]);
+
+    expect(commit).toHaveBeenCalledTimes(steps);
+    expect(scene.drawingContext.selection?.pixels).toBeTruthy();
+    expect(scene.picture.rows[100][110]).toBe('#');
+    for (let undo = 0; undo <= steps; undo++) {
+      runStep(scene, 'key:ctrl-z');
+    }
+    expect(scene.picture.rows).toEqual(before);
+  });
+
+  // Measured in Windows 95 Paint: the click outside lets go of the box put
+  // down by the click with Shift without a step, see letGoAtPress(), and
+  // of the box put down by the click with Ctrl with one.
+  test.each<[string, number]>([
+    ['ctrl', 1],
+    ['shift', 0],
+  ])('records the let-go of the box clicked with %s', async (key, steps) => {
+    const scene = createScene();
+    await runAll(scene, MOVED);
+    await runAll(scene, ['at:125,110', `keydown:${key}`, 'down', 'up']);
+    await runAll(scene, [`keyup:${key}`]);
+    const commit = jest.spyOn(
+      scene.drawingContext.history as History,
+      'commit',
+    );
+    await runAll(scene, ['at:250,200', 'click']);
+
+    expect(commit).toHaveBeenCalledTimes(steps);
+  });
+});
+
+describe('SelectTool and an emptied paste changed by a command', () => {
+  // Measured in Windows 95 Paint for Flip horizontal, a horizontal stretch
+  // to 150 % and Invert Colors: the box shows its pixels again, changed,
+  // and the click outside puts nothing down. Not measured: Rotate and
+  // Skew, which do the same here.
+  test.each(['flip:horizontal', 'stretch:150,100', 'key:ctrl-i', 'rotate:90'])(
+    'puts nothing down after %s',
+    async (command) => {
+      const scene = createScene();
+      await runAll(scene, [
+        'diag:100,100,20',
+        'drag:100,100,39,29',
+        'key:ctrl-c',
+        'key:ctrl-v',
+        ...['at:15,15', 'keydown:shift', 'down', 'up', 'keyup:shift'],
+        command,
+      ]);
+      const before = scene.picture.rows;
+
+      expect(scene.drawingContext.selection?.hidden).toBeUndefined();
+      await runAll(scene, ['at:300,300', 'click']);
+      expect(scene.picture.rows).toEqual(before);
+    },
+  );
+});
+
+describe('SelectTool and a click inside an emptied box', () => {
+  const PASTE = [
+    'secondary:yellow',
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'drag:100,100,39,29',
+    'key:ctrl-c',
+    'key:ctrl-v',
+    ...['at:15,15', 'keydown:shift', 'down', 'up', 'keyup:shift'],
+  ];
+  const BOX = [
+    'flag:shift',
+    'secondary:yellow',
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'drag:100,100,39,29',
+    ...['at:140,115', 'down', 'move:10,0', 'up'],
+    ...['at:110,105', 'keydown:shift', 'down', 'up', 'keyup:shift'],
+  ];
+  const CLICKS: Record<string, string[]> = {
+    plain: ['down', 'up'],
+    Ctrl: ['keydown:ctrl', 'down', 'up', 'keyup:ctrl'],
+    Shift: ['keydown:shift', 'down', 'up', 'keyup:shift'],
+  };
+
+  /**
+   * Returns the pictures after the click outside and after three Undos.
+   */
+  async function walk(steps: string[]): Promise<string[][]> {
+    const scene = createScene();
+    await runAll(scene, [...steps, 'at:290,230', 'click']);
+    const pictures = [scene.picture.rows];
+    for (let count = 0; count < 3; count++) {
+      runStep(scene, 'key:ctrl-z');
+      pictures.push(scene.picture.rows);
+    }
+    return pictures;
+  }
+
+  // Measured in Windows 95 Paint: a click without a move inside an
+  // emptied box shows nothing of it. Without a key and with Ctrl, the box
+  // is emptied no more, and the click outside puts it down; with Shift it
+  // stays emptied, and the click outside puts nothing down. The steps are
+  // in the scenes of win95-select-modifiers.txt.
+  test.each([
+    ['paste', 'plain', PASTE, 'at:15,15', false],
+    ['paste', 'Ctrl', PASTE, 'at:15,15', false],
+    ['paste', 'Shift', PASTE, 'at:15,15', true],
+    ['box', 'plain', BOX, 'at:110,105', false],
+    ['box', 'Ctrl', BOX, 'at:110,105', false],
+    ['box', 'Shift', BOX, 'at:110,105', true],
+  ])(
+    'shows nothing of an emptied %s at a %s click',
+    async (_kind, click, steps, at, staysEmptied) => {
+      const scene = createScene();
+      await runAll(scene, [...steps, at, ...CLICKS[click]]);
+
+      expect(!!scene.drawingContext.selection?.emptied).toBe(staysEmptied);
+      expect(scene.drawingContext.selection?.hidden).toBe(true);
+      const [clicked] = await walk([...steps, at, ...CLICKS[click]]);
+      const [alone] = await walk(steps);
+      expect(clicked.join('\n') === alone.join('\n')).toBe(staysEmptied);
+    },
+  );
+});
+
+describe('SelectTool and the hole of an emptied box', () => {
+  const BOX = [
+    'flag:shift',
+    'secondary:yellow',
+    'diag:100,100,20',
+    'line:100,140,30,0',
+    'drag:100,100,39,29',
+    ...['at:140,115', 'down', 'move:10,0', 'up'],
+    ...['at:110,105', 'keydown:shift', 'down', 'up', 'keyup:shift'],
+  ];
+  const DRAGS: Record<string, string[]> = {
+    plain: ['at:110,105', 'down', 'move:30,30', 'up'],
+    Ctrl: ['at:110,105', 'keydown:ctrl', 'down', 'move:30,30', 'up'],
+    Shift: ['at:110,105', 'keydown:shift', 'down', 'move:30,30', 'up'],
+  };
+  // The same drags from where the drag with Shift left the box.
+  const AFTER: Record<string, string[]> = {
+    plain: ['at:140,135', 'down', 'move:10,10', 'up'],
+    Ctrl: ['at:140,135', 'keydown:ctrl', 'down', 'move:10,10', 'up'],
+  };
+
+  // Measured in Windows 95 Paint: Del after the drag with Shift of an
+  // emptied box that is no paste records the hole as it was before the
+  // trail, also after a further drag without a key or with Ctrl and after
+  // the plus key, see keepStaleHole(). Not measured: the drags without a
+  // key and with Ctrl alone, which keep nothing here.
+  test.each([
+    ['plain', [DRAGS.plain], false],
+    ['Ctrl', [DRAGS.Ctrl], false],
+    ['Shift', [DRAGS.Shift], true],
+    ['Shift and a plain', [DRAGS.Shift, ['keyup:shift'], AFTER.plain], true],
+    ['Shift and a Ctrl', [DRAGS.Shift, ['keyup:shift'], AFTER.Ctrl], true],
+    [
+      'Shift and a plus key',
+      [DRAGS.Shift, ['keyup:shift', 'key:kp_add']],
+      true,
+    ],
+  ])('keeps the hole for Del after a %s drag', async (_name, drags, keeps) => {
+    const scene = createScene();
+    await runAll(scene, [...BOX, ...drags.flat()]);
+
+    expect(!!scene.drawingContext.selection?.staleHole).toBe(keeps);
+  });
+
+  // Measured in Windows 95 Paint: Del and Cut after the drag with Shift of
+  // an emptied paste record the rectangle of the last box lifted before,
+  // one column and one row larger; with none, they record nothing that
+  // shows, and the first Undo takes the whole trail.
+  test.each([
+    ['without a lift', 'key:delete', false],
+    ['without a lift', 'key:ctrl-x', false],
+    ['after a lift', 'key:delete', true],
+    ['after a lift', 'key:ctrl-x', true],
+  ])(
+    'records the last lift %s at %s of an emptied paste',
+    async (_, key, lifted) => {
+      const scene = createScene();
+      const lift = ['drag:60,30,29,19', 'at:70,35', 'down', 'move:4,0', 'up'];
+      await runAll(scene, [
+        ...(lifted ? [...lift, 'at:250,200', 'click'] : []),
+        'secondary:yellow',
+        'diag:100,100,20',
+        'drag:100,100,39,29',
+      ]);
+      const { context } = scene.drawingContext;
+      const before = context?.getImageData(0, 0, 300, 240).data;
+      await runAll(scene, [
+        'key:ctrl-c',
+        'key:ctrl-v',
+        ...['at:15,15', 'keydown:shift', 'down', 'up', 'keyup:shift'],
+        ...['at:15,15', 'keydown:shift', 'down', 'move:150,150', 'up'],
+        ...['keyup:shift', key, 'at:250,200', 'click', 'key:ctrl-z'],
+      ]);
+      const after = context?.getImageData(0, 0, 300, 240).data;
+
+      const changed = (x: number, y: number) =>
+        [0, 1, 2, 3].some(
+          (i) =>
+            before?.[(y * 300 + x) * 4 + i] !== after?.[(y * 300 + x) * 4 + i],
+        );
+      // The trail crosses the rectangle of the lift and leaves it again.
+      expect(changed(61, 31)).toBe(false);
+      expect(changed(90, 50)).toBe(false);
+      expect(changed(120, 120)).toBe(lifted);
+    },
+  );
+
+  // A box that keeps its pixels in the picture is no lift, see
+  // liftSelection().
+  test.each([
+    [
+      'a drag with Ctrl',
+      ['at:110,105', 'keydown:ctrl', 'down', 'move:10,0', 'up'],
+    ],
+    ['the plus key', ['key:kp_add']],
+  ])('remembers no lift for %s', async (_name, steps) => {
+    const scene = createScene();
+    await runAll(scene, ['diag:100,100,20', 'drag:100,100,39,29', ...steps]);
+
+    expect(scene.drawingContext.selection?.pixels).toBeTruthy();
+    expect(scene.drawingContext.lastLift.box).toBeUndefined();
+  });
+
+  // The rectangle of a box lifted by a drag, see keepStaleHole().
+  test('remembers the rectangle of a box lifted by a drag', async () => {
+    const scene = createScene();
+    await runAll(scene, [
+      'drag:60,30,29,19',
+      'at:70,35',
+      'down',
+      'move:4,0',
+      'up',
+    ]);
+    const { lastLift } = scene.drawingContext;
+
+    expect(lastLift.box).toEqual({ x: 60, y: 30, width: 30, height: 20 });
+  });
+
+  // Not measured: a handle and the commands of the Image menu after the
+  // trail, which forget the hole kept here, see keepStaleHole().
+  test.each([
+    ['a handle', ['at:180,145', 'down', 'up']],
+    ['Flip horizontal', ['flip:horizontal']],
+    ['Stretch', ['stretch:200,100']],
+    ['Invert Colors', ['key:ctrl-i']],
+  ])('forgets the hole kept at %s', async (_name, steps) => {
+    const scene = createScene();
+    await runAll(scene, [...BOX, ...DRAGS.Shift, 'keyup:shift']);
+    expect(scene.drawingContext.selection?.staleHole).toBeTruthy();
+    await runAll(scene, steps);
+
+    expect(scene.drawingContext.selection?.staleHole).toBeUndefined();
+    expect(scene.drawingContext.lastLift.box).toBeTruthy();
+  });
+
+  // A second press with Shift keeps the kind of the emptied box. Not
+  // measured: that second press itself.
+  test('keeps an emptied paste a paste at a second press with Shift', async () => {
+    const scene = createScene();
+    await runAll(scene, [
+      'secondary:yellow',
+      'diag:100,100,20',
+      'drag:100,100,39,29',
+      'key:ctrl-c',
+      'key:ctrl-v',
+      ...['at:15,15', 'keydown:shift', 'down', 'up', 'keyup:shift'],
+      ...['at:15,15', 'keydown:shift', 'down', 'up', 'keyup:shift'],
+    ]);
+
+    expect(scene.drawingContext.selection?.emptied).toBe('paste');
   });
 });

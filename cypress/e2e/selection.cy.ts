@@ -141,6 +141,55 @@ describe('Selection', () => {
     expectRows(18, 20, Array(4).fill('....rrrr....'));
   });
 
+  // Measured in Windows 95 Paint: Del after the trail of an emptied paste
+  // records the rectangle of the last box lifted, also on a new picture,
+  // as it was before the trail: Undo keeps the trail elsewhere.
+  it('undoes Del after the trail of a paste to the box lifted before', () => {
+    useMemoryClipboard();
+    selectAroundBlock();
+    cy.drag([
+      [22, 22],
+      [26, 22],
+    ]);
+    cy.clickPixel([100, 80]);
+    cy.menu('File', 'New');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('No');
+    paintBlock([60, 40]);
+    cy.selectTool('Select');
+    cy.drag([
+      [58, 38],
+      [69, 47],
+    ]);
+    cy.pressKeys('Ctrl+C');
+    cy.pressKeys('Ctrl+V');
+    cy.paintApp()
+      .its('0.drawingContext.selection')
+      .should('include', { x: 0, y: 0, width: 12, height: 10 });
+    cy.clickPixel([5, 5], { shiftKey: true });
+    cy.paintApp()
+      .its('0.drawingContext.selection')
+      .should('include', { emptied: 'paste' });
+    cy.drag(
+      [
+        [5, 5],
+        [9, 9],
+        [17, 17],
+        [25, 25],
+      ],
+      { shiftKey: true },
+    );
+    cy.paintApp()
+      .its('0.drawingContext.selection.staleHole')
+      .should('include', { x: 18, y: 18 });
+    cy.menu('Edit', 'Clear Selection');
+    cy.clickPixel([100, 80]);
+    cy.pressKeys('Ctrl+Z');
+    // A copy of the trail outside of the box lifted stays; inside, the
+    // picture is as before the trail.
+    expectRows(6, 6, BLOCK);
+    expectRows(19, 19, Array(9).fill('.'.repeat(11)));
+  });
+
   it('takes a box back to where it was with Esc while it is dragged', () => {
     selectAroundBlock();
     cy.pointer('down', [22, 22]);

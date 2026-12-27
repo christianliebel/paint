@@ -1,7 +1,7 @@
 import type { DrawingContext } from '../../models/drawing-context';
 import type { Selection } from '../../models/selection';
 import { Picture } from '../../testing/picture';
-import { ClearSelectionAction } from './clear-selection';
+import { ClearSelectionAction, recordsEmptiedStep } from './clear-selection';
 
 describe('ClearSelectionAction', () => {
   const action = new ClearSelectionAction();
@@ -119,5 +119,21 @@ describe('ClearSelectionAction', () => {
 
     expect(picture.rows).toEqual(['rrrr', 'rrrr', 'rrrr']);
     expect(drawingContext.history?.commit).not.toHaveBeenCalled();
+  });
+});
+
+describe('recordsEmptiedStep()', () => {
+  // Measured in Windows 95 Paint: Del and Cut of an emptied box that is no
+  // paste and Cut of an emptied paste record one step more, Del of an
+  // emptied paste none.
+  test.each<['paste' | 'box' | undefined, boolean, boolean]>([
+    [undefined, false, false],
+    [undefined, true, false],
+    ['paste', false, false],
+    ['paste', true, true],
+    ['box', false, true],
+    ['box', true, true],
+  ])('emptied %s, cut %s: %s', (emptied, cut, records) => {
+    expect(recordsEmptiedStep(emptied, cut)).toBe(records);
   });
 });
