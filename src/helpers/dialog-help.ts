@@ -384,7 +384,8 @@ const isPart = (target: HelpTarget): boolean =>
  *   window and does not act on the part, and its release does nothing. A
  *   press on the dialog's face, its title bar or outside of the dialog ends
  *   it, nothing else. A press on the button again keeps the button pushed
- *   and the question mark, and so does its release. A press on the close
+ *   and the question mark, and so does its release on it; released off it,
+ *   the question mark ends. A press on the close
  *   button ends the question mark and pushes the close button, and its
  *   release there closes the dialog. While the button is held the pointer
  *   is the arrow, see getHeldStep(). The right button on a part, a field
@@ -501,8 +502,10 @@ function getShownStep(input: ButtonInput): HelpStep {
  * the dialog.
  *
  * Measured in Windows 95 Paint, in Image > Attributes: the question-mark
- * button pressed again with the question mark and released keeps the
- * question mark, after Esc its release ends it. The close button pressed
+ * button pressed again with the question mark and released on it keeps the
+ * question mark, after Esc its release ends it; moved off onto the title
+ * bar, it comes up, and its release there ends the question mark (a click
+ * on Inches afterwards chose Inches). The close button pressed
  * with the question mark closes the dialog at its release on it (as Cancel
  * does, as without the question mark: the size typed was not taken;
  * nothing under it acted, with Close over a tool, a colour and the
@@ -514,9 +517,8 @@ function getShownStep(input: ButtonInput): HelpStep {
  * moved off, Esc, moved back and released there, it closes the dialog.
  * The press and the release are the button's own.
  *
- * Not measured: the release of the question-mark button pressed again
- * elsewhere (the question mark stays here), and that of the close button
- * elsewhere with the question mark (no close here, as without it).
+ * Not measured: the release of the close button elsewhere with the
+ * question mark (no close here, as without it).
  *
  * Measured, but not built: the help window held with the left button,
  * moved onto OK and the right button pressed there: with the left button
@@ -545,7 +547,10 @@ function getHeldStep(
     case 'close-held':
       return { state: 'idle', swallow: false };
     case 'held-again':
-      return { state: 'question', swallow: true };
+      return {
+        state: target === 'help-button' ? 'question' : 'idle',
+        swallow: true,
+      };
     case 'closing':
       return target === 'close-button'
         ? { state: 'idle', close: true, swallow: true }

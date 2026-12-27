@@ -479,14 +479,17 @@ export class WindowHelp extends LitElement {
 
   private setHelpState(helpState: HelpState, point?: Point): void {
     this.helpState = helpState;
-    const own = this.window?.shadowRoot;
-    own
-      ?.querySelector('paint-window-title-bar-button[help]')
-      ?.toggleAttribute('pressed', PUSHED_HELP_STATES.has(helpState));
-    own
+    this.pushHelpButton(PUSHED_HELP_STATES.has(helpState));
+    this.window?.shadowRoot
       ?.querySelector('paint-window-title-bar-button[close]')
       ?.toggleAttribute('pressed', helpState === 'closing');
     this.movePointer(point);
+  }
+
+  private pushHelpButton(pushed: boolean): void {
+    this.window?.shadowRoot
+      ?.querySelector('paint-window-title-bar-button[help]')
+      ?.toggleAttribute('pressed', pushed);
   }
 
   private movePointer(point?: Point): void {
@@ -615,8 +618,18 @@ export class WindowHelp extends LitElement {
     this.cancelPress();
   }
 
+  /**
+   * Measured in Windows 95 Paint: the question-mark button pressed again
+   * with the question mark comes up while the pointer is moved off it. Not
+   * measured: moved back onto it, where it is pushed again here, as a held
+   * button is.
+   */
   private onCatcherMove(event: PointerEvent): void {
-    this.movePointer(pointOf(event));
+    const point = pointOf(event);
+    this.movePointer(point);
+    if (this.helpState === 'held-again') {
+      this.pushHelpButton(this.getTarget(point) === 'help-button');
+    }
   }
 
   /**
