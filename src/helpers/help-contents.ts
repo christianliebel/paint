@@ -359,10 +359,20 @@ function toggleOrDisplay(
  * and PgUp move by 14 rows, one less than the tree shows, and stop at the
  * ends; + on an open book, - on a closed one, + and - on a topic, and
  * Left on a closed book at the top level do nothing.
- * Not measured, as the original has no such book: Left and Backspace on a
- * book inside another (to the book it lies in here, Left closing it first
- * when it is open), * on a book with books inside (opens them all here),
- * and Right on an open book without entries (stays on it here).
+ * Measured in Windows' own help, which the same program shows, for books
+ * inside books (2 of 2 each unless said): Right on a closed one opens it
+ * and the button keeps "Open", on the open one it selects its first
+ * entry; Left on an entry goes to the book it lies in, on an open book it
+ * closes it, on a closed one it goes to the book it lies in, as Backspace
+ * does; + and - open and close it, the button keeps "Open"; * on a book
+ * whose books inside are closed opens it and every book inside it, down
+ * to the deepest (one reading), and * on a closed book whose books inside
+ * are still open opens it with that book as the top row (one reading).
+ * Known difference: after that first *, the original showed the tree
+ * scrolled to its end, the selected book out of view, and a horizontal
+ * scroll bar (one reading); here the book stays in view as after Enter,
+ * see showOpened(). Not measured, as no such book was found: Right on an
+ * open book without entries (stays on it here).
  */
 export function getContentsStep(
   content: HelpContent,
