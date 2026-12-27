@@ -25,6 +25,11 @@ export interface Box {
  */
 export abstract class ShapeTool implements Tool {
   private startPosition: Point = { x: 0, y: 0 };
+  /**
+   * Whether the press has taken the sides of a polygon that Undo or Repeat
+   * left off the screen, see onPointerDown().
+   */
+  private hasHiddenSides = false;
 
   onPointerDown(
     x: number,
@@ -33,11 +38,12 @@ export abstract class ShapeTool implements Tool {
   ): void {
     // Measured in Windows 95 Paint: the press wipes the sides of a polygon
     // that Undo or Repeat left, see PolygonTool, also a click that draws
-    // nothing and is no step. Measured with the Rectangle tool (every scene
-    // twice): also once a Pencil dot has been recorded over them, and its
-    // Undo does not bring them back. Not measured there: the Ellipse and the
-    // Rounded Rectangle, which wipe them as well here.
-    history?.wipeLeftPixels();
+    // nothing and is no step. Measured with all three shapes: also once a
+    // Pencil dot has been recorded over them (2 of 2 each), and the Undo of
+    // a shape away from them does not bring them back; but the Undo of a
+    // shape across them gives back the part in its box, see
+    // wipeHiddenSides().
+    this.hasHiddenSides = history?.hideLeftPixels() ?? false;
     this.startPosition = { x, y };
     dispatchAreaEvent(this.startPosition, { x, y }, element, true);
   }
@@ -67,11 +73,48 @@ export abstract class ShapeTool implements Tool {
   ): boolean {
     const { canvas, context, element } = drawingContext;
     const end = this.getEnd(x, y, drawingContext);
+    this.wipeHiddenSides(drawingContext, this.getBox(end));
     if (canvas && context) {
       this.draw(end, drawingContext, color, context);
     }
     dispatchAreaEndEvent(element);
     return this.getStep(end, drawingContext);
+  }
+
+  /**
+   * Discards the drag. The sides that its press took off the screen stay
+   * off it. Returns false: Undo takes back the last step as well.
+   */
+  onCancel(drawingContext: DrawingContext): boolean {
+    this.wipeHiddenSides(drawingContext);
+    return false;
+  }
+
+  /**
+   * Takes the sides that the press took off the screen off it for good, see
+   * History.wipeLeftPixels().
+   *
+   * Measured in Windows 95 Paint, once a Pencil dot has been recorded over
+   * them: the Undo of an Ellipse or a Rounded Rectangle (2 of 2 each)
+   * drawn from (240, 80) by (20, 40) across a side gives back x 240 to 259
+   * of it, the part in the box of the shape, and that part stays through
+   * the Undo of the steps before and Repeat. Not measured: the Rectangle
+   * across them, which does the same here; the box at other line widths,
+   * which is the box between the two corners of the drag here; Esc during
+   * the drag, which gives back nothing here.
+   */
+  private wipeHiddenSides({ history }: DrawingContext, box?: Box): void {
+    if (this.hasHiddenSides) {
+      this.hasHiddenSides = false;
+      history?.wipeLeftPixels(
+        box && {
+          x: box.left,
+          y: box.top,
+          width: box.width,
+          height: box.height,
+        },
+      );
+    }
   }
 
   /**
@@ -132,16 +175,20 @@ export abstract class ShapeTool implements Tool {
     targetContext: CanvasRenderingContext2D,
   ): void {
     clearContext(drawingContext.previewContext);
+    this.drawShape(this.getBox({ x, y }), drawingContext, color, targetContext);
+  }
 
-    // The shape fills the box between the start and the current position. As
-    // in Windows 95, the column and the row of the larger coordinate are not
-    // part of that box, whichever way the pointer was dragged.
-    const box = {
+  /**
+   * Returns the box between the start and the given end of the drag. As in
+   * Windows 95, the column and the row of the larger coordinate are not part
+   * of that box, whichever way the pointer was dragged.
+   */
+  private getBox({ x, y }: Point): Box {
+    return {
       left: Math.min(this.startPosition.x, x),
       top: Math.min(this.startPosition.y, y),
       width: Math.abs(x - this.startPosition.x),
       height: Math.abs(y - this.startPosition.y),
     };
-    this.drawShape(box, drawingContext, color, targetContext);
   }
 }
