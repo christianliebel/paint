@@ -111,8 +111,9 @@ describe('the Contents tab', () => {
     expect(
       run('Enter', 'ArrowDown', 'plus', 'minus').map((step) => step.open),
     ).toEqual(['0', '0', '0', '0']);
-    // Not even the books inside an open book.
-    expect(run('ArrowDown', 'plus', 'star')[2].open).toBe('1');
+    // Measured in Windows' own help: but it opens the closed books inside
+    // an open book.
+    expect(run('ArrowDown', 'plus', 'star')[2].open).toBe('1 1.1');
     // Measured: plus on an open book and minus on a closed one change
     // nothing.
     expect(
@@ -147,9 +148,124 @@ describe('the Contents tab', () => {
     expect(state.selected).toBe('0');
   });
 
-  it('opens the books inside a book with star (not measured)', () => {
+  it('opens the books inside a book with star', () => {
     expect(run('ArrowDown', 'star')[1].open).toBe('1 1.1');
   });
+
+  // Measured in Windows' own help: star that opens books inside ends the
+  // view at the book's last entry, the book selected out of view, also
+  // where the rows after it showed, whether the book is closed or open
+  // and whether none or some of the books inside are open; star that
+  // opens only the book makes it the top row, or ends the view at its
+  // last entry from above the view; with all of them open star does
+  // nothing. The book has `before` books above it; `scroll` is the top
+  // row given before the last step, as the scroll bar does.
+  it.each`
+    before | steps                                                          | scroll       | top
+    ${0}   | ${['star']}                                                    | ${undefined} | ${7}
+    ${0}   | ${['star', 'star']}                                            | ${undefined} | ${7}
+    ${2}   | ${['star']}                                                    | ${undefined} | ${9}
+    ${13}  | ${['star', 'star']}                                            | ${0}         | ${0}
+    ${0}   | ${['plus', 'star']}                                            | ${undefined} | ${7}
+    ${0}   | ${['plus', 'ArrowDown', 'plus', 'Backspace', 'minus', 'star']} | ${undefined} | ${7}
+    ${0}   | ${['plus', 'ArrowDown', 'plus', 'Backspace', 'star']}          | ${undefined} | ${7}
+    ${0}   | ${['star', 'minus', 'star']}                                   | ${undefined} | ${0}
+    ${13}  | ${['star', 'minus', 'star']}                                   | ${13}        | ${13}
+    ${13}  | ${['star', 'minus', 'star']}                                   | ${11}        | ${13}
+    ${13}  | ${['star', 'minus', 'star']}                                   | ${8}         | ${13}
+    ${13}  | ${['star', 'minus', 'star']}                                   | ${2}         | ${13}
+    ${13}  | ${['star', 'minus', 'star']}                                   | ${0}         | ${13}
+    ${13}  | ${['star', 'minus', 'star']}                                   | ${16}        | ${20}
+  `(
+    'shows row $top on top after $steps below $before books from $scroll',
+    ({ before, steps, scroll, top }) => {
+      const inner = (book: number) => ({
+        title: `Inner ${book}`,
+        entries: Array.from({ length: 6 }, () => ({ topic: 't' })),
+      });
+      const empty = (title: string, count: number) =>
+        Array.from({ length: count }, () => ({ title, entries: [] }));
+      const content = {
+        books: [
+          ...empty('Before', before),
+          { title: 'Outer', entries: [inner(0), inner(1), inner(2)] },
+          ...empty('After', 20),
+        ],
+        topics: [],
+      };
+      let state = getFirstContentsState(content);
+      const commands = [
+        ...Array.from({ length: before }, () => 'ArrowDown'),
+        ...steps,
+      ] as ContentsCommand[];
+      commands.forEach((command, index) => {
+        if (index === commands.length - 1 && scroll !== undefined) {
+          state = { ...state, top: scroll };
+        }
+        state = getContentsStep(content, state, command).state;
+      });
+      expect(state).toMatchObject({ selected: String(before), top });
+      expect(state.expanded.size).toBe(4);
+    },
+  );
+
+  it('makes a book above the view the top row with plus (not measured)', () => {
+    const content = {
+      books: [
+        ...Array.from({ length: 13 }, () => ({ title: 'Before', entries: [] })),
+        {
+          title: 'Book',
+          entries: Array.from({ length: 3 }, () => ({ topic: 't' })),
+        },
+        ...Array.from({ length: 20 }, () => ({ title: 'After', entries: [] })),
+      ],
+      topics: [],
+    };
+    let state = getFirstContentsState(content);
+    for (let row = 0; row < 13; row++) {
+      state = getContentsStep(content, state, 'ArrowDown').state;
+    }
+    state = getContentsStep(content, { ...state, top: 16 }, 'plus').state;
+    expect(state).toMatchObject({ selected: '13', top: 13 });
+  });
+
+  // Measured in Windows' own help: on a book whose entries fit, star
+  // scrolls only as far as needed for the last entry, not at all where it
+  // shows. The book of 12 topics stands on the seventh row here, where
+  // the 4 rows scrolled bring its last topic to the last whole row.
+  it.each`
+    before | topics | top
+    ${0}   | ${4}   | ${0}
+    ${14}  | ${5}   | ${5}
+    ${6}   | ${12}  | ${4}
+  `(
+    'scrolls to $top for star on a book of $topics topics below $before books',
+    ({ before, topics, top }) => {
+      const content = {
+        books: [
+          ...Array.from({ length: before }, () => ({
+            title: 'Before',
+            entries: [],
+          })),
+          {
+            title: 'Book',
+            entries: Array.from({ length: topics }, () => ({ topic: 't' })),
+          },
+          ...Array.from({ length: 20 }, () => ({
+            title: 'After',
+            entries: [],
+          })),
+        ],
+        topics: [],
+      };
+      let state = getFirstContentsState(content);
+      for (let row = 0; row < before; row++) {
+        state = getContentsStep(content, state, 'ArrowDown').state;
+      }
+      state = getContentsStep(content, state, 'star').state;
+      expect(state).toMatchObject({ selected: String(before), top });
+    },
+  );
 
   // Measured: Enter opens a book (Close, topic line), Enter again closes it.
   it('opens and closes a book with Enter and shows a topic', () => {
