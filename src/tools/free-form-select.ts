@@ -1,5 +1,9 @@
 import { dispatchAreaEvent } from '../helpers/dispatch-area-event';
-import { drawPathLine, getFreeFormSelection } from '../helpers/free-form';
+import {
+  drawPathLine,
+  getFreeFormSelection,
+  getPointCopyMask,
+} from '../helpers/free-form';
 import { getAreaMenuPoint } from '../helpers/selection-menu';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -92,7 +96,8 @@ export class FreeFormSelectTool extends SelectTool {
   /**
    * Returns the area of the path. The release adds its position, if the
    * pointer has not reported it before: the canvas passes on only some of
-   * the moves.
+   * the moves. A path of one corner made with the right button copies some
+   * pixels, see getPointCopyMask().
    */
   protected override endArea(
     x: number,
@@ -106,7 +111,11 @@ export class FreeFormSelectTool extends SelectTool {
     }
 
     addCorner(corners, this.getCorner(x, y, drawingContext));
-    return getFreeFormSelection(corners);
+    const selection = getFreeFormSelection(corners);
+    if (this.opensMenu && corners.length === 1) {
+      selection.copyMask = getPointCopyMask();
+    }
+    return selection;
   }
 
   /**

@@ -14,11 +14,13 @@ import { toBlob } from './to-blob';
  * red, they are white), which its pixels hold already. Pasted again, the
  * image is a box like any other, and the transparent option leaves that
  * color out. Of a stretched area, the clipboard holds the stretched box,
- * also where the area itself is not drawn, see stretchSelection().
+ * also where the area itself is not drawn, see stretchSelection(). The box
+ * of a right click of that tool takes the pixels of its own list from the
+ * picture, see Selection.copyMask.
  */
 export async function getBlobFromSelection(
   context: CanvasRenderingContext2D,
-  { x, y, width, height, pixels, mask }: Selection,
+  { x, y, width, height, pixels, mask, copyMask }: Selection,
   background: string,
 ): Promise<Blob> {
   const selectionData = pixels ?? context.getImageData(x, y, width, height);
@@ -29,9 +31,10 @@ export async function getBlobFromSelection(
   const image = target?.createImageData(width, height);
   if (target && image) {
     image.data.set(selectionData.data);
-    if (mask && !pixels) {
+    const copied = copyMask ?? mask;
+    if (copied && !pixels) {
       const { r, g, b } = colorToRgb(background);
-      mask.forEach((isSelected, index) => {
+      copied.forEach((isSelected, index) => {
         if (!isSelected) {
           image.data.set([r, g, b, 255], 4 * index);
         }

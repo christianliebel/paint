@@ -53,6 +53,23 @@ export function getFreeFormSelection(corners: Point[]): Selection {
 }
 
 /**
+ * Returns which pixels Copy takes from the picture for the box of a path of
+ * one corner made with the right button: the box of 3 by 3 pixels around
+ * the corner's pixel, see getFreeFormSelection(), whose mask selects none.
+ *
+ * Measured in Windows 95 Paint: the right button pressed and released
+ * outside of an area, without a move, lets go of the area and selects that
+ * box, and the menu of a selection opens. Del changes no pixel of it and is
+ * a step. Copy gives its upper row and its left column in the secondary
+ * color and the 2 by 2 pixels from the pressed pixel to the right and down
+ * from the picture. The left button's click selects the same box, and Copy
+ * gives it all in the secondary color, as its mask says.
+ */
+export function getPointCopyMask(): Uint8Array {
+  return Uint8Array.from([0, 0, 0, 0, 1, 1, 0, 1, 1]);
+}
+
+/**
  * Returns which pixels of a box of the given size a path selects, one value
  * per pixel, row by row, 1 for a selected pixel. The path is laid into the
  * box with its smallest x and y one pixel inside, as in the box of a new
