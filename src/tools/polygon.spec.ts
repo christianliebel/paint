@@ -485,6 +485,7 @@ describe('PolygonTool', () => {
           );
         },
         hideHeldPixels: () => false,
+        hideLeftPixels: () => isLeft,
         wipeLeftPixels: () => {
           const wasLeft = isLeft;
           isLeft = false;
@@ -695,6 +696,40 @@ describe('PolygonTool', () => {
       expect(picture.rows).toEqual(rows(true, true, 2));
     });
 
+    describe('when no step holds them', () => {
+      const side = '...######..';
+
+      beforeEach(() => {
+        history.wipeLeftPixels();
+        history.leavePixels([{ x: 3, y: 1, width: 6, height: 1 }], '#000000');
+      });
+
+      // Measured in Windows 95 Paint (2 of 2 each).
+      test.each<DragCancelCause>(['escape', 'other-button'])(
+        'gives them back at a cancel of the press by %s, which is no step',
+        (cause) => {
+          press(2, 5);
+          expect(picture.rows[1]).toBe('...........');
+          cancel(cause);
+
+          expect(picture.rows[1]).toBe(side);
+          expect(polygon().isOpen()).toBe(false);
+          history.undo();
+          expect(picture.rows[6]).toBe('...........');
+          expect(picture.rows[1]).toBe(side);
+        },
+      );
+
+      test('wipes them at the release of the press, and Esc afterwards leaves them off', () => {
+        press(2, 5);
+        expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(true);
+        polygon().onCancel(drawingContext);
+        history.showLeftPixels();
+
+        expect(picture.rows[1]).toBe('...........');
+      });
+    });
+
     test('takes them out at the press, leaves the dot and starts a polygon', () => {
       press(2, 5);
 
@@ -869,6 +904,7 @@ describe('PolygonTool', () => {
       commit: jest.fn(),
       canUndo: () => true,
       hideHeldPixels: () => false,
+      hideLeftPixels: () => false,
       wipeLeftPixels: () => false,
     } as unknown as typeof stage.drawingContext.history;
     stage.press(triangle[0]);
