@@ -1,10 +1,10 @@
 import type { DrawingContext } from '../models/drawing-context';
-import type { Box } from '../models/selection';
 import {
   forgetLeftOutline,
   getOutlineStrokes,
   getShownOutlines,
 } from './selection-outline';
+import { getCoveredOnce } from '../testing/strokes';
 
 describe('getOutlineStrokes()', () => {
   // Measured in Windows 95 Paint: the box (100, 100) to (145, 130) while
@@ -31,23 +31,6 @@ describe('getOutlineStrokes()', () => {
       ],
     );
   });
-
-  /**
-   * Returns the pixels that the given strokes cover an odd number of times:
-   * those that can show.
-   */
-  function getCoveredOnce(strokes: Box[]): string[] {
-    const counts = new Map<string, number>();
-    strokes.forEach(({ x, y, width, height }) => {
-      for (let row = y; row < y + height; row++) {
-        for (let column = x; column < x + width; column++) {
-          const key = `${column},${row}`;
-          counts.set(key, (counts.get(key) ?? 0) + 1);
-        }
-      }
-    });
-    return [...counts].filter(([, count]) => count % 2).map(([key]) => key);
-  }
 
   test.each([
     // Measured in Windows 95 Paint: a box of one column shows no outline.

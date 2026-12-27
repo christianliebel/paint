@@ -66,6 +66,7 @@ import {
   getOutlineStrokes,
   getShownOutlines,
 } from '../helpers/selection-outline';
+import { getPictureOutlineStrokes } from '../helpers/picture-outline';
 import type { SelectionMenuRequest } from '../helpers/selection-menu';
 import {
   getSelectionFrame,
@@ -526,11 +527,11 @@ export class Canvas extends LitElement {
       }
 
       /*
-       * The outline of a box that is being stretched inverts every second
+       * The outline of a box that is being stretched, and that of the
+       * picture while one of its handles is dragged, inverts every second
        * pixel of what lies under it: white takes a color away from white,
        * and nothing is painted in between.
        */
-      div.outline,
       div.outline-stroke {
         position: absolute;
         background-image: conic-gradient(
@@ -543,8 +544,7 @@ export class Canvas extends LitElement {
         mix-blend-mode: difference;
       }
 
-      div.selection-frame div.line,
-      div.outline {
+      div.selection-frame div.line {
         clip-path: polygon(
           evenodd,
           0 0,
@@ -1122,25 +1122,19 @@ export class Canvas extends LitElement {
    */
   private renderSelectionOutline(margin: number): TemplateResult {
     const { magnifierSize, selection } = this.drawingContext;
-    return html`${getShownOutlines(selection).flatMap((box) =>
-      getOutlineStrokes(box, magnifierSize).map(
-        (stroke) =>
-          html`<div
-            class="outline-stroke"
-            style="${inlineStyle(getInvertingStyle(stroke, margin))}"
-          ></div>`,
+    return renderInvertingStrokes(
+      getShownOutlines(selection).flatMap((box) =>
+        getOutlineStrokes(box, magnifierSize),
       ),
-    )}`;
+      margin,
+    );
   }
 
   /**
    * Draws the outline of the picture as it will be while one of its handles
-   * is dragged. Measured in Windows 95 Paint: it looks like the outline of a
-   * selected box whose handle is dragged, see renderSelectionOutline(), and
-   * lies on the outermost pixels of the size the picture gets. Not measured:
-   * whether its lower right corner shows, as that of a selected box does
-   * not. It is drawn here as a ring of the outermost pixels, all four
-   * corners included.
+   * is dragged, stroke by stroke, see getPictureOutlineStrokes(). Measured
+   * in Windows 95 Paint: it lies on the outermost pixels of the size the
+   * picture gets and inverts every second pixel of what lies under it.
    */
   private renderPictureOutline(): TemplateResult {
     const size = this.pictureDrag?.size;
@@ -1148,9 +1142,13 @@ export class Canvas extends LitElement {
       return html``;
     }
 
+    const { magnifierSize } = this.drawingContext;
     return html`<div class="picture-outline">
       <div class="area" style="${inlineStyle(this.getFrameAreaSize())}">
-        ${this.renderOutline({ x: 0, y: 0, ...size }, PICTURE_MARGIN)}
+        ${renderInvertingStrokes(
+          getPictureOutlineStrokes(size, magnifierSize),
+          PICTURE_MARGIN,
+        )}
       </div>
     </div>`;
   }
@@ -1168,36 +1166,6 @@ export class Canvas extends LitElement {
       width: `max(${width + 2 * PICTURE_MARGIN}px, 100cqw)`,
       height: `max(${height + 2 * PICTURE_MARGIN}px, 100cqh)`,
     };
-  }
-
-  /**
-   * Draws the outline of the given box of the picture as a ring of its
-   * outermost pixels of the screen, which lies the given number of pixels of
-   * the screen after the upper left corner of the area the outline is drawn
-   * in.
-   */
-  private renderOutline(box: Box, margin: number): TemplateResult {
-    const { magnifierSize } = this.drawingContext;
-    const { x, y, width, height } = box;
-    // Measured in Windows 95 Paint: the outline of a box of one column
-    // does not show. Its two sides lie on the same pixels and invert them
-    // twice.
-    if (width * magnifierSize === 1 || height * magnifierSize === 1) {
-      return html``;
-    }
-
-    const style = inlineStyle(
-      getInvertingStyle(
-        {
-          x: x * magnifierSize,
-          y: y * magnifierSize,
-          width: width * magnifierSize,
-          height: height * magnifierSize,
-        },
-        margin,
-      ),
-    );
-    return html`<div class="outline" style="${style}"></div>`;
   }
 
   /**
@@ -2870,6 +2838,23 @@ function updateScrollBar(
     bar.visible = visible;
     bar.content = content;
   }
+}
+
+/**
+ * Draws the given strokes of an outline, each of which inverts every second
+ * pixel of what lies under it, see getInvertingStyle().
+ */
+function renderInvertingStrokes(
+  strokes: Box[],
+  margin: number,
+): TemplateResult {
+  return html`${strokes.map(
+    (stroke) =>
+      html`<div
+        class="outline-stroke"
+        style="${inlineStyle(getInvertingStyle(stroke, margin))}"
+      ></div>`,
+  )}`;
 }
 
 /**
