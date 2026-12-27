@@ -182,7 +182,7 @@ export class ToolBox extends LitElement {
     });
   }
 
-  private readonly onKeyDown = (): void => this.toolTips.press();
+  private readonly onKeyDown = (): void => this.toolTips.key();
   private readonly onResize = (): void => this.toolTips.reset();
   private readonly onScroll = (event: Event): void => {
     if (this.isMovedBy(event.target)) {

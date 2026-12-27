@@ -43,6 +43,84 @@ describe('Menus', () => {
       .should('contain.text', 'Fills an area with the current drawing color.');
   });
 
+  describe('tool tips', () => {
+    // How long the pointer rests on a tool button before its tip shows.
+    const delay = 1100;
+
+    beforeEach(() => {
+      // The tips wait by timers: these tests move them on by the clock.
+      cy.clock().then((clock) => clock.restore());
+      cy.clock(Date.now(), ['Date', 'setTimeout', 'clearTimeout']);
+    });
+
+    const toolBox = (): Cypress.Chainable<JQuery> =>
+      cy.paintApp().find('paint-tool-box');
+    const tip = (): Cypress.Chainable<JQuery> => toolBox().find('.tool-tip');
+    const button = (name: string): Cypress.Chainable<JQuery> =>
+      toolBox().find(`paint-tool[aria-label="${name}"]`);
+
+    /** Runs the callback with the centre of the named tool button. */
+    const atButton = (
+      name: string,
+      callback: (x: number, y: number) => void,
+    ): void => {
+      button(name).then(($button) => {
+        const rect = $button[0].getBoundingClientRect();
+        callback(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      });
+    };
+
+    /** Moves the pointer, with no button held, to the given point. */
+    const moveTo = (x: number, y: number): void => {
+      toolBox().pointerAt('move', x, y, { buttons: 0 });
+    };
+
+    const shows = (text: string): void => {
+      tip().should('be.visible').and('contain.text', text);
+    };
+
+    const restOn = (name: string): void => {
+      button(name).hover();
+      cy.tick(delay);
+      shows(name);
+    };
+
+    // Measured in Windows 95 Paint: a key before the tip shows neither stops
+    // nor restarts the delay; a key while it shows removes it, and a move
+    // within the button brings it again after the full delay.
+    it('lets a key remove only a shown tip', () => {
+      button('Fill With Color').hover();
+      cy.tick(600);
+      cy.pressKeys('Ctrl');
+      cy.tick(delay - 600);
+      shows('Fill With Color');
+      cy.pressKeys('Shift');
+      tip().should('not.be.visible');
+      atButton('Fill With Color', (x, y) => moveTo(x + 2, y));
+      cy.tick(delay - 1);
+      tip().should('not.be.visible');
+      cy.tick(1);
+      shows('Fill With Color');
+    });
+
+    // Measured in Windows 95 Paint: after a click on the button whose tip
+    // showed, a move within it brings no tip, a move onto the neighbour its
+    // tip at once.
+    it("shows the neighbour's tip at once after a click", () => {
+      restOn('Pencil');
+      atButton('Pencil', (x, y) => {
+        toolBox().pointerAt('down', x, y);
+        toolBox().pointerAt('up', x, y);
+        tip().should('not.be.visible');
+        moveTo(x + 2, y);
+      });
+      cy.tick(3000);
+      tip().should('not.be.visible');
+      atButton('Brush', moveTo);
+      shows('Brush');
+    });
+  });
+
   (
     [
       ['Tool Box', 'paint-tool-box'],

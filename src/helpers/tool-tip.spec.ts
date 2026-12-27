@@ -94,7 +94,7 @@ describe('ToolTipTimer', () => {
     jest.advanceTimersByTime(1000);
     timer.move('Select', at(45, 54));
     jest.advanceTimersByTime(1000);
-    expect(events).toEqual(['page on', 'page on']);
+    expect(events).toEqual(['page on']);
     jest.advanceTimersByTime(TOOL_TIP_DELAY - 1000);
     expect(events[events.length - 1]).toBe('show Select 45,54');
   });
@@ -113,6 +113,23 @@ describe('ToolTipTimer', () => {
     jest.advanceTimersByTime(1);
     expect(events).toEqual(['page on', 'show Fill 1,2']);
   });
+
+  // Measured in Windows 95 Paint: about 0.14 or 0.34 seconds off the
+  // buttons with the tip shown, the full delay again after the return.
+  test.each([140, 340])(
+    'waits the full delay again after %i ms off the buttons',
+    (time) => {
+      rest('Fill', 45, 79);
+      timer.move(undefined, at(71, 79));
+      jest.advanceTimersByTime(time);
+      events = [];
+      timer.move('Fill', at(45, 79));
+      jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+      expect(events).toEqual(['page on']);
+      jest.advanceTimersByTime(1);
+      expect(events).toEqual(['page on', 'show Fill 45,79']);
+    },
+  );
 
   test('forgets a waiting tip off the buttons', () => {
     timer.move('Fill', at(1, 2));
@@ -139,36 +156,124 @@ describe('ToolTipTimer', () => {
     expect(events).toEqual(['page on', 'page off']);
   });
 
-  test('brings tips again on another button after a press', () => {
-    rest('Fill');
+  // Measured in Windows 95 Paint: after a click on the button whose tip
+  // showed, a move within it brought no tip in 3 seconds, a move onto the
+  // neighbour its tip at once.
+  test("shows the neighbour's tip at once after a press hid a tip", () => {
+    rest('Pencil', 20, 129);
     timer.press();
+    timer.move('Pencil', at(22, 129));
+    jest.advanceTimersByTime(3000);
     events = [];
-    timer.move('Select', at(5, 6));
-    expect(events).toEqual(['page on']);
-    jest.advanceTimersByTime(TOOL_TIP_DELAY);
-    expect(events).toEqual(['page on', 'show Select 5,6']);
+    timer.move('Brush', at(45, 129));
+    expect(events).toEqual(['page on', 'show Brush 45,129']);
   });
 
-  test('counts the wait on another button after a press from the last move', () => {
-    rest('Fill');
+  // Not measured: a press before the tip shows.
+  test('waits the full delay on another button after a press while waiting', () => {
+    timer.move('Fill', at(1, 2));
     timer.press();
     events = [];
     timer.move('Select', at(5, 6));
     jest.advanceTimersByTime(1000);
     timer.move('Select', at(7, 8));
     jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
-    expect(events).toEqual(['page on', 'page on']);
+    expect(events).toEqual(['page on']);
     jest.advanceTimersByTime(1);
-    expect(events).toEqual(['page on', 'page on', 'show Select 7,8']);
+    expect(events).toEqual(['page on', 'show Select 7,8']);
   });
 
-  test('brings tips again after a press when the pointer left and came back', () => {
-    rest('Fill');
-    timer.press();
-    timer.move(undefined, at(300, 300));
+  // Measured in Windows 95 Paint: Ctrl pressed 0.57, 0.77 or 0.89 seconds
+  // after the pointer came to rest: the tip came at its time, as without a
+  // key.
+  test.each([570, 770, 890])(
+    'lets a waiting tip come at its time after a key at %i ms',
+    (time) => {
+      timer.move('Fill', at(45, 79));
+      jest.advanceTimersByTime(time);
+      timer.key();
+      jest.advanceTimersByTime(TOOL_TIP_DELAY - time - 1);
+      expect(events).toEqual(['page on']);
+      jest.advanceTimersByTime(1);
+      expect(events).toEqual(['page on', 'show Fill 45,79']);
+    },
+  );
+
+  // Measured in Windows 95 Paint: Shift, Ctrl and x remove a shown tip, and
+  // it stays away while the pointer rests.
+  test('hides a shown tip at a key and does not bring it back at rest', () => {
+    rest('Fill', 45, 79);
+    timer.key();
+    timer.key();
+    jest.advanceTimersByTime(10_000);
+    expect(events).toEqual(['page on', 'show Fill 45,79', 'hide', 'page off']);
+  });
+
+  // Measured in Windows 95 Paint: after Shift removed the tip, a move of 2
+  // pixels within the button, a move onto the neighbour and a move off the
+  // buttons and back each brought a tip after the full delay, placed by the
+  // new pointer.
+  test.each([
+    ['within the button', 'Fill', 47, 79],
+    ['onto another button', 'Select', 45, 54],
+  ])(
+    'brings a tip after a key and a move %s after the full delay',
+    (_name, button, x, y) => {
+      rest('Fill', 45, 79);
+      timer.key();
+      events = [];
+      timer.move(button, at(x, y));
+      jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+      expect(events).toEqual(['page on']);
+      jest.advanceTimersByTime(1);
+      expect(events).toEqual(['page on', `show ${button} ${x},${y}`]);
+    },
+  );
+
+  test('brings a tip after a key, off the buttons and back after the full delay', () => {
+    rest('Fill', 45, 79);
+    timer.key();
+    timer.move(undefined, at(80, 79));
+    jest.advanceTimersByTime(1500);
     events = [];
-    rest('Fill');
-    expect(events).toEqual(['page on', 'show Fill 1,2']);
+    timer.move('Fill', at(45, 79));
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+    expect(events).toEqual(['page on']);
+    jest.advanceTimersByTime(1);
+    expect(events).toEqual(['page on', 'show Fill 45,79']);
+  });
+
+  // Not measured: after a press, off the buttons and back onto the same or
+  // another button, the full delay applies.
+  test.each(['Fill', 'Select'])(
+    'waits the full delay after a press, off the buttons and onto %s',
+    (button) => {
+      rest('Fill');
+      timer.press();
+      timer.move(undefined, at(300, 300));
+      events = [];
+      timer.move(button, at(1, 2));
+      jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+      expect(events).toEqual(['page on']);
+      jest.advanceTimersByTime(1);
+      expect(events).toEqual(['page on', `show ${button} 1,2`]);
+    },
+  );
+
+  // Measured in Windows 95 Paint: after a click the neighbour's tip came at
+  // once; after Shift removed a tip, another button's tip came after the
+  // full delay.
+  test('waits the full delay after a key that hid the tip shown at once after a press', () => {
+    rest('Pencil', 20, 129);
+    timer.press();
+    timer.move('Brush', at(45, 129));
+    timer.key();
+    events = [];
+    timer.move('Airbrush', at(20, 154));
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+    expect(events).toEqual(['page on']);
+    jest.advanceTimersByTime(1);
+    expect(events).toEqual(['page on', 'show Airbrush 20,154']);
   });
 
   test('hears the page only while a tip waits or shows', () => {

@@ -41,9 +41,10 @@ export interface ToolTipView<T> {
   /** Hides the tip. */
   hide(): void;
   /**
-   * Tells whether a key, a scroll that moves the buttons or a resize of the
-   * page may remove a tip now: while a tip waits to show or shows. They do
-   * nothing at other times.
+   * Tells whether the keys, a scroll that moves the buttons and a resize of
+   * the page are heard now: while a tip waits to show or shows. A key
+   * removes a shown tip, a scroll or a resize removes a tip that shows or
+   * waits. They do nothing at other times.
    */
   hearPage(hear: boolean): void;
 }
@@ -70,32 +71,50 @@ export function bringsToolTips(pointerType: string): boolean {
  * - A move to another button while a tip shows brings that button's tip at
  *   once, placed by the new pointer.
  * - A move off the buttons removes the tip at once; back on a button, the
- *   full delay applies again (after 1.5 seconds outside).
- * - A key (Shift) or a press of the mouse button removes the tip; after the
- *   release, no tip comes again while the pointer rests on the button.
+ *   full delay applies again (after 1.5 seconds outside, and also after
+ *   0.14 or 0.34 seconds outside).
+ * - A key (Shift, Ctrl, x) removes a shown tip, and it stays away while the
+ *   pointer rests. A move within the same button, onto another one or off
+ *   the buttons and back brings a tip again after the full delay, placed by
+ *   the new pointer. A key pressed before the tip shows neither stops nor
+ *   restarts the delay: the tip comes at its time.
+ * - A press of the mouse button on the tool removes a shown tip; after the
+ *   release, no tip comes again while the pointer rests on the button or
+ *   moves within it. A move onto another button brings that button's tip at
+ *   once.
  *
  * Not measured:
  * - Whether the tip goes after some time longer than 32 seconds: it stays.
- * - Keys other than Shift, and keys before the tip shows: every key press
- *   counts alike and also stops a tip that waits to show.
- * - What brings a tip back after a key or a press: a move onto another
- *   button, or off the buttons and back; a move within the same button does
- *   not.
- * - A short time off the buttons: the full delay applies again however
- *   short it is.
- * - The right button, the wheel and a context menu: every press counts like
- *   that of the left button, the wheel itself does nothing.
+ * - A press before the tip shows: it stops the tip that waits, and the next
+ *   button waits the full delay.
+ * - After a click, a move off the buttons and then onto another button:
+ *   its tip comes after the full delay.
+ * - A tip shown, a press on its button, the button held onto another tool
+ *   button and released there, then a move: that button's tip shows at
+ *   once (moves while a button is held do not count).
  * - A scroll of the page or of a part of it that holds the tool box, which
  *   moves the buttons under the tip, and a resize of the page: they remove
  *   the tip like a move off the buttons (see reset()). Other scrolls do
  *   nothing.
+ *
+ * Measured in Windows 95 Paint, not built: a short time off the buttons
+ * before the tip shows did not restart the delay (0.3 seconds on the
+ * button, about 0.14 seconds off it: the tip came when it would have come
+ * without the time off, 2 of 2). Here the full delay applies again: after
+ * 0.6 seconds on the button the readings of the two rounds differ (once
+ * the full delay, once at once), and how long the time off may be is not
+ * known.
  */
 export class ToolTipTimer<T> {
   private button?: T;
   private shown = false;
+  /** Set after a press on the button: a move within it brings no tip. */
   private blocked = false;
-  /** Set while a tip waits to show or shows. */
+  /** Set after a press that removed a shown tip: see press(). */
+  private showsAtOnce = false;
   private timer?: ReturnType<typeof setTimeout>;
+  /** Set while a tip waits to show or shows. */
+  private hearing = false;
 
   constructor(private readonly view: ToolTipView<T>) {}
 
@@ -113,30 +132,48 @@ export class ToolTipTimer<T> {
       return;
     }
 
+    const atOnce = this.shown || this.showsAtOnce;
     this.button = button;
     this.blocked = false;
-    if (this.shown) {
-      this.view.show(button, hotSpot);
+    this.showsAtOnce = false;
+    this.stopTimer();
+    this.hear(true);
+    if (atOnce) {
+      this.show(button, hotSpot);
       return;
     }
 
-    this.stopTimer();
     this.timer = setTimeout(() => {
-      this.shown = true;
-      this.view.show(button, hotSpot);
+      this.timer = undefined;
+      this.show(button, hotSpot);
     }, TOOL_TIP_DELAY);
-    this.view.hearPage(true);
   }
 
   /**
-   * A button of the pointer was pressed or a key was pressed: the tip goes
-   * and does not come back on the same button.
+   * A key was pressed: a shown tip goes, a tip that waits to show comes at
+   * its time.
+   */
+  key(): void {
+    if (this.shown) {
+      this.shown = false;
+      this.view.hide();
+      this.hear(false);
+    }
+  }
+
+  /**
+   * A button of the pointer was pressed on the tool box: the tip goes and
+   * does not come back on the same button. If it showed, the tip of the
+   * next button the pointer moves to without leaving the buttons shows at
+   * once.
    */
   press(): void {
     const button = this.button;
+    const shown = this.shown;
     this.reset();
     this.button = button;
     this.blocked = true;
+    this.showsAtOnce = shown;
   }
 
   /**
@@ -144,15 +181,26 @@ export class ToolTipTimer<T> {
    * buttons.
    */
   reset(): void {
-    const waited = this.timer !== undefined;
     this.stopTimer();
     this.button = undefined;
+    this.blocked = false;
+    this.showsAtOnce = false;
     if (this.shown) {
       this.shown = false;
       this.view.hide();
     }
-    if (waited) {
-      this.view.hearPage(false);
+    this.hear(false);
+  }
+
+  private show(button: T, hotSpot: Point): void {
+    this.shown = true;
+    this.view.show(button, hotSpot);
+  }
+
+  private hear(hear: boolean): void {
+    if (hear !== this.hearing) {
+      this.hearing = hear;
+      this.view.hearPage(hear);
     }
   }
 
