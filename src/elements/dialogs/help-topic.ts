@@ -184,6 +184,10 @@ export class HelpTopicWindow extends LitElement {
 
   @state() private textTop = 0;
   @state() private textHeight = 0;
+  /**
+   * Whether the scroll bar stays although the text fits, see willUpdate().
+   */
+  @state() private keptScrollBar = false;
   @state() private popup?: Popup;
   @state() private menuPosition?: Point;
   /**
@@ -798,6 +802,7 @@ export class HelpTopicWindow extends LitElement {
       this.textTop = 0;
       this.popup = undefined;
     }
+    this.keepScrollBar(changed);
     // Blocked while its frame is held, the window lets go of it.
     if (this.blocked && this.sizing) {
       this.letGoOfFrame();
@@ -806,6 +811,45 @@ export class HelpTopicWindow extends LitElement {
       this.tabFromStart = true;
       this.popupMenuPosition = undefined;
     }
+  }
+
+  /**
+   * Keeps the scroll bar once the window's size has made the text too
+   * tall for its view, until the window is maximized or restored, or
+   * shows another topic, which lay the text out anew. A text that grows
+   * by itself, as when it is measured anew, shows the scroll bar only
+   * while it does not fit.
+   *
+   * Measured in Windows 95 Paint: the window made lower by its frame
+   * until the scroll bar came, the scroll bar stayed when the window was
+   * made taller again, also at the height where the text had fitted
+   * without it, and also with all of its lines in view; maximized and
+   * restored, the text was laid out as at a fresh display, with no scroll
+   * bar (2 of 2 each). Not measured: how the scroll bar looks then, with
+   * no thumb here; a topic shown with a scroll bar from the start and
+   * made taller, which keeps it here as well; another topic displayed
+   * into the window, which shows the scroll bar here while its text does
+   * not fit.
+   */
+  private keepScrollBar(changed: PropertyValues): void {
+    if (changed.has('topic') || changed.has('maximized')) {
+      this.keptScrollBar = false;
+    } else if (changed.has('box')) {
+      this.keptScrollBar ||= this.textHeight > this.getTextView();
+    }
+  }
+
+  /**
+   * Returns how high the view of the text is.
+   */
+  private getTextView(): number {
+    const { height, width } = this.box;
+    return Math.max(
+      0,
+      height -
+        getTopicTextTop(getTopicBarRows(width)) -
+        TOPIC_WINDOW.textBottom,
+    );
   }
 
   /**
@@ -1805,11 +1849,9 @@ export class HelpTopicWindow extends LitElement {
   render(): TemplateResult {
     const { topic, box } = this;
     const rows = getTopicBarRows(box.width);
-    const visible = Math.max(
-      0,
-      box.height - getTopicTextTop(rows) - TOPIC_WINDOW.textBottom,
-    );
+    const visible = this.getTextView();
     const scroll = getTopicScroll(this.textHeight, visible, TEXT_BELOW);
+    const scrollBar = this.keptScrollBar || this.textHeight > visible;
     const place = this.getPlace();
     return html`${this.renderHoldRoom()}<paint-window
         modeless
@@ -1892,9 +1934,7 @@ export class HelpTopicWindow extends LitElement {
                 style="${inlineStyle({
                   transform: `translateY(${-this.textTop}px)`,
                   'margin-right': `${
-                    this.wideWrap && this.textHeight > visible
-                      ? -TOPIC_WRAP_EXTRA
-                      : 0
+                    this.wideWrap && scrollBar ? -TOPIC_WRAP_EXTRA : 0
                   }px`,
                 })}"
               >
@@ -1902,7 +1942,7 @@ export class HelpTopicWindow extends LitElement {
               </div>
             </div>
             ${
-              this.textHeight > visible
+              scrollBar
                 ? html`<paint-scroll-bar
                     orientation="vertical"
                     .position="${this.textTop}"

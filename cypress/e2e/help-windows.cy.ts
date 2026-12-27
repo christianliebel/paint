@@ -1205,6 +1205,55 @@ describe('the help windows', () => {
     });
   });
 
+  // Measured in Windows 95 Paint: the window made lower until the scroll
+  // bar came, the scroll bar stayed when it was made taller again, also
+  // at its fitted height; maximized and restored, it went.
+  it('keeps the scroll bar when the window is made taller again', () => {
+    showTopic(0);
+    const scrollBar = () => topicWindow().find('paint-scroll-bar');
+    scrollBar().should('not.exist');
+    boxOf(topicWindow).then((before) => {
+      const sizeTo = (dy: number) =>
+        boxOf(topicWindow).then((box) =>
+          holdFrame(100, box.height - 2, 0, dy).then(({ frame, x, y }) =>
+            pointAt(frame, 'pointerup', x, y, 0),
+          ),
+        );
+      sizeTo(-20);
+      expectBox(topicWindow, (box) =>
+        expect(box.height).to.equal(before.height - 20),
+      );
+      scrollBar().should('exist');
+      sizeTo(20);
+      expectBox(topicWindow, (box) =>
+        expect(box.height).to.equal(before.height),
+      );
+      settle();
+      scrollBar().should('exist');
+      pressMaximize();
+      topicWindow().should('have.attr', 'maximized');
+      pressMaximize();
+      topicWindow().should('not.have.attr', 'maximized');
+      expectBox(topicWindow, (box) =>
+        expect(box.height).to.equal(before.height),
+      );
+      scrollBar().should('not.exist');
+      // Not measured: another topic, which shows it while it does not fit.
+      sizeTo(-20);
+      scrollBar().should('exist');
+      cy.pressKeys('t');
+      cy.dialog(HELP_TOPICS);
+      cy.pressKeys('ArrowDown');
+      cy.pressKeys('ArrowDown');
+      cy.pressKeys('Enter');
+      topicWindow().should(($topic) =>
+        expect(shownTopic($topic)).to.equal('t2'),
+      );
+      expectFitted();
+      scrollBar().should('not.exist');
+    });
+  });
+
   // Measured in Windows 95 Paint: a topic with no scroll bar wrapped as
   // before after the restoring.
   it('wraps a restored text with no scroll bar as before', () => {
