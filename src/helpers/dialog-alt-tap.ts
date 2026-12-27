@@ -147,9 +147,10 @@ function startsNoMode({ key, ctrlKey, shiftKey }: AltTapKey): boolean {
  * with Move highlighted; three Esc then closed the dialog. Shift+F1 (three
  * rounds), Ctrl+F1 and Ctrl+Tab showed nothing, and the dialog still
  * waited: the second Esc closed it, and the letter I after them was not
- * typed. Ctrl+C copied nothing. Down alone opened the menu as above; Up
- * and Enter alone are not measured in this waiting (they open the menu in
- * the one after Alt+Space and Esc) and open it here, as with Ctrl.
+ * typed. Ctrl+C copied nothing. Down alone opened the menu as above, and
+ * so did Up and Enter alone: Move highlighted, and three Esc closed the
+ * dialog. F10 held down showed nothing, and Esc while it was held closed
+ * the dialog: the press of F10 starts no waiting, its release does.
  *
  * Measured in Windows 95 Paint, in Image > Attributes, two rounds each:
  * while waiting with the focus on Pels, Left, Right, Ctrl+Left and
@@ -160,15 +161,16 @@ function startsNoMode({ key, ctrlKey, shiftKey }: AltTapKey): boolean {
  * nothing, and the letter I after them was not typed and ended the
  * waiting: one Esc closed the dialog then.
  *
- * Not measured: the message boxes; the right Alt key of a layout where it
- * is AltGr, which the browser names AltGraph and may send with Ctrl (it
- * starts the mode here); F10 at its press or its release (here at the
- * release, as Alt); the Command key, which is treated here as Ctrl with a
- * key that types a character, and which pressed while Alt is down leaves
- * the tap a tap; Ctrl with Esc or a function key other than F1 and F2, and
- * the Command key with a key that types nothing, which act here as without
- * it; Shift with Left, Right or F2, the function keys other than F1 and
- * F2, and every other key, which end the mode here and act anyway.
+ * The message boxes wait the same way, see MessageBox.keys.
+ *
+ * Not measured: the right Alt key of a layout where it is AltGr, which the
+ * browser names AltGraph and may send with Ctrl (it starts the mode here);
+ * the Command key, which is treated here as Ctrl with a key that types a
+ * character, and which pressed while Alt is down leaves the tap a tap;
+ * Ctrl with Esc or a function key other than F1 and F2, and the Command
+ * key with a key that types nothing, which act here as without it; Shift
+ * with Left, Right or F2, the function keys other than F1 and F2, and
+ * every other key, which end the mode here and act anyway.
  */
 export function getAltTapKeyDownStep(
   state: AltTapState,

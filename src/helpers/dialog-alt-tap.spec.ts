@@ -275,9 +275,8 @@ describe('the mode after Alt', () => {
   });
 
   // Measured in Windows 95 Paint: Alt and then Down opened the dialog's
-  // menu with Move highlighted, and so did the space bar (three rounds).
-  // Not measured: Up and Enter alone in this waiting, which open it as
-  // they do with Ctrl.
+  // menu with Move highlighted, and so did the space bar (three rounds),
+  // Up and Enter.
   test.each(['ArrowDown', ' ', 'ArrowUp', 'Enter'])(
     'opens the menu of the title bar with %p',
     (key) => {

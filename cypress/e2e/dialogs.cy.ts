@@ -109,6 +109,25 @@ function sendKey(
   });
 }
 
+/**
+ * Yields the push button of the message box that has the focus.
+ */
+function focusedButtonOfMessageBox(): Cypress.Chainable<JQuery<HTMLElement>> {
+  return cy
+    .paintApp()
+    .find('paint-dialog-message-box')
+    .find('paint-button:focus');
+}
+
+/**
+ * Draws a dot and asks File > New, which asks whether to save.
+ */
+function askToSave(): void {
+  dotAt([10, 10]);
+  cy.pressKeys('Ctrl+N');
+  focusedButtonOfMessageBox().should('contain.text', 'Yes');
+}
+
 describe('Dialogs', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -442,6 +461,21 @@ describe('Dialogs', () => {
       cy.paintApp().find('paint-dialog-attributes').should('not.exist');
     });
   }
+
+  // Measured in Windows 95 Paint: in the question to save, after Alt
+  // pressed and released alone, the first Esc did nothing, and the second
+  // cancelled.
+  it('lets a message box wait after Alt', () => {
+    askToSave();
+    cy.pressKeys('Alt');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-message-box').should('exist');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    cy.picture()
+      .pixels(10, 10, 1, 1)
+      .should((area) => expect(countColor(area, BLACK)).to.equal(1));
+  });
 
   it('closes About Paint with Esc', () => {
     cy.menu('Help', 'About Paint');

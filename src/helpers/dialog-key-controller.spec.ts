@@ -677,33 +677,27 @@ describe('DialogKeys', () => {
     });
 
     test.each([
-      ['connected', true, true, 0],
-      ['in a message box', true, false, 1],
-      ['once taken off the page', false, true, 1],
-    ])(
-      'waits as after Alt when told so, %s',
-      (_, connected, waitsAfterAlt, cancels) => {
-        // Measured in Windows 95 Paint: a second Shift+F10 closed the menu
-        // "What's This?" and left the dialog waiting; the first Esc did not
-        // close it.
-        const { cancel, keys, host } = createDialog(jest.fn(), {
-          waitsAfterAlt,
-        });
-        keys.hostConnected();
-        if (!connected) {
-          keys.hostDisconnected();
-        }
-
-        waitAsAfterAlt(host as unknown as Element);
-        if (!connected) {
-          keys.hostConnected();
-        }
-        sendKey('keydown', 'Escape');
+      ['connected', true, 0],
+      ['once taken off the page', false, 1],
+    ])('waits as after Alt when told so, %s', (_, connected, cancels) => {
+      // Measured in Windows 95 Paint: a second Shift+F10 closed the menu
+      // "What's This?" and left the dialog waiting; the first Esc did not
+      // close it.
+      const { cancel, keys, host } = createDialog();
+      keys.hostConnected();
+      if (!connected) {
         keys.hostDisconnected();
+      }
 
-        expect(cancel).toHaveBeenCalledTimes(cancels);
-      },
-    );
+      waitAsAfterAlt(host as unknown as Element);
+      if (!connected) {
+        keys.hostConnected();
+      }
+      sendKey('keydown', 'Escape');
+      keys.hostDisconnected();
+
+      expect(cancel).toHaveBeenCalledTimes(cancels);
+    });
 
     test('opens the menu of the title bar with Down', () => {
       // Measured in Windows 95 Paint: Alt and then Down opened the
@@ -819,16 +813,6 @@ describe('DialogKeys', () => {
       expect(f10.defaultPrevented).toBe(false);
     });
 
-    test('does not wait in a message box', () => {
-      // Not measured: Alt alone in a message box, which does not wait here.
-      const { cancel, keys } = tapAlt({ waitsAfterAlt: false });
-
-      sendKey('keydown', 'Escape');
-      keys.hostDisconnected();
-
-      expect(cancel).toHaveBeenCalledTimes(1);
-    });
-
     test('does not wait once the dialog was put back into the page', () => {
       const { cancel, keys } = tapAlt();
 
@@ -840,55 +824,40 @@ describe('DialogKeys', () => {
       expect(cancel).toHaveBeenCalledTimes(1);
     });
 
-    test('takes no F10 in a message box', () => {
-      const { keys } = createDialog(jest.fn(), { waitsAfterAlt: false });
+    test('takes away every listener it adds', () => {
+      const { keys, root, host } = createDialog();
+      const listeners = new Map<string, number>();
+      const count = (target: EventTarget) => {
+        for (const [name, add] of [
+          ['addEventListener', 1],
+          ['removeEventListener', -1],
+        ] as const) {
+          jest
+            .spyOn(target, name)
+            .mockImplementation((...[type, listener, options]: unknown[]) => {
+              const capture =
+                typeof options === 'object'
+                  ? !!(options as AddEventListenerOptions | null)?.capture
+                  : !!options;
+              // The same listener in the other phase is another one.
+              const id = `${String(type)} ${String(listener)} ${String(capture)}`;
+              listeners.set(id, (listeners.get(id) ?? 0) + add);
+            });
+        }
+      };
+      count(window);
+      count(root);
+      count(host);
+
       keys.hostConnected();
-
-      const event = sendKey('keydown', 'F10');
+      const added = [...listeners.values()].filter((n) => n > 0).length;
       keys.hostDisconnected();
+      jest.restoreAllMocks();
 
-      expect(event.defaultPrevented).toBe(false);
+      expect(added).toBe(8);
+      // Taking away one that was never added does nothing.
+      expect([...listeners.values()].every((n) => n <= 0)).toBe(true);
     });
-
-    test.each([true, false])(
-      'takes away every listener it adds (waits: %p)',
-      (waitsAfterAlt) => {
-        const { keys, root, host } = createDialog(jest.fn(), {
-          waitsAfterAlt,
-        });
-        const listeners = new Map<string, number>();
-        const count = (target: EventTarget) => {
-          for (const [name, add] of [
-            ['addEventListener', 1],
-            ['removeEventListener', -1],
-          ] as const) {
-            jest
-              .spyOn(target, name)
-              .mockImplementation((...[type, listener, options]: unknown[]) => {
-                const capture =
-                  typeof options === 'object'
-                    ? !!(options as AddEventListenerOptions | null)?.capture
-                    : !!options;
-                // The same listener in the other phase is another one.
-                const id = `${String(type)} ${String(listener)} ${String(capture)}`;
-                listeners.set(id, (listeners.get(id) ?? 0) + add);
-              });
-          }
-        };
-        count(window);
-        count(root);
-        count(host);
-
-        keys.hostConnected();
-        const added = [...listeners.values()].filter((n) => n > 0).length;
-        keys.hostDisconnected();
-        jest.restoreAllMocks();
-
-        expect(added).toBe(waitsAfterAlt ? 8 : 3);
-        // Taking away one that was never added does nothing.
-        expect([...listeners.values()].every((n) => n <= 0)).toBe(true);
-      },
-    );
   });
 
   describe('with Enter held', () => {

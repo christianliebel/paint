@@ -17,6 +17,7 @@ import {
   getAnswerByKey,
   getArrowKeyAction,
 } from '../../helpers/message-box-keys';
+import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import type { Point } from '../../models/point';
 import { INFORMATION_ICON } from '../help-icons';
@@ -157,6 +158,15 @@ export class MessageBox extends LitElement {
    * bar left it open while held and closed it at the release. Esc closed
    * the range message of Stretch and Skew.
    *
+   * Alt pressed and released alone makes the message box wait as it makes a
+   * dialog wait, see getAltTapKeyDownStep(). Measured in Windows 95 Paint,
+   * in the question to save, two rounds each: nothing showed at the tap,
+   * the first Esc did nothing and the second closed the box as Cancel; Down
+   * after the tap opened the box's title menu below its title with Move
+   * highlighted, the focus staying on Yes, and three Esc closed the box as
+   * Cancel. Not measured: the other keys and the mouse in this waiting, and
+   * the other message boxes, which act here as the dialogs do.
+   *
    * A press on the message's face leaves the focus on the button that has
    * it, as in the dialogs (see keepFocus()), so the default line stays on
    * the button that Enter presses.
@@ -173,8 +183,7 @@ export class MessageBox extends LitElement {
       return answer && (() => this.onClose(answer));
     },
     onOtherKey: (event) => this.onArrowKey(event),
-    // Not measured: Alt pressed and released alone in a message box.
-    waitsAfterAlt: false,
+    titleMenu: getDialogTitleMenu(this),
   });
 
   /**
