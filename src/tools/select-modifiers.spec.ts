@@ -1647,6 +1647,64 @@ describe('SelectTool with a key while a handle is held', () => {
     expect(scene.picture.rows[130][130]).toBe('.');
   });
 
+  // Measured in Windows 95 Paint: Cut of the hidden paste records no step,
+  // and Paste afterwards gives the box scaled by the key; shown again by
+  // Image > Flip/Rotate, Del of it records no step either.
+  test.each([
+    ['Cut', ['key:ctrl-x']],
+    ['Del after a flip', ['flip:horizontal', 'key:delete']],
+  ])(
+    'records no step for %s of the hidden box of a paste',
+    async (_, steps) => {
+      const scene = createScene();
+      await runAll(scene, [
+        ...BOX,
+        'key:ctrl-c',
+        'key:ctrl-v',
+        'at:31,15',
+        'down',
+        'move:15,0',
+        'key:kp_add',
+        'down:right',
+        'up:right',
+        'up',
+        ...steps,
+        'at:250,200',
+        'click',
+        'key:ctrl-z',
+      ]);
+
+      // The diagonal, the step before the paste, is taken back.
+      expect(scene.picture.rows[100][100]).toBe('.');
+      expect(scene.picture.rows[130][130]).toBe('.');
+    },
+  );
+
+  test('cuts the hidden box of a paste as the key has scaled it', async () => {
+    const scene = createScene();
+    await runAll(scene, [
+      ...BOX,
+      'key:ctrl-c',
+      'key:ctrl-v',
+      'at:31,15',
+      'down',
+      'move:15,0',
+      'key:kp_add',
+      'down:right',
+      'up:right',
+      'up',
+      'key:ctrl-x',
+      'key:ctrl-v',
+    ]);
+
+    expect(scene.drawingContext.selection).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 62,
+      height: 62,
+    });
+  });
+
   // Measured in Windows 95 Paint: the status bar shows no position while the
   // box is hidden, also with the pointer placed inside of its frame, the
   // position while the box is moved, and none after the release.
