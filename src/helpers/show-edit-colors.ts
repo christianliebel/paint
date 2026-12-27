@@ -4,8 +4,10 @@ import { showDialog } from './dialog';
 import {
   applyEditedColor,
   getEditColorsRequest,
+  releasesTextKeys,
   type EditColorsWay,
 } from './edit-colors';
+import { getTextEditing } from './text-editing';
 import { updateContext } from './update-context';
 
 /**
@@ -16,7 +18,8 @@ import { updateContext } from './update-context';
  *
  * Measured in Windows 95 Paint: Cancel, Esc and the close button change no
  * well and no color. The custom colors that Add to Custom Colors fills
- * stay, however the dialog closes.
+ * stay, however the dialog closes. A box for a text that is open may lose
+ * the keys, see releasesTextKeys().
  */
 export async function showEditColors(
   drawingContext: DrawingContext,
@@ -47,5 +50,10 @@ export async function showEditColors(
     const current = getCurrentContext(drawingContext);
     applyEditedColor(current, request, result.color);
     updateContext(current.element);
+  }
+  // Not measured: OK with a changed color, which takes the keys from an
+  // open box as well, see releasesTextKeys().
+  if (releasesTextKeys(way, !!result)) {
+    getTextEditing(getCurrentContext(drawingContext))?.releaseKeys();
   }
 }
