@@ -15,7 +15,7 @@ import type {
   HelpTopic,
 } from '../../data/help-topics';
 import {
-  breakHelpText,
+  breakHelpTextAt,
   getHelpWindowSize,
   HELP_SHADOW,
 } from '../../helpers/dialog-help';
@@ -33,6 +33,7 @@ import {
 import { isFingerOn, pressesAtFingerRelease } from '../../helpers/finger-press';
 import {
   getPopupBox,
+  getPopupLineWidth,
   getTopicKey,
   getTopicScroll,
   type TopicRequest,
@@ -768,17 +769,23 @@ export class HelpTopicWindow extends LitElement {
   // ----------------------------------------------------------- pop-ups
 
   /**
-   * Shows the explanation of a pop-up term, see getPopupBox().
+   * Shows the explanation of a pop-up term, see getPopupBox(), its text
+   * broken by the window's width, see getPopupLineWidth().
    *
    * Measured in Windows 95 Paint: a click on a term, or Tab to it and
    * Enter, shows it at the same place; a click on another term while it
    * shows only takes it away, and a double click on a term leaves no
-   * pop-up.
+   * pop-up. The frame is 30 pixels wider than the longest line's ink
+   * (28 to 31 by the last letter's shape; 30 in 7 of 10), its text 19 or
+   * 20 pixels right of its left edge; 15 pixels high, 15 more for each
+   * line and 5 more between two paragraphs. Here the frame is 30 pixels
+   * wider than the longest line as the font measures it, not its ink.
    */
   private showPopup(term: HelpTerm, element: HTMLElement): void {
     const measure = this.getMeasure();
+    const width = getPopupLineWidth(this.box.width);
     const lines = term.popup.map((paragraph) =>
-      breakHelpText(paragraph, measure),
+      breakHelpTextAt(paragraph, measure, width),
     );
     const widths = lines.flat().map(measure);
     const size = getHelpWindowSize(widths, LINE_HEIGHT);

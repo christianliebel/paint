@@ -1,4 +1,10 @@
-import { getPopupBox, getTopicKey, getTopicScroll } from './help-topic';
+import { breakHelpTextAt } from './dialog-help';
+import {
+  getPopupBox,
+  getPopupLineWidth,
+  getTopicKey,
+  getTopicScroll,
+} from './help-topic';
 
 describe('the topic window', () => {
   // Measured: Esc, B, T, O, Tab, Enter and PgDn act; Backspace and C not.
@@ -125,4 +131,44 @@ describe('the topic window', () => {
       ).toEqual({ x, y, width: 268, height: 175 });
     },
   );
+
+  /**
+   * Measures a text of "words" that are their own widths in pixels, with
+   * spaces of 4 pixels.
+   */
+  const measure = (text: string): number =>
+    text
+      .split(' ')
+      .map(Number)
+      .reduce((sum, width) => sum + width, 0) +
+    4 * (text.split(' ').length - 1);
+
+  // Measured: the pop-ups broke their lines at a width in [244, 245] in a
+  // window of 281, [322, 328] in one of 360, [264, 269] in one of 300, and
+  // at 211 in one of 225.
+  it.each`
+    window | width
+    ${281} | ${245}
+    ${360} | ${324}
+    ${300} | ${264}
+    ${225} | ${211}
+  `('breaks pop-ups at $width in a window of $window', ({ window, width }) => {
+    expect(getPopupLineWidth(window)).toBe(width);
+  });
+
+  // Measured: greedy lines; pop-up 5 in the window of 281 had a line of 244
+  // and pop-ups 1 and 2 broke where a line would have been 246.
+  it.each`
+    text                  | lines
+    ${'200 40'}           | ${['200 40']}
+    ${'200 41'}           | ${['200 41']}
+    ${'200 42'}           | ${['200', '42']}
+    ${'224 210 226'}      | ${['224', '210', '226']}
+    ${'100 100 37 10 10'} | ${['100 100 37', '10 10']}
+    ${' 200  40\n'}       | ${['200 40']}
+  `('breaks "$text" into $lines', ({ text, lines }) => {
+    expect(breakHelpTextAt(text, measure, getPopupLineWidth(281))).toEqual(
+      lines,
+    );
+  });
 });
