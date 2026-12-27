@@ -1,3 +1,5 @@
+import type { PaintAppElement } from '../support/commands';
+
 describe('Menus', () => {
   beforeEach(() => {
     cy.openPaint();
@@ -118,6 +120,34 @@ describe('Menus', () => {
       tip().should('not.be.visible');
       atButton('Brush', moveTo);
       shows('Brush');
+    });
+
+    // Measured in Windows 95 Paint: a press of the right button on a tool
+    // with its tip shown keeps the tip, opens no menu and chooses nothing.
+    it('keeps the tip at a press of the right button', () => {
+      cy.selectTool('Brush');
+      restOn('Pencil');
+      atButton('Pencil', (x, y) => {
+        const right = { button: 2, buttons: 2 };
+        toolBox().pointerAt('down', x, y, right);
+        button('Pencil').then(($button) => {
+          const menu = new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            button: 2,
+          });
+          $button[0].dispatchEvent(menu);
+          cy.wrap(menu).its('defaultPrevented').should('be.true');
+        });
+        toolBox().pointerAt('up', x, y, { button: 2, buttons: 0 });
+      });
+      shows('Pencil');
+      cy.paintApp().should(($app) => {
+        expect(
+          ($app[0] as PaintAppElement).drawingContext.tool.tooltip,
+        ).to.equal('Brush');
+      });
     });
   });
 
