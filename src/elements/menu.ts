@@ -565,7 +565,14 @@ export class Menu extends LitElement {
 
   private onPointerLeave(event: PointerEvent): void {
     if (this.controlled) {
-      this.tell('leave', -1, event);
+      // A separator of the bar's menu, or the room around it, tells the bar
+      // that no entry is highlighted, see highlightMenuBarEntry().
+      const onto = event.relatedTarget as Element | null;
+      const toSeparator =
+        !this.level &&
+        !!onto &&
+        (onto.localName === 'paint-ruler' || onto.classList?.contains('frame'));
+      this.tell(toSeparator ? 'highlight' : 'leave', -1, event);
     } else {
       this.highlight(-1);
     }

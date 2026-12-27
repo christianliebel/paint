@@ -35,16 +35,27 @@ export interface MenuBarState {
    */
   subHighlight: number;
   /**
-   * Whether the keys act in the sub menu: a key opened it, or the pointer
-   * has been in it.
+   * Whether a key opened the sub menu, or the pointer has been in it, see
+   * escapeMenu() and backOnSubMenuEntry().
    */
   subActive: boolean;
   /**
    * The entry of the sub menu that the pointer left last, -1 for none, or
-   * undefined while the pointer has not left the sub menu since it was in
-   * it, see leaveMenuBarEntry() and escapeMenu().
+   * undefined while the pointer is in the sub menu or has gone on from it,
+   * see leaveMenuBarEntry() and backOnSubMenuEntry().
    */
   subLeft?: number;
+  /**
+   * Whether the first Esc (or Left) highlights the first entry of the sub
+   * menu instead of closing it, see escapeMenu().
+   */
+  subEscapeHighlights?: boolean;
+  /**
+   * Whether the pointer has left the entry whose sub menu shows for a place
+   * outside of the menus, or the keys opened the sub menu, so that it comes
+   * back onto that entry from outside, see backOnSubMenuEntry().
+   */
+  subPointerAway?: boolean;
   /**
    * The key that makes the bar active at its release, pressed while the
    * bar was not active and before any other key.
@@ -96,7 +107,13 @@ export const MENU_BAR_OFF: MenuBarState = {
  * somewhere in its span) and open in pictures from 399 to 455, 400 to 436
  * and 408 to 462 ms: it opens between 0.38 and 0.44 s after the pointer
  * arrives. Moved from Zoom onto View Bitmap, it was still open in a picture
- * from 358 to 416 ms and closed in one from 400 to 463 ms.
+ * from 358 to 416 ms and closed in one from 400 to 463 ms. Moved from Zoom
+ * (back from the sub menu) onto Status Bar, View Bitmap or the grey Text
+ * Toolbar, it closed between 233 and 342 ms, 307 and 441 ms, 300 and
+ * 433 ms, 309 and 440 ms, 213 and 277 ms, 304 and 434 ms after the last
+ * move of the pointer (from the last picture with it to the first without
+ * it, one window for each run): the time varies from run to run, and one
+ * delay inside of most of these readings is taken for both.
  */
 export const SUB_MENU_DELAY = 400;
 
@@ -184,12 +201,19 @@ const hasSubMenu = (entry: MenuEntry | MenuSeparator | undefined): boolean =>
  */
 const NO_SUB: Pick<
   MenuBarState,
-  'sub' | 'subHighlight' | 'subActive' | 'subLeft'
+  | 'sub'
+  | 'subHighlight'
+  | 'subActive'
+  | 'subLeft'
+  | 'subEscapeHighlights'
+  | 'subPointerAway'
 > = {
   sub: -1,
   subHighlight: -1,
   subActive: false,
   subLeft: undefined,
+  subEscapeHighlights: undefined,
+  subPointerAway: undefined,
 };
 
 /**
@@ -358,12 +382,24 @@ export function enterMenuBarItem(
  * entry of the sub menu before it closed (after about 0.13 s on View
  * Bitmap), the sub menu had closed 0.15 s later and was open again 0.76 s
  * later: it closes at once and opens again after the delay (one reading).
+ * While the sub menu still shows, the keys act in the menu, from the entry
+ * the pointer is on, see isKeyForSubMenu().
+ *
+ * The index -1 stands for a separator of the menu (level 0). Measured in
+ * Windows 95 Paint: from Zoom, its sub menu open, up onto the separator
+ * above it, nothing is highlighted, and the sub menu had closed in the
+ * first picture, 160 to 210 ms after the move (two runs): it closes at
+ * once. Not measured: a separator of a sub menu, and a separator reached
+ * while the sub menu of another entry still shows.
  */
 export function highlightMenuBarEntry(
   state: MenuBarState,
   level: 0 | 1,
   index: number,
 ): [MenuBarState, boolean] {
+  if (level === 0 && index < 0) {
+    return [{ ...state, ...NO_SUB, highlight: -1 }, false];
+  }
   if (level === 1) {
     // Zoom is highlighted again while the pointer is in its sub menu, so
     // the delay that began on another entry does not close it. Not
@@ -375,12 +411,13 @@ export function highlightMenuBarEntry(
         subHighlight: index,
         subActive: true,
         subLeft: undefined,
+        subPointerAway: false,
       },
       false,
     ];
   }
   if (index === state.highlight) {
-    return [backOnSubMenuEntry(state), false];
+    return [index === state.sub ? backOnSubMenuEntry(state) : state, false];
   }
   const closes = index === state.sub;
   return [
@@ -394,8 +431,8 @@ export function highlightMenuBarEntry(
 }
 
 /**
- * Returns what the pointer does when it comes back from the sub menu onto
- * the entry whose sub menu shows.
+ * Returns what the pointer does when it comes back onto the entry whose sub
+ * menu shows: from the sub menu, or from outside of the menus.
  *
  * Measured in Windows 95 Paint, on View > Zoom: the pointer moved into the
  * sub menu (Normal Size highlighted) and back onto Zoom, Normal Size stays
@@ -403,18 +440,46 @@ export function highlightMenuBarEntry(
  * Large Size in it (two runs). The pointer leaves the entry of the sub menu
  * on its way, see leaveMenuBarEntry(), so its highlight comes back here.
  * Moved out of the sub menu onto the picture first and from there back
- * onto Zoom, nothing is highlighted in the sub menu (two runs): the pointer
- * that leaves the menus forgets the entry, see leaveMenuBarEntry().
+ * onto Zoom, nothing is highlighted in the sub menu (two runs). With the
+ * sub menu opened by keys (Alt, V, Z: Normal Size highlighted) and the
+ * pointer moved from the tool box onto Zoom, Normal Size is no longer
+ * highlighted, and the sub menu stays (two runs).
+ *
+ * Whether the first Esc then highlights the sub menu's first entry, see
+ * escapeMenu(), changes each time the pointer leaves the sub menu and each
+ * time it comes back onto Zoom from outside of the menus: that is how the
+ * measured cases go (two runs of each). The pointer back from the sub menu
+ * onto Zoom, from Normal Size out onto the picture, and the sub menu opened
+ * by keys with the pointer then onto Zoom: the first Esc highlights Normal
+ * Size, also after Down has highlighted an entry in it. Out onto the
+ * picture and back onto Zoom, the sub menu opened by keys with the pointer
+ * through Zoom and the sub menu out onto the picture, and with the pointer
+ * never in the sub menu: the first Esc closes it. Not measured: the pointer
+ * in the sub menu after it came onto Zoom from outside (Esc highlights the
+ * first entry here), and more turns than these.
  */
 function backOnSubMenuEntry(state: MenuBarState): MenuBarState {
-  // subLeft is set only while the keys act in the sub menu (the pointer
-  // was in it), and cleared with them; subActive is checked as well so
-  // that a stale value could never bring a highlight back into a sub menu
-  // the pointer has not been in.
-  const { subActive, subLeft } = state;
-  return subActive && subLeft !== undefined && subLeft >= 0
-    ? { ...state, subHighlight: subLeft }
-    : state;
+  const { subActive, subLeft, subPointerAway } = state;
+  if (!subActive) {
+    return state;
+  }
+  if (subPointerAway) {
+    return {
+      ...state,
+      subHighlight: -1,
+      subPointerAway: false,
+      subEscapeHighlights: !state.subEscapeHighlights,
+    };
+  }
+  if (subLeft === undefined) {
+    return state;
+  }
+  return {
+    ...state,
+    subHighlight: subLeft >= 0 ? subLeft : state.subHighlight,
+    subLeft: undefined,
+    subEscapeHighlights: !state.subEscapeHighlights,
+  };
 }
 
 /**
@@ -445,9 +510,14 @@ export function leaveMenuBarEntry(
     };
   }
   if (state.sub >= 0 && state.sub === state.highlight) {
-    return state.subLeft === undefined
-      ? state
-      : { ...state, subLeft: undefined };
+    const left = state.subLeft !== undefined;
+    return {
+      ...state,
+      subLeft: undefined,
+      subPointerAway: state.subActive,
+      subEscapeHighlights:
+        left !== !!state.subEscapeHighlights && state.subActive,
+    };
   }
   return { ...state, highlight: -1 };
 }
@@ -681,20 +751,20 @@ function getActiveKeyStep(
  * of closing it (two runs). The same after the pointer had come back from
  * the sub menu onto its entry and Down had highlighted Large Size in it:
  * the first Esc highlighted Normal Size again, the second closed the sub
- * menu (two runs).
+ * menu (two runs). When that happens, see backOnSubMenuEntry(). With the
+ * pointer moved on from Zoom to another entry while the sub menu still
+ * shows, Esc closes the menu, the sub menu with it (two runs).
  */
 function escapeMenu(state: MenuBarState, menus: MenuEntry[]): MenuBarState {
-  if (state.sub >= 0) {
-    if (
-      state.subActive &&
-      (state.subHighlight < 0 || state.subLeft !== undefined)
-    ) {
+  if (isKeyForSubMenu(state)) {
+    if (state.subActive && state.subEscapeHighlights) {
       const entries = (entriesOf(menus, state.item)[state.sub] as MenuEntry)
         .entries as Entries;
       return {
         ...state,
         subHighlight: firstEntry(entries),
         subLeft: undefined,
+        subEscapeHighlights: false,
       };
     }
     return { ...state, ...NO_SUB };
@@ -714,6 +784,8 @@ function enterSubMenu(state: MenuBarState, menus: MenuEntry[]): MenuBarState {
     subHighlight: firstEntry(entry.entries as Entries),
     subActive: true,
     subLeft: undefined,
+    subEscapeHighlights: false,
+    subPointerAway: true,
   };
 }
 
@@ -726,26 +798,26 @@ function enterSubMenu(state: MenuBarState, menus: MenuEntry[]): MenuBarState {
  * menu, and Right in the sub menu, open the next menu with its first entry
  * highlighted; Left in a menu opens the one before. With the sub menu
  * opened by the pointer resting on its entry, Right opened the next menu
- * (one reading).
+ * (one reading), Left closed the sub menu, its entry staying highlighted
+ * (two runs). With the pointer gone from the sub menu onto the picture,
+ * nothing highlighted in it, Left highlighted its first entry as the first
+ * Esc does there, and the next Esc closed the sub menu (two runs): Left in
+ * a sub menu goes as Esc, see escapeMenu(). Not measured: Left after the
+ * pointer came straight back onto Zoom, and in a sub menu opened by keys
+ * after the pointer came onto Zoom. With the pointer moved on from Zoom to
+ * another entry while the sub menu still shows, Left and Right open the
+ * menu before and after (two runs of each, 0.2 s after the move).
  */
 function getSideKeyStep(
   state: MenuBarState,
   menus: MenuEntry[],
   right: boolean,
 ): MenuBarState {
-  const inSub = state.sub >= 0 && state.subActive;
-  // Measured in Windows 95 Paint: Left also closes a sub menu that the
-  // pointer opened, its entry staying highlighted (two runs).
-  if (!right && state.sub >= 0) {
-    return { ...state, ...NO_SUB };
+  if (!right && isKeyForSubMenu(state)) {
+    return escapeMenu(state, menus);
   }
   const entries = entriesOf(menus, state.item);
-  if (
-    right &&
-    !inSub &&
-    state.sub < 0 &&
-    hasSubMenu(entries[state.highlight])
-  ) {
+  if (right && state.sub < 0 && hasSubMenu(entries[state.highlight])) {
     return enterSubMenu(state, menus);
   }
   return openMenu(menus, nextItem(menus, state.item, right ? 1 : -1), true);
@@ -789,10 +861,9 @@ function getOpenKeyStep(
 }
 
 /**
- * Returns whether a key acts in the sub menu that shows: once the keys act
- * there, see MenuBarState.subActive, and in a sub menu that the pointer
- * opened while its entry is highlighted. Left and Right are not among
- * them, see getSideKeyStep().
+ * Returns whether a key acts in the sub menu that shows: while its entry
+ * is highlighted, also with the pointer in the sub menu or outside of the
+ * menus. Left and Right are not among them, see getSideKeyStep().
  *
  * Measured in Windows 95 Paint, with the pointer resting on View > Zoom
  * until its sub menu showed, nothing highlighted in it: the sub menu stays
@@ -801,23 +872,31 @@ function getOpenKeyStep(
  * closes the sub menu, the second Esc the menu (two runs of each). The
  * letter of an entry of the sub menu chooses it (L: Large Size); Enter, a
  * letter of View's menu (V) and Home and End change nothing (two runs of
- * each), see isIdleEnter(). Not measured: a sub menu that still shows while
- * the pointer has moved on to another entry, whose keys act in the menu
- * here; and the pointer that has come straight back from the sub menu
- * onto Zoom (see backOnSubMenuEntry()) and moves on to another entry of
- * View's menu: the sub menu's entry stays highlighted here and Down and
- * Enter act in the sub menu until it closes after the delay.
+ * each), see isIdleEnter().
+ *
+ * With the pointer moved on from Zoom (back from the sub menu, Normal Size
+ * still highlighted in it) to another entry of View's menu, the sub menu
+ * still shows with Normal Size highlighted for a moment, but the keys act
+ * in View's menu from that entry: Down from Status Bar highlights Zoom, the
+ * sub menu closed and not opened again, Up highlights Color Box, Enter
+ * chooses Status Bar (two runs of each, 0.2 s and 2 s after the move).
+ * The same from View Bitmap: Down highlights Text Toolbar, Enter chooses
+ * View Bitmap (two runs, 2 s after the move).
  */
 function isKeyForSubMenu(state: MenuBarState): boolean {
-  return state.sub >= 0 && (state.subActive || state.sub === state.highlight);
+  return state.sub >= 0 && state.sub === state.highlight;
 }
 
 /**
- * Returns whether a key is Enter in a sub menu that the pointer opened, in
- * which nothing is highlighted: it changes nothing, see isKeyForSubMenu().
+ * Returns whether a key is Enter in a sub menu in which nothing is
+ * highlighted: it changes nothing, see isKeyForSubMenu(). Measured in
+ * Windows 95 Paint: so in a sub menu that the pointer opened, after the
+ * pointer left the sub menu for the picture, and in a sub menu opened by
+ * keys after the pointer came onto its entry or left the sub menu (two
+ * runs of each).
  */
 const isIdleEnter = (state: MenuBarState, key: MenuBarKey): boolean =>
-  key.key === 'Enter' && !state.subActive && state.subHighlight < 0;
+  key.key === 'Enter' && state.subHighlight < 0;
 
 /**
  * Returns what a key does to the entries of the open menu, or of its sub
