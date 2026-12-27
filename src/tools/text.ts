@@ -56,9 +56,9 @@ interface BoxDrag {
  * also 1x1 after a click. The right button makes the same box as the left
  * one. Esc and the other button while the button is held make no box.
  *
- * A press outside of an open box only ends the text, see the canvas. A
- * press on the frame of the box moves the box or changes its size, see
- * dragBox().
+ * A press outside of an open box begins the next box as well; the open
+ * box ends with its release, see the canvas. A press on the frame of the
+ * box moves the box or changes its size, see dragBox().
  */
 export class TextTool implements Tool {
   /**
@@ -136,7 +136,10 @@ export class TextTool implements Tool {
       return;
     }
 
+    // The status bar keeps showing the size of the drag, also when the
+    // open box before it ends with this release, see Canvas.textEnd.
     const visible = getVisiblePicture(drawingContext);
+    dispatchAreaEvent(press, holdPointer({ x, y }, canvas, visible), element);
     const box = getTextBox(
       press,
       { x, y },

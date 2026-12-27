@@ -266,7 +266,9 @@ export interface DrawingContext {
    * is that shows it (viewSize, in pixels of the screen), which ends a text
    * that is being typed, which tells whether the frame of its box is held,
    * lets go of it and tells whether Enter has done so (holdsTextBox,
-   * releaseTextBox, endedTextBoxDrag), and which forgets the tool that was
+   * releaseTextBox, endedTextBoxDrag), whether a button is held next to the
+   * box (endsTextBox), which cancels what the tool is doing (cancel), and
+   * which forgets the tool that was
    * chosen when a command chooses another one {@see chooseSelectTool}.
    */
   element:
@@ -279,6 +281,8 @@ export interface DrawingContext {
         viewSize?: Size;
         endText?: () => void;
         holdsTextBox?: boolean;
+        endsTextBox?: boolean;
+        cancel?: () => void;
         holdsTypedText?: boolean;
         releaseTextBox?: () => void;
         endedTextBoxDrag?: boolean;

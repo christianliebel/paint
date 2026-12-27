@@ -12,6 +12,16 @@ function blurTextField(): void {
 }
 
 /**
+ * Takes the focus from the field of a box for a text once the box has
+ * ended: a browser does that with a field that no longer shows, but not
+ * always before the next event made up here.
+ */
+function blurHiddenTextField(): void {
+  cy.paintApp().find('paint-text-area').should('have.css', 'display', 'none');
+  blurTextField();
+}
+
+/**
  * Expects File > New to ask whether to save the picture, or not to.
  */
 function expectChanged(isChanged: boolean): void {
@@ -75,8 +85,7 @@ describe('Text', () => {
     ]);
     cy.paintApp().find('paint-text-area').find('textarea').type('abc');
     cy.pointer('down', [300, 200]);
-    // A real press takes the focus from the field; an event made up here
-    // does not.
+    // The keys do not stay with the field in every browser.
     blurTextField();
     cy.pressKeys('Ctrl+N');
     cy.pressKeys('Ctrl+I');
@@ -85,6 +94,7 @@ describe('Text', () => {
       .pixels(0, 0, 10, 10)
       .should((area) => expect(countColor(area, WHITE)).to.equal(100));
     cy.pointer('up', [300, 200]);
+    blurHiddenTextField();
     cy.pressKeys('Ctrl+I');
     cy.picture()
       .pixels(0, 0, 10, 10)
