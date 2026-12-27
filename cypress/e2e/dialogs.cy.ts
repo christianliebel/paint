@@ -439,6 +439,40 @@ describe('Dialogs', () => {
       .should((area) => expect(countColor(area, BLACK)).to.equal(1));
   });
 
+  // Measured in Windows 95 Paint: with the space bar held on No of the
+  // question to save, Shift let go of No; Shift+Up and Ctrl+Left only moved
+  // the focus to Yes, and the release of the space bar pressed nothing.
+  for (const modifier of ['Shift', 'Control'] as const) {
+    it(`presses no held push button of a message box by ${modifier} and an arrow`, () => {
+      const held =
+        modifier === 'Shift' ? { shiftKey: true } : { ctrlKey: true };
+      const [key, code] =
+        modifier === 'Shift'
+          ? ['ArrowUp', 'ArrowUp']
+          : ['ArrowLeft', 'ArrowLeft'];
+      askToSave();
+      cy.pressKeys('Tab');
+      sendKey('keydown', ' ', 'Space');
+      focusedButtonOfMessageBox().should('have.attr', 'pushed');
+      sendKey('keydown', modifier, `${modifier}Left`, held);
+      if (modifier === 'Shift') {
+        focusedButtonOfMessageBox().should('not.have.attr', 'pushed');
+      }
+      sendKey('keydown', key, code, held);
+      sendKey('keyup', key, code, held);
+      sendKey('keyup', modifier, `${modifier}Left`);
+      sendKey('keyup', ' ', 'Space');
+      focusedButtonOfMessageBox()
+        .should('contain.text', 'Yes')
+        .and('not.have.attr', 'pushed');
+      cy.pressKeys('Escape');
+      cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+      cy.picture()
+        .pixels(10, 10, 1, 1)
+        .should((area) => expect(countColor(area, BLACK)).to.equal(1));
+    });
+  }
+
   it('closes About Paint with Esc', () => {
     cy.menu('Help', 'About Paint');
     cy.dialog('About Paint');

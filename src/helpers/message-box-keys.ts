@@ -51,9 +51,11 @@ export interface ArrowKeyAction<T> {
  * buttons, in their order, or undefined for any other key. Right and Down
  * give the focus to the next button, Left and Up to the one before, and
  * both go on at the other end; in a message box with one button the focus
- * stays on it. Shift and Ctrl change nothing; with Alt an arrow does
- * nothing at all. While the space bar holds the focused button down
- * (`spaceHeld`), an arrow presses that button.
+ * stays on it. Shift and Ctrl change nothing for the move; with Alt an
+ * arrow does nothing at all. While the space bar holds the focused button
+ * down (`spaceHeld`), an arrow alone presses that button; with Shift, Ctrl
+ * or the Command key it only moves the focus (and the hold goes with it,
+ * see dropsHeldButton()).
  *
  * Measured in Windows 95 Paint, in the question to save with Yes, No and
  * Cancel: from Yes, Right four times gave No, Cancel, Yes, No, then Left
@@ -65,11 +67,19 @@ export interface ArrowKeyAction<T> {
  * Yes and No: Right three times No, Yes, No, Left three times Yes, No,
  * Yes, Down No, Up Yes. In the message with OK only, Right, Left, Down and
  * Up left the focus on OK. With the space bar held on Yes of the question
- * to save, Right pressed Yes before the space bar came up.
+ * to save, Right pressed Yes before the space bar came up; held on No,
+ * Left, Down and Up pressed No the same way, and its release did nothing.
+ * Held on No, Shift+Up pressed nothing: the focus and the default line
+ * went to Yes, and the release of the space bar pressed nothing; Ctrl+Left
+ * and Ctrl+Down pressed nothing either and moved the focus to Yes and to
+ * Cancel. Held on Cancel, Shift+Right moved the focus to Yes and pressed
+ * nothing.
  *
- * Not measured: an arrow with the space bar held other than Right on Yes
- * (every arrow presses the held button here, also with Shift or Ctrl, as
- * Right did there), Alt+Up and Alt+Down (nothing here, as Alt+Right and
+ * Not measured: the arrows with the space bar held on the buttons of the
+ * other message boxes, which press here as in the question to save; the
+ * Command key with an arrow there, which presses nothing here, as Ctrl;
+ * Shift held before the space bar went down, which presses nothing here
+ * either; Alt+Up and Alt+Down (nothing here, as Alt+Right and
  * Alt+Left), the Command key with an arrow (moves here, as with Ctrl), the
  * question to enlarge the picture for a paste (treated the same), an arrow
  * held down (every repeat moves on here) and an arrow while the mouse holds
@@ -77,7 +87,8 @@ export interface ArrowKeyAction<T> {
  * with Tab).
  */
 export function getArrowKeyAction<T>(
-  event: Pick<KeyboardEvent, 'key' | 'altKey'>,
+  event: Pick<KeyboardEvent, 'key' | 'altKey'> &
+    Partial<Pick<KeyboardEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>>,
   buttons: T[],
   focused: unknown,
   spaceHeld: boolean,
@@ -89,9 +100,31 @@ export function getArrowKeyAction<T>(
   if (event.altKey) {
     return {};
   }
-  const held = spaceHeld && buttons.includes(focused as T);
+  const held =
+    spaceHeld &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    buttons.includes(focused as T);
   return {
     focus: getNextStop(buttons, focused, step),
     press: held ? (focused as T) : undefined,
   };
+}
+
+/**
+ * Returns whether a key-down lets go of the push button of a message box
+ * that the space bar holds down: it shows at rest at once, and the release
+ * of the space bar presses nothing. Shift does.
+ *
+ * Measured in Windows 95 Paint, in the question to save: with the space bar
+ * held on No, Shift pressed and released alone showed No at rest at the
+ * press, and the release of the space bar pressed nothing (one reading).
+ * Not measured: Ctrl or the Command key pressed alone, which keep the hold
+ * here; Shift with the space bar held on a push button of a dialog, which
+ * keeps it there; Shift held down before the space bar and no arrow
+ * pressed, where the release of the space bar presses the button here.
+ */
+export function dropsHeldButton({ key }: Pick<KeyboardEvent, 'key'>): boolean {
+  return key === 'Shift';
 }

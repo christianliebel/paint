@@ -1,4 +1,8 @@
-import { getAnswerByKey, getArrowKeyAction } from './message-box-keys';
+import {
+  dropsHeldButton,
+  getAnswerByKey,
+  getArrowKeyAction,
+} from './message-box-keys';
 
 /**
  * Returns a key press of the given key at the given place.
@@ -110,10 +114,12 @@ describe('getArrowKeyAction', () => {
   );
 
   // Measured in Windows 95 Paint: with the space bar held on Yes of the
-  // question to save, Right pressed Yes at once. Not measured: the other
-  // arrows, other buttons and the message with OK only.
+  // question to save, Right pressed Yes at once; held on No, Left, Down and
+  // Up pressed No. Not measured: the other message boxes.
   test.each([
     [SAVE, 'Yes', 'ArrowRight', 'No'],
+    [SAVE, 'No', 'ArrowLeft', 'Yes'],
+    [SAVE, 'No', 'ArrowDown', 'Cancel'],
     [SAVE, 'Cancel', 'ArrowRight', 'Yes'],
     [SAVE, 'Yes', 'ArrowLeft', 'Cancel'],
     [SAVE, 'No', 'ArrowUp', 'Yes'],
@@ -126,6 +132,27 @@ describe('getArrowKeyAction', () => {
     });
   });
 
+  // Measured in Windows 95 Paint, with the space bar held on No of the
+  // question to save: Shift+Up, Ctrl+Left and Ctrl+Down pressed nothing and
+  // moved the focus; held on Cancel, Shift+Right the same. Not measured:
+  // the Command key, taken as Ctrl.
+  test.each([
+    ['No', 'ArrowUp', { shiftKey: true }, 'Yes'],
+    ['No', 'ArrowLeft', { ctrlKey: true }, 'Yes'],
+    ['No', 'ArrowDown', { ctrlKey: true }, 'Cancel'],
+    ['Cancel', 'ArrowRight', { shiftKey: true }, 'Yes'],
+    ['No', 'ArrowLeft', { metaKey: true }, 'Yes'],
+  ])(
+    'with %p held, %p with %p presses nothing and focuses %p',
+    (held, key, modifier, to) => {
+      const event = { ...arrow(key), ...modifier };
+      expect(getArrowKeyAction(event, SAVE, held, true)).toEqual({
+        focus: to,
+        press: undefined,
+      });
+    },
+  );
+
   // Not measured: the focus on none of the buttons.
   test('starts at either end without a focused button', () => {
     expect(getArrowKeyAction(arrow('ArrowRight'), SAVE, null, true)).toEqual({
@@ -136,5 +163,20 @@ describe('getArrowKeyAction', () => {
       focus: 'Cancel',
       press: undefined,
     });
+  });
+});
+
+describe('dropsHeldButton', () => {
+  // Measured in Windows 95 Paint: Shift pressed alone with the space bar
+  // held on No of the question to save let go of No. Not measured: Ctrl
+  // and the Command key alone, which keep it here.
+  test.each([
+    ['Shift', true],
+    ['Control', false],
+    ['Meta', false],
+    ['ArrowUp', false],
+    [' ', false],
+  ])('%p: %p', (key, drops) => {
+    expect(dropsHeldButton({ key })).toBe(drops);
   });
 });
