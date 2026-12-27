@@ -10,6 +10,7 @@ import {
   letGoOfSelection,
   liftSelection,
   putDownSelection,
+  showSelection,
   stampSelection,
   stretchSelection,
 } from '../helpers/selection';
@@ -267,17 +268,21 @@ export class SelectTool implements Tool {
    * Returns whether the outline that Esc has left stays at a press on the
    * frame, see Selection.leftOutline.
    *
-   * Measured in Windows 95 Paint with the Select tool: a press on a handle
-   * leaves it while the button is held, and the release takes it away, see
-   * endStretch(). A press of the other button on the box opens the menu of
-   * the box and leaves it, also after Esc has closed the menu. Not
-   * measured: the Free-Form Select tool, which does the same here; a move
-   * of the handle, after which the outline of the box as it will be shows
-   * in its place here, see getShownOutlines(); the other button on a
-   * handle, which takes it away here.
+   * Measured in Windows 95 Paint, with the Select tool and with the
+   * Free-Form Select tool: a press on a handle leaves it while the button
+   * is held, also while the handle is moved, where the outline of the box
+   * as it will be shows as well, see getShownOutlines(); the release takes
+   * it away, see endStretch(). A press of the other button on the box opens
+   * the menu of the box and leaves it, also after Esc has closed the menu.
+   * Measured with the Select tool: the other button on a handle opens no
+   * menu and leaves it, also after the release, until Esc puts the box
+   * down. A press of the left button inside the box takes it away at the
+   * press. The handle moved, the left press inside and the other button
+   * on a handle were read twice, the rest of the Free-Form Select tool
+   * once.
    */
   private keepsLeftOutline(hit: FrameHandle | undefined): boolean {
-    return !!hit && movesBox(hit) === this.opensMenu;
+    return !!hit && (this.opensMenu || !movesBox(hit));
   }
 
   /**
@@ -556,8 +561,8 @@ export class SelectTool implements Tool {
    * and a press outside of it take it away, and so do Del, another tool and
    * a scroll of the picture, see forgetLeftOutline(), and the plus and the
    * minus key, see scaleSelection(). A press on a handle takes it away at
-   * the release, and a press of the other button on the box leaves it, see
-   * keepsLeftOutline(). The other button leaves no outline. Not measured:
+   * the release, and a press of the other button on the frame leaves it,
+   * see keepsLeftOutline(). The other button leaves no outline. Not measured:
    * at 400 % it is drawn as at normal size, on the outermost pixels of the
    * screen of its box.
    */
@@ -572,6 +577,11 @@ export class SelectTool implements Tool {
       return true;
     }
 
+    if (this.grip && selection) {
+      // Not measured: Esc or the other button after a key has taken the box
+      // off the screen, see onScaleWhileHeld(), which show it again here.
+      this.showAfterHold(drawingContext, selection);
+    }
     if (this.grip) {
       // Measured in Windows 95 Paint: a cancelled press leaves the Shift
       // before as it was, see beginMove(): with Ctrl, and with Shift on a
@@ -1017,6 +1027,7 @@ export class SelectTool implements Tool {
       return;
     }
 
+    selection.hiddenWhileHeld = undefined;
     if (!selection.moving) {
       this.beginMove(drawingContext, selection);
       // The frame goes, and there is something for Undo to take back.
@@ -1348,6 +1359,7 @@ export class SelectTool implements Tool {
       this.grip = undefined;
       return;
     }
+    this.showAfterHold(drawingContext, selection);
 
     // A release where the button was pressed has moved nothing. The moves
     // on the way may not have arrived, so the release counts as a move if
@@ -1616,13 +1628,34 @@ export class SelectTool implements Tool {
       return true;
     }
 
-    if (!this.grip) {
+    if (!this.grip || !selection) {
       return false;
     }
 
+    // Measured in Windows 95 Paint, twice: the box pressed inside and not
+    // moved, then plus: the box and its frame are gone from the screen
+    // while the button is held, and the release shows the box scaled and
+    // selected. Not measured: a box moved before the key, which stays in
+    // sight here; a move after the key, which shows it again here.
+    selection.hiddenWhileHeld = !selection.moving;
     this.scaledInDrag = true;
     this.scaledAt = this.heldAt;
     return true;
+  }
+
+  /**
+   * Shows the box and its frame again that a key has taken off the screen
+   * while the box was held, see Selection.hiddenWhileHeld.
+   */
+  private showAfterHold(
+    drawingContext: DrawingContext,
+    selection: Selection,
+  ): void {
+    if (selection.hiddenWhileHeld) {
+      selection.hiddenWhileHeld = undefined;
+      showSelection(drawingContext);
+      updateContext(drawingContext.element);
+    }
   }
 
   /**

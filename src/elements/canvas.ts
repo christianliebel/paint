@@ -1059,8 +1059,9 @@ export class Canvas extends LitElement {
     const { canvas, selection, magnifierSize, text } = this.drawingContext;
     const box = selection ?? getOpenTextBox(text);
     // Measured in Windows 95 Paint: a box that is being dragged shows
-    // without its frame.
-    if (!canvas || !box || selection?.moving) {
+    // without its frame, and so does one hidden while held, see
+    // Selection.hiddenWhileHeld.
+    if (!canvas || !box || selection?.moving || selection?.hiddenWhileHeld) {
       return html``;
     }
 

@@ -53,20 +53,23 @@ export function getOutlineStrokes(
 }
 
 /**
- * Returns the boxes whose outlines show while a handle of the frame of the
- * given selection is held: the box as it will be, and the outline that
- * showed when a key scaled the box, see Selection.lostOutline. Their
- * strokes take each other away where they meet, see getOutlineStrokes().
- * After the drag, the outline that Esc has left, see
- * Selection.leftOutline.
+ * Returns the boxes whose outlines show: while a handle of the frame of the
+ * given selection is held, the box as it will be, and the outline that
+ * showed when a key scaled the box, see Selection.lostOutline; and the
+ * outline that Esc has left after an earlier drag, see
+ * Selection.leftOutline. Their strokes take each other away where they
+ * meet, see getOutlineStrokes().
+ *
+ * Measured in Windows 95 Paint: the outline that Esc has left stays while
+ * a handle of the box is pressed and moved by 1 and by 10 pixels, and the
+ * outline of the box as it will be shows with it. Not measured: both with
+ * the outline of a key, which all show here.
  */
 export function getShownOutlines(selection: Selection | null): Box[] {
   const { outline, lostOutline, leftOutline } = selection ?? {};
-  if (!outline) {
-    return leftOutline ? [leftOutline] : [];
-  }
-
-  return lostOutline ? [lostOutline, outline] : [outline];
+  return [leftOutline, outline && lostOutline, outline].filter(
+    (box): box is Box => !!box,
+  );
 }
 
 /**

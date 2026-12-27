@@ -418,4 +418,36 @@ describe('Selection', () => {
       }
     });
   });
+
+  // Measured in Windows 95 Paint: the outline that Esc has left stays while
+  // a handle is moved and goes at the release; the other button on a handle
+  // opens no menu and leaves it until Esc puts the box down.
+  it('keeps the outline that Esc has left while a handle is moved', () => {
+    leaveOutline();
+    cy.pointer('down', [36, 23]);
+    cy.pointer('move', [37, 23]);
+    expectLeftOutline({ x: 18, y: 18, width: 18, height: 10 });
+    cy.pointer('move', [46, 23]);
+    expectLeftOutline({ x: 18, y: 18, width: 18, height: 10 });
+    cy.pointer('up', [46, 23]);
+    expectLeftOutline();
+  });
+
+  it('keeps the outline that Esc has left at the other button on a handle', () => {
+    leaveOutline();
+    cy.pointer('down', [37, 23], { button: 'right' });
+    cy.pointer('up', [37, 23], { button: 'right' });
+    cy.paintApp()
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('not.exist');
+    expectLeftOutline({ x: 18, y: 18, width: 18, height: 10 });
+    cy.pressKeys('Escape');
+    cy.paintApp().should(($app) => {
+      const app = $app[0] as unknown as {
+        drawingContext: { selection: unknown };
+      };
+      expect(app.drawingContext.selection).to.be.oneOf([null, undefined]);
+    });
+  });
 });
