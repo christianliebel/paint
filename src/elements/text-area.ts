@@ -1591,9 +1591,17 @@ export class TextArea extends LitElement implements TextEditing {
     if (event.button === 2) {
       event.preventDefault();
       // Measured in Windows 95 Paint: the right button does not give a box
-      // that has lost the keys its keys back. Otherwise the box's own menu
-      // gives the box the keys, also from the Fonts window (not measured).
-      if (!this.keys.isLost) {
+      // that has lost the keys its keys back. From the Fonts window's size
+      // field it takes the keys from the window and gives them to nothing
+      // (2 of 2): after the menu was closed with Esc, Paint's title was
+      // active and the window's not, and a letter reached neither the
+      // field nor the box. Not measured: from the font field, and Paint's
+      // shortcuts then, which act on the text as after a cancelled Custom
+      // Zoom, see releaseKeys(). Otherwise the box's own menu gives the
+      // box the keys.
+      if (hasFontsWindowFocus()) {
+        this.releaseKeys();
+      } else if (!this.keys.isLost) {
         textarea.focus({ preventScroll: true });
       }
       this.menuPosition = { x: event.clientX, y: event.clientY };
