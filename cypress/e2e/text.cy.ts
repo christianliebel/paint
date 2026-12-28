@@ -1689,4 +1689,40 @@ describe('Text', () => {
     expectSizeMessage(false);
     expectFontSize(14);
   });
+
+  // Measured in Windows 95 Paint (3 of 3 each): with "14" typed, a click
+  // on a colour or the window's close button takes 14, and a letter then
+  // reaches neither the box nor the window.
+  for (const press of ['a colour', 'the close button']) {
+    it(`gives the keys to nothing after ${press} took a typed size`, () => {
+      typeIntoBox();
+      typeIntoSizeField('14');
+      if (press === 'a colour') {
+        cy.paintApp()
+          .find('paint-color-picker')
+          .eq(2)
+          .then(($picker) =>
+            sendPointerTo($picker, 'pointerdown', { button: 0, buttons: 1 }),
+          );
+      } else {
+        fontsWindow().find('paint-window-title-bar-button[close]').click();
+      }
+      expectFontSize(14);
+      if (press === 'a colour') {
+        expectFocusInSizeField(false);
+      }
+      cy.paintApp()
+        .find('paint-text-area')
+        .should(($area) => {
+          const area = $area[0] as unknown as {
+            keys: { isLost: boolean };
+            shadowRoot: ShadowRoot;
+          };
+          expect(area.keys).to.have.property('isLost', true);
+          expect(area.shadowRoot.activeElement).not.to.equal(
+            area.shadowRoot.querySelector('textarea'),
+          );
+        });
+    });
+  }
 });
