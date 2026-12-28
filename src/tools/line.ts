@@ -29,7 +29,8 @@ export class LineTool implements Tool {
     // that Undo or Repeat left, see PolygonTool, also once a Pencil dot has
     // been recorded over them (every scene twice): Undo of a line away from
     // them then gives back the dot without them; that of a line across them
-    // gives back the part in its box, see wipeHiddenSides().
+    // gives back the part in its box, see wipeHiddenSides(). Choosing the
+    // tool and a color before leaves all of them on the screen (2 of 2).
     this.hasHiddenSides = drawingContext.history?.hideLeftPixels() ?? false;
     const { previewContext, context, element, lineWidth } = drawingContext;
     if (previewContext && context) {
