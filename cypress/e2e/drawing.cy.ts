@@ -513,10 +513,12 @@ describe('Drawing', () => {
           [140, 60],
           [160, 80],
         ]);
+        // The box is in view. Scrolled to the top of the view, it would lie
+        // under the Fonts window, which stays where it is.
         cy.paintApp()
           .find('paint-text-area')
           .find('textarea')
-          .type('a', { force: true });
+          .type('a', { scrollBehavior: false });
         cy.clickPixel([60, 150]);
         cy.selectTool('Pencil');
         cy.pressKeys('Ctrl+Z');
@@ -641,10 +643,11 @@ describe('Drawing', () => {
           [140, 60],
           [160, 80],
         ]);
+        // Not scrolled, see the text above.
         cy.paintApp()
           .find('paint-text-area')
           .find('textarea')
-          .type('ab{backspace}{backspace}', { force: true });
+          .type('ab{backspace}{backspace}', { scrollBehavior: false });
         cy.clickPixel([60, 150]);
         cy.selectTool('Pencil');
         // y 60 to 79 of the second side.
