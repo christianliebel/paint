@@ -559,10 +559,10 @@ describe('Drawing', () => {
         ]);
         cy.clickPixel([60, 150]);
         cy.selectTool('Pencil');
-        pressPolygon();
-        expectSides(66, true, 2);
-        cy.pressKeys('Escape');
+        // The first Undo takes back the dot: the click is no step.
         cy.pressKeys('Ctrl+Z');
+        expectSides(66, false, 2);
+        pressPolygon();
         expectSides(66, false, 2);
       });
 
@@ -732,6 +732,34 @@ describe('Drawing', () => {
         });
     }
 
+    /**
+     * Presses or releases the right button while the left one is held at
+     * the press, which the browser tells by a move.
+     */
+    function pressOtherButton(isDown: boolean): void {
+      cy.picture().then(($canvas) => {
+        const canvas = $canvas[0];
+        const rect = canvas.getBoundingClientRect();
+        const scale = rect.width / canvas.width;
+        const view = canvas.ownerDocument.defaultView as Window &
+          typeof globalThis;
+        canvas.dispatchEvent(
+          new view.PointerEvent('pointermove', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            clientX: rect.left + 60.5 * scale,
+            clientY: rect.top + 130.5 * scale,
+            button: 2,
+            buttons: isDown ? 3 : 1,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+          }),
+        );
+      });
+    }
+
     beforeEach(() => {
       cy.selectTool('Pencil');
       marks.forEach((mark) => cy.clickPixel(mark));
@@ -759,8 +787,8 @@ describe('Drawing', () => {
     });
 
     it('the other button sets no corner at a click at the same place right afterwards, which is a step', () => {
-      cy.pointer('down', [60, 130], { button: 'right', delay: 50 });
-      cy.pointer('up', [60, 130], { button: 'right' });
+      pressOtherButton(true);
+      pressOtherButton(false);
       cy.pointer('up', [60, 130]);
       expectMarks(3, [60, 130]);
       cy.clickPixel([60, 130], { delay: 100 });
