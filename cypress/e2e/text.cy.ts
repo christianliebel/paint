@@ -1621,4 +1621,29 @@ describe('Text', () => {
     cy.pressKeys('Escape');
     expectBox();
   });
+
+  // Measured in Windows 95 Paint (3 of 3): F10 lets Enter open the
+  // message's menu, and after three Esc the bar is still active.
+  it('keeps the bar active behind the menu that F10 opens in the size message', () => {
+    emptySizeField();
+    cy.pressKeys('Alt');
+    expectSizeMessage(true);
+    cy.pressKeys('F10');
+    cy.pressKeys('Enter');
+    cy.paintApp()
+      .find('paint-window-title-menu')
+      .find('paint-context-menu')
+      .its('0.position')
+      .should('exist');
+    expectMenuBarItem(0);
+    cy.pressKeys('Escape');
+    cy.pressKeys('Escape');
+    expectSizeMessage(true);
+    cy.pressKeys('Escape');
+    expectSizeMessage(false);
+    expectMenuBarItem(0);
+    cy.pressKeys('z');
+    expectMenuBarItem(-1);
+    expectKeysInFontField();
+  });
 });

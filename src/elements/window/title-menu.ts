@@ -6,6 +6,7 @@ import {
   onActiveAppChange,
 } from '../../helpers/active-app';
 import { getAppRoom } from '../../helpers/app-room';
+import { isDialogOpen } from '../../helpers/dialog';
 import { moveTitleMenuWaiting } from '../../helpers/dialog-key-controller';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
@@ -276,11 +277,19 @@ export class WindowTitleMenu extends LitElement {
   /**
    * Opens the menu of a window, with the entry Move highlighted if it is
    * opened by the keys. A menu of the menu bar that is open closes, as for
-   * the menu of a selection.
+   * the menu of a selection, but for the menu of a dialog: the bar can be
+   * active behind a dialog only where the dialog opened while it was.
+   *
+   * Measured in Windows 95 Paint with the message about the font size that
+   * opened while the bar was active (3 of 3): F10 and Enter opened the
+   * message's menu with Move highlighted, and after three Esc, the third
+   * closing the message, the bar was active with File highlighted.
    */
   open(window: Window, point: Point, opener: TitleMenuOpener): void {
     const root = this.getRootNode() as ShadowRoot;
-    root.querySelector<MenuBar>('paint-menu-bar')?.close();
+    if (!isDialogOpen(this)) {
+      root.querySelector<MenuBar>('paint-menu-bar')?.close();
+    }
     this.waiting = undefined;
     this.target = window;
     this.opener = opener;
