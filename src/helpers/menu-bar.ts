@@ -563,13 +563,13 @@ export function reachMenuBarSeparator(
  * to another entry, see highlightMenuBarEntry(): from the sub menu up its
  * top frame onto the menu's right frame above it, Zoom lost its highlight at
  * once and the sub menu went a moment later (two runs), after the delay
- * of the sub menus, see SUB_MENU_DELAY. Only the pointer that goes out of the menus
- * through the sub menu keeps Zoom highlighted and the sub menu shown (two
- * runs): leaving the sub menu takes only the highlight in it. The window of
- * the sub menu, its frame included, lies over the menu's right frame where
- * the two meet: the pointer on the sub menu's left frame keeps Zoom
- * highlighted, also going down it below the menu (two runs); see
- * enterSubMenuWindow().
+ * of the sub menus, see SUB_MENU_DELAY. Only the pointer that goes out of
+ * the menus through the sub menu keeps Zoom highlighted and the sub menu
+ * shown (two runs): leaving the sub menu takes only the highlight in it.
+ * The window of the sub menu, its frame included, lies over the menu's
+ * right frame where the two meet: the pointer on the sub menu's left frame
+ * keeps Zoom highlighted, also going down it below the menu (two runs);
+ * see enterSubMenuWindow().
  *
  * Whether Zoom's sub menu comes up depends on how long the pointer was on
  * Zoom, not on where it goes: the delay counts from the pointer's arrival
