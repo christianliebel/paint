@@ -321,9 +321,11 @@ describe('Text', () => {
     });
   }
 
-  // Measured in Windows 95 Paint after View Bitmap (1 of 1): Enter ends a
-  // drag of the frame also while the box has lost the keys.
-  it('ends a drag of the frame of a box without the keys by Enter', () => {
+  /**
+   * Opens a box with "abc", takes the keys from it, and drags its frame by
+   * 10 pixels, the button still held.
+   */
+  function dragFrameOfBoxWithoutKeys(): void {
     typeIntoBox();
     cy.paintApp()
       .find('paint-text-area')
@@ -333,6 +335,25 @@ describe('Text', () => {
     cy.tick(1000);
     sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
     sendPointer('pointermove', [70, 28], { button: -1, buttons: 1 });
+  }
+
+  // Measured in Windows 95 Paint after Edit Colors (2 of 2 each): Enter
+  // with Ctrl, Shift or Alt ends a drag of the frame of a box without keys.
+  for (const keys of ['Ctrl+Enter', 'Shift+Enter', 'Alt+Enter']) {
+    it(`ends a drag of the frame of a box without the keys by ${keys}`, () => {
+      dragFrameOfBoxWithoutKeys();
+      cy.pressKeys(keys);
+      sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+      expectBox([30, 30, 120, 40]);
+      sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
+      expectBox([30, 30, 120, 40]);
+    });
+  }
+
+  // Measured in Windows 95 Paint after View Bitmap (1 of 1): Enter ends a
+  // drag of the frame also while the box has lost the keys.
+  it('ends a drag of the frame of a box without the keys by Enter', () => {
+    dragFrameOfBoxWithoutKeys();
     // The application keeps that Enter from the page.
     cy.document().then((doc) => {
       const view = doc.defaultView as Window & typeof globalThis;
@@ -360,15 +381,7 @@ describe('Text', () => {
   // The application's own rule for an application that is not active: it
   // leaves every key to the page.
   it('ends no drag of the frame by Enter while another part of the page is active', () => {
-    typeIntoBox();
-    cy.paintApp()
-      .find('paint-text-area')
-      .then(($area) =>
-        ($area[0] as unknown as { releaseKeys(): void }).releaseKeys(),
-      );
-    cy.tick(1000);
-    sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
-    sendPointer('pointermove', [70, 28], { button: -1, buttons: 1 });
+    dragFrameOfBoxWithoutKeys();
     cy.document().then((doc) => {
       const view = doc.defaultView as Window & typeof globalThis;
       const button = doc.createElement('button');
@@ -977,11 +990,17 @@ describe('Text', () => {
     cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
     cy.paintApp().find('paint-dialog-message-box').should('not.exist');
     expectBox([20, 20, 120, 40]);
-    // The text shows selected after the message.
+    // The whole text shows selected after the message.
     cy.paintApp()
       .find('paint-text-area')
       .find('textarea')
-      .should('have.value', 'abc');
+      .should('have.value', 'abc')
+      .and(($field) => {
+        const field = $field[0] as HTMLTextAreaElement;
+        expect([field.selectionStart, field.selectionEnd]).to.deep.equal([
+          0, 3,
+        ]);
+      });
   });
 
   // Measured in Windows 95 Paint (2 of 2): the size field keeps the keys.
