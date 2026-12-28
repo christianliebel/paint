@@ -193,7 +193,9 @@ function addCorner(corners: Point[], corner: Point): Point | undefined {
  * and 272 of a side in the scene, which stay white here; while the area is
  * selected, a few pixels beside it do not show there either, which only
  * the screen shows. Not measured: whether the selection or the click
- * beside it makes them part of the picture; such an area over sides that
+ * beside it makes them part of the picture; an area away from the sides,
+ * which makes all of them part of the picture here as well, while a box of
+ * the Select tool there keeps none of them; such an area over sides that
  * no step holds yet, which takes its box here as the Select tool does.
  */
 function takeHeldSides(

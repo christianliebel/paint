@@ -107,8 +107,11 @@ export class Airbrush implements Tool {
    * left on the screen makes none of the side's pixels beside the dots part
    * of the picture in two of four readings, one pixel next to them in the
    * other two, the same pixel both times, and a burst elsewhere none (1 of
-   * 1). Not measured: what decides whether that pixel is taken; none is
-   * built here.
+   * 1). Measured, not built: a spray dragged from (250, 90) down by 20
+   * across a side kept 6 of the side's pixels beside the dots in one
+   * reading and 3, around x 246 to 252, in the other (the dots are random,
+   * the rounds differ). Not measured: what decides which pixels are taken;
+   * only the dots are kept here.
    */
   getStepBox(): PixelBlock[] {
     return this.dots;
