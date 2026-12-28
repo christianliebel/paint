@@ -1,5 +1,7 @@
 import { getLineColor } from '../helpers/black-and-white';
 import { fillBlocks, getLine } from '../helpers/fill-line';
+import type { History } from '../helpers/history';
+import { subtractBox } from '../helpers/pixel-blocks';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -19,21 +21,65 @@ export class PencilTool extends FreehandTool {
   protected readonly isLockedByShift = true;
 
   /**
+   * The pixels of the stroke and the line of one pixel through its points,
+   * once a step has been recorded over the sides of a polygon that Undo
+   * left on the screen, see onPointerUp().
+   */
+  private wide: PixelBlock[] = [];
+  private thin: PixelBlock[] = [];
+  /**
+   * The history of the picture that the stroke is drawn in.
+   */
+  private history?: History;
+
+  onPointerDown(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+  ): void {
+    this.wide = [];
+    this.thin = [];
+    this.history = drawingContext.history ?? undefined;
+    super.onPointerDown(x, y, drawingContext, color);
+  }
+
+  /**
+   * Ends the stroke as a step. Over sides that a step holds, the pixels of
+   * a stroke wider than one pixel outside of the line of one pixel through
+   * its points become part of the pictures of the steps before, so that its
+   * Undo leaves them.
+   *
+   * Measured in Windows 95 Paint: the Undo of a red stroke at size 3 across
+   * a side puts back only the line of one pixel through the points of the
+   * stroke; its two outer columns or rows and its two end pixels stay red,
+   * also where they cross the side, (249, 100) and (251, 100) for the stroke
+   * at x 250, and through two more Undo and Repeat, whatever the place and
+   * the direction (2 of 2 each, 6 strokes, down, up, left and right). They
+   * are part of the picture: a press of the Polygon tool afterwards keeps
+   * all 44 of them (2 of 2), and View Bitmap and a change of the zoom show
+   * them (2 of 2 each). Not measured: the other sizes, a stroke away from
+   * the sides, and sides that no step holds, where Undo puts back the whole
+   * stroke here.
+   */
+  onPointerUp(): boolean {
+    const kept = this.thin.reduce(subtractBox, this.wide);
+    this.wide = [];
+    this.thin = [];
+    this.history?.keepShownPixels(kept);
+    this.history = undefined;
+    return super.onPointerUp();
+  }
+
+  /**
    * Returns twice the size of the Pencil. Measured in Windows 95 Paint: a
    * stroke at size 1 from (250, 90) down to (250, 110) across a side that
    * Undo left on the screen makes x 248 to 252 of that side part of the
    * picture (every scene twice), a stroke elsewhere none (1 of 1); clicks
    * one and two pixels below a side make five pixels of it part of the
    * picture each, one three pixels below none (1 of 1). At size 3 the same
-   * stroke makes x 244 to 256 of it part of the picture (1 of 1). Not
-   * measured: the other sizes, which take twice their size here. Measured,
-   * not built: the Undo of a red stroke at size 3 across a side paints
-   * again only the line of one pixel through the points of the stroke; its
-   * two outer columns or rows and its two end pixels stay red on the
-   * screen, also where they cross the side, (249, 100) and (251, 100) for
-   * the stroke at x 250, and through two more Undo and Repeat, whatever the
-   * place and the direction (1 of 1 each, 6 strokes, down, up, left and
-   * right). Not measured: whether those pixels are part of the picture.
+   * stroke makes x 244 to 256 of it part of the picture (2 of 2). Not
+   * measured: the other sizes, which take twice their size here.
    */
   protected getStepBoxMargin({ pencilSize }: DrawingContext): number {
     return 2 * pencilSize;
@@ -42,9 +88,14 @@ export class PencilTool extends FreehandTool {
   protected getStroke(
     from: Point,
     to: Point,
-    { pencilSize }: DrawingContext,
+    { pencilSize, history }: DrawingContext,
   ): PixelBlock[] {
-    return getLine(from, to, pencilSize);
+    const blocks = getLine(from, to, pencilSize);
+    if (pencilSize > 1 && history?.hasHeldPixels()) {
+      this.wide.push(...blocks);
+      this.thin.push(...getLine(from, to, 1));
+    }
+    return blocks;
   }
 
   /**
