@@ -1142,6 +1142,28 @@ describe('Text', () => {
       });
   }
 
+  // Measured in Windows 95 Paint (3 of 3 each): F10 brings the message as
+  // Alt does, and the bar is active after it.
+  it('refuses an emptied size field at F10', () => {
+    emptySizeField();
+    cy.pressKeys('F10');
+    expectSizeMessage(true);
+    cy.pressKeys('Enter');
+    expectSizeMessage(false);
+    expectMenuBarItem(0);
+  });
+
+  // With no dialog open, a press outside of the bar ends the bar that Alt
+  // made active.
+  it('ends the active menu bar with a press on the picture', () => {
+    typeIntoBox();
+    cy.pressKeys('Alt');
+    expectMenuBarItem(0);
+    sendPointer('pointerdown', [300, 200], { button: 0, buttons: 1 });
+    sendPointer('pointerup', [300, 200], { button: 0, buttons: 0 });
+    expectMenuBarItem(-1);
+  });
+
   // Measured in Windows 95 Paint (3 of 3 each): with the size field
   // emptied, Alt with a letter brings no message and opens no menu, and the
   // field keeps the keys.
