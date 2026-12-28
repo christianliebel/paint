@@ -379,15 +379,18 @@ export class TextArea extends LitElement implements TextEditing {
    * seconds, removes the box and its text while the button is still held
    * (2 of 2 each): nothing is drawn, and a letter typed after the release
    * reaches nothing. Measured in Windows 95 Paint as well (one reading
-   * each): Esc while a handle of the picture is pressed keeps the text and
-   * only cancels the handle's drag; Esc with the right button held on the
+   * each): Esc while a handle of the picture is pressed keeps the box open
+   * with its text and only cancels the handle's drag. Known difference:
+   * here the press on the handle already ends the box and draws its text,
+   * so Esc finds no box. Esc with the right button held on the
    * frame, or the left button held in the text while it selects, ends the
    * text, as Esc without a button does. The canvas knows of neither of
    * these two buttons, so Esc ends the text there.
    *
-   * Not measured, and what the code does: a second Esc after the other
-   * button took the drag back, or after Esc took it back from a box that
-   * has lost the keys, keeps the text.
+   * Not measured, and what the code does: a second Esc after Esc took the
+   * drag back from a box that has lost the keys keeps the text, as the
+   * canvas does nothing more until the release, see Canvas.onEscape(). A
+   * pan of two fingers that took the drag back keeps the text as well.
    */
   private mayDiscardOnEscape(): boolean {
     const { element } = this.drawingContext;
