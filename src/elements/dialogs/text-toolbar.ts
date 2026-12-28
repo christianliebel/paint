@@ -342,8 +342,8 @@ export class TextToolbarDialog extends LitElement {
 
   /**
    * Takes the size typed into the size field when it loses the focus, see
-   * readFontSize(), and returns whether it was a size or empty. The field
-   * keeps showing the text typed.
+   * readFontSize(), and returns whether it was a size. The field keeps
+   * showing the text typed.
    *
    * Measured in Windows 95 Paint: Enter does not apply it, Tab or a click
    * into the box does, and so does a click on the picture outside of the
@@ -354,6 +354,20 @@ export class TextToolbarDialog extends LitElement {
    * text of the box is selected (navy) with a caret at its start, and the
    * keys reach neither the box, nor the window, nor Paint's shortcuts until
    * the box is clicked, which puts the caret there.
+   *
+   * Measured in Windows 95 Paint with the field emptied (2 of 2 each): a
+   * click on the Pencil brings the message, and after it the box stays
+   * open with its text and the Text tool stays chosen; a second click on
+   * the Pencil ends the box. Here the message box takes the click, so the
+   * tool is not chosen either. Tab brings the message at once, and a click
+   * into the box after it brings none. After Enter, a click on the picture
+   * beside the box brings it, the box stays open, and the next click ends
+   * the box without opening a new one. Known difference: after Tab the
+   * message stands at the upper left of the screen there, here in the
+   * middle. Measured and not done here: after the message the press goes
+   * on there without a button, so the outline of a new box or a selection
+   * of the text follows the pointer, and the Pencil's button looks pressed
+   * while the pointer rests on it.
    */
   private commitSize(text: string): boolean {
     // A text that has ended takes nothing from the field any more, and the
@@ -369,11 +383,6 @@ export class TextToolbarDialog extends LitElement {
     if ('size' in entry) {
       this.typedSize = { text, size: entry.size };
       this.updateSize(entry.size);
-      return true;
-    }
-
-    if ('keep' in entry) {
-      this.sizeField?.reset();
       return true;
     }
 
