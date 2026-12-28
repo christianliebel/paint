@@ -187,16 +187,18 @@ function addCorner(corners: Point[], corner: Point): Point | undefined {
  * the area that is moved away holds none of them, and Undo never brings
  * them back. An area selected and let go of by a click beside it, without
  * a move, makes all of the other sides part of the picture: a press of the
- * Polygon tool afterwards keeps them (1 of 1), and the first Undo takes
- * back the step before (2 of 2). Known differences: there the first Undo
+ * Polygon tool afterwards keeps them (2 of 2), and the first Undo takes
+ * back the step before (2 of 2). So does an area drawn away from the
+ * sides, let go of by a click, by Esc, after a move or by another tool
+ * (2 of 2 each), while the tool only chosen, with no area drawn, keeps
+ * them on the screen only (2 of 2); a box of the Select tool at the same
+ * place keeps them on the screen only in all of these ways (2 of 2 each),
+ * see endSelection(). Known differences: there the first Undo
  * after a move gives back the two pixels of the hole on its right, x 271
  * and 272 of a side in the scene, which stay white here; while the area is
  * selected, a few pixels beside it do not show there either, which only
- * the screen shows. Not measured: whether the selection or the click
- * beside it makes them part of the picture; an area away from the sides,
- * which makes all of them part of the picture here as well, while a box of
- * the Select tool there keeps none of them; such an area over sides that
- * no step holds yet, which takes its box here as the Select tool does.
+ * the screen shows. Not measured: such an area over sides that no step
+ * holds yet, which takes its box here as the Select tool does.
  */
 function takeHeldSides(
   { x, y, width, height }: Selection,

@@ -804,8 +804,8 @@ describe('FreeFormSelectTool with a stretched area', () => {
       expect(picture.rows[1]).toBe('##......####');
     });
 
-    // Not measured: an area away from them, which makes all of them part
-    // of the picture here, while a box of the Select tool there keeps none.
+    // Measured in Windows 95 Paint (2 of 2 each): also an area away from
+    // them, let go of by a click, Esc, a move or another tool.
     test('makes all of them part of the picture at an area away from them', () => {
       const stage = createHeldStage();
       const { drawingContext, picture } = stage;
