@@ -1641,8 +1641,9 @@ export class Canvas extends LitElement {
     // the window's inactive, and the field shows its value unselected;
     // Enter, Ctrl+Enter and Shift+Enter then end the drag, see onEnter(),
     // Esc takes it back, and a letter typed after the release reaches
-    // neither the field nor the box. Not measured: a press on a handle,
-    // which takes the keys in the same way here.
+    // neither the field nor the box. Read once from the size field: a
+    // press on a handle does the same, Enter ends the resize and Esc takes
+    // it back.
     if (holdsTextBox && hasFontsWindowFocus()) {
       this.textArea?.releaseKeys();
     }
@@ -2386,9 +2387,11 @@ export class Canvas extends LitElement {
    * each): Esc takes back a drag of the frame or of a handle at once, and a
    * second Esc, the button still held, removes the box and its text and
    * hides the Fonts window; nothing is drawn at the release. The same
-   * second Esc after the release, see cancel(). Not measured: Esc after
-   * Enter has ended the drag of such a box, which ends the text here as it
-   * does for the box with the keys.
+   * second Esc after the release, see cancel(). Read once: Enter ends the
+   * drag of such a box, and Esc after the release removes the box and its
+   * text and hides the Fonts window. Not measured: that Esc with the
+   * button still held, which ends the text here as it does for the box
+   * with the keys.
    */
   private discardEndedTextBox(): void {
     if (this.textBoxEnded) {

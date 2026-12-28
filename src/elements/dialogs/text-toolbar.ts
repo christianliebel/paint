@@ -76,9 +76,12 @@ export class TextToolbarDialog extends LitElement {
    * Takes the size typed into the size field once the menu bar becomes
    * active. Measured in Windows 95 Paint with the field emptied: Alt
    * brings the message at its release (2 of 2 with the release apart from
-   * the press), and after it the bar goes on with the keys (3 of 3). Not
-   * measured: Alt with a letter, Alt+O for example, which brings the
-   * message here while the menu opens.
+   * the press), and after it the bar goes on with the keys (3 of 3). Alt
+   * with a letter does not make the bar active then, see
+   * ComboBox.keepsAltLetters. Read once with a size typed: Alt applies it
+   * at its release. Known difference, read once: the Fonts window is
+   * inactive while the bar is active, and after Esc its font name field
+   * has the keys; here the size field keeps them.
    */
   private readonly menuBarActive = (event: Event): void => {
     if ((event as CustomEvent<boolean>).detail) {
@@ -105,7 +108,10 @@ export class TextToolbarDialog extends LitElement {
    * outside of the window: on a menu title, the Brush's button, a colour
    * of the colour box, the picture beside the box or into the box with the
    * right button. The press on the menu title, the tool's button and the
-   * picture does nothing after it.
+   * picture does nothing after it. Read once with a size typed: the right
+   * button in the box and a colour apply it at the press, and the close
+   * button at its release. Known difference, read once: the colour is
+   * chosen at the press there, here with the click.
    *
    * Not measured, and what the code does: the I and U buttons and the grey
    * of the window are taken as the B button (read for B); every other press
