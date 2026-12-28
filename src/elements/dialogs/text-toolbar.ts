@@ -74,9 +74,11 @@ export class TextToolbarDialog extends LitElement {
 
   /**
    * Takes the size typed into the size field once the menu bar becomes
-   * active. Measured in Windows 95 Paint with the field emptied (3 of 3):
-   * Alt brings the message at its release, and after it the bar goes on
-   * with the keys.
+   * active. Measured in Windows 95 Paint with the field emptied: Alt
+   * brings the message at its release (2 of 2 with the release apart from
+   * the press), and after it the bar goes on with the keys (3 of 3). Not
+   * measured: Alt with a letter, Alt+O for example, which brings the
+   * message here while the menu opens.
    */
   private readonly menuBarActive = (event: Event): void => {
     if ((event as CustomEvent<boolean>).detail) {
@@ -98,17 +100,20 @@ export class TextToolbarDialog extends LitElement {
    * Measured in Windows 95 Paint with the field emptied (3 of 3 each): a
    * press on the window's title, on its B button or on the arrow of the
    * size list brings no message, and the field keeps the keys; the close
-   * button brings it at its release, see the window's close. Outside of
-   * the window, a press on the font name field, a menu title, the Brush's
-   * button, a colour of the colour box, the picture beside the box or into
-   * the box with the right button brings it at once. The press on the
-   * menu title, the tool's button and the picture does nothing after it.
+   * button brings it at its release, see the window's close. A press on
+   * the window's font name field brings it at once, and so does one
+   * outside of the window: on a menu title, the Brush's button, a colour
+   * of the colour box, the picture beside the box or into the box with the
+   * right button. The press on the menu title, the tool's button and the
+   * picture does nothing after it.
    *
    * Not measured, and what the code does: the I and U buttons and the grey
    * of the window are taken as the B button (read for B); every other press
    * outside of the window, as on the options of the tool box, a scroll bar,
-   * the status bar, a handle of the picture, the thumbnail or by a finger,
-   * brings the message and does nothing after it.
+   * the status bar, a handle of the picture or the thumbnail, brings the
+   * message and does nothing after it. A finger or a pen counts as the
+   * left button, the application's own rule: on a colour, it chooses the
+   * colour after the message.
    */
   private readonly pressElsewhere = (event: PointerEvent): void => {
     const field = this.sizeField;
@@ -253,7 +258,9 @@ export class TextToolbarDialog extends LitElement {
     this.addEventListener('close', () => {
       // Measured in Windows 95 Paint with the size field emptied (3 of 3):
       // the message comes at the release of the close button, and the
-      // window closes; the box stays with its text.
+      // window closes; the box stays with its text. Chrome tells the field
+      // that it loses the focus when the window goes away, Firefox does
+      // not: the field is asked here.
       this.commitTypedSize();
       this.drawingContext.text.showToolbar = false;
       evaluateTextToolbarVisibility(this.drawingContext);
