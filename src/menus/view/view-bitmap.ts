@@ -24,7 +24,7 @@ export class ViewBitmapAction implements MenuAction {
     // text of an open box, and the box has lost the keys when the view is
     // left with a key or a click: that key is not typed, and the box takes
     // the keys again only when it is clicked.
-    getTextEditing(drawingContext)?.blockKeys();
+    getTextEditing(drawingContext)?.releaseKeys();
 
     // Measured in Windows 95 Paint: every selection has a frame in the
     // view, see getViewFrame(). Its pixels show where they show on the
