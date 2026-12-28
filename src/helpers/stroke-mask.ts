@@ -15,6 +15,13 @@ export class StrokeMask {
   constructor(private readonly picture: { width: number; height: number }) {}
 
   /**
+   * The number of pixels that the box holds.
+   */
+  get size(): number {
+    return this.marks.length;
+  }
+
+  /**
    * Gives the pixels of the given blocks inside the picture the given mark,
    * unless they have a higher one.
    */
