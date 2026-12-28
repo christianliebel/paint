@@ -503,8 +503,12 @@ export class SelectTool implements Tool {
       return this.onCancel(drawingContext);
     }
 
+    // Measured in Windows 95 Paint (2 of 2): over the sides of a polygon
+    // that Undo left on the screen and a step holds, such a box moved away
+    // from them makes none of them part of the picture, see getStepBox().
+    // Not measured: such a box over them, whose step takes its place here.
     this.onFinish(drawingContext);
-    drawingContext.history?.commit();
+    drawingContext.history?.commit(this.getStepBox());
     return false;
   }
 

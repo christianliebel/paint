@@ -13,6 +13,7 @@ import {
 import { liftSelection } from '../../helpers/selection';
 import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
+import type { Box, Selection } from '../../models/selection';
 import type { MenuAction } from '../../models/menu-action';
 
 /**
@@ -128,7 +129,10 @@ export class FlipRotateAction implements MenuAction {
     const liftsNow = !selection.pixels;
     if (liftsNow) {
       // The step that the second Undo takes back: the picture as it is.
-      history?.commit();
+      // Not measured: the sides of a polygon that Undo left on the screen
+      // under the box, which become part of the picture in its box here,
+      // as for a box that is lifted by a move.
+      history?.commit(getBox(selection));
       if (selection.mask && canvas) {
         Object.assign(selection, getCutArea(selection, canvas));
       }
@@ -202,6 +206,20 @@ export class FlipRotateAction implements MenuAction {
       return;
     }
 
+    // Measured in Windows 95 Paint, over the sides of a polygon that Undo
+    // left on the screen and a step holds (2 of 2): Flip horizontal of a box
+    // takes them off the screen for good in its box and one more column
+    // and row, as when a box ends, see endSelection(), so the flipped part
+    // holds none of them, and makes none of the others part of the
+    // picture; so does a box away from them (1 of 1). Not measured: the
+    // other flips and turns, and an area of the Free-Form Select tool,
+    // which do the same here.
+    history?.leaveOutPixels({
+      ...getBox(selection),
+      width: selection.width + 1,
+      height: selection.height + 1,
+    });
+
     // A box that does not float and the path of an area begin inside of
     // the picture, so the box has a part there.
     const { x, y, width, height } = getCutArea(selection, canvas);
@@ -212,7 +230,7 @@ export class FlipRotateAction implements MenuAction {
       y,
       pixels: getStalePixels(context, pixels, result),
     };
-    history?.commit();
+    history?.commit(getBox(selection));
   }
 
   /**
@@ -287,4 +305,11 @@ export function getStalePixels(
   return result.action === 'rotate' && result.param === 180
     ? flipRotatePixels(context, pixels, { action: 'flip', param: 'horizontal' })
     : pixels;
+}
+
+/**
+ * Returns the box of the given selection.
+ */
+function getBox({ x, y, width, height }: Selection): Box {
+  return { x, y, width, height };
 }
