@@ -87,8 +87,11 @@ export class PencilTool extends FreehandTool {
    * picture (every scene twice), a stroke elsewhere none (1 of 1); clicks
    * one and two pixels below a side make five pixels of it part of the
    * picture each, one three pixels below none (1 of 1). At size 3 the same
-   * stroke makes x 244 to 256 of it part of the picture (2 of 2). Not
-   * measured: the other sizes, which take twice their size here.
+   * stroke makes x 244 to 256 of it part of the picture, and so does a
+   * click at (250, 100); a stroke kept straight by the Shift key from (290,
+   * 140) to (310, 140) makes y 134 to 146 of the side at x 300 part of it.
+   * At size 2 the stroke makes x 246 to 254 part of it, at size 4 x 242 to
+   * 258 (2 of 2 each). Not measured: the sizes above 4.
    */
   protected getStepBoxMargin({ pencilSize }: DrawingContext): number {
     return 2 * pencilSize;
