@@ -9,6 +9,13 @@ import type { ToolColor } from '../models/tool';
 import { FreehandTool } from './freehand';
 
 /**
+ * The marks of the pixels of a stroke, see PencilTool.onPointerUp(): the
+ * line of one pixel through its points wins.
+ */
+const WIDE = 1;
+const THIN = 2;
+
+/**
  * Measured in Windows 95 Paint: the Pencil draws like the Line tool. Where it
  * is pressed, it leaves the dot of a click with the Line tool. Every position
  * the pointer reaches is connected with the one before by the line that the
@@ -17,13 +24,6 @@ import { FreehandTool } from './freehand';
  * The Pencil has a size of its own for that. It is one pixel, and only the
  * plus and the minus key change it, see changeToolSize().
  */
-/**
- * The marks of the pixels of a stroke, see PencilTool.onPointerUp(): the
- * line of one pixel through its points wins.
- */
-const WIDE = 1;
-const THIN = 2;
-
 export class PencilTool extends FreehandTool {
   protected readonly isLockedByShift = true;
 
@@ -43,7 +43,7 @@ export class PencilTool extends FreehandTool {
     drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
-    this.mask = undefined;
+    this.forgetStroke();
     this.history = drawingContext.history ?? undefined;
     super.onPointerDown(x, y, drawingContext, color);
   }
@@ -59,10 +59,10 @@ export class PencilTool extends FreehandTool {
    * polygon that Undo left on the screen: the Undo of a red stroke from
    * (450, 90) down to (450, 110), 150 pixels away from them, puts back only
    * x 450, y 90 to 110, and the same stroke at x 250 across them leaves the
-   * same pixels 200 pixels further left. At size 3 the 44 pixels at x 449 and 451, y 90
-   * to 110, and (450, 89) and (450, 111) stay; at size 2 the 23 pixels at x
-   * 449, y 89 to 110, and (450, 89); at size 4 71 of its 92 pixels, all but
-   * the line. A click at size 3 draws a plus of 5 pixels, and its 4 outer
+   * same pixels 200 pixels further left. At size 3 the 44 pixels at x 449
+   * and 451, y 90 to 110, and (450, 89) and (450, 111) stay; at size 2 the
+   * 23 pixels at x 449, y 89 to 110, and (450, 89); at size 4 71 of its 92
+   * pixels, all but the line. A click at size 3 draws a plus of 5 pixels, and its 4 outer
    * ones stay. A stroke kept straight by the Shift key from (290, 140) to
    * (310, 140) leaves rows 139 and 141, x 290 to 310, and (289, 140) and
    * (311, 140). The size at the Undo makes no difference. Across the sides,
@@ -74,10 +74,36 @@ export class PencilTool extends FreehandTool {
    */
   onPointerUp(): boolean {
     const kept = this.mask?.getRuns(WIDE) ?? [];
-    this.mask = undefined;
-    this.history?.keepShownPixels(kept);
-    this.history = undefined;
+    const { history } = this;
+    this.forgetStroke();
+    history?.keepShownPixels(kept);
     return super.onPointerUp();
+  }
+
+  /**
+   * Forgets the stroke that Esc or the other button has cancelled: it keeps
+   * nothing. Undo goes on to take back the last step.
+   */
+  onCancel(): boolean {
+    this.forgetStroke();
+    return false;
+  }
+
+  /**
+   * Forgets a stroke that is not released when another tool is chosen or
+   * the picture is saved, changed or replaced: it keeps nothing.
+   */
+  onFinish(): boolean {
+    this.forgetStroke();
+    return false;
+  }
+
+  /**
+   * Frees the pixels collected for the stroke, see onPointerUp().
+   */
+  private forgetStroke(): void {
+    this.mask = undefined;
+    this.history = undefined;
   }
 
   /**
