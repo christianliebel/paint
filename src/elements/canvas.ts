@@ -1937,7 +1937,8 @@ export class Canvas extends LitElement {
       // The box discards its text itself while the keys go to it. This is
       // for a box that does not have them. Measured in Windows 95 Paint: a
       // box is left without the keys when a dialog over it was cancelled,
-      // and Esc discards its text then as well.
+      // and Esc discards its text then as well (after Edit Colors closed
+      // with Esc, 2 of 2).
       this.textArea?.discardTextBox();
     } else if (!wasPointerDown && selection) {
       // The box becomes part of the picture where it lies. That is a step.
@@ -2367,9 +2368,10 @@ export class Canvas extends LitElement {
    *
    * Measured in Windows 95 Paint after View Bitmap (1 of 1, with a run
    * without Enter to compare): Enter ends the drag, and a letter typed after
-   * the release does not reach the box, which still has no keys. Not
-   * measured: Enter with Ctrl, Shift or Alt there, which ends the drag as
-   * with the keys in the box. Not measured either: the keys in the Fonts
+   * the release does not reach the box, which still has no keys. Measured
+   * as well after Edit Colors closed with Esc (2 of 2 each): Ctrl+Enter,
+   * Shift+Enter and Alt+Enter end the drag, and the box still has no keys
+   * afterwards. Not measured: the keys in the Fonts
    * window's size field, which keeps Enter to itself, so it does not end
    * the drag there, while Ctrl+Enter, which it lets through, does.
    */

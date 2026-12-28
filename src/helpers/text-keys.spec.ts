@@ -63,13 +63,24 @@ describe('getTextKeyCommand', () => {
   });
 
   // Measured in Windows 95 Paint: these are Paint's commands, also with a
-  // box open; letters are typed by the field itself.
-  test.each(['Ctrl+a', 'Ctrl+t', 'Ctrl+i', 'Ctrl+PageDown', 'Alt+e', 'a', '+'])(
-    'leaves %s to others',
-    (name) => {
-      expect(getTextKeyCommand(keyOf(name))).toBeUndefined();
-    },
-  );
+  // box open; letters are typed by the field itself. The Ctrl+Shift letters
+  // do nothing in the box (2 of 2 each), and the application has no
+  // shortcut for them.
+  test.each([
+    'Ctrl+a',
+    'Ctrl+t',
+    'Ctrl+i',
+    'Ctrl+PageDown',
+    'Alt+e',
+    'a',
+    '+',
+    'Ctrl+Shift+L',
+    'Ctrl+Shift+A',
+    'Ctrl+Shift+T',
+    'Ctrl+Shift+E',
+  ])('leaves %s to others', (name) => {
+    expect(getTextKeyCommand(keyOf(name))).toBeUndefined();
+  });
 });
 
 describe('isNativePasteKey', () => {
@@ -92,10 +103,6 @@ describe('getTextKeyCommand with keys that were not measured', () => {
   // Caps Lock gives the letters in upper case: Ctrl+Z is still Undo.
   test('takes a letter in upper case without Shift', () => {
     expect(getTextKeyCommand(keyOf('Ctrl+Z'))).toEqual({ type: 'undo' });
-  });
-
-  test('leaves Ctrl+Shift+L to others', () => {
-    expect(getTextKeyCommand(keyOf('Ctrl+Shift+L'))).toBeUndefined();
   });
 
   // Option+Tab of a Mac would take the keys from the box.
