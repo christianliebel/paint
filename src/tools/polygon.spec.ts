@@ -800,7 +800,7 @@ describe('PolygonTool', () => {
 
       // Measured in Windows 95 Paint (2 of 2 each): Esc with no button held
       // takes the open polygon away, and of the next two clicks one is a
-      // step; which one was not read, here the first is not.
+      // step: the first one, as a single click shows, see below.
       test.each([100, 2000])(
         'takes the polygon away at Esc after the release, and of two clicks %i ms later only the second is a step',
         (gap) => {
@@ -824,6 +824,57 @@ describe('PolygonTool', () => {
           expect(picture.rows).toEqual(rows(false, true, 2));
         },
       );
+
+      /**
+       * Opens a polygon with its first side and discards it by Esc with no
+       * button held.
+       */
+      function discardOpenPolygon(): void {
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext);
+        polygon().onCancel(drawingContext);
+      }
+
+      // Measured in Windows 95 Paint (2 of 2).
+      test('draws the side of a drag after Esc with no button held as no step yet', () => {
+        discardOpenPolygon();
+        press(2, 4);
+        polygon().onPointerMove(6, 4, drawingContext);
+
+        expect(polygon().onPointerUp(6, 4, drawingContext)).toBe(false);
+        expect(polygon().isOpen()).toBe(true);
+        expect(polygon().onFinish(drawingContext)).toBe(true);
+        expect(picture.rows[4]).toBe('..#####....');
+      });
+
+      // Measured in Windows 95 Paint (2 of 2 each).
+      test.each<[string, () => void]>([
+        ['a second Esc', () => polygon().onCancel(drawingContext)],
+        ['Ctrl+Z', () => polygon().onUndo(drawingContext)],
+      ])(
+        'takes no click as a step after Esc with no button held and %s',
+        (_, act) => {
+          discardOpenPolygon();
+          act();
+          press(2, 5);
+
+          expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(false);
+        },
+      );
+
+      // Measured in Windows 95 Paint (2 of 2).
+      test('takes a click after a right click after Esc with no button held as a step', () => {
+        discardOpenPolygon();
+        clock.time += 1000;
+        polygon().onPointerDown(2, 5, drawingContext, {
+          stroke: { key: 'secondary', value: '#ffffff' },
+          fill: { key: 'primary', value: '#000000' },
+        });
+
+        expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(false);
+        press(2, 5);
+        expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(true);
+      });
 
       test('takes the next click as a step after Esc with no polygon open', () => {
         polygon().onCancel(drawingContext);
@@ -870,19 +921,19 @@ describe('PolygonTool', () => {
         },
       );
 
-      // Not measured: the press that closes the polygon forgets itself, see
-      // close().
-      test('takes a click at the same place soon after Esc during the press that closes a polygon as a step', () => {
+      // Measured in Windows 95 Paint (2 of 2).
+      test('keeps the press that closes a polygon by a double click at Esc', () => {
         press(3, 1);
         polygon().onPointerUp(8, 1, drawingContext);
+        expect(polygon().keepsDragOnEscape()).toBe(false);
         press(8, 4);
         polygon().onPointerUp(8, 4, drawingContext);
         clock.time += 150;
         polygon().onPointerDown(8, 4, drawingContext, black);
-        cancel('escape');
-        polygon().onPointerUp(8, 4, drawingContext);
 
-        expect(clickSoon(8, 4)).toBe(true);
+        expect(polygon().keepsDragOnEscape()).toBe(true);
+        expect(polygon().onPointerUp(8, 4, drawingContext)).toBe(true);
+        expect(polygon().isOpen()).toBe(false);
       });
     });
 

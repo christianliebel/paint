@@ -99,9 +99,14 @@ export class PolygonTool implements Tool {
   private isAfterEscape = false;
   /**
    * Whether Esc with no button held has discarded an open polygon, so that
-   * the next press draws nothing, see onCancel().
+   * the next press records no step for a click, see onCancel().
    */
   private ignoresNextPress = false;
+  /**
+   * Whether the press that is held records no step for a click, see
+   * onCancel().
+   */
+  private isStepless = false;
 
   /**
    * @param now Returns the current time in milliseconds.
@@ -138,12 +143,13 @@ export class PolygonTool implements Tool {
     this.hasWiped = false;
     const isAfterEscape = this.isAfterEscape;
     this.isAfterEscape = false;
-    const ignoresPress = this.ignoresNextPress;
+    this.isStepless = this.ignoresNextPress;
     this.ignoresNextPress = false;
-    if ((isAfterEscape && isDoubleClick) || ignoresPress) {
+    if (isAfterEscape && isDoubleClick) {
       // See onCancel(). The cancelled press has left hasDrawnOnPress false:
       // one that took sides off the screen sets it back at the cancel, and
-      // one that closed the polygon has forgotten itself.
+      // Esc does not cancel one that closed the polygon, see
+      // keepsDragOnEscape().
       return;
     }
 
@@ -244,7 +250,9 @@ export class PolygonTool implements Tool {
       // screen (every scene twice). Not measured: one with a move, which is
       // no step here and gives the sides back.
       const isStep =
-        this.corners[0].x === corner.x && this.corners[0].y === corner.y;
+        this.corners[0].x === corner.x &&
+        this.corners[0].y === corner.y &&
+        !this.isStepless;
       if (isStep) {
         this.wipeHiddenSides(drawingContext);
       }
@@ -340,6 +348,19 @@ export class PolygonTool implements Tool {
   }
 
   /**
+   * Returns whether Esc leaves the press as it is: the press that has
+   * closed the polygon as the second click of a double click.
+   *
+   * Measured in Windows 95 Paint (2 of 2): Esc during that press does not
+   * cancel it; the polygon is closed and is a step, as after a double click
+   * without Esc. Not measured: the other button during that press, which
+   * cancels it here, see onCancel().
+   */
+  keepsDragOnEscape(): boolean {
+    return this.hasDrawnOnPress && !this.hasHiddenSides;
+  }
+
+  /**
    * Notes whether Esc cancels the press, see onCancel(). The canvas then
    * discards the polygon as for the other button.
    */
@@ -366,25 +387,30 @@ export class PolygonTool implements Tool {
    * after Esc alike): Esc with no button held takes the whole open polygon
    * off the screen, is no step, and Undo does not bring it back; of the
    * next two clicks, at the place of the last corner and 60 pixels away,
-   * only one is a step, and neither draws anything. Here the first press
-   * after it draws nothing and is no step; which of the two it is there was
-   * not read. Not measured: Esc during a press on sides that Undo or Repeat
-   * left, where the same rules hold here; Esc during the press that closes
-   * a polygon by a double click, which forgets the press here, so that such
-   * a click is a step.
+   * only one is a step, and neither draws anything. Esc during a press on
+   * sides that Undo left gives them back, and of that press and a click
+   * 1 s later only the click is a step (2 of 2).
    *
-   * Not measured, either, what the press that draws nothing after Esc with
-   * no button held can be, and how long it waits. Here it is any press of
-   * the Polygon tool: a click anywhere, a drag elsewhere, a press of the
-   * right button, and a touch, which draw nothing and are no step (touch
-   * has no counterpart there). It still waits after Enter, Ctrl+Z, F4 and
-   * a change of the zoom, and no longer after the choice of another tool,
-   * File > New, Image > Attributes, Edit > Select All and a second Esc.
+   * The rule here, which fits all of these readings: after Esc with no
+   * button held on an open polygon, the next press of the Polygon tool is
+   * an ordinary one, except that a click that ends the first side where it
+   * started, which is a step that draws nothing otherwise, is no step.
+   * Measured in Windows 95 Paint (2 of 2 each): a drag 60 pixels away
+   * draws its side, which is no step yet, so that Undo takes the step
+   * before it and leaves the side; after a right click, a click is a step;
+   * after a second Esc, Enter or Ctrl+Z, a click is no step; of two clicks
+   * 5 s later, one is a step; after another tool and the Polygon tool
+   * again, both of two clicks are steps. Not measured, and as today
+   * here: F4, a change of the zoom, File > New, Image > Attributes and
+   * Edit > Select All in between, after which the press is still such a
+   * press here for F4 and the zoom, and an ordinary one for the others; a
+   * touch, which has no counterpart there and is such a press here.
    */
   onCancel(drawingContext: DrawingContext): boolean {
     const cause = this.dragCancelCause;
     this.dragCancelCause = undefined;
     const press = cause === 'escape' ? this.lastPress : undefined;
+    const ignoresNextPress = this.ignoresNextPress;
     if (this.hasHiddenSides) {
       this.hasHiddenSides = false;
       this.hasDrawnOnPress = false;
@@ -393,7 +419,8 @@ export class PolygonTool implements Tool {
     const corners = this.end(drawingContext);
     this.lastPress = press;
     this.isAfterEscape = press !== undefined;
-    this.ignoresNextPress = cause === undefined && corners.length > 0;
+    this.ignoresNextPress =
+      cause === undefined && (corners.length > 0 || ignoresNextPress);
     return corners.length > 0;
   }
 
