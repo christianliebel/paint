@@ -453,15 +453,17 @@ const expected: Record<string, string> = {
     Repeat 2: 42 178 1 0 0 33 0 0
     Repeat 3: 42 177 1 0 0 49 0 0
   `,
-  // Not measured: Undo puts back the whole stroke here.
+  // Measured in Windows 95 Paint with sides that a step holds and on a
+  // picture without sides (2 of 2 each): the Undo leaves the same pixels of
+  // the stroke. Not measured: sides that no step holds, as here.
   'a red stroke at size 3 across them before a step holds them': `
     sides left: 42 180 0 0 0 0 0 0
     stroke: 42 177 0 0 0 49 0 0
-    Undo 1: 42 180 0 0 0 0 0 0
-    Undo 2: 21 180 0 0 0 0 0 0
-    Undo 3: 0 180 0 0 0 0 0 0
-    Repeat 1: 21 180 0 0 0 0 0 0
-    Repeat 2: 42 180 0 0 0 0 0 0
+    Undo 1: 42 178 0 0 0 33 0 0
+    Undo 2: 21 178 0 0 0 33 0 0
+    Undo 3: 0 178 0 0 0 33 0 0
+    Repeat 1: 21 178 0 0 0 33 0 0
+    Repeat 2: 42 178 0 0 0 33 0 0
     Repeat 3: 42 177 0 0 0 49 0 0
   `,
   // Measured in Windows 95 Paint (2 of 2 each, 6 strokes): Undo leaves the
@@ -855,6 +857,107 @@ test('leaves the outer pixels of a stroke at size 3 in the picture at its Undo',
   s.use('Polygon');
   s.press();
   expect(new Set(red())).toEqual(new Set(expected));
+});
+
+/**
+ * Returns the red pixels of the picture as runs down its columns, such as
+ * `249:90-110` and `250:89`.
+ */
+function getRedRuns({ picture }: Scene): string {
+  const { rows } = picture;
+  const runs: string[] = [];
+  for (let x = 0; x < picture.width; x++) {
+    let start = -1;
+    for (let y = 0; y <= rows.length; y++) {
+      const isRed = y < rows.length && rows[y][x] === 'r';
+      if (isRed && start < 0) {
+        start = y;
+      } else if (!isRed && start >= 0) {
+        runs.push(start === y - 1 ? `${x}:${start}` : `${x}:${start}-${y - 1}`);
+        start = -1;
+      }
+    }
+  }
+  return runs.join(' ');
+}
+
+/**
+ * Draws a red stroke at size 3 from (290, 140) to the right by 20 pixels,
+ * with the Shift key held.
+ */
+function drawShiftStroke(s: Scene): void {
+  s.drawingContext.shiftKey = true;
+  s.pointAt(290, 140);
+  s.press();
+  for (let i = 0; i < 10; i++) {
+    s.moveBy(2, 0);
+  }
+  s.release();
+  s.drawingContext.shiftKey = false;
+}
+
+const shiftRuns = [
+  '289:140',
+  ...Array.from({ length: 21 }, (_, i) => `${290 + i}:139 ${290 + i}:141`),
+  '311:140',
+].join(' ');
+
+// Measured in Windows 95 Paint on a picture that never had sides, and with
+// sides that a step holds (2 of 2 each): what the Undo of a red stroke
+// from (250, 90) down to (250, 110), of a click and of a stroke kept
+// straight by the Shift key leaves.
+test.each<[string, number, (s: Scene) => void, string]>([
+  ['a stroke at size 2', 2, (s) => s.drag(250, 90, 0, 20), '249:89-110 250:89'],
+  [
+    'a stroke at size 3',
+    3,
+    (s) => s.drag(250, 90, 0, 20),
+    '249:90-110 250:89 250:111 251:90-110',
+  ],
+  [
+    'a stroke at size 4',
+    4,
+    (s) => s.drag(250, 90, 0, 20),
+    '248:89-110 249:88-111 250:88-89 250:111 251:89-110',
+  ],
+  [
+    'a click at size 3',
+    3,
+    (s) => s.click(250, 100, 0.25, 0.4),
+    '249:100 250:99 250:101 251:100',
+  ],
+  ['a Shift stroke at size 3', 3, drawShiftStroke, shiftRuns],
+])(
+  'leaves the outer pixels of %s in the picture at its Undo',
+  (_, size, draw, left) => {
+    const s = new Scene();
+    s.use('Pencil');
+    s.primary('red');
+    s.drawingContext.pencilSize = size;
+    draw(s);
+    s.drawingContext.pencilSize = 1;
+    s.key('Ctrl+Z', 0.7);
+
+    expect(getRedRuns(s)).toBe(left);
+  },
+);
+
+// Measured in Windows 95 Paint (2 of 2): the press of the Line tool wipes
+// the sides, and the Undo of a red line of width 3 from (250, 90) down to
+// (250, 110) gives back x 247 to 253 of the side.
+test('gives back the part of the sides in the box of a line of width 3 at its Undo', () => {
+  const s = new Scene();
+  leaveSides(s);
+  drawDots(s, 1);
+  s.use('Line');
+  s.primary('red');
+  s.drawingContext.lineWidth = 3;
+  s.drag(250, 90, 0, 20);
+  s.pause(0.3);
+  s.drawingContext.lineWidth = 1;
+  s.key('Ctrl+Z', 0.7);
+
+  expect(s.picture.rows[100].slice(240, 261)).toBe('.......#######.......');
 });
 
 describe('sides that Undo left on the screen', () => {
