@@ -221,6 +221,20 @@ describe('History', () => {
       expect(history.hasHeldPixels()).toBe(true);
     });
 
+    test('takes the part in a box off the screen into the steps, and leaves the others', () => {
+      const { picture, history } = createSteps(['rrrrr']);
+      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+      dot(picture, history, 0, '#00ff00');
+
+      history.takeLeftPixels({ x: 1, y: 0, width: 2, height: 1 });
+
+      expect(picture.rows).toEqual(['grr##']);
+      history.undo();
+      expect(picture.rows).toEqual(['b####']);
+      history.undo();
+      expect(picture.rows).toEqual(['r####']);
+    });
+
     test('shows them again and makes all of them part of the steps', () => {
       const { picture, history } = createSteps(['rrrrr']);
       history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
