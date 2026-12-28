@@ -574,6 +574,23 @@ describe('Drawing', () => {
         expectHeld(true, true, 2);
       });
 
+      it('keeps them on the screen for a box without a text ended next to it, which is no step', () => {
+        cy.selectTool('Text');
+        cy.drag([
+          [140, 60],
+          [160, 80],
+        ]);
+        cy.paintApp()
+          .find('paint-text-area')
+          .find('textarea')
+          .should('be.visible');
+        cy.clickPixel([60, 150]);
+        cy.selectTool('Pencil');
+        expectHeld(true, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, false, 2);
+      });
+
       it('keeps them through Undo and Repeat after a Rectangle cancelled by Esc', () => {
         cy.pressKeys('Ctrl+Z');
         cy.selectTool('Rectangle');
