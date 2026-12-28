@@ -201,6 +201,12 @@ const scenes: Record<string, (s: Scene) => void> = {
     drawRedStroke(s);
     releaseAndEscape(s);
   },
+  'a red stroke at size 3 across them': (s) => {
+    drawDots(s, 1);
+    s.drawingContext.pencilSize = 3;
+    drawRedStroke(s);
+    s.drawingContext.pencilSize = 1;
+  },
   'a red stroke across them, then a closed polygon': (s) => {
     drawRedStroke(s);
     pressAndMove(s, 'Polygon');
@@ -413,6 +419,20 @@ const expected: Record<string, string> = {
     Repeat 1: 21 180 0 0 0 0 0 0
     Repeat 2: 42 180 0 0 0 0 0 0
     Repeat 3: 42 179 0 0 0 16 0 0
+  `,
+  // Measured in Windows 95 Paint (2 of 2 each, 6 strokes): Undo leaves the
+  // 44 red pixels beside the line of one pixel, 33 of them in the box of
+  // the sides, and 2 of the 180 side pixels are red then.
+  'a red stroke at size 3 across them': `
+    sides left: 42 180 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    stroke: 42 177 1 0 0 49 0 0
+    Undo 1: 42 178 1 0 0 33 0 0
+    Undo 2: 42 178 0 0 0 33 0 0
+    Undo 3: 21 178 0 0 0 33 0 0
+    Repeat 1: 42 178 0 0 0 33 0 0
+    Repeat 2: 42 178 1 0 0 33 0 0
+    Repeat 3: 42 177 1 0 0 49 0 0
   `,
   'a red stroke across them, then a closed polygon': `
     sides left: 42 - 0 0 0 0 0 0

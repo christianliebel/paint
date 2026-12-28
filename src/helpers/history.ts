@@ -67,6 +67,53 @@ export function copyBlocks(
 }
 
 /**
+ * Returns the box around the given blocks, as far as it lies in the given
+ * picture, or nothing if none of them does.
+ */
+function getBounds(
+  blocks: PixelBlock[],
+  { width, height }: { width: number; height: number },
+): PixelBlock | undefined {
+  if (blocks.length === 0) {
+    return undefined;
+  }
+
+  const left = Math.max(0, Math.min(...blocks.map(({ x }) => x)));
+  const top = Math.max(0, Math.min(...blocks.map(({ y }) => y)));
+  const right = Math.min(width, Math.max(...blocks.map((b) => b.x + b.width)));
+  const bottom = Math.min(
+    height,
+    Math.max(...blocks.map((b) => b.y + b.height)),
+  );
+  return right > left && bottom > top
+    ? { x: left, y: top, width: right - left, height: bottom - top }
+    : undefined;
+}
+
+/**
+ * Copies the pixels in the given blocks from a part of the picture, which
+ * lies at the given box, into a whole picture, as far as both reach.
+ */
+function copyShownBlocks(
+  shown: ImageData,
+  box: PixelBlock,
+  target: ImageData,
+  blocks: PixelBlock[],
+): void {
+  const from = toPixels(shown);
+  const to = toPixels(target);
+  for (const block of intersectBox(blocks, box)) {
+    const right = Math.min(block.x + block.width, target.width);
+    const bottom = Math.min(block.y + block.height, target.height);
+    for (let y = block.y; y < bottom; y++) {
+      for (let x = block.x; x < right; x++) {
+        to[y * target.width + x] = from[(y - box.y) * box.width + x - box.x];
+      }
+    }
+  }
+}
+
+/**
  * Gives the pixels of the given blocks the given value in the picture, as
  * far as it reaches.
  */
@@ -274,6 +321,35 @@ export class History {
   }
 
   /**
+   * Makes the given blocks part of the pictures of the step that the history
+   * is at and of the steps before it as they show on the screen, so that
+   * Undo leaves them as they are, see PencilTool.onPointerUp(). The pixels
+   * of leavePixels() there are no longer left: the next step does not make
+   * them part of the picture again.
+   */
+  keepShownPixels(blocks: PixelBlock[]): void {
+    const { canvas, context } = this.drawingContext;
+    const bounds = canvas && getBounds(blocks, canvas);
+    if (!context || !bounds) {
+      return;
+    }
+
+    const shown = context.getImageData(
+      bounds.x,
+      bounds.y,
+      bounds.width,
+      bounds.height,
+    );
+    for (const { imageData } of this.stack.slice(0, this.stackPointer + 1)) {
+      copyShownBlocks(shown, bounds, imageData, blocks);
+    }
+    const { leftPixels } = this;
+    if (leftPixels) {
+      leftPixels.blocks = blocks.reduce(subtractBox, leftPixels.blocks);
+    }
+  }
+
+  /**
    * Shows the pixels of leavePixels() again and makes all of them part of
    * the pictures of every step, also of those that Repeat can bring back,
    * see ShapeTool.onCancel(). Measured in Windows 95 Paint: after a
@@ -440,11 +516,11 @@ export class History {
    * sides; clicked on a side, it fills all of them, and its Undo gives them
    * back black, 1 of 1), Invert Colors, Flip vertical, Clear Image and a larger
    * picture by Attributes (1 of 1 each), Rotate and Stretch (2 of 2 each), Skew
-   * (1 of 1) and a larger picture by the handle at the bottom right (2 of 2)
+   * (2 of 2) and a larger picture by the handle at the bottom right (2 of 2)
    * make all of them part of the picture, also for their Undo, which puts them
    * back at their old place; the commands change them with the picture, and
    * Repeat after the handle changes nothing. File > New takes all of them, and
-   * Undo gives nothing back (1 of 1). A smaller picture by Attributes keeps
+   * Undo gives nothing back (2 of 2). A smaller picture by Attributes keeps
    * those inside of it on the screen, and its Undo brings all of them back
    * (1 of 1). Not measured, and steps of the whole picture here, which make all
    * of them part of the picture: Stretch/Skew of a box, the steps of a box that
@@ -592,21 +668,13 @@ export class History {
     }
 
     // Only the part of the picture around the blocks is read and written.
-    const left = Math.max(0, Math.min(...blocks.map(({ x }) => x)));
-    const top = Math.max(0, Math.min(...blocks.map(({ y }) => y)));
-    const right = Math.min(
-      canvas.width,
-      Math.max(...blocks.map(({ x, width }) => x + width)),
-    );
-    const bottom = Math.min(
-      canvas.height,
-      Math.max(...blocks.map(({ y, height }) => y + height)),
-    );
-    if (right <= left || bottom <= top) {
+    const bounds = getBounds(blocks, canvas);
+    if (!bounds) {
       return;
     }
 
-    const shown = context.getImageData(left, top, right - left, bottom - top);
+    const { x: left, y: top, width, height } = bounds;
+    const shown = context.getImageData(left, top, width, height);
     copyBlocks(current.imageData, shown, blocks, left, top);
     context.putImageData(shown, left, top);
     this.updateElement();
