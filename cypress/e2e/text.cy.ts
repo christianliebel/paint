@@ -289,6 +289,41 @@ describe('Text', () => {
     expectText('preview', true);
   });
 
+  // Measured in Windows 95 Paint (2 of 2 each): Enter with Ctrl, Shift or
+  // Alt ends a drag of the frame as Enter does.
+  for (const keys of ['Ctrl+Enter', 'Shift+Enter', 'Alt+Enter']) {
+    it(`ends a drag of the frame of a box by ${keys}`, () => {
+      typeIntoBox();
+      cy.tick(1000);
+      sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
+      sendPointer('pointermove', [70, 28], { button: -1, buttons: 1 });
+      cy.pressKeys(keys);
+      sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+      expectBox([30, 30, 120, 40]);
+      sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
+      expectBox([30, 30, 120, 40]);
+    });
+  }
+
+  // Measured in Windows 95 Paint after View Bitmap (1 of 1): Enter ends a
+  // drag of the frame also while the box has lost the keys.
+  it('ends a drag of the frame of a box without the keys by Enter', () => {
+    typeIntoBox();
+    cy.paintApp()
+      .find('paint-text-area')
+      .then(($area) =>
+        ($area[0] as unknown as { releaseKeys(): void }).releaseKeys(),
+      );
+    cy.tick(1000);
+    sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
+    sendPointer('pointermove', [70, 28], { button: -1, buttons: 1 });
+    cy.pressKeys('Enter');
+    sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+    expectBox([30, 30, 120, 40]);
+    sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
+    expectBox([30, 30, 120, 40]);
+  });
+
   it('marks the picture changed by a click next to an empty box only', () => {
     cy.selectTool('Text');
     cy.drag([

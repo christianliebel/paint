@@ -326,21 +326,16 @@ export class TextArea extends LitElement implements TextEditing {
     // A dialog lies in front of the box: its Esc is not for the text. While
     // the frame of the box is dragged, Esc takes back the drag, see the
     // Text tool, and Enter ends it, see releaseTextBox(). While a button is
-    // held, Esc ends the text only after such an Enter. Enter with Ctrl,
-    // Shift or Alt was not measured there: it does nothing. Not measured
-    // either: Enter while the box has lost the keys; the field does not hear
-    // it then, and it does not end the drag.
+    // held, Esc ends the text only after such an Enter, see
+    // mayDiscardOnEscape(). Measured in Windows 95 Paint (2 of 2 each):
+    // Ctrl+Enter, Shift+Enter and Alt+Enter end the drag as Enter does,
+    // without a new line, and Alt+Enter opens no menu. Enter while the box
+    // has lost the keys is heard by the canvas, see Canvas.onEnter().
     textarea.addEventListener('keydown', (event) => {
       // The box's own keys first: while the frame is held they do nothing.
       this.onKeyDown(event);
       const { element } = this.drawingContext;
-      const isPlainEnter =
-        event.key === 'Enter' &&
-        !event.ctrlKey &&
-        !event.shiftKey &&
-        !event.altKey &&
-        !event.metaKey;
-      if (element?.holdsTextBox && isPlainEnter) {
+      if (element?.holdsTextBox && event.key === 'Enter') {
         event.preventDefault();
         element.releaseTextBox?.();
       } else if (event.key === 'Escape' && element?.endsTextBox) {
