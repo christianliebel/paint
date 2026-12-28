@@ -435,21 +435,24 @@ export class History {
    * SelectTool.getStepBox(), and neither does the Undo of a box moved away
    * from them (2 of 2). A text and Flip horizontal of a box take those in
    * their boxes off the screen first, see takeTextSides() and
-   * FlipRotateAction. Flip horizontal of the picture (every scene twice),
-   * Fill With Color (2 of 2, and 1 of 1 in a part of the picture away from
-   * the sides; clicked on a side, it fills all of them, and its Undo gives
-   * them back black, 1 of 1), Invert Colors, Flip vertical, Rotate, Stretch, Clear Image
-   * and a larger picture by Attributes (1 of 1 each) make all of them part
-   * of the picture, also for their Undo; the commands change them with the
-   * picture. A smaller picture by Attributes keeps those inside of it on
-   * the screen, and its Undo brings all of them back (1 of 1). Not
-   * measured, and steps of the whole picture here, which make all of them
-   * part of the picture: Skew, Stretch/Skew of a box, the steps of a box
-   * that the other button emptied, a paste that makes the picture
-   * larger, a new size by the handles of the picture, a text that File >
-   * Exit ends; whether the sides inside a smaller picture become part of
-   * it; and a step before whose own part covers those pixels, whose Undo
-   * would put back what lay there before them.
+   * FlipRotateAction. Flip horizontal of the picture (every scene twice), Fill
+   * With Color (2 of 2, and 1 of 1 in a part of the picture away from the
+   * sides; clicked on a side, it fills all of them, and its Undo gives them
+   * back black, 1 of 1), Invert Colors, Flip vertical, Clear Image and a larger
+   * picture by Attributes (1 of 1 each), Rotate and Stretch (2 of 2 each), Skew
+   * (1 of 1) and a larger picture by the handle at the bottom right (2 of 2)
+   * make all of them part of the picture, also for their Undo, which puts them
+   * back at their old place; the commands change them with the picture, and
+   * Repeat after the handle changes nothing. File > New takes all of them, and
+   * Undo gives nothing back (1 of 1). A smaller picture by Attributes keeps
+   * those inside of it on the screen, and its Undo brings all of them back
+   * (1 of 1). Not measured, and steps of the whole picture here, which make all
+   * of them part of the picture: Stretch/Skew of a box, the steps of a box that
+   * the other button emptied, a paste that makes the picture larger, a smaller
+   * picture by the handles, a text that File > Exit ends; whether the sides
+   * inside a smaller picture become part of it; and a step before whose own
+   * part covers those pixels, whose Undo would put back what lay there before
+   * them.
    */
   private bakeLeftPixels(
     entry: CanvasHistoryEntry,

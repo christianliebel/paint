@@ -90,8 +90,11 @@ export abstract class ShapeTool implements Tool {
    * (1 of 1) bring back the sides that the press took off the screen and
    * make all of them part of the picture, and neither is a step; so does
    * Esc with the Ellipse (1 of 1) and the Rounded Rectangle (2 of 2), and
-   * the sides stay through Undo, Undo and Repeat after it (2 of 2). Not
-   * measured: sides that no step holds, which do the same here.
+   * the sides stay through Undo, Undo and Repeat after it (2 of 2). Repeat
+   * after a cancelled Rectangle, right after it or after an Undo, brings
+   * back only what was undone, and the sides stay as part of the picture
+   * (2 of 2 each, four scenes). Not measured: sides that no step holds,
+   * which do the same here.
    */
   onCancel({ history }: DrawingContext): boolean {
     if (this.hasHiddenSides) {
