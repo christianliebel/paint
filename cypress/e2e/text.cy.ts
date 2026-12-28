@@ -1108,17 +1108,17 @@ describe('Text', () => {
   }
 
   // Measured in Windows 95 Paint: Alt brings the message at its release
-  // (2 of 2), Enter answers it, and V then opens View (3 of 3). Not
-  // measured: the answer by the mouse.
-  for (const answer of ['Enter', 'the mouse']) {
+  // (2 of 2); Enter, a click on OK or Esc answers it, and V then opens
+  // View (3 of 3 each).
+  for (const answer of ['Enter', 'Escape', 'the mouse']) {
     it(`refuses an emptied size field at Alt and answers by ${answer}`, () => {
       emptySizeField();
       cy.pressKeys('Alt');
       expectSizeMessage(true);
-      if (answer === 'Enter') {
-        cy.pressKeys('Enter');
-      } else {
+      if (answer === 'the mouse') {
         cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+      } else {
+        cy.pressKeys(answer);
       }
       expectSizeMessage(false);
       expectMenuOpen();
