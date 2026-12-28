@@ -113,7 +113,14 @@ export const MENU_BAR_OFF: MenuBarState = {
  * 433 ms, 309 and 440 ms, 213 and 277 ms, 304 and 434 ms after the last
  * move of the pointer (from the last picture with it to the first without
  * it, one window for each run): the time varies from run to run, and one
- * delay inside of most of these readings is taken for both.
+ * delay inside of most of these readings is taken for both. Read later
+ * with pictures about every 50 ms, which may have slowed the guest: the
+ * sub menu opened 0.55 to 0.6 s after the pointer came onto Zoom (one run
+ * of four; in the others the pointer had left Zoom before), and with the
+ * pointer gone from the sub menu onto the menu's frame it went 0.50 to
+ * 0.63 s after Zoom lost its highlight (from the last picture with it to
+ * the first without it, two runs). The application uses this one delay
+ * for all of these.
  */
 export const SUB_MENU_DELAY = 400;
 
@@ -548,8 +555,9 @@ export function reachMenuBarSeparator(
  * each). Zoom's sub menu stays a moment longer, as when the pointer moves on
  * to another entry, see highlightMenuBarEntry(): from the sub menu up its
  * top frame onto the menu's right frame above it, Zoom lost its highlight at
- * once and the sub menu went 0.6 s later (two runs; the pictures taken on
- * the way may have slowed it). Only the pointer that goes out of the menus
+ * once and the sub menu went 0.50 to 0.63 s later (two runs; the pictures
+ * taken on the way may have slowed it; the application closes it after
+ * SUB_MENU_DELAY). Only the pointer that goes out of the menus
  * through the sub menu keeps Zoom highlighted and the sub menu shown (two
  * runs): leaving the sub menu takes only the highlight in it. The window of
  * the sub menu, its frame included, lies over the menu's right frame where
