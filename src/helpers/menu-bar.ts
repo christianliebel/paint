@@ -591,11 +591,11 @@ export function reachMenuBarSeparator(
  * time); onto that column at a row the sub menu does not cover, Zoom lost
  * its highlight (two runs). After 0.33 s and one jump out of the menu,
  * nothing; straight down through View Bitmap and out of the menu, nothing
- * (two runs of each). Not measured: the delay between 0.33 and 0.5 s more
- * closely; the pointer that jumps from Zoom with its sub menu shown out to
- * the right or the upper right without passing through the sub menu (it
- * clears Zoom here); and leaving an entry while the sub menu of another one
- * still waits for its delay (that sub menu closes after the delay here).
+ * (two runs of each). Not measured: the pointer that jumps from Zoom with
+ * its sub menu shown out to the right or the upper right without passing
+ * through the sub menu (it clears Zoom here); and leaving an entry while
+ * the sub menu of another one still waits for its delay (that sub menu
+ * closes after the delay here).
  *
  * The pointer that leaves the sub menu for outside of the menus leaves its
  * entry in the sub menu (level 1) and the entry that holds the sub menu
