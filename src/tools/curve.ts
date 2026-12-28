@@ -1,3 +1,4 @@
+import { getPointsBox } from '../helpers/points-box';
 import { getLineColor } from '../helpers/black-and-white';
 import { clearContext } from '../helpers/clear-context';
 import { getStraightEnd } from '../helpers/constrain-drag';
@@ -178,10 +179,22 @@ export class CurveTool implements Tool {
    * the picture come back at once when the curve is dropped, by Esc, by the
    * other button, by another tool or by the Undo that drops it, and none of
    * these is a step. Once the curve is finished, they are gone for good:
-   * its Undo does not bring them back. See History.hideLeftPixels().
+   * the Undo of a curve away from them does not bring them back. See
+   * History.hideLeftPixels(). Measured in Windows 95 Paint, once a Pencil
+   * dot has been recorded over them (1 of 1 each): the Undo of a curve
+   * from (240, 80) to (260, 120) with bends at (230, 105) and (265, 95)
+   * across a side gives back x 229 to 266 of it, the box of its points one
+   * pixel wider on every side, see getPointsBox(), and that part stays
+   * through the Undo of the steps before. Not measured: whether a dropped
+   * curve makes them part of the picture, as a cancelled Rectangle does,
+   * see ShapeTool.onCancel(); here they are on the screen only again.
    */
   private end(drawingContext: DrawingContext, isFinished = false): void {
-    if (isFinished) {
+    if (isFinished && this.start) {
+      drawingContext.history?.wipeLeftPixels(
+        getPointsBox([this.start, ...this.points]),
+      );
+    } else if (isFinished) {
       drawingContext.history?.wipeLeftPixels();
     } else {
       drawingContext.history?.showLeftPixels();

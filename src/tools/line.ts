@@ -6,12 +6,18 @@ import {
 } from '../helpers/dispatch-area-event';
 import { getStraightEnd } from '../helpers/constrain-drag';
 import { fillLine } from '../helpers/fill-line';
+import { getPointsBox } from '../helpers/points-box';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { ToolColor, Tool } from '../models/tool';
 
 export class LineTool implements Tool {
   private startPosition: Point = { x: 0, y: 0 };
+  /**
+   * Whether the press has taken the sides of a polygon that Undo or Repeat
+   * left off the screen, see onPointerDown().
+   */
+  private hasHiddenSides = false;
 
   onPointerDown(
     x: number,
@@ -21,10 +27,10 @@ export class LineTool implements Tool {
   ): void {
     // Measured in Windows 95 Paint: the press wipes the sides of a polygon
     // that Undo or Repeat left, see PolygonTool, also once a Pencil dot has
-    // been recorded over them (every scene twice): Undo of the line then
-    // gives back the dot without them. Not measured: Esc during the press,
-    // which leaves them wiped here.
-    drawingContext.history?.wipeLeftPixels();
+    // been recorded over them (every scene twice): Undo of a line away from
+    // them then gives back the dot without them; that of a line across them
+    // gives back the part in its box, see wipeHiddenSides().
+    this.hasHiddenSides = drawingContext.history?.hideLeftPixels() ?? false;
     const { previewContext, context, element, lineWidth } = drawingContext;
     if (previewContext && context) {
       this.startPosition = { x, y };
@@ -59,12 +65,44 @@ export class LineTool implements Tool {
   onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
     const { previewContext, context, canvas, element, lineWidth } =
       drawingContext;
+    const end = this.getEnd(x, y, drawingContext);
+    this.wipeHiddenSides(drawingContext, end);
     if (previewContext && context && canvas) {
-      const end = this.getEnd(x, y, drawingContext);
       this.drawLine(end.x, end.y, context, previewContext, lineWidth);
     }
     dispatchAreaEndEvent(element);
     return true;
+  }
+
+  /**
+   * Discards the line. Returns false: Undo takes back the last step as
+   * well. Not measured: Esc or the other button over sides that the press
+   * took off the screen, which do here as for the Rectangle, see
+   * ShapeTool.onCancel().
+   */
+  onCancel({ history }: DrawingContext): boolean {
+    if (this.hasHiddenSides) {
+      this.hasHiddenSides = false;
+      history?.keepLeftPixels();
+    }
+    return false;
+  }
+
+  /**
+   * Takes the sides that the press took off the screen off it for good, see
+   * History.wipeLeftPixels().
+   *
+   * Measured in Windows 95 Paint, once a Pencil dot has been recorded over
+   * them: the Undo of a line from (240, 80) to (260, 120) across a side
+   * gives back x 239 to 261 of it, the box of the line one pixel wider on
+   * every side, and that part stays through the Undo of the steps before
+   * (2 of 2). Not measured: other line widths, whose box is as wide here.
+   */
+  private wipeHiddenSides({ history }: DrawingContext, end: Point): void {
+    if (this.hasHiddenSides) {
+      this.hasHiddenSides = false;
+      history?.wipeLeftPixels(getPointsBox([this.startPosition, end]));
+    }
   }
 
   /**

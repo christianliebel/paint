@@ -8,6 +8,7 @@ import {
   ToolStage,
 } from '../testing/win95-shapes';
 import type { ToolColor } from '../models/tool';
+import { createSidesHistory } from '../testing/sides-history';
 import { CurveTool } from './curve';
 
 const curves = readCurves(join(__dirname, '__fixtures__'), ['win95-curve.txt']);
@@ -274,5 +275,25 @@ describe('CurveTool', () => {
     expect(stage.tool.onFinish?.(stage.drawingContext)).toBe(false);
     expect(stage.tool.onCancel?.(stage.drawingContext)).toBe(false);
     expect(stage.statusBar).toEqual({});
+  });
+
+  describe('over sides that Undo left on the screen', () => {
+    // Measured in Windows 95 Paint (1 of 1).
+    test('wipes them when the curve is finished with the box of its points one pixel wider', () => {
+      const { history, wipeLeftPixels } = createSidesHistory();
+      stage.drawingContext.history = history;
+
+      stage.drag([240, 80], [260, 120]);
+      stage.drag([230, 105], [230, 105]);
+      expect(wipeLeftPixels).not.toHaveBeenCalled();
+      stage.drag([265, 95], [265, 95]);
+
+      expect(wipeLeftPixels).toHaveBeenCalledWith({
+        x: 229,
+        y: 79,
+        width: 38,
+        height: 43,
+      });
+    });
   });
 });
