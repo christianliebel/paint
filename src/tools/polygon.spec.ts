@@ -723,19 +723,6 @@ describe('PolygonTool', () => {
         },
       );
 
-      // Esc forgets the press, so the next press at the same place within
-      // the double-click time starts a polygon rather than completing a
-      // double click.
-      test('starts a polygon at a press right after a cancelled one at the same place', () => {
-        press(2, 5);
-        cancel('escape');
-        polygon().onPointerUp(2, 5, drawingContext);
-
-        polygon().onPointerDown(2, 5, drawingContext, black);
-
-        expect(polygon().isOpen()).toBe(true);
-      });
-
       test('wipes them at the release of the press, and Esc afterwards leaves them off', () => {
         press(2, 5);
         expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(true);
@@ -743,6 +730,56 @@ describe('PolygonTool', () => {
         history.showLeftPixels();
 
         expect(picture.rows[1]).toBe('...........');
+      });
+    });
+
+    describe('when a press on a new open polygon is cancelled', () => {
+      beforeEach(() => {
+        history.wipeLeftPixels();
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext);
+        press(8, 4);
+        polygon().onPointerUp(8, 4, drawingContext);
+        press(2, 5);
+      });
+
+      // Measured in Windows 95 Paint (2 of 2 each): a click 0.1 s after the
+      // release is no step after Esc, and a step that draws nothing after
+      // the other button; one 2 s after the release is such a step after
+      // either.
+      test.each<[DragCancelCause, number, boolean]>([
+        ['escape', 150, false],
+        ['escape', 2000, true],
+        ['other-button', 150, true],
+        ['other-button', 2000, true],
+      ])(
+        'takes the whole polygon off at a cancel by %s, and a click %i ms later at the same place sets no corner; a step: %s',
+        (cause, gap, isStep) => {
+          cancel(cause);
+          expect(picture.rows).toEqual(rows(false, true, 2));
+          polygon().onPointerUp(2, 5, drawingContext);
+
+          clock.time += gap;
+          polygon().onPointerDown(2, 5, drawingContext, black);
+
+          expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(isStep);
+          expect(polygon().isOpen()).toBe(false);
+          expect(picture.rows).toEqual(rows(false, true, 2));
+        },
+      );
+
+      // Not measured: a third click within the double-click time.
+      test('counts a click within the double-click time after Esc only once', () => {
+        cancel('escape');
+        polygon().onPointerUp(2, 5, drawingContext);
+        clock.time += 150;
+        polygon().onPointerDown(2, 5, drawingContext, black);
+        polygon().onPointerUp(2, 5, drawingContext);
+
+        clock.time += 150;
+        polygon().onPointerDown(2, 5, drawingContext, black);
+
+        expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(true);
       });
     });
 

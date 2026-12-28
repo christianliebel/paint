@@ -19,7 +19,7 @@ import { updateContext } from '../helpers/update-context';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
-import type { Tool, ToolColor } from '../models/tool';
+import type { DragCancelCause, Tool, ToolColor } from '../models/tool';
 
 /**
  * The time in milliseconds within which two clicks are a double click, as in
@@ -88,6 +88,15 @@ export class PolygonTool implements Tool {
    * step holds, until its release wipes them, see onPointerDown().
    */
   private hasHiddenSides = false;
+  /**
+   * Whether Esc has cancelled the press that is held, see onDragCancel().
+   */
+  private isCancelledByEscape = false;
+  /**
+   * Whether the last press was cancelled by Esc, so that the next press may
+   * be the second click of a double click, see onCancel().
+   */
+  private isAfterEscape = false;
 
   /**
    * @param now Returns the current time in milliseconds.
@@ -122,6 +131,13 @@ export class PolygonTool implements Tool {
     this.lastPress = press;
     const hasWipedBefore = this.hasWiped;
     this.hasWiped = false;
+    const isAfterEscape = this.isAfterEscape;
+    this.isAfterEscape = false;
+    if (isAfterEscape && isDoubleClick) {
+      // See onCancel().
+      this.hasDrawnOnPress = false;
+      return;
+    }
 
     // Measured in Windows 95 Paint: the next press with the Polygon tool,
     // with either button, wipes the sides that Undo or Repeat left, see
@@ -316,17 +332,38 @@ export class PolygonTool implements Tool {
   }
 
   /**
+   * Notes whether Esc cancels the press, see onCancel(). The canvas then
+   * discards the polygon as for the other button.
+   */
+  onDragCancel(_: DrawingContext, cause: DragCancelCause): boolean {
+    this.isCancelledByEscape = cause === 'escape';
+    return false;
+  }
+
+  /**
    * Discards a polygon that is still open.
+   *
+   * Measured in Windows 95 Paint: Esc or the other button during a press
+   * takes the whole open polygon off the screen at once, and a click at the
+   * same place afterwards sets no corner (2 of 2 each). After Esc, Paint
+   * still counts the cancelled press for a double click: a click within the
+   * double-click time draws nothing and is no step, while one after two
+   * seconds, or after the other button, is a step that draws nothing, see
+   * onPointerUp() (2 of 2 each). Not measured: Esc during a press on sides
+   * that Undo or Repeat left, where the same rule holds here.
    */
   onCancel(drawingContext: DrawingContext): boolean {
+    const press = this.isCancelledByEscape ? this.lastPress : undefined;
+    this.isCancelledByEscape = false;
     if (this.hasHiddenSides) {
       this.hasHiddenSides = false;
-      // The press is forgotten, see forget(), so the next press cannot be
-      // the second click of a double click, whatever hasWiped says.
       this.hasDrawnOnPress = false;
       drawingContext.history?.keepLeftPixels();
     }
-    return this.end(drawingContext).length > 0;
+    const corners = this.end(drawingContext);
+    this.lastPress = press;
+    this.isAfterEscape = press !== undefined;
+    return corners.length > 0;
   }
 
   /**
@@ -452,6 +489,7 @@ export class PolygonTool implements Tool {
     this.corners = [];
     this.color = undefined;
     this.lastPress = undefined;
+    this.isAfterEscape = false;
     this.isSettingCorner = false;
     if (corners.length > 0) {
       dispatchAreaEndEvent(element);
