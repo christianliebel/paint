@@ -263,6 +263,28 @@ export class ComboBox extends LitElement {
   }
 
   /**
+   * Whether the menu bar leaves Alt with a letter to the field, see
+   * MenuBar.mayTakeKey(): a field that can be typed into and was emptied.
+   *
+   * Measured in Windows 95 Paint in the Fonts window's emptied size field
+   * (3 of 3 each): Alt+O and Alt+V bring no message, open no menu and do
+   * not make the bar active, and a letter typed afterwards goes into the
+   * field. Not measured: a field that holds a text, where Alt with a
+   * letter opens the menu here, and one that holds a text that is no
+   * size, which is not taken for emptied here. Known difference: there
+   * the Esc that follows brings the message, and the second Esc removes
+   * the box and its text; here the first Esc removes them.
+   */
+  get keepsAltLetters(): boolean {
+    const input = this.field;
+    return (
+      input instanceof HTMLInputElement &&
+      input.value === '' &&
+      this.value !== ''
+    );
+  }
+
+  /**
    * Returns the text typed into a field that can be typed into, if it is
    * not the entry the field was given.
    */
