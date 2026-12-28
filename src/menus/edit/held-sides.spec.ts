@@ -975,6 +975,31 @@ test('keeps nothing of a stroke at size 3 whose release never came', () => {
   expect(getRedRuns(s)).toBe('349:90-110 350:89 350:111 351:90-110');
 });
 
+// Not measured: the stroke goes on, so that its release keeps its outer
+// pixels as for any stroke.
+test.each([
+  ['File > New and opening a file discard', cancelDrawing],
+  ['File > Save and Image > Invert Colors finish', finishDrawing],
+])(
+  'leaves the outer pixels of a stroke at size 3 whose drawing %s while its press is held',
+  (_, end) => {
+    const s = new Scene();
+    s.use('Pencil');
+    s.primary('red');
+    s.drawingContext.pencilSize = 3;
+    s.pointAt(350, 90);
+    s.press();
+    s.moveBy(0, 10);
+    end(s.drawingContext);
+    s.moveBy(0, 10);
+    s.release();
+    s.drawingContext.pencilSize = 1;
+    s.key('Ctrl+Z', 0.7);
+
+    expect(getRedRuns(s)).toBe('349:90-110 350:89 350:111 351:90-110');
+  },
+);
+
 describe('sides that Undo left on the screen', () => {
   test.each(Object.keys(expected))('%s', (name) => {
     const readings = play(name);

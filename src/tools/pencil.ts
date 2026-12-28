@@ -88,18 +88,14 @@ export class PencilTool extends FreehandTool {
 
   /**
    * Forgets the stroke that Esc or the other button has cancelled: it keeps
-   * nothing. Undo goes on to take back the last step.
+   * nothing, and no release follows. Undo goes on to take back the last
+   * step. A command that discards or finishes the drawing while the press
+   * is held, such as File > New, opening a file, File > Save or Image >
+   * Invert Colors, leaves the stroke going on: its release records it and
+   * keeps its outer pixels as for any stroke. Not measured: such a command
+   * during a stroke wider than one pixel.
    */
-  onCancel(): boolean {
-    this.forgetStroke();
-    return false;
-  }
-
-  /**
-   * Forgets a stroke that is not released when another tool is chosen or
-   * the picture is saved, changed or replaced: it keeps nothing.
-   */
-  onFinish(): boolean {
+  onDragCancel(): boolean {
     this.forgetStroke();
     return false;
   }
