@@ -24,6 +24,7 @@ import {
 } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { finishDrawing } from '../helpers/finish-drawing';
+import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
 import { inlineStyle } from '../helpers/inline-style';
 import { scrollPictureTo, setMagnifierSize } from '../helpers/magnifier';
 import {
@@ -1634,6 +1635,17 @@ export class Canvas extends LitElement {
       return;
     }
 
+    // Measured in Windows 95 Paint (3 of 3 each, from the size field and
+    // from the font field): a press on the frame takes the keys from the
+    // Fonts window and gives them to nothing. Paint's title becomes active,
+    // the window's inactive, and the field shows its value unselected;
+    // Enter, Ctrl+Enter and Shift+Enter then end the drag, see onEnter(),
+    // Esc takes it back, and a letter typed after the release reaches
+    // neither the field nor the box. Not measured: a press on a handle,
+    // which takes the keys in the same way here.
+    if (holdsTextBox && hasFontsWindowFocus()) {
+      this.textArea?.releaseKeys();
+    }
     this.textBoxHeld = holdsTextBox;
     this.textBoxPointer = holdsTextBox ? event.pointerId : undefined;
     const endsText = this.drawingContext.text.active && !holdsTextBox;
@@ -2395,9 +2407,8 @@ export class Canvas extends LitElement {
    * the release does not reach the box, which still has no keys. Measured
    * as well after Edit Colors closed with Esc (2 of 2 each): Ctrl+Enter,
    * Shift+Enter and Alt+Enter end the drag, and the box still has no keys
-   * afterwards. Not measured: the keys in the Fonts
-   * window's size field, which keeps Enter to itself, so it does not end
-   * the drag there, while Ctrl+Enter, which it lets through, does.
+   * afterwards. A press on the frame takes the keys from the Fonts window,
+   * see onPointerDown(), so Enter ends the drag from there as well.
    */
   private onEnter(event: KeyboardEvent): void {
     if (this.textBoxHeld) {

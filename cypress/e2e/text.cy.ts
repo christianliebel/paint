@@ -1111,6 +1111,46 @@ describe('Text', () => {
     expectCaret(false);
   });
 
+  // Measured in Windows 95 Paint (3 of 3 each, from both fields): a press
+  // on the frame takes the keys from the Fonts window to nothing; Enter,
+  // Ctrl+Enter and Shift+Enter end the drag, and Esc takes it back.
+  for (const field of ['font-sizes', 'font-list']) {
+    for (const keys of ['Enter', 'Ctrl+Enter', 'Shift+Enter', 'Escape']) {
+      it(`takes the keys from the ${field} field with a press on the frame, then ${keys}`, () => {
+        typeIntoBox();
+        cy.paintApp()
+          .find('paint-dialog-text-toolbar')
+          .find(`paint-combo-box.${field}`)
+          .find('.field')
+          .then(($field) => $field[0].focus());
+        cy.tick(1000);
+        sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
+        sendPointer('pointermove', [70, 28], { button: -1, buttons: 1 });
+        cy.paintApp()
+          .find('paint-dialog-text-toolbar')
+          .should(
+            ($window) =>
+              expect($window[0].shadowRoot?.activeElement).to.be.null,
+          )
+          .find('paint-window[caption="Fonts"]')
+          .should('have.attr', 'inactive');
+        cy.pressKeys(keys);
+        sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+        const box = keys === 'Escape' ? 20 : 30;
+        expectBox([box, box, 120, 40]);
+        sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
+        expectBox([box, box, 120, 40]);
+        cy.paintApp()
+          .find('paint-text-area')
+          .should(($area) =>
+            expect(
+              ($area[0] as unknown as { keys: { isLost: boolean } }).keys,
+            ).to.have.property('isLost', true),
+          );
+      });
+    }
+  }
+
   // Measured in Windows 95 Paint (2 of 2): the menu opens as without the
   // middle button. The browser tells of the right press by a move.
   it("opens the box's menu with the right button while the middle one is held", () => {
