@@ -389,6 +389,13 @@ describe('FlipRotateAction', () => {
       await run(drawingContext, rotate(90));
 
       expect(commit).toHaveBeenCalledTimes(1);
+      // A step of the box, see History.commit().
+      expect(commit).toHaveBeenCalledWith({
+        x: 100,
+        y: 100,
+        width: 60,
+        height: 20,
+      });
       expect(discardSelection(drawingContext)).toBe(true);
       expect(revert).toHaveBeenCalled();
     });

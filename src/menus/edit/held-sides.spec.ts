@@ -242,249 +242,249 @@ const flipScene =
  * picture. A dash is a count not compared: the measured pictures that keep
  * the pointer show it there.
  */
-const expected: Record<string, string[]> = {
-  'Esc during the press of the Polygon tool': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'move: 42 0 1 - 0 0 0 0',
-    'Esc during the press: 42 180 1 - 0 0 0 0',
-    'release: 42 180 1 0 0 0 0 0',
-    'Undo 1: 42 180 0 0 0 0 0 0',
-    'Undo 2: 21 180 0 0 0 0 0 0',
-    'Undo 3: 0 180 0 0 0 0 0 0',
-    'Repeat 1: 21 180 0 0 0 0 0 0',
-    'Repeat 2: 42 180 0 0 0 0 0 0',
-    'Repeat 3: 42 180 1 0 0 0 0 0',
-  ],
-  'a press without a move, released': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 0 0 0 0 0',
-    'a second later: 42 0 1 0 0 0 0 0',
-    'Undo 1: 42 0 1 0 0 0 0 0',
-    'Undo 2: 42 0 0 0 0 0 0 0',
-    'Undo 3: 21 0 0 0 0 0 0 0',
-    'Repeat 1: 42 0 0 0 0 0 0 0',
-    'Repeat 2: 42 0 1 0 0 0 0 0',
-    'Repeat 3: 42 0 1 0 0 0 0 0',
-  ],
-  'a press without a move, then Esc': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 0 0 0 0 0',
-    'Esc: 42 0 1 0 0 0 0 0',
-    'Undo 1: 42 0 1 0 0 0 0 0',
-    'Undo 2: 42 0 0 0 0 0 0 0',
-    'Undo 3: 21 0 0 0 0 0 0 0',
-    'Repeat 1: 42 0 0 0 0 0 0 0',
-    'Repeat 2: 42 0 1 0 0 0 0 0',
-    'Repeat 3: 42 0 1 0 0 0 0 0',
-  ],
-  'a press without a move, then a click elsewhere': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 0 0 0 0 0',
-    'click: 42 0 1 0 0 0 0 0',
-    'Undo 1: 42 0 1 0 0 0 0 0',
-    'Undo 2: 42 0 1 0 0 0 0 0',
-    'Undo 3: 42 0 0 0 0 0 0 0',
-    'Repeat 1: 42 0 1 0 0 0 0 0',
-    'Repeat 2: 42 0 1 0 0 0 0 0',
-    'Repeat 3: 42 0 1 0 0 0 0 0',
-  ],
-  'Undo with the first side open': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'move: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 30 0 0 0 0',
-    'Undo with the polygon open: 42 0 0 30 0 0 0 0',
-    'Undo 1: 21 0 0 30 0 0 0 0',
-    'Undo 2: 0 0 0 30 0 0 0 0',
-    'Undo 3: 0 0 0 30 0 0 0 0',
-    'Repeat 1: 21 0 0 30 0 0 0 0',
-    'Repeat 2: 42 0 0 30 0 0 0 0',
-    'Repeat 3: 42 0 1 30 0 0 0 0',
-  ],
-  'the Line tool with the first side open': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'move: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 30 0 0 0 0',
-    'line: 42 0 1 31 61 0 0 0',
-    'Undo 1: 42 0 1 31 0 0 0 0',
-    'Undo 2: 42 0 1 0 0 0 0 0',
-    'Undo 3: 42 0 0 0 0 0 0 0',
-    'Repeat 1: 42 0 1 0 0 0 0 0',
-    'Repeat 2: 42 0 1 31 0 0 0 0',
-    'Repeat 3: 42 0 1 31 61 0 0 0',
-  ],
-  'a right click with the first side open': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'move: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 30 0 0 0 0',
-    'right click: 42 0 1 0 0 0 0 0',
-    'Undo 1: 42 0 0 0 0 0 0 0',
-    'Undo 2: 21 0 0 0 0 0 0 0',
-    'Undo 3: 0 0 0 0 0 0 0 0',
-    'Repeat 1: 21 0 0 0 0 0 0 0',
-    'Repeat 2: 42 0 0 0 0 0 0 0',
-    'Repeat 3: 42 0 1 0 0 0 0 0',
-  ],
-  'Esc twice with the first side open': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'move: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 30 0 0 0 0',
-    'Esc: 42 180 1 0 0 0 0 0',
-    'second Esc: 42 180 1 0 0 0 0 0',
-    'Undo 1: 42 180 0 0 0 0 0 0',
-    'Undo 2: 21 180 0 0 0 0 0 0',
-    'Undo 3: 0 180 0 0 0 0 0 0',
-    'Repeat 1: 21 180 0 0 0 0 0 0',
-    'Repeat 2: 42 180 0 0 0 0 0 0',
-    'Repeat 3: 42 180 1 0 0 0 0 0',
-  ],
-  'two dots, then Esc with the first side open': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'second dot: 42 180 2 0 0 0 0 0',
-    'press: 42 0 2 - 0 0 0 0',
-    'move: 42 0 2 - 0 0 0 0',
-    'release: 42 0 2 30 0 0 0 0',
-    'Esc: 42 180 2 0 0 0 0 0',
-    'Undo 1: 42 180 1 0 0 0 0 0',
-    'Undo 2: 42 180 0 0 0 0 0 0',
-    'Undo 3: 21 180 0 0 0 0 0 0',
-    'Repeat 1: 42 180 0 0 0 0 0 0',
-    'Repeat 2: 42 180 1 0 0 0 0 0',
-    'Repeat 3: 42 180 2 0 0 0 0 0',
-  ],
-  'two dots, then a closed polygon': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'second dot: 42 180 2 0 0 0 0 0',
-    'press: 42 0 2 - 0 0 0 0',
-    'move: 42 0 2 - 0 0 0 0',
-    'release: 42 0 2 30 0 0 0 0',
-    'second corner: 42 0 2 80 0 0 0 0',
-    'double click: 42 0 2 160 0 0 0 0',
-    'Undo 1: 42 0 2 0 0 0 0 0',
-    'Undo 2: 42 0 1 0 0 0 0 0',
-    'Undo 3: 42 0 0 0 0 0 0 0',
-    'Repeat 1: 42 0 1 0 0 0 0 0',
-    'Repeat 2: 42 0 2 0 0 0 0 0',
-    'Repeat 3: 42 0 2 160 0 0 0 0',
-  ],
-  'three dots, then Esc with the first side open': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'second dot: 42 180 2 0 0 0 0 0',
-    'third dot: 42 180 3 0 0 0 0 0',
-    'press: 42 0 3 - 0 0 0 0',
-    'move: 42 0 3 - 0 0 0 0',
-    'release: 42 0 3 30 0 0 0 0',
-    'Esc: 42 180 3 0 0 0 0 0',
-    'Undo 1: 42 180 2 0 0 0 0 0',
-    'Undo 2: 42 180 1 0 0 0 0 0',
-    'Undo 3: 42 180 0 0 0 0 0 0',
-    'Repeat 1: 42 180 1 0 0 0 0 0',
-    'Repeat 2: 42 180 2 0 0 0 0 0',
-    'Repeat 3: 42 180 3 0 0 0 0 0',
-  ],
-  'a red stroke across them, then Esc with the first side open': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'stroke: 42 179 0 0 0 16 0 0',
-    'press: 42 4 0 - 0 16 0 0',
-    'move: 42 4 0 - 0 16 0 0',
-    'release: 42 4 0 30 0 16 0 0',
-    'Esc: 42 179 0 0 0 16 0 0',
-    'Undo 1: 42 180 0 0 0 0 0 0',
-    'Undo 2: 21 180 0 0 0 0 0 0',
-    'Undo 3: 0 180 0 0 0 0 0 0',
-    'Repeat 1: 21 180 0 0 0 0 0 0',
-    'Repeat 2: 42 180 0 0 0 0 0 0',
-    'Repeat 3: 42 179 0 0 0 16 0 0',
-  ],
-  'a red stroke across them, then a closed polygon': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'stroke: 42 179 0 0 0 16 0 0',
-    'press: 42 4 0 - 0 16 0 0',
-    'move: 42 4 0 - 0 16 0 0',
-    'release: 42 4 0 30 0 16 0 0',
-    'second corner: 42 4 0 80 0 16 0 0',
-    'double click: 42 4 0 160 0 16 0 0',
-    'Undo 1: 42 4 0 0 0 16 0 0',
-    'Undo 2: 42 5 0 0 0 0 0 0',
-    'Undo 3: 21 5 0 0 0 0 0 0',
-    'Repeat 1: 42 5 0 0 0 0 0 0',
-    'Repeat 2: 42 4 0 0 0 16 0 0',
-    'Repeat 3: 42 4 0 160 0 16 0 0',
-  ],
-  'Flip horizontal of a wider picture, then Esc with the first side open': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'flip: 0 0 0 0 0 0 42 180',
-    'press: 0 0 0 - 0 0 42 180',
-    'move: 0 0 0 - 0 0 42 180',
-    'release: 0 0 0 30 0 0 42 180',
-    'Esc: 0 0 0 0 0 0 42 180',
-    'Undo 1: 42 180 0 0 0 0 0 0',
-    'Undo 2: 21 180 0 0 0 0 0 0',
-    'Undo 3: 0 180 0 0 0 0 0 0',
-    'Repeat 1: 21 180 0 0 0 0 0 0',
-    'Repeat 2: 42 180 0 0 0 0 0 0',
-    'Repeat 3: 0 0 0 0 0 0 42 180',
-  ],
-  'Esc with the first line of a curve': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'move: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 30 0 0 0 0',
-    'Esc: 42 180 1 0 0 0 0 0',
-    'Undo 1: 42 180 0 0 0 0 0 0',
-    'Undo 2: 21 180 0 0 0 0 0 0',
-    'Undo 3: 0 180 0 0 0 0 0 0',
-    'Repeat 1: 21 180 0 0 0 0 0 0',
-    'Repeat 2: 42 180 0 0 0 0 0 0',
-    'Repeat 3: 42 180 1 0 0 0 0 0',
-  ],
-  'a finished curve': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'move: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 30 0 0 0 0',
-    'bend: 42 0 1 48 0 0 0 0',
-    'second bend: 42 0 1 48 0 0 0 0',
-    'Undo 1: 42 0 1 0 0 0 0 0',
-    'Undo 2: 42 0 0 0 0 0 0 0',
-    'Undo 3: 21 0 0 0 0 0 0 0',
-    'Repeat 1: 42 0 0 0 0 0 0 0',
-    'Repeat 2: 42 0 1 0 0 0 0 0',
-    'Repeat 3: 42 0 1 48 0 0 0 0',
-  ],
-  'the Line tool': [
-    'sides left: 42 - 0 0 0 0 0 0',
-    'dot: 42 180 1 0 0 0 0 0',
-    'press: 42 0 1 - 0 0 0 0',
-    'move: 42 0 1 - 0 0 0 0',
-    'release: 42 0 1 31 0 0 0 0',
-    'Undo 1: 42 0 1 0 0 0 0 0',
-    'Undo 2: 42 0 0 0 0 0 0 0',
-    'Undo 3: 21 0 0 0 0 0 0 0',
-    'Repeat 1: 42 0 0 0 0 0 0 0',
-    'Repeat 2: 42 0 1 0 0 0 0 0',
-    'Repeat 3: 42 0 1 31 0 0 0 0',
-  ],
+const expected: Record<string, string> = {
+  'Esc during the press of the Polygon tool': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    move: 42 0 1 - 0 0 0 0
+    Esc during the press: 42 180 1 - 0 0 0 0
+    release: 42 180 1 0 0 0 0 0
+    Undo 1: 42 180 0 0 0 0 0 0
+    Undo 2: 21 180 0 0 0 0 0 0
+    Undo 3: 0 180 0 0 0 0 0 0
+    Repeat 1: 21 180 0 0 0 0 0 0
+    Repeat 2: 42 180 0 0 0 0 0 0
+    Repeat 3: 42 180 1 0 0 0 0 0
+  `,
+  'a press without a move, released': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    release: 42 0 1 0 0 0 0 0
+    a second later: 42 0 1 0 0 0 0 0
+    Undo 1: 42 0 1 0 0 0 0 0
+    Undo 2: 42 0 0 0 0 0 0 0
+    Undo 3: 21 0 0 0 0 0 0 0
+    Repeat 1: 42 0 0 0 0 0 0 0
+    Repeat 2: 42 0 1 0 0 0 0 0
+    Repeat 3: 42 0 1 0 0 0 0 0
+  `,
+  'a press without a move, then Esc': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    release: 42 0 1 0 0 0 0 0
+    Esc: 42 0 1 0 0 0 0 0
+    Undo 1: 42 0 1 0 0 0 0 0
+    Undo 2: 42 0 0 0 0 0 0 0
+    Undo 3: 21 0 0 0 0 0 0 0
+    Repeat 1: 42 0 0 0 0 0 0 0
+    Repeat 2: 42 0 1 0 0 0 0 0
+    Repeat 3: 42 0 1 0 0 0 0 0
+  `,
+  'a press without a move, then a click elsewhere': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    release: 42 0 1 0 0 0 0 0
+    click: 42 0 1 0 0 0 0 0
+    Undo 1: 42 0 1 0 0 0 0 0
+    Undo 2: 42 0 1 0 0 0 0 0
+    Undo 3: 42 0 0 0 0 0 0 0
+    Repeat 1: 42 0 1 0 0 0 0 0
+    Repeat 2: 42 0 1 0 0 0 0 0
+    Repeat 3: 42 0 1 0 0 0 0 0
+  `,
+  'Undo with the first side open': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    move: 42 0 1 - 0 0 0 0
+    release: 42 0 1 30 0 0 0 0
+    Undo with the polygon open: 42 0 0 30 0 0 0 0
+    Undo 1: 21 0 0 30 0 0 0 0
+    Undo 2: 0 0 0 30 0 0 0 0
+    Undo 3: 0 0 0 30 0 0 0 0
+    Repeat 1: 21 0 0 30 0 0 0 0
+    Repeat 2: 42 0 0 30 0 0 0 0
+    Repeat 3: 42 0 1 30 0 0 0 0
+  `,
+  'the Line tool with the first side open': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    move: 42 0 1 - 0 0 0 0
+    release: 42 0 1 30 0 0 0 0
+    line: 42 0 1 31 61 0 0 0
+    Undo 1: 42 0 1 31 0 0 0 0
+    Undo 2: 42 0 1 0 0 0 0 0
+    Undo 3: 42 0 0 0 0 0 0 0
+    Repeat 1: 42 0 1 0 0 0 0 0
+    Repeat 2: 42 0 1 31 0 0 0 0
+    Repeat 3: 42 0 1 31 61 0 0 0
+  `,
+  'a right click with the first side open': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    move: 42 0 1 - 0 0 0 0
+    release: 42 0 1 30 0 0 0 0
+    right click: 42 0 1 0 0 0 0 0
+    Undo 1: 42 0 0 0 0 0 0 0
+    Undo 2: 21 0 0 0 0 0 0 0
+    Undo 3: 0 0 0 0 0 0 0 0
+    Repeat 1: 21 0 0 0 0 0 0 0
+    Repeat 2: 42 0 0 0 0 0 0 0
+    Repeat 3: 42 0 1 0 0 0 0 0
+  `,
+  'Esc twice with the first side open': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    move: 42 0 1 - 0 0 0 0
+    release: 42 0 1 30 0 0 0 0
+    Esc: 42 180 1 0 0 0 0 0
+    second Esc: 42 180 1 0 0 0 0 0
+    Undo 1: 42 180 0 0 0 0 0 0
+    Undo 2: 21 180 0 0 0 0 0 0
+    Undo 3: 0 180 0 0 0 0 0 0
+    Repeat 1: 21 180 0 0 0 0 0 0
+    Repeat 2: 42 180 0 0 0 0 0 0
+    Repeat 3: 42 180 1 0 0 0 0 0
+  `,
+  'two dots, then Esc with the first side open': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    second dot: 42 180 2 0 0 0 0 0
+    press: 42 0 2 - 0 0 0 0
+    move: 42 0 2 - 0 0 0 0
+    release: 42 0 2 30 0 0 0 0
+    Esc: 42 180 2 0 0 0 0 0
+    Undo 1: 42 180 1 0 0 0 0 0
+    Undo 2: 42 180 0 0 0 0 0 0
+    Undo 3: 21 180 0 0 0 0 0 0
+    Repeat 1: 42 180 0 0 0 0 0 0
+    Repeat 2: 42 180 1 0 0 0 0 0
+    Repeat 3: 42 180 2 0 0 0 0 0
+  `,
+  'two dots, then a closed polygon': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    second dot: 42 180 2 0 0 0 0 0
+    press: 42 0 2 - 0 0 0 0
+    move: 42 0 2 - 0 0 0 0
+    release: 42 0 2 30 0 0 0 0
+    second corner: 42 0 2 80 0 0 0 0
+    double click: 42 0 2 160 0 0 0 0
+    Undo 1: 42 0 2 0 0 0 0 0
+    Undo 2: 42 0 1 0 0 0 0 0
+    Undo 3: 42 0 0 0 0 0 0 0
+    Repeat 1: 42 0 1 0 0 0 0 0
+    Repeat 2: 42 0 2 0 0 0 0 0
+    Repeat 3: 42 0 2 160 0 0 0 0
+  `,
+  'three dots, then Esc with the first side open': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    second dot: 42 180 2 0 0 0 0 0
+    third dot: 42 180 3 0 0 0 0 0
+    press: 42 0 3 - 0 0 0 0
+    move: 42 0 3 - 0 0 0 0
+    release: 42 0 3 30 0 0 0 0
+    Esc: 42 180 3 0 0 0 0 0
+    Undo 1: 42 180 2 0 0 0 0 0
+    Undo 2: 42 180 1 0 0 0 0 0
+    Undo 3: 42 180 0 0 0 0 0 0
+    Repeat 1: 42 180 1 0 0 0 0 0
+    Repeat 2: 42 180 2 0 0 0 0 0
+    Repeat 3: 42 180 3 0 0 0 0 0
+  `,
+  'a red stroke across them, then Esc with the first side open': `
+    sides left: 42 - 0 0 0 0 0 0
+    stroke: 42 179 0 0 0 16 0 0
+    press: 42 4 0 - 0 16 0 0
+    move: 42 4 0 - 0 16 0 0
+    release: 42 4 0 30 0 16 0 0
+    Esc: 42 179 0 0 0 16 0 0
+    Undo 1: 42 180 0 0 0 0 0 0
+    Undo 2: 21 180 0 0 0 0 0 0
+    Undo 3: 0 180 0 0 0 0 0 0
+    Repeat 1: 21 180 0 0 0 0 0 0
+    Repeat 2: 42 180 0 0 0 0 0 0
+    Repeat 3: 42 179 0 0 0 16 0 0
+  `,
+  'a red stroke across them, then a closed polygon': `
+    sides left: 42 - 0 0 0 0 0 0
+    stroke: 42 179 0 0 0 16 0 0
+    press: 42 4 0 - 0 16 0 0
+    move: 42 4 0 - 0 16 0 0
+    release: 42 4 0 30 0 16 0 0
+    second corner: 42 4 0 80 0 16 0 0
+    double click: 42 4 0 160 0 16 0 0
+    Undo 1: 42 4 0 0 0 16 0 0
+    Undo 2: 42 5 0 0 0 0 0 0
+    Undo 3: 21 5 0 0 0 0 0 0
+    Repeat 1: 42 5 0 0 0 0 0 0
+    Repeat 2: 42 4 0 0 0 16 0 0
+    Repeat 3: 42 4 0 160 0 16 0 0
+  `,
+  'Flip horizontal of a wider picture, then Esc with the first side open': `
+    sides left: 42 - 0 0 0 0 0 0
+    flip: 0 0 0 0 0 0 42 180
+    press: 0 0 0 - 0 0 42 180
+    move: 0 0 0 - 0 0 42 180
+    release: 0 0 0 30 0 0 42 180
+    Esc: 0 0 0 0 0 0 42 180
+    Undo 1: 42 180 0 0 0 0 0 0
+    Undo 2: 21 180 0 0 0 0 0 0
+    Undo 3: 0 180 0 0 0 0 0 0
+    Repeat 1: 21 180 0 0 0 0 0 0
+    Repeat 2: 42 180 0 0 0 0 0 0
+    Repeat 3: 0 0 0 0 0 0 42 180
+  `,
+  'Esc with the first line of a curve': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    move: 42 0 1 - 0 0 0 0
+    release: 42 0 1 30 0 0 0 0
+    Esc: 42 180 1 0 0 0 0 0
+    Undo 1: 42 180 0 0 0 0 0 0
+    Undo 2: 21 180 0 0 0 0 0 0
+    Undo 3: 0 180 0 0 0 0 0 0
+    Repeat 1: 21 180 0 0 0 0 0 0
+    Repeat 2: 42 180 0 0 0 0 0 0
+    Repeat 3: 42 180 1 0 0 0 0 0
+  `,
+  'a finished curve': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    move: 42 0 1 - 0 0 0 0
+    release: 42 0 1 30 0 0 0 0
+    bend: 42 0 1 48 0 0 0 0
+    second bend: 42 0 1 48 0 0 0 0
+    Undo 1: 42 0 1 0 0 0 0 0
+    Undo 2: 42 0 0 0 0 0 0 0
+    Undo 3: 21 0 0 0 0 0 0 0
+    Repeat 1: 42 0 0 0 0 0 0 0
+    Repeat 2: 42 0 1 0 0 0 0 0
+    Repeat 3: 42 0 1 48 0 0 0 0
+  `,
+  'the Line tool': `
+    sides left: 42 - 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    press: 42 0 1 - 0 0 0 0
+    move: 42 0 1 - 0 0 0 0
+    release: 42 0 1 31 0 0 0 0
+    Undo 1: 42 0 1 0 0 0 0 0
+    Undo 2: 42 0 0 0 0 0 0 0
+    Undo 3: 21 0 0 0 0 0 0 0
+    Repeat 1: 42 0 0 0 0 0 0 0
+    Repeat 2: 42 0 1 0 0 0 0 0
+    Repeat 3: 42 0 1 31 0 0 0 0
+  `,
 };
 
 /**
@@ -758,6 +758,16 @@ function play(name: string): string[] {
   return s.readings;
 }
 
+/**
+ * The readings of the scene of the given name, one per line.
+ */
+function lines(name: string): string[] {
+  return expected[name]
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+}
+
 describe('sides that Undo left on the screen', () => {
   test.each(Object.keys(expected))('%s', (name) => {
     const readings = play(name);
@@ -765,13 +775,13 @@ describe('sides that Undo left on the screen', () => {
     // A dash leaves the count as it is.
     const counts = readings.map((reading, index) => {
       const [label, values] = reading.split(': ');
-      const want = expected[name][index]?.split(': ')[1]?.split(' ') ?? [];
+      const want = lines(name)[index]?.split(': ')[1]?.split(' ') ?? [];
       const shown = values
         .split(' ')
         .map((count, column) => (want[column] === '-' ? '-' : count))
         .join(' ');
       return `${label}: ${shown}`;
     });
-    expect(counts).toEqual(expected[name]);
+    expect(counts).toEqual(lines(name));
   });
 });
