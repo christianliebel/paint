@@ -79,6 +79,9 @@ export class Menu extends LitElement {
    * menus are placed by those who show them.
    */
   @property({ type: Boolean }) fitsPage = false;
+
+  /** The margin on the left that keepOnPage() gives the menu. */
+  private marginLeft = 0;
   /**
    * Whether a menu of the menu bar was opened by the pointer, not by keys,
    * see getMenuBesideTitleLeft().
@@ -335,7 +338,7 @@ export class Menu extends LitElement {
    * it, also where that is above the page in part.
    */
   private keepOnPage(): void {
-    this.style.marginLeft = '';
+    this.setMarginLeft(0);
     this.style.marginTop = '';
     const { left, top, width, height } = this.getBoundingClientRect();
     const ownWidth = Number.parseFloat(getComputedStyle(this).width);
@@ -359,15 +362,13 @@ export class Menu extends LitElement {
       pageHeight: view.clientHeight,
       scale,
     });
-    if (margin.x !== 0) {
-      this.style.marginLeft = `${margin.x}px`;
-    }
+    this.setMarginLeft(margin.x);
     if (margin.y !== 0) {
       this.style.marginTop = `${margin.y}px`;
     }
     const moved = this.getBoundingClientRect();
     if (Math.sign(moved.left - left) !== Math.sign(margin.x)) {
-      this.style.marginLeft = '';
+      this.setMarginLeft(0);
     }
     if (Math.sign(moved.top - top) !== Math.sign(margin.y)) {
       this.style.marginTop = '';
@@ -378,18 +379,40 @@ export class Menu extends LitElement {
   }
 
   /**
-   * Moves a sub menu that begins inside of a pixel of the view onto the
-   * nearest whole pixel, where the browser draws it anyway: otherwise the
-   * browser gives the pointer in the pixel it begins in to the sub menu,
-   * which would take the last column of its entry from the menu, or leave
-   * a column of the drawn sub menu to the menu.
+   * Moves the menu to the left or right by the given pixels of its own,
+   * kept as a number, as the style's text keeps fewer digits.
+   */
+  private setMarginLeft(margin: number): void {
+    this.marginLeft = margin;
+    this.style.marginLeft = margin === 0 ? '' : `${margin}px`;
+  }
+
+  /**
+   * Moves a sub menu whose edge next to its entry lies inside of a pixel
+   * of the screen (a device pixel) onto the nearest whole one, where the
+   * browser draws that edge anyway: otherwise the browser gives the pointer
+   * in that whole pixel to the sub menu, which would take a column of its
+   * entry from the menu, or leave a column of the drawn sub menu to the
+   * menu. The drawing wins: the sub menu stays where it is when the move
+   * would draw its other edge one pixel off, and where a pixel of the view
+   * takes a part of a screen's pixel (a ratio such as 1.25), as the browser
+   * then draws the frames of a moved sub menu otherwise; there the pointer
+   * at its edge may go to the sub menu or to the menu by a pixel of the
+   * screen.
    */
   private alignToPixels(scale: number): void {
-    const { left } = this.getBoundingClientRect();
-    const part = Math.round(left) - left;
-    if (part !== 0) {
-      const margin = Number.parseFloat(this.style.marginLeft) || 0;
-      this.style.marginLeft = `${margin + part / scale}px`;
+    const ratio = window.devicePixelRatio || 1;
+    if (!Number.isInteger(ratio)) {
+      return;
+    }
+    const menu = (this.getRootNode() as ShadowRoot).host;
+    const { left, right } = this.getBoundingClientRect();
+    const opensLeft = left < menu.getBoundingClientRect().left;
+    const [edge, other] = opensLeft ? [right, left] : [left, right];
+    const toScreen = (x: number): number => Math.round(x * ratio);
+    const part = toScreen(edge) / ratio - edge;
+    if (part !== 0 && toScreen(other + part) === toScreen(other)) {
+      this.setMarginLeft(this.marginLeft + part / scale);
     }
   }
 
