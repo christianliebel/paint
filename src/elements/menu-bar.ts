@@ -629,6 +629,12 @@ export class MenuBar extends LitElement {
     if (!isOwn && !isPage) {
       return false;
     }
+    // A field may keep Alt with a letter, see ComboBox.keepsAltLetters.
+    const keepsLetter = (node: EventTarget): boolean =>
+      !!(node as { keepsAltLetters?: boolean }).keepsAltLetters;
+    if (event.altKey && event.key !== 'Alt' && path.some(keepsLetter)) {
+      return false;
+    }
     // The application's own: Alt with a key that types a character into a
     // field, as the Option key of a Mac does (Option+E is a dead key, Option+V
     // types "√"), is left to the field that has the focus. Anywhere else the

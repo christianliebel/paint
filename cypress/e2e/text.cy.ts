@@ -1142,6 +1142,36 @@ describe('Text', () => {
       });
   }
 
+  // Measured in Windows 95 Paint (3 of 3 each): with the size field
+  // emptied, Alt with a letter brings no message and opens no menu, and the
+  // field keeps the keys.
+  for (const keys of ['Alt+o', 'Alt+v']) {
+    it(`leaves ${keys} to an emptied size field`, () => {
+      emptySizeField();
+      cy.pressKeys(keys);
+      expectMenuBarItem(-1);
+      waitForApp();
+      expectSizeMessage(false);
+      expectFocusInSizeField(true);
+    });
+  }
+
+  // Measured in Windows 95 Paint (3 of 3 each): with the size field
+  // emptied, Ctrl+A and Ctrl+T hide their bar at once, bring no message,
+  // and the field keeps the keys.
+  for (const [keys, bar] of [
+    ['Ctrl+a', 'paint-color-box'],
+    ['Ctrl+t', 'paint-tool-box'],
+  ]) {
+    it(`lets ${keys} act from an emptied size field`, () => {
+      emptySizeField();
+      cy.pressKeys(keys);
+      cy.paintApp().find(bar).should('not.exist');
+      expectSizeMessage(false);
+      expectFocusInSizeField(true);
+    });
+  }
+
   // The size field is asked only when the bar becomes active, not when it
   // ends.
   it('brings no message when the menu bar ends', () => {
