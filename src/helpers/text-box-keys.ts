@@ -14,11 +14,11 @@ export interface TextBoxKeys {
 
 /**
  * What changes where the keys go: a click into the box, a cancelled Custom
- * Zoom, a cancelled Paste From or View Bitmap, the message about a font
- * size that is not a number, and the Fonts window taking the keys.
+ * Zoom, Paste From or View Bitmap, the message about a font size that is
+ * not a number, and the Fonts window taking the keys.
  */
 export type TextBoxKeysEvent =
-  'click' | 'released' | 'blocked' | 'sizeMessage' | 'fontsWindow';
+  'click' | 'released' | 'sizeMessage' | 'fontsWindow';
 
 /**
  * The box has the keys.
@@ -34,7 +34,13 @@ export const KEYS_IN_BOX: TextBoxKeys = {
  * The box has lost the keys until it is clicked; Paint's shortcuts still
  * act on its text. Measured in Windows 95 Paint after a cancelled Custom
  * Zoom: no caret, a letter typed did not arrive, Del, Ctrl+Z, Ctrl+L,
- * Ctrl+X and Ctrl+V acted on the text.
+ * Ctrl+X and Ctrl+V acted on the text. Measured in Windows 95 Paint after
+ * a cancelled Paste From and after View Bitmap, left by a key or a click:
+ * no caret, a letter typed did not arrive, Del deleted the selected text
+ * and Ctrl+Z brought it back (one reading each); after View Bitmap left by
+ * a key, Ctrl+C copied the selected text (2 of 2). Not measured there: the
+ * commands of the Edit menu chosen from the menu, which act on the text
+ * as their keys do.
  */
 export const KEYS_RELEASED: TextBoxKeys = {
   isLost: true,
@@ -44,25 +50,12 @@ export const KEYS_RELEASED: TextBoxKeys = {
 };
 
 /**
- * The box has lost the keys until it is clicked, and the commands of the
- * Edit menu that act on its text are kept from it, by key and from the
- * menus; Paint's other shortcuts act. Used after a cancelled Paste From
- * and after View Bitmap, where a letter typed did not arrive and no caret
- * showed in Windows 95 Paint; what the shortcuts do there was not measured.
- */
-export const KEYS_BLOCKED: TextBoxKeys = {
-  isLost: true,
-  blocksTextCommands: true,
-  showsCaret: false,
-  keepsShortcuts: false,
-};
-
-/**
- * As KEYS_BLOCKED, with the caret showing, and no shortcut of Paint acts.
- * Measured in Windows 95 Paint after the message about a font size that is
- * not a number: the whole text selected with a caret at its start; Del,
- * Ctrl+Z, Backspace, Ctrl+A and Ctrl+T changed nothing, and Alt+E opened no
- * menu.
+ * The box has lost the keys until it is clicked, the commands of the Edit
+ * menu that act on its text are kept from it, by key and from the menus,
+ * the caret shows, and no shortcut of Paint acts. Measured in Windows 95
+ * Paint after the message about a font size that is not a number: the
+ * whole text selected with a caret at its start; Del, Ctrl+Z, Backspace,
+ * Ctrl+A and Ctrl+T changed nothing, and Alt+E opened no menu.
  */
 export const KEYS_AFTER_SIZE_MESSAGE: TextBoxKeys = {
   isLost: true,
@@ -91,7 +84,6 @@ export const KEYS_IN_FONTS_WINDOW: TextBoxKeys = {
 const STATES: Record<TextBoxKeysEvent, TextBoxKeys> = {
   click: KEYS_IN_BOX,
   released: KEYS_RELEASED,
-  blocked: KEYS_BLOCKED,
   sizeMessage: KEYS_AFTER_SIZE_MESSAGE,
   fontsWindow: KEYS_IN_FONTS_WINDOW,
 };

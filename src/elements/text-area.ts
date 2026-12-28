@@ -1284,7 +1284,8 @@ export class TextArea extends LitElement implements TextEditing {
    * Backspace did not reach it, the right button and its menu did not give
    * the keys back, a click into the box did. Paint's shortcuts still acted
    * on the text: Del deleted the selection, Ctrl+Z, Ctrl+L, Ctrl+X and
-   * Ctrl+V did what they do, and so do the Edit commands here.
+   * Ctrl+V did what they do, and so do the Edit commands here. The same
+   * after a cancelled Paste From and after View Bitmap, see KEYS_RELEASED.
    */
   releaseKeys(): void {
     this.loseKeys(getTextBoxKeys('released'));
@@ -1306,22 +1307,7 @@ export class TextArea extends LitElement implements TextEditing {
   }
 
   /**
-   * Takes the keys from the box until it is clicked, as releaseKeys() does,
-   * and keeps the commands of the Edit menu that act on the text from it:
-   * Undo, Cut, Copy, Paste, Clear Selection and Select All, by key and from
-   * the menus. The other shortcuts of Paint act, see KEYS_BLOCKED.
-   *
-   * Measured in Windows 95 Paint: after a cancelled Paste From and after
-   * View Bitmap a letter typed did not reach the box, no caret showed, and
-   * a click gave the keys back. What the shortcuts do there was not
-   * measured.
-   */
-  blockKeys(): void {
-    this.loseKeys(getTextBoxKeys('blocked'));
-  }
-
-  /**
-   * Selects the whole text of a box that keeps no keys, see blockKeys(),
+   * Selects the whole text of a box that keeps no keys, see releaseKeys(),
    * with the caret at its beginning. Measured in Windows 95 Paint after
    * the message about the font size:
    * the whole text navy, a caret at its start, inverted.

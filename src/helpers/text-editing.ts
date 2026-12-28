@@ -14,7 +14,6 @@ export interface TextEditing {
   clearSelection(): void;
   selectAll(): void;
   releaseKeys(): void;
-  blockKeys(): void;
   selectAllWithoutKeys(): void;
   keepsShortcuts(): boolean;
   takeKeysToFontsWindow(): void;

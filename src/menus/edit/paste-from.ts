@@ -20,7 +20,7 @@ export class PasteFromAction implements MenuAction {
     } catch (error) {
       // Measured in Windows 95 Paint: a box for a text that is open when
       // the dialog is cancelled loses the keys until it is clicked.
-      getTextEditing(context)?.blockKeys();
+      getTextEditing(context)?.releaseKeys();
       throw error;
     }
     // Measured in Windows 95 Paint: a file of 0 bytes gives no message and
