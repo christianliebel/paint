@@ -645,6 +645,9 @@ export class Canvas extends LitElement {
   willUpdate(changedProperties: PropertyValues): void {
     if (changedProperties.has('menuBarActive')) {
       this.pointerPlace.setMenuBarActive(this.menuBarActive);
+      if (!this.menuBarActive && changedProperties.get('menuBarActive')) {
+        this.tool?.onMenuBarClose?.(this.drawingContext);
+      }
     }
     const tool = this.drawingContext.tool.instance;
     const toolSize = getToolSize(this.drawingContext);
