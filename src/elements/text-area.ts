@@ -378,19 +378,26 @@ export class TextArea extends LitElement implements TextEditing {
    * after Esc took the drag back, or Esc pressed again and held for 1.5
    * seconds, removes the box and its text while the button is still held
    * (2 of 2 each): nothing is drawn, and a letter typed after the release
-   * reaches nothing. Measured in Windows 95 Paint as well (one reading
-   * each): Esc while a handle of the picture is pressed keeps the box open
-   * with its text and only cancels the handle's drag. Known difference:
-   * here the press on the handle already ends the box and draws its text,
-   * so Esc finds no box. Esc with the right button held on the
-   * frame, or the left button held in the text while it selects, ends the
-   * text, as Esc without a button does. The canvas knows of neither of
+   * reaches nothing. The same after Esc took back a drag of a handle of the
+   * box, with the button held and after its release, and after Esc took
+   * back a move of the frame and the button was released (2 of 2 each).
+   * The right button pressed and released during a drag of the frame does
+   * not take the drag back; the first Esc after it does, and the second
+   * removes box and text (2 of 2). Measured in Windows 95 Paint as well
+   * (one reading each): Esc while a handle of the picture is pressed keeps
+   * the box open with its text and only cancels the handle's drag. Known
+   * difference: here the press on the handle already ends the box and
+   * draws its text, so Esc finds no box. Esc with the right button held on
+   * the frame, or the left button held in the text while it selects, ends
+   * the text, as Esc without a button does. The canvas knows of neither of
    * these two buttons, so Esc ends the text there.
    *
-   * Not measured, and what the code does: a second Esc after Esc took the
-   * drag back from a box that has lost the keys keeps the text, as the
-   * canvas does nothing more until the release, see Canvas.onEscape(). A
-   * pan of two fingers that took the drag back keeps the text as well.
+   * Not measured, and what the code does: a second Esc after Esc took a
+   * drag of the frame back from a box that has lost the keys keeps the
+   * text, as the canvas does nothing more until the release, see
+   * Canvas.onEscape(); an Esc without a drag removes such a box, see
+   * Canvas.cancel(). A pan of two fingers that took the drag back keeps the
+   * text as well.
    */
   private mayDiscardOnEscape(): boolean {
     const { element } = this.drawingContext;
@@ -1598,10 +1605,10 @@ export class TextArea extends LitElement implements TextEditing {
       // field it takes the keys from the window and gives them to nothing
       // (2 of 2): after the menu was closed with Esc, Paint's title was
       // active and the window's not, and a letter reached neither the
-      // field nor the box. Not measured: from the font field, and Paint's
-      // shortcuts then, which act on the text as after a cancelled Custom
-      // Zoom, see releaseKeys(). Otherwise the box's own menu gives the
-      // box the keys.
+      // field nor the box. The same from the font field (2 of 2), where
+      // Ctrl+A then hid the colour box and Ctrl+T the tool box (2 of 2), as
+      // after a cancelled Custom Zoom, see releaseKeys(). Otherwise the
+      // box's own menu gives the box the keys.
       if (hasFontsWindowFocus()) {
         this.releaseKeys();
       } else if (!this.keys.isLost) {

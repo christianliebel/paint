@@ -38,9 +38,11 @@ export const KEYS_IN_BOX: TextBoxKeys = {
  * a cancelled Paste From and after View Bitmap, left by a key or a click:
  * no caret, a letter typed did not arrive, Del deleted the selected text
  * and Ctrl+Z brought it back (one reading each); after View Bitmap left by
- * a key, Ctrl+C copied the selected text (2 of 2). Not measured there: the
- * commands of the Edit menu chosen from the menu, which act on the text
- * as their keys do.
+ * a key, Ctrl+C copied the selected text (2 of 2). The Edit menu there
+ * (2 of 2 each after both): only Repeat and Copy To are grey; Cut, Copy,
+ * Paste, Select All, Clear Selection and Undo chosen from it act on the
+ * text (after Paste From 2 of 2, after View Bitmap 1 of 1), and the box
+ * still keeps no keys.
  */
 export const KEYS_RELEASED: TextBoxKeys = {
   isLost: true,

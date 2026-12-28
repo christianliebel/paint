@@ -271,7 +271,9 @@ export class TextToolbarDialog extends LitElement {
   /**
    * Measured in Windows 95 Paint: Tab and Shift+Tab go back and forth
    * between the font and the size field, and Esc anywhere in the window
-   * ends the text without drawing it, as Esc in the box does.
+   * ends the text without drawing it, as Esc in the box does: with the list
+   * of sizes dropped down, the first Esc already removes the box and its
+   * text and hides the window (2 of 2).
    */
   private onKeyDown(event: KeyboardEvent): void {
     // The keys typed into the fields stay there, but for those with Ctrl,
@@ -310,8 +312,7 @@ export class TextToolbarDialog extends LitElement {
    * Windows 95 Paint: the window was active after it had been dragged by its
    * title; a press on its grey area while the size field had the keys left
    * the window active and the keys and the selection in the size field (2
-   * of 2). Not measured: a press on the title while a field has the keys,
-   * which leaves them there as well.
+   * of 2), and so did a press on its title bar (2 of 2).
    */
   private activate(event: PointerEvent): void {
     const inField = event
