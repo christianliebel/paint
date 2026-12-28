@@ -62,15 +62,21 @@ export class PencilTool extends FreehandTool {
    * same pixels 200 pixels further left. At size 3 the 44 pixels at x 449
    * and 451, y 90 to 110, and (450, 89) and (450, 111) stay; at size 2 the
    * 23 pixels at x 449, y 89 to 110, and (450, 89); at size 4 71 of its 92
-   * pixels, all but the line. A click at size 3 draws a plus of 5 pixels, and its 4 outer
-   * ones stay. A stroke kept straight by the Shift key from (290, 140) to
-   * (310, 140) leaves rows 139 and 141, x 290 to 310, and (289, 140) and
-   * (311, 140). The size at the Undo makes no difference. Across the sides,
-   * they stay through two more Undo and Repeat (2 of 2 each, 6 strokes,
-   * down, up, left and right); a press of the Polygon tool afterwards keeps
-   * them, and View Bitmap and a change of the zoom show them (2 of 2 each).
-   * Not measured: Repeat and a second Undo without such sides, which do the
-   * same here, and the sizes above 4.
+   * pixels, all but the line; at sizes 5, 6, 20 and 50 all but those 21
+   * pixels, also the ends of the column x 450 beyond the points. A click
+   * at size 3 draws a plus of 5 pixels, and its 4 outer ones stay; at
+   * sizes 5, 6, 20 and 50 all of its 21, 24, 316 and 1976 pixels stay but
+   * the one at the point. A stroke kept straight by the Shift key from
+   * (290, 140) to (310, 140) leaves rows 139 and 141, x 290 to 310, and
+   * (289, 140) and (311, 140). The size at the Undo makes no difference.
+   * Without such sides, Repeat brings the whole stroke back and a second
+   * Undo leaves the same pixels; of three strokes at size 3, each Undo
+   * puts back the line of its own stroke, the last one first, the outer
+   * pixels of all three staying, and each Repeat brings a line back, the
+   * first one first. Across the sides, they stay through two more Undo and
+   * Repeat (6 strokes, down, up, left and right); a press of the Polygon
+   * tool afterwards keeps them, and View Bitmap and a change of the zoom
+   * show them. Not measured: the sizes above 50.
    */
   onPointerUp(): boolean {
     const kept = this.mask?.getRuns(WIDE) ?? [];
