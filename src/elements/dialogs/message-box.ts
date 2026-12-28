@@ -13,6 +13,7 @@ import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { getHeldButton } from '../../helpers/dialog-keys';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
+import { getOwnApp } from '../../helpers/own-app';
 import {
   getAnswerByKey,
   getArrowKeyAction,
@@ -21,6 +22,7 @@ import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import type { Point } from '../../models/point';
 import { INFORMATION_ICON } from '../help-icons';
+import type { MenuBar } from '../menu-bar';
 import { Window } from '../window/window';
 
 export type MessageBoxIcon =
@@ -174,6 +176,9 @@ export class MessageBox extends LitElement {
    * waited the same way. Not measured: the other keys, and the other
    * message boxes, which act here as the dialogs do.
    *
+   * A message that opened while the menu bar was active does not wait
+   * after Alt, see isOverActiveMenuBar(); F10 makes it wait.
+   *
    * A press on the message's face leaves the focus on the button that has
    * it, as in the dialogs (see keepFocus()), so the default line stays on
    * the button that Enter presses.
@@ -191,7 +196,25 @@ export class MessageBox extends LitElement {
     },
     onOtherKey: (event) => this.onArrowKey(event),
     titleMenu: getDialogTitleMenu(this),
+    altWaits: () => !this.isOverActiveMenuBar(),
   });
+
+  /**
+   * Returns whether the menu bar of the message's application is active
+   * behind it, as it stays when the message opened while it was.
+   *
+   * Measured in Windows 95 Paint with the message about the font size that
+   * Alt brought while the bar became active (3 of 3): a second Alt pressed
+   * and released changed nothing, and Enter then closed the message, the
+   * bar active with File highlighted. F10 instead made the message wait as
+   * after Alt: Enter opened its menu with Move highlighted. Not measured:
+   * the other keys after that Alt.
+   */
+  private isOverActiveMenuBar(): boolean {
+    const bar =
+      getOwnApp(this)?.shadowRoot?.querySelector<MenuBar>('paint-menu-bar');
+    return !!bar?.active;
+  }
 
   /**
    * Lets the arrow keys move the focus from button to button and press the

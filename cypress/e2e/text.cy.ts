@@ -1602,4 +1602,23 @@ describe('Text', () => {
     expectKeysInFontField();
     expectBox([20, 20, 120, 40]);
   });
+
+  // Measured in Windows 95 Paint (3 of 3): a second Alt changes nothing,
+  // Enter closes the message with the bar active, the first Esc ends the
+  // bar and gives the Fonts window the keys, and the second removes the
+  // box.
+  it('leaves a second Alt to the size message and Enter closes it', () => {
+    emptySizeField();
+    cy.pressKeys('Alt');
+    expectSizeMessage(true);
+    cy.pressKeys('Alt');
+    cy.pressKeys('Enter');
+    expectSizeMessage(false);
+    expectMenuBarItem(0);
+    cy.pressKeys('Escape');
+    expectMenuBarItem(-1);
+    expectKeysInFontField();
+    cy.pressKeys('Escape');
+    expectBox();
+  });
 });

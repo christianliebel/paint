@@ -11,6 +11,7 @@ import {
   dropsHeldButton,
   getHeldButton,
   handleDialogKey,
+  isAltKey,
   setDefaultButton,
   type DialogKeyActions,
 } from './dialog-keys';
@@ -29,6 +30,13 @@ export interface DialogKeyOptions extends DialogKeyActions {
    * not waiting.
    */
   titleMenu?: DialogTitleMenu;
+  /**
+   * Whether Alt pressed and released alone makes the dialog wait, see
+   * getAltTapKeyDownStep(); without this, it always does. Where it does
+   * not, Alt does nothing in the dialog, unless it ends a waiting that F10
+   * started. F10 makes the dialog wait all the same.
+   */
+  altWaits?: () => boolean;
 }
 
 /**
@@ -409,6 +417,10 @@ export class DialogKeys implements ReactiveController {
    * whether the key does nothing else.
    */
   private takesAltTapKey(event: KeyboardEvent): boolean {
+    const startsWaiting = this.altTap !== 'waiting' && isAltKey(event.key);
+    if (startsWaiting && this.options.altWaits?.() === false) {
+      return false;
+    }
     const step = getAltTapKeyDownStep(this.altTap, event);
     this.setAltTap(step.state);
     if (step.takes) {
