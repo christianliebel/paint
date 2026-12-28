@@ -63,10 +63,19 @@ export class EraserTool extends FreehandTool {
    * them off the screen where it passes, x 246 to 253 of a side for the
    * pointer at x 250, and they never come back, neither by a press of the
    * Polygon tool nor by Undo (1 of 1; on the way to a click, 1 of 1), see
-   * History.leaveOutPixels(). Not measured: sides that no step holds yet,
-   * which the square leaves here; a pointer just outside the picture, where
-   * the square does not show, which takes off the part of the square that
-   * reaches into the picture here.
+   * History.leaveOutPixels(). A fast move takes them off only in the
+   * squares at the positions the pointer reports, with gaps between them
+   * (2 of 2). The square shows and takes them off only while the pointer
+   * is on a pixel of the picture, also on the pixel at its left, right and
+   * bottom edge; with the pointer 1, 2, 4 or 8 pixels beyond one of these
+   * edges, over the grey area or over the handle at the corner, the pointer
+   * is the plain arrow and nothing is taken off, also where the square
+   * would reach into the picture (2 of 2 each). The square at the edges
+   * takes off also sides that no step holds yet (2 of 2). Not measured:
+   * the top edge, which counts the same here; a square over such sides
+   * away from the edges, which takes them off here as well. Seen, not
+   * explained: when the Eraser is chosen, the pixel at the last corner of
+   * such sides turns white (2 of 2); here it stays.
    */
   onPointerHover(
     x: number,
@@ -77,12 +86,13 @@ export class EraserTool extends FreehandTool {
       return;
     }
 
-    const isInPicture = x > 0 && x < canvas.width && y > 0 && y < canvas.height;
+    const isInPicture =
+      x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
     const [left, top, size] = this.getFillRectArgs(x, y, eraserSize);
     const detail: ToolCursor | undefined = isInPicture
       ? { x: left, y: top, size, color: colors.secondary }
       : undefined;
-    if (!this.isPressed && history?.hasHeldPixels()) {
+    if (isInPicture && !this.isPressed && history) {
       history.leaveOutPixels({ x: left, y: top, width: size, height: size });
     }
     element?.dispatchEvent(

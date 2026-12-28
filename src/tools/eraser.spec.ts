@@ -246,6 +246,10 @@ describe('EraserTool', () => {
       const stage = new ToolStage(new EraserTool());
       const leaveOutPixels = jest.fn();
       stage.drawingContext.eraserSize = 8;
+      stage.drawingContext.canvas = {
+        width: 500,
+        height: 300,
+      } as HTMLCanvasElement;
       stage.drawingContext.history = {
         hasHeldPixels: () => isHeld,
         leaveOutPixels,
@@ -291,27 +295,57 @@ describe('EraserTool', () => {
       expect(leaveOutPixels).toHaveBeenCalledTimes(1);
     });
 
-    // Not measured: the square does not show there.
-    test('takes them off in the part of its square that reaches into the picture from outside', () => {
-      const { stage, leaveOutPixels } = createSidesStage(true);
+    // Measured in Windows 95 Paint (2 of 2 each): nothing with the pointer
+    // 1, 2, 4 or 8 pixels beyond the left, right or bottom edge.
+    test.each([
+      [-1, 150],
+      [-8, 150],
+      [500, 230],
+      [507, 230],
+      [300, 300],
+      [300, 307],
+    ])(
+      'leaves them with the pointer outside the picture at (%i, %i)',
+      (x, y) => {
+        const { stage, leaveOutPixels } = createSidesStage(true);
 
-      stage.tool.onPointerHover?.(-3, 5, stage.drawingContext, color);
+        stage.tool.onPointerHover?.(x, y, stage.drawingContext, color);
 
-      expect(stage.statusBar['tool-cursor']).toBeFalsy();
+        expect(stage.statusBar['tool-cursor']).toBeFalsy();
+        expect(leaveOutPixels).not.toHaveBeenCalled();
+      },
+    );
+
+    // Measured in Windows 95 Paint (2 of 2 each): the square shows and
+    // takes them off with the pointer on the pixel at the edge.
+    test.each([
+      [0, 152, { x: -4, y: 148, width: 8, height: 8 }],
+      [499, 232, { x: 495, y: 228, width: 8, height: 8 }],
+      [300, 299, { x: 296, y: 295, width: 8, height: 8 }],
+    ])(
+      'takes them off with the pointer on the edge pixel (%i, %i)',
+      (x, y, box) => {
+        const { stage, leaveOutPixels } = createSidesStage(true);
+
+        stage.tool.onPointerHover?.(x, y, stage.drawingContext, color);
+
+        expect(stage.statusBar['tool-cursor']).toBeTruthy();
+        expect(leaveOutPixels).toHaveBeenCalledWith(box);
+      },
+    );
+
+    // Measured in Windows 95 Paint (2 of 2): at the edges of the picture.
+    test('takes off ones that no step holds as well', () => {
+      const { stage, leaveOutPixels } = createSidesStage(false);
+
+      stage.tool.onPointerHover?.(0, 152, stage.drawingContext, color);
+
       expect(leaveOutPixels).toHaveBeenCalledWith({
-        x: -7,
-        y: 1,
+        x: -4,
+        y: 148,
         width: 8,
         height: 8,
       });
-    });
-
-    test('leaves ones that no step holds', () => {
-      const { stage, leaveOutPixels } = createSidesStage(false);
-
-      stage.tool.onPointerHover?.(250, 100, stage.drawingContext, color);
-
-      expect(leaveOutPixels).not.toHaveBeenCalled();
     });
   });
 
