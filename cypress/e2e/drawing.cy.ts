@@ -802,7 +802,6 @@ describe('Drawing', () => {
     });
   });
 
-  // Measured in Windows 95 Paint (2 of 2 each).
   describe('a click after Esc with no button held on an open polygon', () => {
     const corner: Pixel = [150, 50];
 
@@ -822,11 +821,16 @@ describe('Drawing', () => {
       expectSteps(0);
     });
 
+    // Measured in Windows 95 Paint (2 of 2).
     it('is no step at the pixel where the pointer stayed', () => {
       cy.clickPixel(corner);
       expectSteps(0);
     });
 
+    // Measured in Windows 95 Paint (2 of 2 each): after a command chosen
+    // from the menus, the click is a step. The menu bar ended without a
+    // command, as here, was not measured; it is a step by the rule of the
+    // application, see PolygonTool.onCancel().
     it('is a step once the menu bar has been active', () => {
       cy.pressKeys('Alt');
       cy.paintApp()
