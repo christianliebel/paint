@@ -697,6 +697,21 @@ describe('the pointer gone on from the sub menu', () => {
     expect(enterSubMenuWindow(waiting)).toBe(waiting);
   });
 
+  // Into the sub menu's window and straight back onto Zoom: no entry of
+  // the sub menu comes back highlighted. An entry already left keeps its
+  // place.
+  test('into the window of the sub menu and back onto Zoom', () => {
+    const [again] = highlightMenuBarEntry(enterSubMenuWindow(shown), 0, ZOOM);
+    expect(again.subHighlight).toBe(-1);
+    expect(again.subLeft).toBeUndefined();
+    const fromEntry = { ...shown, subLeft: 1 };
+    expect(enterSubMenuWindow(fromEntry)).toBe(fromEntry);
+    // With Large Size highlighted by the keys, it stays highlighted.
+    const byKeys = { ...shown, subHighlight: 1, subActive: true };
+    const [onZoom] = highlightMenuBarEntry(enterSubMenuWindow(byKeys), 0, ZOOM);
+    expect(onZoom.subHighlight).toBe(1);
+  });
+
   // Measured: from the sub menu up its top frame onto the menu's right
   // frame above it, Zoom loses the highlight at once, and the sub menu
   // goes a moment later.
