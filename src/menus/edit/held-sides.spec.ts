@@ -201,6 +201,11 @@ const scenes: Record<string, (s: Scene) => void> = {
     drawRedStroke(s);
     releaseAndEscape(s);
   },
+  'a red stroke at size 3 across them before a step holds them': (s) => {
+    s.drawingContext.pencilSize = 3;
+    drawRedStroke(s);
+    s.drawingContext.pencilSize = 1;
+  },
   'a red stroke at size 3 across them': (s) => {
     drawDots(s, 1);
     s.drawingContext.pencilSize = 3;
@@ -419,6 +424,17 @@ const expected: Record<string, string> = {
     Repeat 1: 21 180 0 0 0 0 0 0
     Repeat 2: 42 180 0 0 0 0 0 0
     Repeat 3: 42 179 0 0 0 16 0 0
+  `,
+  // Not measured: Undo puts back the whole stroke here.
+  'a red stroke at size 3 across them before a step holds them': `
+    sides left: 42 180 0 0 0 0 0 0
+    stroke: 42 177 0 0 0 49 0 0
+    Undo 1: 42 180 0 0 0 0 0 0
+    Undo 2: 21 180 0 0 0 0 0 0
+    Undo 3: 0 180 0 0 0 0 0 0
+    Repeat 1: 21 180 0 0 0 0 0 0
+    Repeat 2: 42 180 0 0 0 0 0 0
+    Repeat 3: 42 177 0 0 0 49 0 0
   `,
   // Measured in Windows 95 Paint (2 of 2 each, 6 strokes): Undo leaves the
   // 44 red pixels beside the line of one pixel, 33 of them in the box of
@@ -787,6 +803,31 @@ function lines(name: string): string[] {
     .map((line) => line.trim())
     .filter((line) => line !== '');
 }
+
+// Measured in Windows 95 Paint (2 of 2): the pixels that the Undo of the
+// red stroke at size 3 leaves, and a press of the Polygon tool keeps them.
+test('leaves the outer pixels of a stroke at size 3 in the picture at its Undo', () => {
+  const s = new Scene();
+  leaveSides(s);
+  drawDots(s, 1);
+  s.drawingContext.pencilSize = 3;
+  drawRedStroke(s);
+  s.drawingContext.pencilSize = 1;
+  s.key('Ctrl+Z', 0.7);
+  const red = (): string[] =>
+    s.picture.rows.flatMap((row, y) =>
+      [...row].flatMap((pixel, x) => (pixel === 'r' ? [`${x},${y}`] : [])),
+    );
+  const expected = ['250,89', '250,111'];
+  for (let y = 90; y <= 110; y++) {
+    expected.push(`249,${y}`, `251,${y}`);
+  }
+
+  expect(red().sort()).toEqual(expected.sort());
+  s.use('Polygon');
+  s.press();
+  expect(red().sort()).toEqual(expected.sort());
+});
 
 describe('sides that Undo left on the screen', () => {
   test.each(Object.keys(expected))('%s', (name) => {

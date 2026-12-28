@@ -825,6 +825,23 @@ describe('PolygonTool', () => {
         },
       );
 
+      test('takes the next click as a step after Esc with no polygon open', () => {
+        polygon().onCancel(drawingContext);
+        press(2, 5);
+
+        expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(true);
+      });
+
+      test('takes the next click as a step after Esc with no button held and another tool', () => {
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext);
+        polygon().onCancel(drawingContext);
+        polygon().onFinish(drawingContext);
+        press(2, 5);
+
+        expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(true);
+      });
+
       // Measured in Windows 95 Paint (2 of 2).
       test('swallows a click at the same place soon after Esc during the first press of a polygon', () => {
         press(2, 5);
