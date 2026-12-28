@@ -1010,20 +1010,28 @@ describe('Text', () => {
   }
 
   /**
-   * Opens a box with "abc" and empties the size field of the Fonts window,
-   * which keeps the focus.
+   * Puts the given text into the size field of the Fonts window, as typed,
+   * and gives the field the focus.
    */
-  function emptySizeField(): void {
-    typeIntoBox();
+  function typeIntoSizeField(text: string): void {
     cy.paintApp()
       .find('paint-dialog-text-toolbar')
       .find('paint-combo-box.font-sizes')
       .find('input')
       .then(($field) => {
         $field[0].focus();
-        ($field[0] as HTMLInputElement).value = '';
+        ($field[0] as HTMLInputElement).value = text;
       });
     cy.tick(1000);
+  }
+
+  /**
+   * Opens a box with "abc" and empties the size field of the Fonts window,
+   * which keeps the focus.
+   */
+  function emptySizeField(): void {
+    typeIntoBox();
+    typeIntoSizeField('');
   }
 
   /**
@@ -1560,5 +1568,38 @@ describe('Text', () => {
       .should(($area) =>
         expect($area[0]).to.have.property('menuPosition', undefined),
       );
+  });
+
+  /**
+   * Expects the font name field of the Fonts window to have the keys, the
+   * window being active.
+   */
+  function expectKeysInFontField(): void {
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-list')
+      .should(($list) => {
+        const field = $list[0].shadowRoot?.querySelector('.field');
+        expect(field).not.to.be.oneOf([null, undefined]);
+        const root = field?.getRootNode() as ShadowRoot;
+        expect(root.activeElement).to.equal(field);
+      });
+    fontsWindow().should('not.have.attr', 'inactive');
+  }
+
+  // Measured in Windows 95 Paint (3 of 3): after the message brought by
+  // Alt, Z ends the bar, and the Fonts window becomes active with its font
+  // name field highlighted.
+  it('gives the font name field the keys when a letter ends the bar after the size message', () => {
+    emptySizeField();
+    cy.pressKeys('Alt');
+    expectSizeMessage(true);
+    cy.pressKeys('Enter');
+    expectSizeMessage(false);
+    expectMenuBarItem(0);
+    cy.pressKeys('z');
+    expectMenuBarItem(-1);
+    expectKeysInFontField();
+    expectBox([20, 20, 120, 40]);
   });
 });

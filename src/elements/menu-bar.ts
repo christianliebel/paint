@@ -120,6 +120,11 @@ export class MenuBar extends LitElement {
    * The text the bar last gave the status bar.
    */
   private helpText?: string;
+  /**
+   * The key that ended the active bar without choosing an entry, until the
+   * bar has told that it is no longer active, see endingKey.
+   */
+  private endKey?: string;
 
   private readonly keyDownListener = (event: KeyboardEvent): void =>
     this.onKey(event, 'down');
@@ -299,6 +304,7 @@ export class MenuBar extends LitElement {
           composed: true,
         }),
       );
+      this.endKey = undefined;
     }
     const helpText = getMenuBarHelpText(state, this.entries);
     if (isMenuBarActive(before) || isMenuBarActive(state)) {
@@ -321,6 +327,15 @@ export class MenuBar extends LitElement {
    */
   close(): void {
     this.setState(MENU_BAR_OFF);
+  }
+
+  /**
+   * The key that has just ended the active bar without choosing an entry,
+   * while the bar tells that it is no longer active, see
+   * TextToolbarDialog.menuBarActive; otherwise undefined.
+   */
+  get endingKey(): string | undefined {
+    return this.endKey;
   }
 
   /**
@@ -674,6 +689,9 @@ export class MenuBar extends LitElement {
       type,
       this.isEnabled,
     );
+    if (isMenuBarActive(before) && !isMenuBarActive(step.state)) {
+      this.endKey = step.choose ? undefined : event.key;
+    }
     this.apply(step);
     const next = step.state;
     if (next.open && (next.item !== before.item || next.sub !== before.sub)) {
