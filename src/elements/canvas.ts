@@ -1445,6 +1445,8 @@ export class Canvas extends LitElement {
     hotkeys('*', (event) => {
       if (event.key === 'Escape' && isActiveApp(this)) {
         this.onEscape(event);
+      } else if (event.key === 'Enter' && isActiveApp(this)) {
+        this.onEnter(event);
       }
     });
 
@@ -2346,6 +2348,25 @@ export class Canvas extends LitElement {
         return;
       }
       this.cancel();
+    }
+  }
+
+  /**
+   * Ends the drag of the frame of an open box for a text, see
+   * releaseTextBox(), for Enter that the box's field does not hear because
+   * the box has lost the keys; with the keys, the field ends the drag
+   * itself first.
+   *
+   * Measured in Windows 95 Paint after View Bitmap (1 of 1, with a run
+   * without Enter to compare): Enter ends the drag, and a letter typed after
+   * the release does not reach the box, which still has no keys. Not
+   * measured: Enter with Ctrl, Shift or Alt there, which ends the drag as
+   * with the keys in the box.
+   */
+  private onEnter(event: KeyboardEvent): void {
+    if (this.textBoxHeld) {
+      event.preventDefault();
+      this.releaseTextBox();
     }
   }
 
