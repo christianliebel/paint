@@ -646,7 +646,7 @@ export class Canvas extends LitElement {
     if (changedProperties.has('menuBarActive')) {
       this.pointerPlace.setMenuBarActive(this.menuBarActive);
       if (!this.menuBarActive && changedProperties.get('menuBarActive')) {
-        this.tool?.onMenuBarClose?.(this.drawingContext);
+        this.tool?.onWindowChange?.(this.drawingContext);
       }
     }
     const tool = this.drawingContext.tool.instance;
@@ -1461,8 +1461,9 @@ export class Canvas extends LitElement {
     // and the size of the picture, which changes with the zoom and when the
     // picture is resized. The separate windows of the application hear it as
     // well, see AREA_RESIZE_EVENT: the frame changes its size with the
-    // application's.
+    // application's. So does the tool, see Tool.onWindowChange().
     const resizeObserver = new ResizeObserver(() => {
+      this.tool?.onWindowChange?.(this.drawingContext);
       this.layoutScrollBars();
       this.dispatchEvent(new Event(AREA_RESIZE_EVENT, { bubbles: true }));
     });
@@ -1827,7 +1828,10 @@ export class Canvas extends LitElement {
     }
 
     if (this.tool?.onPointerHover) {
-      this.tool.onPointerHover(...this.getToolEventArgs(x, y));
+      this.tool.onPointerHover(
+        ...this.getToolEventArgs(x, y),
+        this.getScreenPosition(position),
+      );
     }
 
     if (this.pointerDown && this.tool?.onPointerMove) {
@@ -1906,7 +1910,10 @@ export class Canvas extends LitElement {
     this.pointerDown = false;
 
     if (this.tool?.onPointerHover) {
-      this.tool.onPointerHover(...this.getToolEventArgs(x, y));
+      this.tool.onPointerHover(
+        ...this.getToolEventArgs(x, y),
+        this.getScreenPosition(event),
+      );
     }
   }
 

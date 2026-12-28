@@ -23,11 +23,16 @@ export interface ToolColor {
 export type DragCancelCause = 'escape' | 'other-button';
 
 export interface Tool {
+  /**
+   * The last argument is where the pointer is on the screen, as for
+   * onPointerDown().
+   */
   onPointerHover?(
     x?: number,
     y?: number,
     drawingContext?: DrawingContext,
     color?: ToolColor,
+    screenPosition?: Point,
   ): void;
   /**
    * The last argument is where the pointer is on the screen, in pixels of the
@@ -124,10 +129,11 @@ export interface Tool {
    */
   onPointerCancel?(drawingContext: DrawingContext): void;
   /**
-   * Called when the menu bar is no longer active: the pointer counts as
-   * moved to where it is then, see PointerPlace.
+   * Called when the menu bar is no longer active, and when the area of the
+   * picture has changed its size, as at a change of the zoom or when a
+   * docked bar is hidden or shown; a floating bar leaves the area as it is.
    */
-  onMenuBarClose?(drawingContext: DrawingContext): void;
+  onWindowChange?(drawingContext: DrawingContext): void;
   /**
    * Called when the plus or the minus key is about to make the selected box
    * larger or smaller while a mouse button is held.

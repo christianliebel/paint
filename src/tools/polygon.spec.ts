@@ -11,6 +11,7 @@ import { cancelDrag } from '../helpers/cancel-drag';
 import { History } from '../helpers/history';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
+import type { Point } from '../models/point';
 import type { DragCancelCause, ToolColor } from '../models/tool';
 import { Picture } from '../testing/picture';
 import { PolygonTool } from './polygon';
@@ -885,7 +886,7 @@ describe('PolygonTool', () => {
             polygon().onPointerHover(8, 1);
           },
         ],
-        ['the end of the menus', () => polygon().onMenuBarClose()],
+        ['a change of the window', () => polygon().onWindowChange()],
       ])(
         'takes a click after Esc with no button held and %s as a step',
         (_, act) => {
@@ -898,6 +899,153 @@ describe('PolygonTool', () => {
           expect(polygon().onPointerUp(8, 1, drawingContext)).toBe(true);
         },
       );
+
+      /**
+       * Tells the tool of the pointer at that place on the screen, at 400 %.
+       */
+      function hoverAt(position: Point): void {
+        polygon().onPointerHover(
+          Math.floor(position.x / 4),
+          Math.floor(position.y / 4),
+          drawingContext,
+          black,
+          position,
+        );
+      }
+
+      /**
+       * Opens a polygon at 400 % whose last corner the pointer releases at
+       * that place on the screen, and discards it by Esc with no button
+       * held, with or without a move to that place after the release.
+       */
+      function discardAt400(corner: Point, isHovered = true): void {
+        drawingContext.magnifierSize = 4;
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext, black, corner);
+        if (isHovered) {
+          hoverAt(corner);
+        }
+        polygon().onCancel(drawingContext);
+      }
+
+      /**
+       * Clicks at that place on the screen at 400 % and returns whether the
+       * click is a step.
+       */
+      function clickAt400(position: Point): boolean {
+        const x = Math.floor(position.x / 4);
+        const y = Math.floor(position.y / 4);
+        clock.time += 1000;
+        polygon().onPointerDown(x, y, drawingContext, black, position);
+        return polygon().onPointerUp(x, y, drawingContext, black, position);
+      }
+
+      // Measured in Windows 95 Paint at 400 % (3 of 3 each): the pointer
+      // 1 pixel of the screen to the right, within the same pixel of the
+      // picture, makes the click a step, with or without the move back.
+      test.each<[string, Point[], boolean]>([
+        ['no move', [], false],
+        [
+          'a move by one pixel of the screen within the same pixel of the picture',
+          [{ x: 34, y: 6 }],
+          true,
+        ],
+        [
+          'a move by one pixel of the screen and back',
+          [
+            { x: 34, y: 6 },
+            { x: 33, y: 6 },
+          ],
+          true,
+        ],
+        [
+          'a move into the next pixel of the picture and back',
+          [
+            { x: 36, y: 6 },
+            { x: 33, y: 6 },
+          ],
+          true,
+        ],
+      ])(
+        'at 400 %%, after Esc with no button held and %s, takes the click as a step: %s',
+        (_, moves, isStep) => {
+          const corner = { x: 33, y: 6 };
+          discardAt400(corner);
+          moves.forEach((move) => hoverAt(move));
+
+          expect(clickAt400(corner)).toBe(isStep);
+        },
+      );
+
+      // Not measured, by the rule here: every move of the pointer on the
+      // screen ends the state, also one to the left or up; a hover that
+      // tells of no other place keeps it.
+      test.each<[string, boolean, () => void, boolean]>([
+        [
+          'a move by one pixel of the screen to the left',
+          true,
+          () => hoverAt({ x: 32, y: 6 }),
+          true,
+        ],
+        [
+          'a move by one pixel of the screen up',
+          true,
+          () => hoverAt({ x: 33, y: 5 }),
+          true,
+        ],
+        [
+          'a hover at the same place',
+          true,
+          () => hoverAt({ x: 33, y: 6 }),
+          false,
+        ],
+        [
+          'a hover at the place of the release',
+          false,
+          () => hoverAt({ x: 33, y: 6 }),
+          false,
+        ],
+        [
+          'a hover that tells no pixel',
+          true,
+          () => polygon().onPointerHover(),
+          false,
+        ],
+      ])(
+        'at 400 %%, after Esc with no button held and %s (moved there after the release: %s), takes the click as a step: %s',
+        (_, isHovered, act, isStep) => {
+          const corner = { x: 33, y: 6 };
+          discardAt400(corner, isHovered);
+          act();
+
+          expect(clickAt400(corner)).toBe(isStep);
+        },
+      );
+
+      // Not measured, by the rule here: without a place on the screen, the
+      // upper left corner of the pixel of the picture stands in.
+      test('at 400 %, takes no click after Esc with no button held as a step after a hover without a place on the screen at the corner of the same pixel', () => {
+        const corner = { x: 32, y: 4 };
+        discardAt400(corner, false);
+        polygon().onPointerHover(8, 1, drawingContext);
+
+        expect(clickAt400(corner)).toBe(false);
+      });
+
+      // Not measured, by the rule here: the place of a press counts as
+      // where the pointer is on the screen.
+      test('at 400 %, takes no click after Esc with no button held as a step where a press was during which the polygon was discarded', () => {
+        const place = { x: 25, y: 6 };
+        drawingContext.magnifierSize = 4;
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext, black, { x: 33, y: 6 });
+        clock.time += 1000;
+        polygon().onPointerDown(6, 1, drawingContext, black, place);
+        polygon().onCancel(drawingContext);
+        hoverAt(place);
+
+        expect(clickAt400(place)).toBe(false);
+      });
 
       // Measured in Windows 95 Paint (2 of 2).
       test('takes no unmoved click after Esc with no button held as a step', () => {
