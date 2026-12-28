@@ -201,6 +201,22 @@ const scenes: Record<string, (s: Scene) => void> = {
     drawRedStroke(s);
     releaseAndEscape(s);
   },
+  'a red stroke at size 3 across them cancelled by Esc, then one 20 pixels to the right':
+    (s) => {
+      drawDots(s, 1);
+      s.drawingContext.pencilSize = 3;
+      s.use('Pencil');
+      s.primary('red');
+      s.pointAt(250, 90);
+      s.press();
+      s.moveBy(0, 20);
+      s.key('Esc', 0.3);
+      s.drag(270, 90, 0, 20);
+      s.pause(0.3);
+      s.primary('black');
+      s.drawingContext.pencilSize = 1;
+      s.read('stroke');
+    },
   'a red stroke at size 3 across them before a step holds them': (s) => {
     s.drawingContext.pencilSize = 3;
     drawRedStroke(s);
@@ -424,6 +440,18 @@ const expected: Record<string, string> = {
     Repeat 1: 21 180 0 0 0 0 0 0
     Repeat 2: 42 180 0 0 0 0 0 0
     Repeat 3: 42 179 0 0 0 16 0 0
+  `,
+  // Not measured: the cancelled stroke keeps nothing here.
+  'a red stroke at size 3 across them cancelled by Esc, then one 20 pixels to the right': `
+    sides left: 42 180 0 0 0 0 0 0
+    dot: 42 180 1 0 0 0 0 0
+    stroke: 42 177 1 0 0 49 0 0
+    Undo 1: 42 178 1 0 0 33 0 0
+    Undo 2: 42 178 0 0 0 33 0 0
+    Undo 3: 21 178 0 0 0 33 0 0
+    Repeat 1: 42 178 0 0 0 33 0 0
+    Repeat 2: 42 178 1 0 0 33 0 0
+    Repeat 3: 42 177 1 0 0 49 0 0
   `,
   // Not measured: Undo puts back the whole stroke here.
   'a red stroke at size 3 across them before a step holds them': `
