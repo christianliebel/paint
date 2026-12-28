@@ -190,6 +190,30 @@ describe('FlipRotateAction', () => {
   });
 
   describe('with a selected box', () => {
+    // Measured in Windows 95 Paint (2 of 2).
+    test('takes the sides of a polygon left by Undo in the box and one more column and row off the screen first, and records a step of the box', async () => {
+      const { drawingContext, commit } = createContext();
+      const leaveOutPixels = jest.fn(() =>
+        expect(commit).not.toHaveBeenCalled(),
+      );
+      Object.assign(drawingContext.history ?? {}, { leaveOutPixels });
+
+      await run(drawingContext, FLIP_HORIZONTAL);
+
+      expect(leaveOutPixels).toHaveBeenCalledWith({
+        x: 100,
+        y: 100,
+        width: 61,
+        height: 21,
+      });
+      expect(commit).toHaveBeenCalledWith({
+        x: 100,
+        y: 100,
+        width: 60,
+        height: 20,
+      });
+    });
+
     // Measured in Windows 95 Paint: only the box changes, and it stays
     // selected where it was. The flip changes the picture as a step.
     test('flips the box where it lies', async () => {

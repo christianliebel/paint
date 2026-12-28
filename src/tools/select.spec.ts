@@ -631,6 +631,22 @@ describe('SelectTool with a selected box', () => {
     expect(stage.tool.getStepBox()).toBeUndefined();
   });
 
+  // Measured in Windows 95 Paint (2 of 2).
+  test('records the step that Undo of a moved box takes back where it lies', () => {
+    const stage = createSelectedStage();
+    const commit = jest.fn();
+    Object.assign(stage.drawingContext.history ?? {}, { commit });
+    dragAlong(stage, [
+      [2, 1],
+      [5, 3],
+    ]);
+    commit.mockClear();
+
+    expect(stage.tool.onUndo?.(stage.drawingContext)).toBe(false);
+
+    expect(commit).toHaveBeenCalledWith({ x: 4, y: 3, width: 3, height: 2 });
+  });
+
   test('records the step of letting go of a moved box at a press outside where it lies', () => {
     const stage = createMoveStage(Array<string>(9).fill('.'.repeat(12)));
     const commit = jest.fn();
