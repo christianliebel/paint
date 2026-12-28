@@ -2369,7 +2369,9 @@ export class Canvas extends LitElement {
    * without Enter to compare): Enter ends the drag, and a letter typed after
    * the release does not reach the box, which still has no keys. Not
    * measured: Enter with Ctrl, Shift or Alt there, which ends the drag as
-   * with the keys in the box.
+   * with the keys in the box. Not measured either: the keys in the Fonts
+   * window's size field, which keeps Enter to itself, so it does not end
+   * the drag there, while Ctrl+Enter, which it lets through, does.
    */
   private onEnter(event: KeyboardEvent): void {
     if (this.textBoxHeld) {
