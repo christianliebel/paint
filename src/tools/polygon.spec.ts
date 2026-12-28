@@ -783,6 +783,59 @@ describe('PolygonTool', () => {
       });
     });
 
+    // Not measured, as the app does it.
+    describe('when a polygon is cancelled otherwise', () => {
+      beforeEach(() => {
+        history.wipeLeftPixels();
+      });
+
+      /**
+       * Clicks at the given place 150 ms after the last press and returns
+       * whether the click is a step.
+       */
+      function clickSoon(x: number, y: number): boolean {
+        clock.time += 150;
+        polygon().onPointerDown(x, y, drawingContext, black);
+        return polygon().onPointerUp(x, y, drawingContext);
+      }
+
+      test('takes a click at the same place soon after Esc pressed after the release as a step', () => {
+        press(2, 5);
+        cancel('escape');
+        polygon().onPointerUp(2, 5, drawingContext);
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext);
+        // Esc with no button held, after an Esc during a press before.
+        polygon().onCancel(drawingContext);
+
+        expect(clickSoon(3, 1)).toBe(true);
+        expect(polygon().isOpen()).toBe(false);
+      });
+
+      test('swallows a click at the same place soon after Esc during the first press of a polygon', () => {
+        press(2, 5);
+        cancel('escape');
+        polygon().onPointerUp(2, 5, drawingContext);
+
+        expect(clickSoon(2, 5)).toBe(false);
+        expect(polygon().isOpen()).toBe(false);
+      });
+
+      // The press that closes the polygon forgets itself, see close().
+      test('takes a click at the same place soon after Esc during the press that closes a polygon as a step', () => {
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext);
+        press(8, 4);
+        polygon().onPointerUp(8, 4, drawingContext);
+        clock.time += 150;
+        polygon().onPointerDown(8, 4, drawingContext, black);
+        cancel('escape');
+        polygon().onPointerUp(8, 4, drawingContext);
+
+        expect(clickSoon(8, 4)).toBe(true);
+      });
+    });
+
     test('takes them out at the press, leaves the dot and starts a polygon', () => {
       press(2, 5);
 

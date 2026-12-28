@@ -134,8 +134,9 @@ export class PolygonTool implements Tool {
     const isAfterEscape = this.isAfterEscape;
     this.isAfterEscape = false;
     if (isAfterEscape && isDoubleClick) {
-      // See onCancel().
-      this.hasDrawnOnPress = false;
+      // See onCancel(). The cancelled press has left hasDrawnOnPress false:
+      // one that took sides off the screen sets it back at the cancel, and
+      // one that closed the polygon has forgotten itself.
       return;
     }
 
@@ -350,7 +351,12 @@ export class PolygonTool implements Tool {
    * double-click time draws nothing and is no step, while one after two
    * seconds, or after the other button, is a step that draws nothing, see
    * onPointerUp() (2 of 2 each). Not measured: Esc during a press on sides
-   * that Undo or Repeat left, where the same rule holds here.
+   * that Undo or Repeat left, where the same rule holds here; Esc during
+   * the first press of a new polygon, after which such a click draws
+   * nothing and is no step here as well; Esc pressed after the release,
+   * with no button held, after which such a click is a step here; Esc
+   * during the press that closes a polygon by a double click, which forgets
+   * the press here, so that such a click is a step.
    */
   onCancel(drawingContext: DrawingContext): boolean {
     const press = this.isCancelledByEscape ? this.lastPress : undefined;
