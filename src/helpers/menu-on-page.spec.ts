@@ -5,6 +5,7 @@ import {
   getMenuMargin,
   getScale,
   getSubMenuLeft,
+  getSubMenuShiftToScreenPixels,
   getSubMenuTop,
 } from './menu-on-page';
 
@@ -367,5 +368,33 @@ describe('getScale', () => {
     [100, Number.NaN, 1],
   ])('takes %f pixels of %f as a scale of %f', (view, own, scale) => {
     expect(getScale(view, own)).toBe(scale);
+  });
+});
+
+describe('getSubMenuShiftToScreenPixels', () => {
+  // Not measured: pages placed inside of a pixel and screens with other
+  // than one pixel to a pixel of the view are the app's own.
+  test.each([
+    ['already on a whole pixel', 193, 180, 1, false, 0],
+    ['less than half a pixel past a whole one', 192.3, 180, 1, false, -0.3],
+    ['more than half a pixel past a whole one', 192.7, 180, 1, false, 0.3],
+    ['half a pixel past a whole one', 192.5, 180, 1, false, 0.5],
+    ['on a screen with two pixels to one', 193.3, 180, 2, false, 0.2],
+    ['to the left by its last column', 630.1, 179.6, 1, true, 0.3],
+  ])('moves a sub menu %s', (_, left, width, ratio, opensLeft, shift) => {
+    expect(
+      getSubMenuShiftToScreenPixels(left, width, ratio, opensLeft),
+    ).toBeCloseTo(shift, 9);
+  });
+
+  test.each([
+    ['where its other edge would move a pixel', 192.6, 179.8, 1, false],
+    ['to the left where its first column would move', 630.6, 179.6, 1, true],
+    ['on a screen with a part of a pixel to one', 192.3, 180, 1.25, false],
+    ['on a screen with one and a half pixels to one', 192.3, 180, 1.5, false],
+  ])('keeps a sub menu %s', (_, left, width, ratio, opensLeft) => {
+    expect(getSubMenuShiftToScreenPixels(left, width, ratio, opensLeft)).toBe(
+      0,
+    );
   });
 });

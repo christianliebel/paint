@@ -231,3 +231,33 @@ export function getScale(viewWidth: number, ownWidth: number): number {
   }
   return Math.round((viewWidth / ownWidth) * 1000) / 1000;
 }
+
+/**
+ * Returns the pixels of the view by which a sub menu of the given place and
+ * width moves to put its edge next to its entry (its first column, or its
+ * last where it opens to the left of its menu) onto the nearest whole pixel
+ * of the screen, at the given number of the screen's pixels to one of the
+ * view; 0 where it stays.
+ *
+ * The browser draws that edge on the whole pixel anyway, but gives the
+ * pointer in it to the sub menu only once the edge lies there. The drawing
+ * wins: the sub menu stays where the move would draw its other edge one
+ * pixel off, and where a pixel of the view takes a part of a screen's
+ * pixel (a ratio such as 1.25), as the browser then draws the frames of a
+ * moved sub menu otherwise.
+ */
+export function getSubMenuShiftToScreenPixels(
+  left: number,
+  width: number,
+  ratio: number,
+  opensLeft: boolean,
+): number {
+  if (!Number.isInteger(ratio)) {
+    return 0;
+  }
+  const right = left + width;
+  const [edge, other] = opensLeft ? [right, left] : [left, right];
+  const toScreen = (x: number): number => Math.round(x * ratio);
+  const shift = toScreen(edge) / ratio - edge;
+  return toScreen(other + shift) === toScreen(other) ? shift : 0;
+}

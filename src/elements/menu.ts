@@ -14,7 +14,11 @@ import {
   isMenuEntryEnabled,
   MenuKey,
 } from '../helpers/menu-keys';
-import { getMenuMargin, getScale } from '../helpers/menu-on-page';
+import {
+  getMenuMargin,
+  getScale,
+  getSubMenuShiftToScreenPixels,
+} from '../helpers/menu-on-page';
 import {
   isLeftReleaseDuringRightButton,
   isRightPress,
@@ -389,30 +393,30 @@ export class Menu extends LitElement {
 
   /**
    * Moves a sub menu whose edge next to its entry lies inside of a pixel
-   * of the screen (a device pixel) onto the nearest whole one, where the
-   * browser draws that edge anyway: otherwise the browser gives the pointer
-   * in that whole pixel to the sub menu, which would take a column of its
-   * entry from the menu, or leave a column of the drawn sub menu to the
-   * menu. The drawing wins: the sub menu stays where it is when the move
-   * would draw its other edge one pixel off, and where a pixel of the view
-   * takes a part of a screen's pixel (a ratio such as 1.25), as the browser
-   * then draws the frames of a moved sub menu otherwise; there the pointer
-   * at its edge may go to the sub menu or to the menu by a pixel of the
-   * screen.
+   * of the screen (a device pixel) onto the nearest whole one, see
+   * getSubMenuShiftToScreenPixels(): otherwise the browser gives the
+   * pointer in that whole pixel to the sub menu, which would take a column
+   * of its entry from the menu, or leave a column of the drawn sub menu to
+   * the menu; there the pointer at its edge may go to the sub menu or to
+   * the menu by a pixel of the screen where the sub menu stays. Pages
+   * placed inside of a pixel and screens with other than one pixel to a
+   * pixel of the view are the app's own: Windows 95 has neither. Two
+   * limits: at a ratio such as 1.25 the sub menu stays over one column
+   * more of its entry, as without the alignment, and a change of the ratio
+   * while the sub menu is shown leaves it one pixel of the screen off until
+   * it is placed again or opened anew.
    */
   private alignToPixels(scale: number): void {
-    const ratio = window.devicePixelRatio || 1;
-    if (!Number.isInteger(ratio)) {
-      return;
-    }
     const menu = (this.getRootNode() as ShadowRoot).host;
-    const { left, right } = this.getBoundingClientRect();
-    const opensLeft = left < menu.getBoundingClientRect().left;
-    const [edge, other] = opensLeft ? [right, left] : [left, right];
-    const toScreen = (x: number): number => Math.round(x * ratio);
-    const part = toScreen(edge) / ratio - edge;
-    if (part !== 0 && toScreen(other + part) === toScreen(other)) {
-      this.setMarginLeft(this.marginLeft + part / scale);
+    const { left, width } = this.getBoundingClientRect();
+    const shift = getSubMenuShiftToScreenPixels(
+      left,
+      width,
+      window.devicePixelRatio || 1,
+      left < menu.getBoundingClientRect().left,
+    );
+    if (shift !== 0) {
+      this.setMarginLeft(this.marginLeft + shift / scale);
     }
   }
 
