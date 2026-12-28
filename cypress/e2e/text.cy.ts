@@ -289,6 +289,22 @@ describe('Text', () => {
     expectText('preview', true);
   });
 
+  // Measured in Windows 95 Paint (2 of 2): a second Esc removes the box
+  // and its text while the button is still held.
+  it('throws the text away with a second Esc after Esc took a drag of the frame back', () => {
+    typeIntoBox();
+    cy.tick(1000);
+    sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
+    sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+    cy.pressKeys('Escape');
+    expectBox([20, 20, 120, 40]);
+    cy.pressKeys('Escape');
+    expectBox();
+    sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
+    expectBox();
+    expectText('picture', false);
+  });
+
   // Measured in Windows 95 Paint (2 of 2 each): Enter with Ctrl, Shift or
   // Alt ends a drag of the frame as Enter does.
   for (const keys of ['Ctrl+Enter', 'Shift+Enter', 'Alt+Enter']) {
