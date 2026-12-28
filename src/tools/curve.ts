@@ -181,7 +181,7 @@ export class CurveTool implements Tool {
    * these is a step. Once the curve is finished, they are gone for good:
    * the Undo of a curve away from them does not bring them back. See
    * History.hideLeftPixels(). Measured in Windows 95 Paint, once a Pencil
-   * dot has been recorded over them (1 of 1 each): the Undo of a curve
+   * dot has been recorded over them (2 of 2): the Undo of a curve
    * from (240, 80) to (260, 120) with bends at (230, 105) and (265, 95)
    * across a side gives back x 229 to 266 of it, the box of its points one
    * pixel wider on every side, see getPointsBox(), and that part stays

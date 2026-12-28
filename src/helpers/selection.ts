@@ -437,8 +437,9 @@ export function clearSelection(drawingContext: DrawingContext): void {
  * box itself with the secondary colour, while the extra row shows the
  * picture as it is without the sides. Undo never brings that part back,
  * and neither does the Undo of Clear Image.
- * A box elsewhere leaves the sides, and so does the press that starts a
- * box.
+ * A box elsewhere leaves the sides, let go of by a click, Esc, a move or
+ * another tool, and so does the tool only chosen (2 of 2 each), and so
+ * does the press that starts a box.
  *
  * Not rebuilt: after Esc, the screen of Windows 95 Paint keeps showing the
  * sides until that part is painted again, as when a menu opens; here they

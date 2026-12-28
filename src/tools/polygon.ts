@@ -453,7 +453,9 @@ export class PolygonTool implements Tool {
    * pixels of the picture for the Pencil, Fill, Pick Color, a box of the
    * Select tool that is moved or copied, Flip, Invert Colors, Attributes,
    * Stretch and Save, and they stay when another tool is chosen, at Esc, a
-   * scroll, a zoom and View Bitmap. A step drawn over them makes the ones
+   * scroll, a zoom and View Bitmap, which show them without making them part
+   * of the picture: a press of the Polygon tool afterwards keeps none of
+   * them (2 of 2 each). A step drawn over them makes the ones
    * it covers part of the picture, see History.commit(), so that its Undo
    * puts them back. Every Undo and Repeat afterwards goes on with the steps
    * before and leaves them; after Clear Image, its Undo brings them back.

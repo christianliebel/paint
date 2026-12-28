@@ -71,9 +71,12 @@ export class EraserTool extends FreehandTool {
    * edges, over the grey area or over the handle at the corner, the pointer
    * is the plain arrow and nothing is taken off, also where the square
    * would reach into the picture (2 of 2 each). The square at the edges
-   * takes off also sides that no step holds yet (2 of 2). Not measured:
-   * the top edge, which counts the same here; a square over such sides
-   * away from the edges, which takes them off here as well. Seen, not
+   * takes off also sides that no step holds yet (2 of 2). So does the top
+   * edge: nothing with the pointer 1, 2, 4 or 7 pixels above the top row,
+   * and on that row the lower part of the square shows and takes off the
+   * side's columns under it, x 246 to 253 for the pointer at x 250 (3 of
+   * 3). Not measured: a square over such sides away from the edges, which
+   * takes them off here as well. Seen, not
    * explained: when the Eraser is chosen, the pixel at the last corner of
    * such sides turns white (2 of 2); here it stays.
    */
