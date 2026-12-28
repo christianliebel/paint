@@ -437,18 +437,26 @@ export class PolygonTool implements Tool {
    * Polygon tool again; so of two clicks at two places 5 s after the Esc,
    * only the second is a step. A drag 60 pixels away draws its side,
    * which is no step yet, so that Undo takes the step before it and leaves
-   * the side. Image >
-   * Attributes cancelled, Help > About Paint, and View > Zoom to 200 % and
-   * back, each through the menus, make the click a step as well, the zoom
-   * in 2 of 3 rounds (in the third, Undo took one change fewer, which was
-   * not explained). Here the end of the menus counts as a move, as it does
-   * for the place of the pointer at Undo, see PointerPlace; the pointer is
-   * not moved there. Not measured: F4 and a zoom by its keys in between,
-   * after which the press is still such a press here, and File > New,
-   * Image > Attributes by its key and Edit > Select All, after which it is
-   * an ordinary one here; two moves within one frame that end where
-   * they started, which count as none here; a touch, which has no
-   * counterpart there and is such a press here unless a pointer moves.
+   * the side. Image > Attributes cancelled, Help > About Paint, and View >
+   * Zoom to 200 % and back, each chosen from the menus, make the click a
+   * step as well, the zoom in 2 of 3 rounds (in the second, four Ctrl+Z
+   * took three changes after one that changed nothing, more than the
+   * three steps that Undo keeps; not explained). Why a command chosen from
+   * a menu ends the state is not known. Here, as a guess, the end of the
+   * menu bar's mode counts as a move, also when nothing was chosen; the
+   * pointer is not moved there. Not measured: F4 and a zoom by its keys in
+   * between, after which the press is still such a press here, and File >
+   * New, Image > Attributes by its key and Edit > Select All, after which
+   * it is an ordinary one here; Undo chosen from the Edit menu, and Alt
+   * followed by Alt or Esc, which end the state here (only Ctrl+Z was
+   * read); a move of the pointer by one screen pixel within the same
+   * pixel of the picture at 400 % or 800 %, which keeps the state here;
+   * a scroll of the view without a move of the pointer, which keeps it
+   * too, so that the click lands on another pixel of the picture; moves
+   * that the canvas drops, as it passes on at most one move every 8 ms,
+   * so that a move and back within that time can count as none here; a
+   * touch, which has no counterpart
+   * there and is such a press here unless a pointer moves.
    */
   onCancel(drawingContext: DrawingContext): boolean {
     const cause = this.dragCancelCause;
