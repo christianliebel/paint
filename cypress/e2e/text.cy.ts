@@ -1051,11 +1051,11 @@ describe('Text', () => {
         sendPointerTo($field, 'pointerdown', { button: 0, buttons: 1 });
         sendPointerTo($field, 'pointermove', { button: 2, buttons: 3 });
       });
-    waitForApp();
+    // The box asks for its menu at once, before it shows.
     cy.paintApp()
       .find('paint-text-area')
-      .find('paint-context-menu')
-      .find('paint-menu')
-      .should('not.exist');
+      .should(($area) =>
+        expect($area[0]).to.have.property('menuPosition', undefined),
+      );
   });
 });
