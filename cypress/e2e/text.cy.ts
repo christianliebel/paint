@@ -1128,6 +1128,72 @@ describe('Text', () => {
     });
   }
 
+  /**
+   * Expects the menu bar to highlight the given title, -1 for none, and to
+   * have shown it.
+   */
+  function expectMenuBarItem(item: number): void {
+    cy.paintApp()
+      .find('paint-menu-bar')
+      .should(($bar) => {
+        const bar = $bar[0] as unknown as { state: { item: number } };
+        expect(bar.state.item).to.equal(item);
+        expect(bar).to.have.property('isUpdatePending', false);
+      });
+  }
+
+  // The size field is asked only when the bar becomes active, not when it
+  // ends.
+  it('brings no message when the menu bar ends', () => {
+    typeIntoBox();
+    focusSizeField();
+    cy.pressKeys('Alt');
+    expectMenuBarItem(0);
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-sizes')
+      .find('input')
+      .then(($field) => (($field[0] as HTMLInputElement).value = ''));
+    cy.pressKeys('Escape');
+    expectMenuBarItem(-1);
+    waitForApp();
+    expectSizeMessage(false);
+  });
+
+  // Measured in Windows 95 Paint (3 of 3): a press on the font name field
+  // brings the message at once.
+  it('refuses an emptied size field at a press on the font name field', () => {
+    emptySizeField();
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-list')
+      .find('.field')
+      .then(($field) =>
+        sendPointerTo($field, 'pointerdown', { button: 0, buttons: 1 }),
+      );
+    expectSizeMessage(true);
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    expectSizeMessage(false);
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-list')
+      .should('not.have.prop', 'open', true);
+  });
+
+  // The close asks the size field only while it has the keys: a text left
+  // in it without them is not asked for.
+  it('closes the Fonts window without asking a size field without the keys', () => {
+    typeIntoBox();
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-sizes')
+      .find('input')
+      .then(($field) => (($field[0] as HTMLInputElement).value = ''));
+    fontsWindow().find('paint-window-title-bar-button[close]').click();
+    cy.paintApp().find('paint-dialog-text-toolbar').should('not.exist');
+    expectSizeMessage(false);
+  });
+
   // Measured in Windows 95 Paint (3 of 3 each): after the message, the
   // right button in the box opens the box's menu, and the colour clicked
   // is chosen.
@@ -1175,6 +1241,103 @@ describe('Text', () => {
       cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
       primary().should('not.equal', before);
     });
+  });
+
+  // Measured in Windows 95 Paint (3 of 3): the right button beside the box
+  // opens no menu after the message, and the box stays. Not measured: the
+  // left button in the box, which does nothing after it here either.
+  const pressesWithoutMenu = [
+    { press: 'the right button beside the box', button: 2, inBox: false },
+    { press: 'the left button in the box', button: 0, inBox: true },
+  ];
+  for (const { press, button, inBox } of pressesWithoutMenu) {
+    it(`opens no menu after the message for ${press}`, () => {
+      emptySizeField();
+      const init = { button, buttons: button === 2 ? 2 : 1 };
+      if (inBox) {
+        cy.paintApp()
+          .find('paint-text-area')
+          .find('textarea')
+          .then(($field) => sendPointerTo($field, 'pointerdown', init));
+      } else {
+        sendPointer('pointerdown', [300, 200], init);
+      }
+      expectSizeMessage(true);
+      cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+      expectSizeMessage(false);
+      cy.paintApp()
+        .find('paint-text-area')
+        .find('paint-context-menu')
+        .find('paint-menu')
+        .should('not.exist');
+      expectBox([20, 20, 120, 40]);
+      // Nothing takes the press up after the message.
+      cy.paintApp()
+        .find('paint-canvas')
+        .should('have.prop', 'endsTextBox', false);
+    });
+  }
+
+  // Not measured: the right button on a colour, which chooses nothing after
+  // the message here.
+  it('chooses no colour after the message for the right button', () => {
+    emptySizeField();
+    cy.paintApp()
+      .find('paint-color-picker')
+      .eq(2)
+      .then(($picker) =>
+        sendPointerTo($picker, 'pointerdown', { button: 2, buttons: 2 }),
+      );
+    expectSizeMessage(true);
+    cy.paintApp().then(($app) => {
+      const { colors } = (
+        $app[0] as unknown as {
+          drawingContext: { colors: { primary: string; secondary: string } };
+        }
+      ).drawingContext;
+      const before = { ...colors };
+      cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+      expectSizeMessage(false);
+      cy.wrap(colors).should('deep.include', before);
+    });
+  });
+
+  /**
+   * Sends Esc made up here to the given element.
+   */
+  function sendEscape(target: Element): void {
+    const view = target.ownerDocument.defaultView as Window & typeof globalThis;
+    for (const type of ['keydown', 'keyup']) {
+      const event = new view.KeyboardEvent(type, {
+        key: 'Escape',
+        code: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      Object.defineProperty(event, 'keyCode', { get: () => 27 });
+      target.dispatchEvent(event);
+    }
+  }
+
+  // The application's own rule: Esc that closes a message, or Esc from a
+  // window of the application, does not reach the box.
+  it('keeps the box for Esc that closes the size message', () => {
+    emptySizeField();
+    sendPointer('pointerdown', [300, 200], { button: 0, buttons: 1 });
+    sendPointer('pointerup', [300, 200], { button: 0, buttons: 0 });
+    expectSizeMessage(true);
+    cy.document().then((doc) => sendEscape(doc.body));
+    expectSizeMessage(false);
+    expectBox([20, 20, 120, 40]);
+  });
+
+  it('keeps the box for Esc from the Fonts window outside of its fields', () => {
+    typeIntoBox();
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .then(($window) => sendEscape($window[0]));
+    expectBox([20, 20, 120, 40]);
   });
 
   // Measured in Windows 95 Paint (2 of 2): a click beside the box after
