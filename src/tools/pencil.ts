@@ -26,9 +26,14 @@ export class PencilTool extends FreehandTool {
    * one and two pixels below a side make five pixels of it part of the
    * picture each, one three pixels below none (1 of 1). At size 3 the same
    * stroke makes x 244 to 256 of it part of the picture (1 of 1). Not
-   * measured: the other sizes, which take twice their size here. Seen once,
-   * not built: after the Undo of that stroke at size 3, its two outer
-   * columns and its end pixels stayed on the screen.
+   * measured: the other sizes, which take twice their size here. Measured,
+   * not built: the Undo of a red stroke at size 3 across a side paints
+   * again only the line of one pixel through the points of the stroke; its
+   * two outer columns or rows and its two end pixels stay red on the
+   * screen, also where they cross the side, (249, 100) and (251, 100) for
+   * the stroke at x 250, and through two more Undo and Repeat, whatever the
+   * place and the direction (1 of 1 each, 6 strokes, down, up, left and
+   * right). Not measured: whether those pixels are part of the picture.
    */
   protected getStepBoxMargin({ pencilSize }: DrawingContext): number {
     return 2 * pencilSize;

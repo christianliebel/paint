@@ -427,13 +427,16 @@ export function clearSelection(drawingContext: DrawingContext): void {
  * takes nothing, one starting at x 201 leaves x 200; rows alike, also at
  * line width 3. An area of the Free-Form Select tool takes its bounding
  * box and one more column and row in the same way, also where the area
- * itself does not reach (triangles and L shapes). Every end takes the
+ * itself does not reach (triangles and L shapes); see
+ * FreeFormSelectTool for the sides outside of it. Every end takes the
  * same: a click away, the press of a new box, another tool, Esc, Esc
  * after Ctrl+C, Select All, which then takes everything when its own box
- * ends, and Del; a menu only opened and closed takes nothing. Only Del is
- * a step: it fills the box itself with the secondary colour, while the
- * extra row shows the picture as it is without the sides. Undo
- * never brings that part back, and neither does the Undo of Clear Image.
+ * ends, Del, and Cut (2 of 2), whose sides elsewhere stay on the screen
+ * only; a menu only opened and closed takes nothing. Only Del and Cut are
+ * steps, and the Undo of Cut brings back none of the hole. Del fills the
+ * box itself with the secondary colour, while the extra row shows the
+ * picture as it is without the sides. Undo never brings that part back,
+ * and neither does the Undo of Clear Image.
  * A box elsewhere leaves the sides, and so does the press that starts a
  * box.
  *
@@ -446,7 +449,8 @@ export function clearSelection(drawingContext: DrawingContext): void {
  * and under a transparent box; the first Undo afterwards brings back that
  * rectangle with the sides for a move, while the one column beyond the
  * box stays gone, only the box's place for a copy, and nothing for a
- * paste. Here such a box takes nothing: the sides become part of the
+ * paste (a pasted box dragged across the sides and cleared by Del, 2 of
+ * 2). Here such a box takes nothing: the sides become part of the
  * picture where it is lifted and where it is let go of, see
  * SelectTool.getStepBox(). Measured in Windows 95 Paint as well: Del's
  * extra column over a side shows the picture without them, as the row
