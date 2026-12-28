@@ -14,6 +14,7 @@ import { blockNextContextMenu } from '../helpers/block-context-menu';
 import { cancelDrag } from '../helpers/cancel-drag';
 import { getToolSize } from '../helpers/change-tool-size';
 import { clearCanvas } from '../helpers/clear-canvas';
+import { commitText } from '../helpers/commit-text';
 import { clearContext } from '../helpers/clear-context';
 import { getDragOutline } from '../helpers/drag-outline';
 import { isActiveApp } from '../helpers/active-app';
@@ -1708,7 +1709,7 @@ export class Canvas extends LitElement {
     const release = getTextEndRelease(end, isStep, { x, y });
     const { history } = this.drawingContext;
     if (release.record === 'step') {
-      history?.commit();
+      commitText(this.drawingContext);
     } else if (release.record === 'change') {
       history?.markChanged();
     }

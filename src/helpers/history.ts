@@ -251,6 +251,21 @@ export class History {
   }
 
   /**
+   * Takes the part of the pixels of leavePixels() that lies in the given box
+   * off the screen and makes it part of the pictures of the step that the
+   * history is at and of the steps before it, so that the Undo of the next
+   * step brings it back. The others stay as they are.
+   */
+  takeLeftPixels(box: PixelBlock): void {
+    const { leftPixels } = this;
+    if (leftPixels) {
+      const inside = intersectBox(leftPixels.blocks, box);
+      this.leaveOutPixels(box);
+      this.setInSteps(inside, leftPixels.value);
+    }
+  }
+
+  /**
    * Shows the pixels of leavePixels() again and makes all of them part of
    * the pictures of the step that the history is at and of the steps before
    * it, see ShapeTool.onCancel().
@@ -405,21 +420,26 @@ export class History {
    * elsewhere keeps none (Brush 2 of 2, Pencil 1 of 1), and clicks of the
    * Pencil keep their boxes (1 of 1); so do strokes and a click of the
    * Eraser (2 of 2, 1 of 1), while a burst of the Airbrush keeps only its
-   * dots (four readings, two of them one pixel more). A box of the Select tool
-   * lifted off the sides keeps those under it, also when it is let go of
-   * away from them, and Del of a box keeps none (2 of 2 each), see
-   * SelectTool.getStepBox(); a text keeps those in its box (1 of 1). Flip
-   * horizontal (every scene twice), Fill With Color (2 of 2, and 1 of 1 in
-   * a part of the picture away from the sides), Invert Colors, Flip
-   * vertical, Rotate, Stretch, Clear Image and a larger picture by
-   * Attributes (1 of 1 each) make all of them part of the picture, also
-   * for their Undo; the commands change them with the picture. A smaller
-   * picture by Attributes keeps those inside of it on the screen, and its
-   * Undo brings all of them back (1 of 1). Not measured: a step before
-   * whose own part covers those pixels, whose Undo would put back what lay
-   * there before them; Skew, and whether the sides inside a smaller
-   * picture become part of it, which count as steps of the whole picture
-   * here.
+   * dots (four readings, two of them one pixel more). A box of the Select
+   * tool lifted off the sides keeps those under it, also when it is let go
+   * of away from them, and Del of a box keeps none (2 of 2 each), see
+   * SelectTool.getStepBox(), and neither does the Undo of a box moved away
+   * from them (2 of 2). A text and Flip horizontal of a box take those in
+   * their boxes off the screen first, see takeTextSides() and
+   * FlipRotateAction. Flip horizontal of the picture (every scene twice),
+   * Fill With Color (2 of 2, and 1 of 1 in a part of the picture away from
+   * the sides), Invert Colors, Flip vertical, Rotate, Stretch, Clear Image
+   * and a larger picture by Attributes (1 of 1 each) make all of them part
+   * of the picture, also for their Undo; the commands change them with the
+   * picture. A smaller picture by Attributes keeps those inside of it on
+   * the screen, and its Undo brings all of them back (1 of 1). Not
+   * measured, and steps of the whole picture here, which make all of them
+   * part of the picture: Skew, Stretch/Skew of a box, the steps of a box
+   * that the other button emptied, a paste that makes the picture
+   * larger, a new size by the handles of the picture, a text that File >
+   * Exit ends; whether the sides inside a smaller picture become part of
+   * it; and a step before whose own part covers those pixels, whose Undo
+   * would put back what lay there before them.
    */
   private bakeLeftPixels(
     entry: CanvasHistoryEntry,
