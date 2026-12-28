@@ -18,8 +18,9 @@ export interface SeparatorBox {
  *
  * Measured in Windows 95 Paint: the separator of View's menu takes the
  * rows of its line and of its room above and below; the frame's column
- * left of the entries is no part of it (two runs). Not measured: the keys
- * with the pointer on that column.
+ * left of the entries is no part of it (two runs). With the pointer on
+ * that column at the separator's row, Down and Up give the first and the
+ * last entry, as outside of the menu (two runs of each).
  */
 export function isOnSeparator(
   x: number,

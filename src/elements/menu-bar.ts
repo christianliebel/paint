@@ -9,12 +9,14 @@ import {
   blurMenuBar,
   clickMenuBarEntry,
   enterMenuBarItem,
+  enterSubMenuWindow,
   getMenuBarHelpText,
   getMenuBarKeyStep,
   highlightMenuBarEntry,
   isMenuBarActive,
   isMenuBarHoldingRightButton,
   leaveMenuBarEntry,
+  leaveSubMenuEntryForFrame,
   MENU_BAR_OFF,
   type MenuBarState,
   type MenuBarStep,
@@ -405,6 +407,18 @@ export class MenuBar extends LitElement {
     }, SUB_MENU_DELAY);
   }
 
+  /**
+   * Takes the bar after the pointer has left an entry: a sub menu that
+   * still shows without its entry highlighted closes once the delay has
+   * passed, see leaveMenuBarEntry().
+   */
+  private leaveEntry(state: MenuBarState): void {
+    this.setState(state);
+    if (state.sub >= 0 && state.highlight !== state.sub) {
+      this.restartSubMenuDelay();
+    }
+  }
+
   private onItemPointerDown(event: PointerEvent, item: number): void {
     if (!this.isOnItem(event) || isDialogOpen(this)) {
       return;
@@ -457,8 +471,12 @@ export class MenuBar extends LitElement {
       if (restart) {
         this.restartSubMenuDelay();
       }
-    } else if (type === 'leave') {
-      this.setState(leaveMenuBarEntry(state, level));
+    } else if (type === 'leave' || (type === 'leave-frame' && !level)) {
+      this.leaveEntry(leaveMenuBarEntry(state, level, type !== 'leave'));
+    } else if (type === 'leave-frame') {
+      this.setState(leaveSubMenuEntryForFrame(state));
+    } else if (type === 'enter') {
+      this.setState(enterSubMenuWindow(state));
     } else if (type === 'separator') {
       this.setState(reachMenuBarSeparator(state, index));
     } else if (type === 'click' && level === 0) {

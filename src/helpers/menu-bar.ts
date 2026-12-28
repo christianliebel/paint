@@ -433,7 +433,21 @@ export function highlightMenuBarEntry(
  * onto Zoom, nothing is highlighted in the sub menu (two runs). With the
  * sub menu opened by keys (Alt, V, Z: Normal Size highlighted) and the
  * pointer moved from the tool box onto Zoom, Normal Size is no longer
- * highlighted, and the sub menu stays (two runs).
+ * highlighted, and the sub menu stays (two runs). The highlight of the
+ * sub menu comes back only when the pointer went from its entry straight
+ * onto Zoom, as above, where the moves of 8 pixels skipped the sub menu's
+ * frame: back in steps of 1 or 2 pixels across that frame, with the sub
+ * menu opened by a rest on Zoom or under the pointer that had left Zoom
+ * (see leaveMenuBarEntry()), nothing is highlighted in the sub menu,
+ * which stays open, and the status bar is empty (two runs of each). Then
+ * Esc and Left highlight Normal Size, and the second Esc closes the sub
+ * menu; Right opens Image's menu; Enter changes nothing, and Esc then
+ * highlights Normal Size; Down highlights Normal Size, the next Esc changes
+ * nothing and the one after closes the sub menu; Up highlights Show
+ * Thumbnail, and Esc then Normal Size; the letter of an entry of the sub
+ * menu chooses it (two runs of each, the sub menu opened by a rest on Zoom;
+ * the first Esc the same in two runs with the sub menu opened under the
+ * pointer that had left Zoom). See leaveSubMenuEntryForFrame().
  *
  * Whether the first Esc then highlights the sub menu's first entry, see
  * escapeMenu(), changes each time the pointer leaves the sub menu and each
@@ -458,7 +472,7 @@ export function highlightMenuBarEntry(
 function backOnSubMenuEntry(state: MenuBarState): MenuBarState {
   const { subActive, subLeft, subPointerAway } = state;
   if (!subActive) {
-    return state;
+    return subLeft === undefined ? state : { ...state, subLeft: undefined };
   }
   if (subPointerAway) {
     return {
@@ -486,41 +500,88 @@ function backOnSubMenuEntry(state: MenuBarState): MenuBarState {
  * the separator's place.
  *
  * Measured in Windows 95 Paint, two runs of each: from Zoom, its sub menu
- * open, up onto the separator above it, the sub menu had closed in the
- * first picture, 160 to 210 ms after the move: it closes at once. The same
- * on the separator reached from outside of the menu on the left, from the
- * right above the sub menu, from the sub menu's top frame, along the
- * menu's left frame column, and from Status Bar; in Edit's menu from Cut
- * and from the grey Repeat. Then Down highlights Zoom without opening its
- * sub menu, Up Status Bar, Right opens Image's menu, Enter closes all and
- * chooses nothing, Esc closes the menu. Not measured: a separator of a sub
- * menu, Down and Up after the separator in Edit's menu, Enter there in a
- * menu opened by keys, and the keys after the pointer left the menu from
- * the separator (here they still count from its place).
+ * open, up onto the separator above it, the sub menu had closed in the first
+ * picture, 160 to 210 ms after the move: it closes at once. The same on the
+ * separator reached from outside of the menu on the left, from the right
+ * above the sub menu, from the sub menu's top frame, along the menu's left
+ * frame column, and from Status Bar; in Edit's menu from Cut and from the
+ * grey Repeat. Then Down highlights Zoom without opening its sub menu, Up
+ * Status Bar, Right opens Image's menu, Enter closes all and chooses
+ * nothing, Esc closes the menu; Down and Up the entries below and above
+ * Edit's two separators and File's first one as well. On Edit's two
+ * separators, Enter and the letter of a grey entry (T, Cut) close all and
+ * choose nothing, Esc closes the menu, and F opens Paste From's dialog (two
+ * runs of each); the keys after File's separator are not measured: they act
+ * as after the others here. From the separator out of the menu to the left,
+ * the place is gone: Down highlights the first entry, Up the last; out to
+ * the left, up outside of the menu and onto Tool Box, Down highlights Color
+ * Box. From Zoom onto the menu's left frame column and up along it to the
+ * separator's row, Down and Up give the first and the last entry as well;
+ * and from the separator out to the right, onto the left or the right frame
+ * side, or up through the entries over View's title: Down the first, Up the
+ * last (two runs of each), see leaveMenuBarEntry(); the same from Edit's two
+ * separators out to the left and to the right: Down highlights Undo, Up
+ * Paste From (two runs of each). Not measured: a separator of a sub menu,
+ * and Enter after the separator in a menu opened by keys.
  */
 export function reachMenuBarSeparator(
   state: MenuBarState,
   index: number,
 ): MenuBarState {
-  return { ...state, ...NO_SUB, highlight: index };
+  // Further moves on the separator leave the bar as it is: nothing but
+  // the pointer makes a separator the place, and that closes the sub menu.
+  return state.highlight === index
+    ? state
+    : { ...state, ...NO_SUB, highlight: index };
 }
 
 /**
  * Returns what the pointer does when it leaves an entry for a place that is
- * no entry, outside of the menus, or a place of the frame. For a separator
- * see reachMenuBarSeparator().
+ * no entry, outside of the menus, or a place of the frame (onto the frame of
+ * the menu, level 0 only). For a separator see reachMenuBarSeparator().
  *
  * Measured in Windows 95 Paint: the highlight goes away, and the status bar
- * is empty. Out of View's menu to the left, and onto its left frame
- * column, Zoom loses its highlight and its sub menu closes; so does
- * Status Bar (two runs of each). Only the pointer that goes out through
- * the sub menu keeps Zoom highlighted and the sub menu shown, also outside
- * of all menus (two runs). Not measured: the frame's right and bottom
- * column and its top row, and whether the sub menu closes at once there;
- * the pointer that jumps from Zoom out to the right or the upper right
- * without passing through the sub menu (it clears Zoom here); and leaving
- * an entry while the sub menu of another one still waits for its delay
- * (that sub menu closes after the delay here).
+ * is empty. Out of View's menu on any side (up over its own title, out of
+ * its bottom, to the left, Status Bar also to the right) and onto any side
+ * of its frame, Zoom or Status Bar loses its highlight, while the menu stays
+ * open; Down then highlights the first entry, Up the last (two runs of
+ * each). Zoom's sub menu stays a moment longer, as when the pointer moves on
+ * to another entry, see highlightMenuBarEntry(): from the sub menu up its
+ * top frame onto the menu's right frame above it, Zoom lost its highlight at
+ * once and the sub menu went 0.6 s later (two runs; the pictures taken on
+ * the way may have slowed it). Only the pointer that goes out of the menus
+ * through the sub menu keeps Zoom highlighted and the sub menu shown (two
+ * runs): leaving the sub menu takes only the highlight in it. The window of
+ * the sub menu, its frame included, lies over the menu's right frame where
+ * the two meet: the pointer on the sub menu's left frame keeps Zoom
+ * highlighted, also going down it below the menu (two runs); see
+ * enterSubMenuWindow().
+ *
+ * Whether Zoom's sub menu comes up depends on how long the pointer was on
+ * Zoom, not on where it goes: the delay counts from the pointer's arrival
+ * on Zoom, see SUB_MENU_DELAY, and a leave for anything but the sub menu
+ * clears Zoom whatever the side. Measured in Windows 95 Paint, from Zoom at
+ * the right end of its row: left within 0.05 or 0.2 s, by steps of 1 or 2
+ * pixels 25 ms apart or by one jump, to the right above, below or beyond
+ * the sub menu's place, or down: nothing highlighted, the sub menu never
+ * shows (one run of each). After 0.5 s the sub menu is up before the
+ * pointer goes (one run of each). After 0.33 s and then out through the
+ * frame's right columns, the delay ends while the pointer is on its way: in
+ * steps 25 ms apart, above or below the sub menu's place or onto it, Zoom
+ * stayed highlighted and the sub menu showed, with Normal Size highlighted
+ * where it lay under the pointer (two runs of each); along Zoom's row
+ * beyond the sub menu's place, one run gave the sub menu and the other
+ * nothing; in steps 50 ms apart, with the sub menu not up yet when the
+ * pointer came onto the frame's column past it, Zoom lost its highlight and
+ * the sub menu never showed (three runs of four; in the fourth it was up in
+ * time); onto that column at a row the sub menu does not cover, Zoom lost
+ * its highlight (two runs). After 0.33 s and one jump out of the menu,
+ * nothing; straight down through View Bitmap and out of the menu, nothing
+ * (two runs of each). Not measured: the delay between 0.33 and 0.5 s more
+ * closely; the pointer that jumps from Zoom with its sub menu shown out to
+ * the right or the upper right without passing through the sub menu (it
+ * clears Zoom here); and leaving an entry while the sub menu of another one
+ * still waits for its delay (that sub menu closes after the delay here).
  *
  * The pointer that leaves the sub menu for outside of the menus leaves its
  * entry in the sub menu (level 1) and the entry that holds the sub menu
@@ -533,6 +594,7 @@ export function reachMenuBarSeparator(
 export function leaveMenuBarEntry(
   state: MenuBarState,
   level: 0 | 1,
+  ontoFrame = false,
 ): MenuBarState {
   if (level === 1) {
     return {
@@ -542,6 +604,7 @@ export function leaveMenuBarEntry(
     };
   }
   if (
+    !ontoFrame &&
     state.sub >= 0 &&
     state.sub === state.highlight &&
     state.subLeft !== undefined
@@ -553,8 +616,36 @@ export function leaveMenuBarEntry(
       subEscapeHighlights: !state.subEscapeHighlights && state.subActive,
     };
   }
-  const closes = state.sub >= 0 && state.sub === state.highlight;
-  return { ...state, ...(closes ? NO_SUB : {}), highlight: -1 };
+  return { ...state, highlight: -1 };
+}
+
+/**
+ * Returns what the pointer does when it leaves an entry of the sub menu for
+ * no entry: for the sub menu's frame, a separator in it, or outside of the
+ * menus. The highlight in the sub menu goes and does not come back when
+ * the pointer goes on onto the entry that holds the sub menu, see
+ * backOnSubMenuEntry(); leaving for another entry, see leaveMenuBarEntry().
+ */
+export function leaveSubMenuEntryForFrame(state: MenuBarState): MenuBarState {
+  return { ...state, subHighlight: -1, subLeft: -1 };
+}
+
+/**
+ * Returns what the pointer does when it comes into the window of the sub
+ * menu, onto its frame first: it is in the sub menu, so that going on out
+ * of it keeps the entry that holds it highlighted, see leaveMenuBarEntry(),
+ * also where it touched no entry of the sub menu. Measured in Windows 95
+ * Paint: Zoom left after 0.33 s through the menu's right columns, where the
+ * sub menu then showed, and out of the sub menu above it: Zoom stays
+ * highlighted and the sub menu shown, nothing highlighted in it (two runs).
+ * Along Zoom's row in steps of 1 pixel, the sub menu shown, Zoom stays
+ * highlighted up to the last column of the sub menu's left frame, and the
+ * next column highlights Normal Size: no column has neither (two runs).
+ */
+export function enterSubMenuWindow(state: MenuBarState): MenuBarState {
+  return state.sub >= 0 && state.subLeft === undefined
+    ? { ...state, subLeft: -1 }
+    : state;
 }
 
 /**
@@ -1089,7 +1180,23 @@ export function getMenuBarHelpText(
  * (two runs of each); the first Esc leaves it empty, the second gives the
  * usual text. With the bar active by Alt, no menu open, the pointer moved
  * onto the Line tool or a colour well: the status bar empty (two runs of
- * each). Not measured: the thumbnail under the pointer.
+ * each). With the pointer moved onto a tool while the bar was active, the
+ * Esc that ends the bar gives the tool's tip and text at once (two runs of
+ * each). With the pointer resting on the Line tool since before the bar
+ * became active, the Esc or the second Alt that ends it gives Paint's idle
+ * text and no tip; a move by 1 or 2 pixels then gives the tool's tip and
+ * text together, 0.9 to 1.1 s after the move, and so does a move off over
+ * the tool box's margin and back onto the tool, counted from the last move
+ * (two runs of each; once 2.1 s). With the pointer on a tool, Enter or a
+ * grey entry's letter on a separator of Edit's menu, which close all and
+ * choose nothing, give the tool's tip and text at once (two runs of each).
+ * This application differs, not built here: a tool gives its text only
+ * when the pointer enters it, so that the Esc or Alt that ends the bar
+ * after the pointer came onto a tool gives the idle text (the tool's text
+ * only where a menu that lay over the tool closed), and a move within the
+ * tool brings its tip after the tip's delay but no text; and a tool's tip
+ * shows while the bar is active. Not measured: the thumbnail under the
+ * pointer.
  */
 export function takesHelpText(
   state: MenuBarState,

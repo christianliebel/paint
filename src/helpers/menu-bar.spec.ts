@@ -4,6 +4,7 @@ import {
   clickMenuBarEntry,
   endMenuBarPointer,
   enterMenuBarItem,
+  enterSubMenuWindow,
   getMenuBarHelpText,
   reachMenuBarSeparator,
   takesHelpText,
@@ -13,6 +14,7 @@ import {
   isMenuBarActive,
   isMenuBarHoldingRightButton,
   leaveMenuBarEntry,
+  leaveSubMenuEntryForFrame,
   MENU_BAR_OFF,
   type MenuBarState,
   passSubMenuDelay,
@@ -130,6 +132,8 @@ const active = (item: number): MenuBarState => ({ ...MENU_BAR_OFF, item });
 /**
  * Returns the parts of the state that the readings are about.
  */
+const closedLater = (state: MenuBarState) => passSubMenuDelay(state, MENUS);
+
 const shape = ({
   item,
   open: isOpen,
@@ -538,6 +542,8 @@ describe('the pointer gone on from the sub menu', () => {
     (index) => {
       const [moved, restarts] = lingering(index);
       expect(restarts).toBe(true);
+      // Further moves on the entry leave the bar as it is.
+      expect(highlightMenuBarEntry(moved, 0, index)[0]).toBe(moved);
       expect(shape(moved)).toEqual(shape(open(VIEW, index, withSub)));
       expect(shape(passSubMenuDelay(moved, MENUS))).toEqual(
         shape(open(VIEW, index)),
@@ -635,6 +641,7 @@ describe('the pointer gone on from the sub menu', () => {
   test('onto the separator', () => {
     const moved = reachMenuBarSeparator(back, SEPARATOR);
     expect(shape(moved)).toEqual(shape(open(VIEW, SEPARATOR)));
+    expect(reachMenuBarSeparator(moved, SEPARATOR)).toBe(moved);
     expect(getMenuBarHelpText(moved, MENUS)).toBe('');
     const down = keys(moved, 'ArrowDown').state;
     expect(shape(down)).toEqual(shape(open(VIEW, ZOOM)));
@@ -653,11 +660,98 @@ describe('the pointer gone on from the sub menu', () => {
     expect(shape(keys(moved, 'Escape').state)).toEqual(shape(active(VIEW)));
   });
 
+  // Measured: the separator, then out of the menu: Down highlights the
+  // first entry, Up the last.
+  test('out of the menu from the separator', () => {
+    const out = leaveMenuBarEntry(reachMenuBarSeparator(back, SEPARATOR), 0);
+    expect(shape(keys(out, 'ArrowDown').state)).toEqual(shape(open(VIEW, 0)));
+    expect(shape(keys(out, 'ArrowUp').state)).toEqual(
+      shape(open(VIEW, TEXT_TOOLBAR)),
+    );
+  });
+
+  // Measured: Zoom left before its sub menu showed, on any side, loses
+  // the highlight, and the sub menu never opens.
+  test('Zoom left before its sub menu showed', () => {
+    const out = leaveMenuBarEntry(open(VIEW, ZOOM), 0);
+    expect(shape(out)).toEqual(shape(open(VIEW)));
+    expect(shape(passSubMenuDelay(out, MENUS))).toEqual(shape(open(VIEW)));
+  });
+
+  // Measured: Zoom left through its open sub menu's window, its frame
+  // only, keeps Zoom highlighted and the sub menu shown. Not measured: back
+  // onto Zoom from that frame and then out of the menu to the left (Zoom
+  // loses the highlight here, as without the sub menu's frame).
+  test('out through the frame of the sub menu', () => {
+    const inside = enterSubMenuWindow(shown);
+    const out = leaveMenuBarEntry(inside, 0);
+    expect(shape(out)).toEqual(shape(shown));
+    expect(shape(closedLater(leaveMenuBarEntry(shown, 0)))).toEqual(
+      shape(open(VIEW)),
+    );
+    const [again] = highlightMenuBarEntry(inside, 0, ZOOM);
+    expect(shape(closedLater(leaveMenuBarEntry(again, 0)))).toEqual(
+      shape(open(VIEW)),
+    );
+    const waiting = open(VIEW, ZOOM);
+    expect(enterSubMenuWindow(waiting)).toBe(waiting);
+  });
+
+  // Measured: from the sub menu up its top frame onto the menu's right
+  // frame above it, Zoom loses the highlight at once, and the sub menu
+  // goes a moment later.
+  test('out of the sub menu onto the frame of the menu', () => {
+    const onFrame = leaveMenuBarEntry(
+      enterSubMenuWindow(leaveSubMenuEntryForFrame(inSub)),
+      0,
+      true,
+    );
+    expect(onFrame.highlight).toBe(-1);
+    expect(onFrame.sub).toBe(ZOOM);
+    expect(getMenuBarHelpText(onFrame, MENUS)).toBe('');
+    expect(shape(passSubMenuDelay(onFrame, MENUS))).toEqual(shape(open(VIEW)));
+  });
+
+  // Measured: from Normal Size across the sub menu's frame back onto Zoom,
+  // nothing is highlighted in the sub menu, which stays open, and the
+  // status bar shows Zoom's text (empty in the application's menus); the
+  // first Esc highlights Normal Size, the second closes the sub menu.
+  // Straight from Normal Size onto Zoom, Normal Size stays highlighted.
+  test('back onto Zoom across the frame of the sub menu', () => {
+    const [again] = highlightMenuBarEntry(
+      leaveSubMenuEntryForFrame(inSub),
+      0,
+      ZOOM,
+    );
+    expect(shape(again)).toEqual(shape(open(VIEW, ZOOM, { sub: ZOOM })));
+    expect(getMenuBarHelpText(again, MENUS)).toBe('Zoom.');
+    expect(escapeChain(again).slice(0, 2)).toEqual([
+      shape(zoomOpen),
+      shape(open(VIEW, ZOOM)),
+    ]);
+    expect(shape(back)).toEqual(shape(zoomOpen));
+  });
+
+  // Measured: from Normal Size out onto the picture across the frame and
+  // back onto Zoom, nothing is highlighted, and the first Esc closes the
+  // sub menu.
+  test('out of the sub menu across its frame', () => {
+    const out = leaveMenuBarEntry(leaveSubMenuEntryForFrame(inSub), 0);
+    expect(shape(out)).toEqual(shape(open(VIEW, ZOOM, { sub: ZOOM })));
+    const [again] = highlightMenuBarEntry(out, 0, ZOOM);
+    expect(shape(again)).toEqual(shape(open(VIEW, ZOOM, { sub: ZOOM })));
+    expect(shape(keys(again, 'Escape').state)).toEqual(shape(open(VIEW, ZOOM)));
+  });
+
   // Measured: out of View's menu to the left, or onto its left frame
-  // column, from Zoom: nothing highlighted, the sub menu closed.
+  // column, from Zoom: nothing highlighted, the sub menu closed a moment
+  // later.
   test('out of the menu from Zoom', () => {
-    expect(shape(leaveMenuBarEntry(back, 0))).toEqual(shape(open(VIEW)));
-    expect(shape(leaveMenuBarEntry(shown, 0))).toEqual(shape(open(VIEW)));
+    for (const state of [back, shown]) {
+      const out = leaveMenuBarEntry(state, 0);
+      expect(shape(out)).toEqual(shape({ ...state, highlight: -1 }));
+      expect(shape(closedLater(out))).toEqual(shape(open(VIEW)));
+    }
   });
 
   // Measured, the pointer out of the sub menu onto the picture: Enter and

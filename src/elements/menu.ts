@@ -29,7 +29,14 @@ import type { MenuEntry, MenuSeparator } from '../models/menu';
  * see Menu.controlled.
  */
 export interface MenuPointerDetail {
-  type: 'highlight' | 'leave' | 'release' | 'click' | 'separator';
+  type:
+    | 'highlight'
+    | 'enter'
+    | 'leave'
+    | 'leave-frame'
+    | 'release'
+    | 'click'
+    | 'separator';
   level: 0 | 1;
   index: number;
   button: number;
@@ -246,6 +253,8 @@ export class Menu extends LitElement {
     // The menu closes when an entry is chosen, here or in a menu it opens,
     // and the pointer has not left the entry. It opens without a highlight.
     this.addEventListener('action-executed', () => (this.highlighted = -1));
+    // The window of a sub menu takes its outer line as well.
+    this.addEventListener('pointerenter', (event) => this.enterWindow(event));
     // After the entries have heard of it, wherever on the menu it happens.
     this.addEventListener('pointermove', (event) => this.followButtons(event));
   }
@@ -336,6 +345,8 @@ export class Menu extends LitElement {
     const owner =
       this.level === 1 ? (this.getRootNode() as ShadowRoot).host : undefined;
     const view = document.documentElement;
+    // A page may shrink or enlarge the application with a transform.
+    const scale = getScale(width, ownWidth);
     const margin = getMenuMargin({
       left,
       top,
@@ -346,8 +357,7 @@ export class Menu extends LitElement {
         : { title: holder, byPointer: this.byPointer }),
       pageWidth: view.clientWidth,
       pageHeight: view.clientHeight,
-      // A page may shrink or enlarge the application with a transform.
-      scale: getScale(width, ownWidth),
+      scale,
     });
     if (margin.x !== 0) {
       this.style.marginLeft = `${margin.x}px`;
@@ -362,6 +372,24 @@ export class Menu extends LitElement {
     if (Math.sign(moved.top - top) !== Math.sign(margin.y)) {
       this.style.marginTop = '';
     }
+    if (this.level) {
+      this.alignToPixels(scale);
+    }
+  }
+
+  /**
+   * Moves a sub menu to the right by the part of a pixel of the view by
+   * which its first column begins inside of a pixel: the browser gives the
+   * pointer in that whole pixel to the sub menu, which would take the last
+   * column of its entry from the menu.
+   */
+  private alignToPixels(scale: number): void {
+    const { left } = this.getBoundingClientRect();
+    const part = Math.ceil(left) - left;
+    if (part > 0) {
+      const margin = Number.parseFloat(this.style.marginLeft) || 0;
+      this.style.marginLeft = `${margin + part / scale}px`;
+    }
   }
 
   render(): TemplateResult {
@@ -370,6 +398,7 @@ export class Menu extends LitElement {
     return html` <div
       class="frame"
       @pointermove="${(event: PointerEvent) => this.onFramePointerMove(event)}"
+      @pointerleave="${(event: PointerEvent) => this.leaveSeparator(event)}"
       role="menu"
       tabindex="-1"
       aria-label="${this.label ?? nothing}"
@@ -574,11 +603,28 @@ export class Menu extends LitElement {
   }
 
   /**
-   * Tells the bar when the pointer is on a separator of the bar's menu that
-   * is not its current place yet, see reachMenuBarSeparator(): the moves
-   * inside of the frame decide by where the pointer is, from whichever
-   * side it comes. A pointer that an entry holds (a finger) stays with that
-   * entry.
+   * Returns whether the index is that of a separator.
+   */
+  private isSeparator(index: number): boolean {
+    const entry = this.entries[index];
+    return !!entry && 'separator' in entry;
+  }
+
+  /**
+   * Returns by how much a page shrinks or enlarges the menu, see getScale().
+   */
+  private getOwnScale(): number {
+    return getScale(
+      this.getBoundingClientRect().width,
+      Number.parseFloat(getComputedStyle(this).width),
+    );
+  }
+
+  /**
+   * Tells the bar when the pointer is on a separator of the bar's menu, see
+   * reachMenuBarSeparator(): the moves inside of the frame decide by where
+   * the pointer is, from whichever side it comes. A pointer that an entry
+   * holds (a finger) stays with that entry.
    */
   private onFramePointerMove(event: PointerEvent): void {
     const target = event.target as Element;
@@ -591,9 +637,50 @@ export class Menu extends LitElement {
       return;
     }
     const index = this.getSeparatorAt(event.clientX, event.clientY);
-    if (index >= 0 && index !== this.highlighted) {
+    if (index >= 0) {
       this.tell('separator', index, event);
+    } else if (target.classList.contains('frame')) {
+      this.leaveSeparator(event);
     }
+  }
+
+  /**
+   * Tells the bar that the pointer has left the separator that is its
+   * current place for the menu's frame or for outside of the menu, see
+   * leaveMenuBarEntry(). Only the bar's menu has such a place: the pointer
+   * on a separator of a sub menu highlights nothing there.
+   */
+  private leaveSeparator(event: PointerEvent): void {
+    if (this.controlled && this.isSeparator(this.highlighted)) {
+      this.tell('leave', -1, event);
+    }
+  }
+
+  /**
+   * Tells the bar that the pointer has come into the window of the sub
+   * menu, see enterSubMenuWindow().
+   */
+  private enterWindow(event: PointerEvent): void {
+    if (this.controlled && this.level) {
+      this.tell('enter', -1, event);
+    }
+  }
+
+  /**
+   * Returns how the pointer leaves an entry: for another entry, or for no
+   * entry of the sub menu, see leaveSubMenuEntryForFrame(), or for the frame
+   * of the bar's menu, see leaveMenuBarEntry().
+   */
+  private getLeaveType(
+    onto: Element | null,
+    ontoEntry: boolean,
+  ): MenuPointerDetail['type'] {
+    if (ontoEntry) {
+      return 'leave';
+    }
+    return this.level || onto?.getRootNode() === this.renderRoot
+      ? 'leave-frame'
+      : 'leave';
   }
 
   /**
@@ -604,6 +691,7 @@ export class Menu extends LitElement {
     const indexes = this.entries.flatMap((entry, index) =>
       'separator' in entry ? [index] : [],
     );
+    const scale = this.getOwnScale();
     const at = rulers.findIndex((ruler) => {
       const { marginTop, marginBottom } = getComputedStyle(ruler);
       const { left, right, top, bottom } = ruler.getBoundingClientRect();
@@ -612,8 +700,8 @@ export class Menu extends LitElement {
         right,
         top,
         bottom,
-        marginTop: Number.parseFloat(marginTop),
-        marginBottom: Number.parseFloat(marginBottom),
+        marginTop: Number.parseFloat(marginTop) * scale,
+        marginBottom: Number.parseFloat(marginBottom) * scale,
       });
     });
     return at < 0 ? -1 : (indexes[at] ?? -1);
@@ -626,10 +714,11 @@ export class Menu extends LitElement {
       // Zoom holds and that is lifted over the frame leaves Zoom here, and
       // its sub menu closes: the application's own choice.
       const onto = event.relatedTarget as Element | null;
-      if (!this.level && onto?.closest('.menu-entry')) {
+      const ontoEntry = !!onto?.closest('.menu-entry');
+      if (!this.level && ontoEntry) {
         return;
       }
-      this.tell('leave', -1, event);
+      this.tell(this.getLeaveType(onto, ontoEntry), -1, event);
     } else {
       this.highlight(-1);
     }
