@@ -165,7 +165,8 @@ export class Canvas extends LitElement {
 
   /**
    * Whether Enter has ended the drag of the frame of an open box for a text
-   * while the button is still held, see releaseTextBox().
+   * while the button is still held, see releaseTextBox(), or Esc has taken
+   * the drag back, see cancel(): until every button is released.
    */
   get endedTextBoxDrag(): boolean {
     return this.textBoxEnded;
@@ -223,7 +224,7 @@ export class Canvas extends LitElement {
 
   /**
    * Whether Enter has ended the drag of the frame of an open box for a text
-   * while the button is still held.
+   * while the button is still held, or Esc has taken it back.
    */
   private textBoxEnded = false;
   /**
@@ -1958,6 +1959,7 @@ export class Canvas extends LitElement {
     // the pointer again from the Esc on, where it is not over the box.
     if (this.textBoxHeld) {
       this.textBoxHeld = false;
+      this.textBoxEnded = cause === 'escape';
       this.updateCursor();
     } else {
       this.dispatchEvent(

@@ -368,18 +368,25 @@ export class TextArea extends LitElement implements TextEditing {
   /**
    * Returns whether Esc ends the text, see discardTextBox(): not behind a
    * dialog, and not while the canvas knows of a button that is held, unless
-   * Enter has ended the drag of the frame meanwhile.
+   * Enter has ended the drag of the frame meanwhile or Esc has taken it
+   * back.
    *
    * Measured in Windows 95 Paint: Esc during a drag of the frame takes the
    * drag back (the canvas does that) and keeps the text; Esc after Enter has
-   * ended such a drag ends the text, the button still held.
+   * ended such a drag ends the text, the button still held. A second Esc
+   * after Esc took the drag back, or Esc pressed again and held for 1.5
+   * seconds, removes the box and its text while the button is still held
+   * (2 of 2 each): nothing is drawn, and a letter typed after the release
+   * reaches nothing. Measured in Windows 95 Paint as well (one reading
+   * each): Esc while a handle of the picture is pressed keeps the text and
+   * only cancels the handle's drag; Esc with the right button held on the
+   * frame, or the left button held in the text while it selects, ends the
+   * text, as Esc without a button does. The canvas knows of neither of
+   * these two buttons, so Esc ends the text there.
    *
-   * Not measured, and what the code does: a second Esc, or the key held
-   * down, after Esc took the drag back keeps the text; Esc while a handle of
-   * the picture is pressed keeps the text as well and only cancels the
-   * handle's drag. The canvas does not know of the right button held on the
-   * frame, nor of the left button held in the text while it selects: Esc
-   * ends the text there.
+   * Not measured, and what the code does: a second Esc after the other
+   * button took the drag back, or after Esc took it back from a box that
+   * has lost the keys, keeps the text.
    */
   private mayDiscardOnEscape(): boolean {
     const { element } = this.drawingContext;
