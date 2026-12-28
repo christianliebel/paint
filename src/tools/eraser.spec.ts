@@ -304,6 +304,8 @@ describe('EraserTool', () => {
       [507, 230],
       [300, 300],
       [300, 307],
+      // Not measured: the top edge, which counts the same here.
+      [300, -1],
     ])(
       'leaves them with the pointer outside the picture at (%i, %i)',
       (x, y) => {
@@ -322,6 +324,8 @@ describe('EraserTool', () => {
       [0, 152, { x: -4, y: 148, width: 8, height: 8 }],
       [499, 232, { x: 495, y: 228, width: 8, height: 8 }],
       [300, 299, { x: 296, y: 295, width: 8, height: 8 }],
+      // Not measured: the top edge, which counts the same here.
+      [300, 0, { x: 296, y: -4, width: 8, height: 8 }],
     ])(
       'takes them off with the pointer on the edge pixel (%i, %i)',
       (x, y, box) => {
