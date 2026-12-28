@@ -16,7 +16,8 @@ export type FontSizeEntry =
  * text no longer showed). A size below 1 gave the text of a size of 1
  * ("-5"). An empty field keeps the size. A text that gives 0 ("0", "abc",
  * "a12") makes Paint say "The font size must be a numeric value." and keep
- * the size. Not measured: a plus sign, read like the minus sign here.
+ * the size. So does a plus sign ("+12" and Tab, 2 of 2): it is not read as
+ * a sign.
  *
  * For the page: a size is at most the largest whole number the page counts
  * exactly, so that it is never written with an exponent.
@@ -26,7 +27,7 @@ export function readFontSize(text: string): FontSizeEntry {
     return { keep: true };
   }
 
-  const match = /^\s*([+-]?)(\d+)/.exec(text);
+  const match = /^\s*(-?)(\d+)/.exec(text);
   const value = match ? Number(match[2]) : 0;
   if (value === 0) {
     return { invalid: true };
