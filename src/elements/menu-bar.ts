@@ -549,6 +549,12 @@ export class MenuBar extends LitElement {
   }
 
   private onPagePointerDown(event: PointerEvent): void {
+    // A dialog that opened while the bar is active takes the presses, see
+    // onKey(). Not measured: a message answered with the mouse; the bar
+    // stays active here as after Enter.
+    if (isMenuBarActive(this.state) && isDialogOpen(this)) {
+      return;
+    }
     if (this.isOnBar(event)) {
       this.heldFromBar = event.button === 0;
       return;
@@ -642,6 +648,12 @@ export class MenuBar extends LitElement {
 
   private onKey(event: KeyboardEvent, type: 'down' | 'up'): void {
     const before = this.state;
+    // Measured in Windows 95 Paint (3 of 3): a message that opened while
+    // the bar is active takes the keys, Enter closes it, and after it the
+    // bar is active as before, so that V opens View.
+    if (isMenuBarActive(before) && isDialogOpen(this)) {
+      return;
+    }
     if (!isMenuBarActive(before) && !this.mayTakeKey(event)) {
       if (before.armed) {
         this.setState({ ...before, armed: undefined });

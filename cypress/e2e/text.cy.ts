@@ -1090,23 +1090,43 @@ describe('Text', () => {
     expectBox([20, 20, 120, 40]);
   });
 
-  // Measured in Windows 95 Paint (3 of 3): Alt brings the message at its
-  // release, as the menu bar becomes active.
-  it('refuses an emptied size field once the menu bar becomes active', () => {
-    emptySizeField();
+  /**
+   * Expects the menu bar to show the menu with the given title open, or no
+   * menu.
+   */
+  function expectMenuOpen(title?: string): void {
     cy.paintApp()
       .find('paint-menu-bar')
-      .then(($bar) =>
-        $bar[0].dispatchEvent(
-          new CustomEvent('menu-bar-active', {
-            detail: true,
-            bubbles: true,
-            composed: true,
-          }),
-        ),
-      );
-    expectSizeMessage(true);
-  });
+      .should(($bar) => {
+        const bar = $bar[0] as unknown as {
+          entries: { caption: string }[];
+          state: { item: number; open: boolean };
+        };
+        const { item, open } = bar.state;
+        expect(open ? bar.entries[item].caption : undefined).to.equal(title);
+      });
+  }
+
+  // Measured in Windows 95 Paint: Alt brings the message at its release
+  // (2 of 2), Enter answers it, and V then opens View (3 of 3). Not
+  // measured: the answer by the mouse.
+  for (const answer of ['Enter', 'the mouse']) {
+    it(`refuses an emptied size field at Alt and answers by ${answer}`, () => {
+      emptySizeField();
+      cy.pressKeys('Alt');
+      expectSizeMessage(true);
+      if (answer === 'Enter') {
+        cy.pressKeys('Enter');
+      } else {
+        cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+      }
+      expectSizeMessage(false);
+      expectMenuOpen();
+      cy.pressKeys('v');
+      expectMenuOpen('View');
+      expectBox([20, 20, 120, 40]);
+    });
+  }
 
   // Measured in Windows 95 Paint (3 of 3 each): after the message, the
   // right button in the box opens the box's menu, and the colour clicked
