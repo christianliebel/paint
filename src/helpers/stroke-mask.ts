@@ -3,7 +3,10 @@ import type { PixelBlock } from './wide-line';
 /**
  * The pixels of a stroke inside a picture of the given size, each marked
  * with the highest of the marks it has been given. It holds one byte for
- * each pixel of the box around the marked pixels, which grows with them.
+ * each pixel of a box around the marked pixels. On each side where the
+ * blocks of a call of mark() reach beyond the box, it grows by as much as
+ * they need or by half of its length in that direction, whichever is more,
+ * but not beyond the picture; on the other sides it stays.
  */
 export class StrokeMask {
   private box: PixelBlock = { x: 0, y: 0, width: 0, height: 0 };
@@ -16,25 +19,49 @@ export class StrokeMask {
    * unless they have a higher one.
    */
   mark(blocks: PixelBlock[], mark: number): void {
-    for (const block of blocks) {
-      const left = Math.max(0, block.x);
-      const top = Math.max(0, block.y);
-      const right = Math.min(this.picture.width, block.x + block.width);
-      const bottom = Math.min(this.picture.height, block.y + block.height);
-      if (right > left && bottom > top) {
-        this.include(left, top, right, bottom);
-        const { x, y, width } = this.box;
-        for (let row = top; row < bottom; row++) {
-          const start = (row - y) * width - x;
-          for (let column = left; column < right; column++) {
-            this.marks[start + column] = Math.max(
-              this.marks[start + column],
-              mark,
-            );
-          }
+    const parts = blocks.flatMap((block) => this.clip(block));
+    if (parts.length === 0) {
+      return;
+    }
+
+    // One box for all of them, so that the box grows at most once. A loop,
+    // not Math.min(...): a long line has more blocks than a call takes.
+    let left = Infinity;
+    let top = Infinity;
+    let right = 0;
+    let bottom = 0;
+    for (const part of parts) {
+      left = Math.min(left, part.x);
+      top = Math.min(top, part.y);
+      right = Math.max(right, part.x + part.width);
+      bottom = Math.max(bottom, part.y + part.height);
+    }
+    this.include(left, top, right, bottom);
+    const { x, y, width } = this.box;
+    for (const part of parts) {
+      for (let row = part.y; row < part.y + part.height; row++) {
+        const start = (row - y) * width - x;
+        for (let column = part.x; column < part.x + part.width; column++) {
+          this.marks[start + column] = Math.max(
+            this.marks[start + column],
+            mark,
+          );
         }
       }
     }
+  }
+
+  /**
+   * Returns the part of the given block inside the picture, if there is one.
+   */
+  private clip(block: PixelBlock): PixelBlock[] {
+    const left = Math.max(0, block.x);
+    const top = Math.max(0, block.y);
+    const right = Math.min(this.picture.width, block.x + block.width);
+    const bottom = Math.min(this.picture.height, block.y + block.height);
+    return right > left && bottom > top
+      ? [{ x: left, y: top, width: right - left, height: bottom - top }]
+      : [];
   }
 
   /**
@@ -65,9 +92,8 @@ export class StrokeMask {
   }
 
   /**
-   * Makes the box hold the given part of the picture. It grows by half of
-   * its size at least, as far as the picture reaches, so that a long
-   * stroke copies the marks only a few times.
+   * Makes the box hold the given part of the picture, see StrokeMask, so
+   * that a long stroke copies the marks only a few times.
    */
   private include(
     left: number,
@@ -114,7 +140,8 @@ export class StrokeMask {
 
 /**
  * Returns the range from start to end grown to hold the range from from to
- * to, by half of its length at least, between 0 and the limit.
+ * to: on each side that it must grow, by half of its length at least, but
+ * not beyond 0 and the limit.
  */
 function growRange(
   start: number,
@@ -125,7 +152,7 @@ function growRange(
 ): [number, number] {
   const grow = Math.ceil((end - start) / 2);
   return [
-    Math.max(0, Math.min(from, start - grow)),
-    Math.min(limit, Math.max(to, end + grow)),
+    from < start ? Math.max(0, Math.min(from, start - grow)) : start,
+    to > end ? Math.min(limit, Math.max(to, end + grow)) : end,
   ];
 }
