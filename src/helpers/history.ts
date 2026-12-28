@@ -350,7 +350,10 @@ export class History {
     }
     const { leftPixels } = this;
     if (leftPixels) {
-      leftPixels.blocks = blocks.reduce(subtractBox, leftPixels.blocks);
+      leftPixels.blocks = blocks.reduce(
+        (left, block) => subtractBox(left, block),
+        leftPixels.blocks,
+      );
     }
   }
 
