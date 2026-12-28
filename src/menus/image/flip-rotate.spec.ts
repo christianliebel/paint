@@ -214,9 +214,12 @@ describe('FlipRotateAction', () => {
     });
 
     // Measured in Windows 95 Paint at True Color: a stretched box turned by
-    // 90 degrees draws its light pixels; a flip keeps them hidden.
+    // 90 or 270 degrees draws its light pixels; a flip and a turn by 180
+    // degrees keep them hidden.
     test.each<[string, FlipRotateResult, boolean]>([
       ['90 degrees', rotate(90), false],
+      ['270 degrees', rotate(270), false],
+      ['180 degrees', rotate(180), true],
       ['Flip horizontal', FLIP_HORIZONTAL, true],
     ])(
       'hides the light pixels of a stretched box after %s: %p',
