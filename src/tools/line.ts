@@ -76,9 +76,11 @@ export class LineTool implements Tool {
 
   /**
    * Discards the line. Returns false: Undo takes back the last step as
-   * well. Not measured: Esc or the other button over sides that the press
-   * took off the screen, which do here as for the Rectangle, see
-   * ShapeTool.onCancel().
+   * well. Measured in Windows 95 Paint, over sides that a step holds: Esc
+   * (2 of 2) and the other button (1 of 1) while the button is held bring
+   * back the sides that the press took off the screen and make them part
+   * of the picture, as for the Rectangle, see ShapeTool.onCancel(). Not
+   * measured: sides that no step holds, which do the same here.
    */
   onCancel({ history }: DrawingContext): boolean {
     if (this.hasHiddenSides) {

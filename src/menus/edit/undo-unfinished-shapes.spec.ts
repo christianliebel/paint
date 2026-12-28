@@ -513,7 +513,8 @@ describe('the sides of a polygon left by Undo', () => {
     'Pencil 0,9 then Rectangle 4,5-7,7: AB +7#; Repeat grey; Ctrl+Z = AB +1#, Ctrl+Z = AB, Ctrl+Z = A, F4 = AB, F4 = AB +1#, F4 = AB +7#',
     // Measured in Windows 95 Paint: the Undo of an Ellipse or a Rounded
     // Rectangle (2 of 2 each) across them gives back the part in its box,
-    // which then stays. Not measured: the Rectangle across them.
+    // which then stays, and so does the Undo of a Rectangle across them
+    // (1 of 1 each at the widths 1 and 5).
     'Pencil 0,9 then Ellipse 4,2-7,5: AB some sides +3#; Repeat grey; Ctrl+Z = AB some sides +1#, Ctrl+Z = AB some sides, Ctrl+Z = A some sides, F4 = AB some sides, F4 = AB some sides +1#, F4 = AB some sides +3#',
     'Pencil 0,9 then RoundedRectangle 4,2-7,5: AB some sides +3#; Repeat grey; Ctrl+Z = AB some sides +1#, Ctrl+Z = AB some sides, Ctrl+Z = A some sides, F4 = AB some sides, F4 = AB some sides +1#, F4 = AB some sides +3#',
     'Pencil 0,9 then Rectangle 4,2-7,5: AB some sides +7#; Repeat grey; Ctrl+Z = AB some sides +1#, Ctrl+Z = AB some sides, Ctrl+Z = A some sides, F4 = AB some sides, F4 = AB some sides +1#, F4 = AB some sides +7#',
