@@ -21,6 +21,14 @@ export class BrushTool extends FreehandTool {
    * pixels draws x 247 to 253 and makes x 236 to 264 part of the picture
    * (1 of 1). Not measured: the other brushes, and the margin above and
    * below a stroke, which take twice their size here.
+   *
+   * Measured in Windows 95 Paint, not built (2 of 2 each): the Undo of such
+   * a stroke leaves none of its pixels, across the sides or away from them,
+   * as here. Once a step holds the sides, the Undo of a stroke away from
+   * them, from (450, 90) or (500, 90) down to y 110, or from (450, 130)
+   * down to y 150, turns the four pixels of the side at x 300 below the
+   * end of the stroke white, y 111 to 114 or 151 to 154; why is not known.
+   * Here the side stays.
    */
   protected getStepBoxMargin({ brush }: DrawingContext): number {
     return 2 * brush.size;
