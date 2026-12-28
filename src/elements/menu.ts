@@ -378,15 +378,16 @@ export class Menu extends LitElement {
   }
 
   /**
-   * Moves a sub menu to the right by the part of a pixel of the view by
-   * which its first column begins inside of a pixel: the browser gives the
-   * pointer in that whole pixel to the sub menu, which would take the last
-   * column of its entry from the menu.
+   * Moves a sub menu that begins inside of a pixel of the view onto the
+   * nearest whole pixel, where the browser draws it anyway: otherwise the
+   * browser gives the pointer in the pixel it begins in to the sub menu,
+   * which would take the last column of its entry from the menu, or leave
+   * a column of the drawn sub menu to the menu.
    */
   private alignToPixels(scale: number): void {
     const { left } = this.getBoundingClientRect();
-    const part = Math.ceil(left) - left;
-    if (part > 0) {
+    const part = Math.round(left) - left;
+    if (part !== 0) {
       const margin = Number.parseFloat(this.style.marginLeft) || 0;
       this.style.marginLeft = `${margin + part / scale}px`;
     }
@@ -712,7 +713,8 @@ export class Menu extends LitElement {
       // On to another entry of the bar's menu, the highlight of that entry
       // follows; a sub menu stays until the delay has passed. A finger that
       // Zoom holds and that is lifted over the frame leaves Zoom here, and
-      // its sub menu closes: the application's own choice.
+      // its sub menu closes once the delay has passed: the application's
+      // own choice.
       const onto = event.relatedTarget as Element | null;
       const ontoEntry = !!onto?.closest('.menu-entry');
       if (!this.level && ontoEntry) {
