@@ -70,9 +70,11 @@ export const KEYS_AFTER_SIZE_MESSAGE: TextBoxKeys = {
  * Ctrl commands acted on the text of the box. The box takes the keys back
  * when it is clicked, as it always does.
  *
- * Not measured: the window loses the keys to nothing, by a click on the
- * grey area for example. The state stays this one then, and the box takes
- * the keys and shows its caret again the next time it is drawn.
+ * Measured in Windows 95 Paint: a click on the window's grey area does not
+ * take the keys from its field (2 of 2). Not measured: the window loses
+ * the keys to nothing in another way. The state stays this one then, and
+ * the box takes the keys and shows its caret again the next time it is
+ * drawn.
  */
 export const KEYS_IN_FONTS_WINDOW: TextBoxKeys = {
   isLost: false,

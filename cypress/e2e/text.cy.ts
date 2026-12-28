@@ -838,6 +838,50 @@ describe('Text', () => {
     );
   }
 
+  /**
+   * Gives the size field of the Fonts window the focus.
+   */
+  function focusSizeField(): void {
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-sizes')
+      .find('input')
+      .then(($field) => $field[0].focus());
+  }
+
+  /**
+   * Expects the size field of the Fonts window to have the focus, or not.
+   */
+  function expectFocusInSizeField(hasFocus: boolean): void {
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-sizes')
+      .find('input')
+      .should(($field) => {
+        const { activeElement } = $field[0].getRootNode() as ShadowRoot;
+        if (hasFocus) {
+          expect(activeElement).to.equal($field[0]);
+        } else {
+          expect(activeElement).not.to.equal($field[0]);
+        }
+      });
+  }
+
+  // Measured in Windows 95 Paint (2 of 2): the size field keeps the keys.
+  it('keeps the keys in the size field after a press on the grey of the Fonts window', () => {
+    typeIntoBox();
+    focusSizeField();
+    expectFocusInSizeField(true);
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-window[caption="Fonts"]')
+      .find('.content')
+      .then(($content) =>
+        sendPointerTo($content, 'pointerdown', { button: 0, buttons: 1 }),
+      );
+    expectFocusInSizeField(true);
+  });
+
   // Measured in Windows 95 Paint (2 of 2): the menu opens as without the
   // middle button. The browser tells of the right press by a move.
   it("opens the box's menu with the right button while the middle one is held", () => {

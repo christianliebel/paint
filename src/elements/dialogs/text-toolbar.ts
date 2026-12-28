@@ -306,8 +306,12 @@ export class TextToolbarDialog extends LitElement {
 
   /**
    * A press on the window outside of its fields gives it the focus, with its
-   * font field. Measured in Windows 95 Paint: the window was active after
-   * it had been dragged by its title.
+   * font field, unless one of its fields has the focus already. Measured in
+   * Windows 95 Paint: the window was active after it had been dragged by its
+   * title; a press on its grey area while the size field had the keys left
+   * the window active and the keys and the selection in the size field (2
+   * of 2). Not measured: a press on the title while a field has the keys,
+   * which leaves them there as well.
    */
   private activate(event: PointerEvent): void {
     const inField = event
@@ -320,7 +324,9 @@ export class TextToolbarDialog extends LitElement {
       );
     if (!inField) {
       event.preventDefault();
-      this.fontList?.focus();
+      if (!this.matches(':focus-within')) {
+        this.fontList?.focus();
+      }
     }
   }
 
