@@ -687,4 +687,73 @@ describe('Drawing', () => {
       });
     });
   });
+
+  // Measured in Windows 95 Paint (2 of 2 each).
+  describe('a press on an open polygon cancelled by', () => {
+    const marks: Pixel[] = [
+      [10, 200],
+      [20, 200],
+      [30, 200],
+    ];
+
+    /**
+     * Expects nothing where the open sides lay, nothing from the cancelled
+     * press to the given pixel, and that many of the marks.
+     */
+    function expectMarks(count: number, end: Pixel): void {
+      cy.picture()
+        .pixels(0, 0, 160, 210)
+        .should((area) => {
+          expect(pixelAt(area, 125, 50), 'first side').to.equal(WHITE);
+          expect(pixelAt(area, 150, 70), 'second side').to.equal(WHITE);
+          expect(pixelAt(area, (60 + end[0]) / 2, 130), 'side').to.equal(WHITE);
+          marks.forEach(([x, y], index) =>
+            expect(pixelAt(area, x, y), `mark ${index + 1}`).to.equal(
+              index < count ? BLACK : WHITE,
+            ),
+          );
+        });
+    }
+
+    beforeEach(() => {
+      cy.selectTool('Pencil');
+      marks.forEach((mark) => cy.clickPixel(mark));
+      cy.selectTool('Polygon');
+      cy.drag([
+        [100, 50],
+        [150, 50],
+      ]);
+      cy.clickPixel([150, 90]);
+      cy.pointer('down', [60, 130]);
+    });
+
+    it('Esc sets no corner and makes no step at a click at the same place right afterwards', () => {
+      cy.pressKeys('Escape');
+      cy.pointer('up', [60, 130]);
+      expectMarks(3, [60, 130]);
+      cy.clickPixel([60, 130], { delay: 100 });
+      cy.clickPixel([100, 130]);
+      expectMarks(3, [100, 130]);
+      // The click at (100, 130) is the only step: a click without a move.
+      cy.pressKeys('Ctrl+Z');
+      expectMarks(3, [100, 130]);
+      cy.pressKeys('Ctrl+Z');
+      expectMarks(2, [100, 130]);
+    });
+
+    it('the other button sets no corner at a click at the same place right afterwards, which is a step', () => {
+      cy.pointer('down', [60, 130], { button: 'right', delay: 50 });
+      cy.pointer('up', [60, 130], { button: 'right' });
+      cy.pointer('up', [60, 130]);
+      expectMarks(3, [60, 130]);
+      cy.clickPixel([60, 130], { delay: 100 });
+      cy.clickPixel([100, 130]);
+      expectMarks(3, [100, 130]);
+      cy.pressKeys('Ctrl+Z');
+      cy.pressKeys('Ctrl+Z');
+      expectMarks(3, [100, 130]);
+      cy.pressKeys('Ctrl+Z');
+      expectMarks(2, [100, 130]);
+    });
+  });
 });
