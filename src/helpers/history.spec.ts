@@ -221,6 +221,35 @@ describe('History', () => {
       expect(history.hasHeldPixels()).toBe(true);
     });
 
+    test('shows them again and makes all of them part of the steps', () => {
+      const { picture, history } = createSteps(['rrrrr']);
+      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+      dot(picture, history, 0, '#00ff00');
+      history.hideLeftPixels();
+
+      history.keepLeftPixels();
+
+      expect(picture.rows).toEqual(['g####']);
+      expect(history.hideLeftPixels()).toBe(false);
+      history.undo();
+      expect(picture.rows).toEqual(['b####']);
+      history.undo();
+      expect(picture.rows).toEqual(['r####']);
+    });
+
+    test('takes them all off the screen when held ones that show are wiped with a box', () => {
+      const { picture, history } = createSteps(['rrrrr']);
+      history.leavePixels([{ x: 2, y: 0, width: 3, height: 1 }], '#000000');
+      dot(picture, history, 1, '#00ff00');
+
+      expect(history.wipeLeftPixels({ x: 2, y: 0, width: 1, height: 1 })).toBe(
+        true,
+      );
+      expect(picture.rows).toEqual(['bgrrr']);
+      history.undo();
+      expect(picture.rows).toEqual(['br#rr']);
+    });
+
     test('gives the steps nothing when ones that are not held are wiped', () => {
       const { picture, history } = createLeft();
 
