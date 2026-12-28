@@ -75,6 +75,20 @@ describe('History', () => {
       expect(picture.rows).toEqual(['....', '....', '....']);
     });
 
+    test('reads only the part of the picture that the blocks cover', () => {
+      const { picture, history } = createRedPicture();
+      const getImageData = jest.spyOn(picture, 'getImageData');
+
+      history.keepShownPixels([{ x: 2, y: 1, width: 5, height: 5 }]);
+      history.keepShownPixels([{ x: 4, y: 0, width: 2, height: 2 }]);
+      history.keepShownPixels([{ x: 1, y: 0, width: 1, height: 1 }]);
+
+      expect(getImageData.mock.calls).toEqual([
+        [2, 1, 2, 2],
+        [1, 0, 1, 1],
+      ]);
+    });
+
     test('takes the pixels out of those that Undo left on the screen', () => {
       const { picture, history } = createRedPicture();
       history.leavePixels([{ x: 0, y: 1, width: 4, height: 1 }], '#000000');
