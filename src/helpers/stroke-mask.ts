@@ -19,34 +19,39 @@ export class StrokeMask {
    * unless they have a higher one.
    */
   mark(blocks: PixelBlock[], mark: number): void {
-    const parts = blocks.flatMap((block) => this.clip(block));
-    if (parts.length === 0) {
+    // One box for all of them, so that the box grows at most once. A line
+    // inside the picture, as most are, needs no clipping.
+    const bounds = getBounds(blocks);
+    const { width, height } = this.picture;
+    const isInside =
+      bounds.x >= 0 &&
+      bounds.y >= 0 &&
+      bounds.x + bounds.width <= width &&
+      bounds.y + bounds.height <= height;
+    const parts = isInside
+      ? blocks
+      : blocks.flatMap((block) => this.clip(block));
+    const box = isInside ? bounds : getBounds(parts);
+    if (box.width <= 0) {
       return;
     }
 
-    // One box for all of them, so that the box grows at most once. A loop,
-    // not Math.min(...): a long line has more blocks than a call takes.
-    let left = Infinity;
-    let top = Infinity;
-    let right = 0;
-    let bottom = 0;
+    this.include(box.x, box.y, box.x + box.width, box.y + box.height);
     for (const part of parts) {
-      left = Math.min(left, part.x);
-      top = Math.min(top, part.y);
-      right = Math.max(right, part.x + part.width);
-      bottom = Math.max(bottom, part.y + part.height);
+      this.markPart(part, mark);
     }
-    this.include(left, top, right, bottom);
+  }
+
+  /**
+   * Gives the pixels of the given block inside the box the given mark,
+   * unless they have a higher one.
+   */
+  private markPart(part: PixelBlock, mark: number): void {
     const { x, y, width } = this.box;
-    for (const part of parts) {
-      for (let row = part.y; row < part.y + part.height; row++) {
-        const start = (row - y) * width - x;
-        for (let column = part.x; column < part.x + part.width; column++) {
-          this.marks[start + column] = Math.max(
-            this.marks[start + column],
-            mark,
-          );
-        }
+    for (let row = part.y; row < part.y + part.height; row++) {
+      const start = (row - y) * width - x;
+      for (let column = part.x; column < part.x + part.width; column++) {
+        this.marks[start + column] = Math.max(this.marks[start + column], mark);
       }
     }
   }
@@ -136,6 +141,27 @@ export class StrokeMask {
     this.box = box;
     this.marks = marks;
   }
+}
+
+/**
+ * Returns the smallest block that holds all of the given ones, or one with
+ * no width if there are none. A loop, not Math.min(...): a long line has
+ * more blocks than a call takes.
+ */
+function getBounds(blocks: PixelBlock[]): PixelBlock {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const block of blocks) {
+    left = Math.min(left, block.x);
+    top = Math.min(top, block.y);
+    right = Math.max(right, block.x + block.width);
+    bottom = Math.max(bottom, block.y + block.height);
+  }
+  return blocks.length > 0
+    ? { x: left, y: top, width: right - left, height: bottom - top }
+    : { x: 0, y: 0, width: 0, height: 0 };
 }
 
 /**
