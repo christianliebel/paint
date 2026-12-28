@@ -7,7 +7,7 @@ import {
 import { getAreaMenuPoint } from '../helpers/selection-menu';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
-import type { Box, Selection } from '../models/selection';
+import type { Selection } from '../models/selection';
 import { SelectTool } from './select';
 
 /**
@@ -115,45 +115,8 @@ export class FreeFormSelectTool extends SelectTool {
     if (this.opensMenu && corners.length === 1) {
       selection.copyMask = getPointCopyMask();
     }
-    const { history } = drawingContext;
-    if (history?.hasHeldPixels()) {
-      const { x: left, y: top, width, height } = selection;
-      history.leaveOutPixels({
-        x: left,
-        y: top,
-        width: width + 1,
-        height: height + 1,
-      });
-    }
+    takeHeldSides(selection, drawingContext);
     return selection;
-  }
-
-  /**
-   * Returns the whole picture once a step has been recorded over the sides
-   * of a polygon that Undo left on the screen, see endArea(), and the box
-   * of the area otherwise.
-   *
-   * Measured in Windows 95 Paint (2 of 2, opaque and transparent): an area
-   * selected across such sides takes them off the screen in it at once,
-   * so the area that is moved away holds none of them, and Undo never
-   * brings them back; when the area is moved, all of the other sides
-   * become part of the picture. Here the area takes them in its box and
-   * one more column and row, as when an area ends, see endSelection(), and
-   * the lift makes the others part of the picture; the hole is the same.
-   * Known differences: there the first Undo gives back the two pixels of
-   * the hole on its right, x 271 and 272 of a side in the scene, which stay
-   * white here; while the area is selected, a few pixels beside it do not
-   * show there either, which only the screen shows. Not measured: which
-   * of the selection, the lift and the drop makes them part of the picture;
-   * such an area over sides that no step holds yet, which takes its box
-   * here as the Select tool does.
-   */
-  protected override getLiftBox(
-    drawingContext: DrawingContext,
-  ): Box | undefined {
-    return drawingContext.history?.hasHeldPixels()
-      ? undefined
-      : super.getLiftBox(drawingContext);
   }
 
   /**
@@ -211,4 +174,34 @@ function addCorner(corners: Point[], corner: Point): Point | undefined {
 
   corners.push(corner);
   return last;
+}
+
+/**
+ * Takes the sides of a polygon that Undo left on the screen off it in the
+ * box of the area and one more column and row, as when an area ends, see
+ * endSelection(), and makes all of the others part of the picture, once a
+ * step has been recorded over them.
+ *
+ * Measured in Windows 95 Paint (2 of 2, opaque and transparent): an area
+ * selected across such sides takes them off the screen in it at once, so
+ * the area that is moved away holds none of them, and Undo never brings
+ * them back. An area selected and let go of by a click beside it, without
+ * a move, makes all of the other sides part of the picture: a press of the
+ * Polygon tool afterwards keeps them (1 of 1), and the first Undo takes
+ * back the step before (2 of 2). Known differences: there the first Undo
+ * after a move gives back the two pixels of the hole on its right, x 271
+ * and 272 of a side in the scene, which stay white here; while the area is
+ * selected, a few pixels beside it do not show there either, which only
+ * the screen shows. Not measured: whether the selection or the click
+ * beside it makes them part of the picture; such an area over sides that
+ * no step holds yet, which takes its box here as the Select tool does.
+ */
+function takeHeldSides(
+  { x, y, width, height }: Selection,
+  { history }: DrawingContext,
+): void {
+  if (history?.hasHeldPixels()) {
+    history.leaveOutPixels({ x, y, width: width + 1, height: height + 1 });
+    history.keepLeftPixels();
+  }
 }

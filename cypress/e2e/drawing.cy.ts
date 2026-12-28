@@ -549,6 +549,23 @@ describe('Drawing', () => {
         expectSides(66, true, 2);
       });
 
+      it('makes the others part of the picture when a Free-Form area is let go of without a move', () => {
+        cy.selectTool('Free-Form Select');
+        cy.drag([
+          [115, 45],
+          [135, 45],
+          [135, 55],
+          [115, 55],
+        ]);
+        cy.clickPixel([60, 150]);
+        cy.selectTool('Pencil');
+        pressPolygon();
+        expectSides(66, true, 2);
+        cy.pressKeys('Escape');
+        cy.pressKeys('Ctrl+Z');
+        expectSides(66, false, 2);
+      });
+
       it('gives back the part in the box of a Line across them at its Undo, one pixel wider', () => {
         cy.selectTool('Line');
         cy.drag([
