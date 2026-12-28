@@ -28,6 +28,68 @@ describe('History', () => {
     picture.fillRect(0, 0, 1, 1);
   }
 
+  describe('keepShownPixels()', () => {
+    /**
+     * Returns a white picture of 4 by 3 pixels recorded as a step, then
+     * painted red on the screen.
+     */
+    function createRedPicture(): { picture: Picture; history: History } {
+      const picture = new Picture(['....', '....', '....']);
+      const history = new History({
+        canvas: picture,
+        previewCanvas: {},
+        context: picture,
+        document: { dirty: false },
+      } as unknown as DrawingContext);
+      history.commit();
+      picture.fillStyle = '#ff0000';
+      picture.fillRect(0, 0, 4, 3);
+      return { picture, history };
+    }
+
+    test('puts the shown pixels into the steps before, as far as the picture reaches', () => {
+      const { picture, history } = createRedPicture();
+
+      history.keepShownPixels([
+        { x: -1, y: -1, width: 2, height: 2 },
+        { x: 3, y: 2, width: 3, height: 3 },
+        { x: 1, y: 1, width: 1, height: 1 },
+      ]);
+      history.commit();
+      history.undo();
+
+      expect(picture.rows).toEqual(['r...', '.r..', '...r']);
+    });
+
+    test('changes no step for blocks beside the picture', () => {
+      const { picture, history } = createRedPicture();
+
+      history.keepShownPixels([
+        { x: 4, y: 0, width: 1, height: 1 },
+        { x: 0, y: 3, width: 2, height: 1 },
+        { x: -2, y: 0, width: 2, height: 3 },
+      ]);
+      history.commit();
+      history.undo();
+
+      expect(picture.rows).toEqual(['....', '....', '....']);
+    });
+
+    test('takes the pixels out of those that Undo left on the screen', () => {
+      const { picture, history } = createRedPicture();
+      history.leavePixels([{ x: 0, y: 1, width: 4, height: 1 }], '#000000');
+      picture.fillStyle = '#ff0000';
+      picture.fillRect(1, 1, 1, 1);
+
+      history.keepShownPixels([{ x: 1, y: 1, width: 1, height: 1 }]);
+      // The step of that pixel does not make it a side again.
+      history.commit({ x: 1, y: 1, width: 1, height: 1 });
+      history.undo();
+
+      expect(picture.rows[1]).toBe('#r##');
+    });
+  });
+
   test('takes the last step back and repeats it', () => {
     const { picture, history } = createHistory();
     paint(picture, '#0000ff');
