@@ -960,6 +960,21 @@ test('gives back the part of the sides in the box of a line of width 3 at its Un
   expect(s.picture.rows[100].slice(240, 261)).toBe('.......#######.......');
 });
 
+test('keeps nothing of a stroke at size 3 whose release never came', () => {
+  const s = new Scene();
+  s.use('Pencil');
+  s.primary('red');
+  s.drawingContext.pencilSize = 3;
+  s.pointAt(250, 90);
+  s.press();
+  s.moveBy(0, 20);
+  s.drag(350, 90, 0, 20);
+  s.drawingContext.pencilSize = 1;
+  s.key('Ctrl+Z', 0.7);
+
+  expect(getRedRuns(s)).toBe('349:90-110 350:89 350:111 351:90-110');
+});
+
 describe('sides that Undo left on the screen', () => {
   test.each(Object.keys(expected))('%s', (name) => {
     const readings = play(name);
