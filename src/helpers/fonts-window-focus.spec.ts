@@ -1,4 +1,7 @@
-import { hasFontsWindowFocus } from './fonts-window-focus';
+import {
+  givesKeysToFontField,
+  hasFontsWindowFocus,
+} from './fonts-window-focus';
 
 /**
  * An element as far as the function looks at it: its name and the element
@@ -28,4 +31,20 @@ describe('hasFontsWindowFocus', () => {
     const root = { activeElement: null };
     expect(hasFontsWindowFocus(root as DocumentOrShadowRoot)).toBe(false);
   });
+});
+
+describe('givesKeysToFontField', () => {
+  it.each(['Escape', 'z', 'Z'])(
+    'gives the keys to the font field after %s',
+    (key) => {
+      expect(givesKeysToFontField(key)).toBe(true);
+    },
+  );
+
+  it.each(['Alt', 'F10', '1', 'Enter', 'ArrowLeft', 'Dead', undefined])(
+    'leaves the keys after %s',
+    (key) => {
+      expect(givesKeysToFontField(key)).toBe(false);
+    },
+  );
 });

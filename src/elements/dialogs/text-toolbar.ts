@@ -14,10 +14,12 @@ import { isDialogOpen } from '../../helpers/dialog';
 import { evaluateTextToolbarVisibility } from '../../helpers/evaluate-text-toolbar-visibility';
 import { getFonts, requestLocalFonts } from '../../helpers/font-cache';
 import { readFontSize } from '../../helpers/font-size-field';
+import { givesKeysToFontField } from '../../helpers/fonts-window-focus';
 import { showMessageBox } from '../../helpers/message-box';
 import { getTextEditing } from '../../helpers/text-editing';
 import { updateContext } from '../../helpers/update-context';
 import type { ComboBox } from '../combo-box';
+import type { MenuBar } from '../menu-bar';
 import type { TextArea } from '../text-area';
 import { isTitleMenuOpenFor } from '../window/title-menu';
 import type { Window } from '../window/window';
@@ -74,21 +76,37 @@ export class TextToolbarDialog extends LitElement {
 
   /**
    * Takes the size typed into the size field once the menu bar becomes
-   * active. Measured in Windows 95 Paint with the field emptied (3 of 3
-   * each for Alt and F10, answered by Enter, a click on OK or Esc): the
-   * key brings the message at its release, and after it the bar goes on
-   * with the keys. Alt
-   * with a letter does not make the bar active then, see
-   * ComboBox.keepsAltLetters. Read once with a size typed: Alt applies it
-   * at its release. Known difference, read once: the Fonts window is
-   * inactive while the bar is active, and after Esc its font name field
-   * has the keys; here the size field keeps them.
+   * active, and gives the font name field the keys once that bar ends by
+   * Esc or a letter, see givesKeysToFontField(). Measured in Windows 95
+   * Paint with the field emptied (3 of 3 each for Alt and F10, answered by
+   * Enter, a click on OK or Esc): the key brings the message at its
+   * release, and after it the bar goes on with the keys. Alt with a letter
+   * does not make the bar active then, see ComboBox.keepsAltLetters. Read
+   * once with a size typed: Alt applies it at its release. Known
+   * difference, read once: with a size typed, the Fonts window is inactive
+   * while the bar is active; here the size field keeps the keys until the
+   * bar ends. Not measured: the bar made active from a size field that
+   * holds the size unchanged, which keeps the keys here, and a bar that
+   * ends by a press or by a command.
    */
   private readonly menuBarActive = (event: Event): void => {
     if ((event as CustomEvent<boolean>).detail) {
-      this.commitTypedSize();
+      this.barFromSizeField = this.commitTypedSize() !== undefined;
+      return;
     }
+    const bar = event.composedPath()[0] as Partial<MenuBar>;
+    if (this.barFromSizeField && givesKeysToFontField(bar.endingKey)) {
+      // After the message, once it has taken the keys from the box.
+      void Promise.resolve(this.sizeMessage).then(() => this.fontList?.focus());
+    }
+    this.barFromSizeField = false;
   };
+
+  /**
+   * Whether the menu bar that is active was made active while the size
+   * field had the keys and a text typed into it, see menuBarActive.
+   */
+  private barFromSizeField = false;
 
   /**
    * The message about a size that the size field refused, until it was
@@ -427,14 +445,21 @@ export class TextToolbarDialog extends LitElement {
 
   /**
    * Takes the size typed into the size field while it has the focus, see
-   * commitSize().
+   * commitSize(), and returns whether it was a size, or undefined if
+   * nothing was typed there.
    */
-  private commitTypedSize(): void {
+  private commitTypedSize(): boolean | undefined {
+    const text = this.takeTypedText();
+    return text === undefined ? undefined : this.commitSize(text);
+  }
+
+  /**
+   * Returns the text typed into the size field while it has the focus, see
+   * ComboBox.takeText().
+   */
+  private takeTypedText(): string | undefined {
     const field = this.sizeField;
-    const text = field?.matches(':focus-within') ? field.takeText() : undefined;
-    if (text !== undefined) {
-      this.commitSize(text);
-    }
+    return field?.matches(':focus-within') ? field.takeText() : undefined;
   }
 
   /**
