@@ -96,14 +96,22 @@ export class LineTool implements Tool {
    *
    * Measured in Windows 95 Paint, once a Pencil dot has been recorded over
    * them: the Undo of a line from (240, 80) to (260, 120) across a side
-   * gives back x 239 to 261 of it, the box of the line one pixel wider on
-   * every side, and that part stays through the Undo of the steps before
-   * (2 of 2). Not measured: other line widths, whose box is as wide here.
+   * gives back x 239 to 261 of it, the box of the line's points as many
+   * pixels wider on every side as the line is wide, and that part stays
+   * through the Undo of the steps before (2 of 2). At width 3 the Undo of
+   * a line from (250, 90) down to (250, 110) gives back x 247 to 253, and a
+   * press of the Polygon tool afterwards keeps them (2 of 2); one far from
+   * the sides gives back none (2 of 2). Not measured: the other widths.
    */
-  private wipeHiddenSides({ history }: DrawingContext, end: Point): void {
+  private wipeHiddenSides(
+    { history, lineWidth }: DrawingContext,
+    end: Point,
+  ): void {
     if (this.hasHiddenSides) {
       this.hasHiddenSides = false;
-      history?.wipeLeftPixels(getPointsBox([this.startPosition, end]));
+      history?.wipeLeftPixels(
+        getPointsBox([this.startPosition, end], lineWidth),
+      );
     }
   }
 
