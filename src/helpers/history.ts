@@ -267,14 +267,15 @@ export class History {
 
   /**
    * Shows the pixels of leavePixels() again and makes all of them part of
-   * the pictures of the step that the history is at and of the steps before
-   * it, see ShapeTool.onCancel().
+   * the pictures of every step, also of those that Repeat can bring back,
+   * see ShapeTool.onCancel(). Measured in Windows 95 Paint: after a
+   * cancelled Rectangle they stay through Undo, Undo and Repeat (2 of 2).
    */
   keepLeftPixels(): void {
     const { leftPixels } = this;
     if (leftPixels) {
       this.showLeftPixels();
-      this.setInSteps(leftPixels.blocks, leftPixels.value);
+      this.setInSteps(leftPixels.blocks, leftPixels.value, this.stack.length);
       this.leftPixels = undefined;
     }
   }
@@ -428,7 +429,8 @@ export class History {
    * their boxes off the screen first, see takeTextSides() and
    * FlipRotateAction. Flip horizontal of the picture (every scene twice),
    * Fill With Color (2 of 2, and 1 of 1 in a part of the picture away from
-   * the sides), Invert Colors, Flip vertical, Rotate, Stretch, Clear Image
+   * the sides; clicked on a side, it fills all of them, and its Undo gives
+   * them back black, 1 of 1), Invert Colors, Flip vertical, Rotate, Stretch, Clear Image
    * and a larger picture by Attributes (1 of 1 each) make all of them part
    * of the picture, also for their Undo; the commands change them with the
    * picture. A smaller picture by Attributes keeps those inside of it on
@@ -469,11 +471,16 @@ export class History {
   }
 
   /**
-   * Sets the given blocks to the given pixel value in the picture of the
-   * step that the history is at and of the steps before it.
+   * Sets the given blocks to the given pixel value in the pictures of the
+   * steps before the given end: by default, the step that the history is at
+   * and the steps before it.
    */
-  private setInSteps(blocks: PixelBlock[], value: number): void {
-    for (const { imageData } of this.stack.slice(0, this.stackPointer + 1)) {
+  private setInSteps(
+    blocks: PixelBlock[],
+    value: number,
+    end = this.stackPointer + 1,
+  ): void {
+    for (const { imageData } of this.stack.slice(0, end)) {
       setBlocks(imageData, blocks, value);
     }
   }

@@ -88,9 +88,10 @@ export abstract class ShapeTool implements Tool {
    * Measured in Windows 95 Paint with the Rectangle, over sides that a
    * step holds: Esc while the button is held (2 of 2) and the other button
    * (1 of 1) bring back the sides that the press took off the screen and
-   * make all of them part of the picture, and neither is a step. Not
-   * measured: the Ellipse and the Rounded Rectangle, and sides that no step
-   * holds, which do the same here.
+   * make all of them part of the picture, and neither is a step; so does
+   * Esc with the Ellipse (1 of 1) and the Rounded Rectangle (2 of 2), and
+   * the sides stay through Undo, Undo and Repeat after it (2 of 2). Not
+   * measured: sides that no step holds, which do the same here.
    */
   onCancel({ history }: DrawingContext): boolean {
     if (this.hasHiddenSides) {
@@ -111,9 +112,9 @@ export abstract class ShapeTool implements Tool {
    * the Undo of the steps before and Repeat. So does a Rectangle with the
    * outline five pixels wide, and one filled only (1 of 1 each), and an
    * Ellipse filled only (1 of 1): the box is the one between the corners of
-   * the drag, not widened by the line. Not measured: the Rectangle across
-   * them with the outline one pixel wide, and the Ellipse with an outline
-   * five pixels wide, which do the same here.
+   * the drag, not widened by the line; the same for a Rectangle with the
+   * outline one pixel wide, one with the fill style of outline and fill,
+   * and an Ellipse with the outline five pixels wide (1 of 1 each).
    */
   private wipeHiddenSides({ history }: DrawingContext, box: Box): void {
     if (this.hasHiddenSides) {

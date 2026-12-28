@@ -132,6 +132,30 @@ describe('History', () => {
     }
 
     /**
+     * The steps of createSteps() on five pixels, with four black pixels
+     * left over them from the second one on.
+     */
+    function createWideLeft(): { picture: Picture; history: History } {
+      const { picture, history } = createSteps(['rrrrr']);
+      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+      return { picture, history };
+    }
+
+    /**
+     * Expects each of the given rows after one more Undo.
+     */
+    function expectUndos(
+      picture: Picture,
+      history: History,
+      ...rows: string[]
+    ): void {
+      for (const row of rows) {
+        history.undo();
+        expect(picture.rows).toEqual([row]);
+      }
+    }
+
+    /**
      * Fills the given pixel in the given colour and records that as a step
      * of that pixel's box.
      */
@@ -207,10 +231,7 @@ describe('History', () => {
         false,
       );
       expect(picture.rows).toEqual(['bgrrr']);
-      history.undo();
-      expect(picture.rows).toEqual(['br#rr']);
-      history.undo();
-      expect(picture.rows).toEqual(['rr#rr']);
+      expectUndos(picture, history, 'br#rr', 'rr#rr');
     });
 
     test('tells whether a step has been recorded since they were left', () => {
@@ -221,34 +242,49 @@ describe('History', () => {
       expect(history.hasHeldPixels()).toBe(true);
     });
 
-    test('takes the part in a box off the screen into the steps, and leaves the others', () => {
-      const { picture, history } = createSteps(['rrrrr']);
-      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+    test.each<[string, (history: History) => void, string, boolean]>([
+      [
+        'takes the part in a box off the screen into the steps, and leaves the others',
+        (history) =>
+          history.takeLeftPixels({ x: 1, y: 0, width: 2, height: 1 }),
+        'grr##',
+        true,
+      ],
+      [
+        'shows them again and makes all of them part of the steps',
+        (history) => {
+          history.hideLeftPixels();
+          history.keepLeftPixels();
+        },
+        'g####',
+        false,
+      ],
+    ])('%s', (_, act, shown, isLeft) => {
+      const { picture, history } = createWideLeft();
       dot(picture, history, 0, '#00ff00');
 
-      history.takeLeftPixels({ x: 1, y: 0, width: 2, height: 1 });
+      act(history);
 
-      expect(picture.rows).toEqual(['grr##']);
-      history.undo();
-      expect(picture.rows).toEqual(['b####']);
-      history.undo();
-      expect(picture.rows).toEqual(['r####']);
+      expect(picture.rows).toEqual([shown]);
+      expect(history.hideLeftPixels()).toBe(isLeft);
+      history.showLeftPixels();
+      expectUndos(picture, history, 'b####', 'r####');
     });
 
-    test('shows them again and makes all of them part of the steps', () => {
-      const { picture, history } = createSteps(['rrrrr']);
-      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+    // Measured in Windows 95 Paint (2 of 2): a Rectangle cancelled by Esc
+    // over the sides, then Undo, Undo and Repeat.
+    test('makes them part of the steps that Repeat can bring back as well', () => {
+      const { picture, history } = createWideLeft();
       dot(picture, history, 0, '#00ff00');
-      history.hideLeftPixels();
+      history.undo();
 
       history.keepLeftPixels();
 
-      expect(picture.rows).toEqual(['g####']);
-      expect(history.hideLeftPixels()).toBe(false);
-      history.undo();
-      expect(picture.rows).toEqual(['b####']);
       history.undo();
       expect(picture.rows).toEqual(['r####']);
+      history.redo();
+      history.redo();
+      expect(picture.rows).toEqual(['g####']);
     });
 
     test('takes them all off the screen when held ones that show are wiped with a box', () => {
@@ -274,8 +310,7 @@ describe('History', () => {
     });
 
     test('makes the ones in the blocks of a step part of it', () => {
-      const { picture, history } = createSteps(['rrrrr']);
-      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+      const { picture, history } = createWideLeft();
       picture.fillStyle = '#00ff00';
       picture.fillRect(1, 0, 1, 1);
       history.commit([
@@ -317,17 +352,13 @@ describe('History', () => {
       expect(history.hideHeldPixels()).toBe(false);
       expect(history.wipeLeftPixels()).toBe(false);
       expect(picture.rows).toEqual(['brg#']);
-      history.undo();
-      expect(picture.rows).toEqual(['brr#']);
-      history.undo();
-      expect(picture.rows).toEqual(['rrr#']);
+      expectUndos(picture, history, 'brr#', 'rrr#');
     });
 
     // Measured in Windows 95 Paint (every scene twice): a red Pencil stroke
     // across a side, then a press of the Polygon tool and Esc, then Undo.
     test('keeps the pixels that a stroke across them covers', () => {
-      const { picture, history } = createSteps(['rrrrr']);
-      history.leavePixels([{ x: 1, y: 0, width: 4, height: 1 }], '#000000');
+      const { picture, history } = createWideLeft();
       dot(picture, history, 2, '#ff0000');
       expect(picture.rows).toEqual(['b#r##']);
 

@@ -560,6 +560,22 @@ describe('Drawing', () => {
         expectHeld(true, true, 2);
       });
 
+      it('keeps them through Undo and Repeat after a Rectangle cancelled by Esc', () => {
+        cy.pressKeys('Ctrl+Z');
+        cy.selectTool('Rectangle');
+        cy.pointer('down', [110, 40]);
+        cy.pointer('move', [130, 60]);
+        cy.pressKeys('Escape');
+        cy.pointer('up', [130, 60]);
+        expectHeld(true, false, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, false, 1);
+        cy.pressKeys('F4');
+        expectHeld(true, false, 2);
+        cy.pressKeys('F4');
+        expectHeld(true, true, 2);
+      });
+
       it('takes them off the screen in the box of a text typed and deleted again', () => {
         cy.selectTool('Text');
         cy.drag([
