@@ -113,14 +113,21 @@ export const MENU_BAR_OFF: MenuBarState = {
  * 433 ms, 309 and 440 ms, 213 and 277 ms, 304 and 434 ms after the last
  * move of the pointer (from the last picture with it to the first without
  * it, one window for each run): the time varies from run to run, and one
- * delay inside of most of these readings is taken for both. Read later
- * with pictures about every 50 ms, which may have slowed the guest: the
- * sub menu opened 0.55 to 0.6 s after the pointer came onto Zoom (one run
- * of four; in the others the pointer had left Zoom before), and with the
- * pointer gone from the sub menu onto the menu's frame it went 0.50 to
- * 0.63 s after Zoom lost its highlight (from the last picture with it to
- * the first without it, two runs). The application uses this one delay
- * for all of these.
+ * delay inside of most of these readings is taken for both.
+ *
+ * Read again without pictures on the way, by where things end: the pointer
+ * rested on Zoom for a given time and then stepped onto the menu's frame,
+ * and the sub menu had opened in 0 of 10 runs after 250 to 400 ms, 4 of 10
+ * after 425 ms, 10 of 10 after 450 ms, 9 of 10 after 500 ms and 10 of 10
+ * after 550 to 650 ms: it opens about 425 ms (give or take 25 ms) after
+ * the pointer arrives, 400 ms and a tick of the system's timer of 55 ms. A
+ * click on the sub menu's place a given time after Zoom lost its highlight
+ * found it still open after 300 ms (0 of 10 closed), closed in 4 of 11
+ * after 350 ms and closed from 375 ms on: it goes about 360 ms (give or
+ * take 15 ms) after the highlight, which may look shorter than it is, as
+ * the click ends the wait. Readings of about 0.6 s, taken with pictures of
+ * the screen one after another, came from the pictures slowing Windows.
+ * The application uses this one delay of 400 ms for opening and closing.
  */
 export const SUB_MENU_DELAY = 400;
 
@@ -555,9 +562,8 @@ export function reachMenuBarSeparator(
  * each). Zoom's sub menu stays a moment longer, as when the pointer moves on
  * to another entry, see highlightMenuBarEntry(): from the sub menu up its
  * top frame onto the menu's right frame above it, Zoom lost its highlight at
- * once and the sub menu went 0.50 to 0.63 s later (two runs; the pictures
- * taken on the way may have slowed it; the application closes it after
- * SUB_MENU_DELAY). Only the pointer that goes out of the menus
+ * once and the sub menu went a moment later (two runs), after the delay
+ * of the sub menus, see SUB_MENU_DELAY. Only the pointer that goes out of the menus
  * through the sub menu keeps Zoom highlighted and the sub menu shown (two
  * runs): leaving the sub menu takes only the highlight in it. The window of
  * the sub menu, its frame included, lies over the menu's right frame where
