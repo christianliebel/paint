@@ -50,10 +50,10 @@ describe('getTextKeyCommand', () => {
     ['Shift+Tab', { type: 'insert', text: '\t' }],
     ['Ctrl+Backspace', { type: 'ignore' }],
     ['Ctrl+Delete', { type: 'deleteToLineEnd' }],
-    ['Ctrl+z Cmd+z Alt+Backspace', { type: 'undo' }],
-    ['Ctrl+x Shift+Delete', { type: 'cut' }],
-    ['Ctrl+c Ctrl+Insert', { type: 'copy' }],
-    ['Ctrl+v Shift+Insert', { type: 'paste' }],
+    ['Ctrl+z Cmd+z Alt+Backspace Ctrl+Shift+Z', { type: 'undo' }],
+    ['Ctrl+x Shift+Delete Ctrl+Shift+X', { type: 'cut' }],
+    ['Ctrl+c Ctrl+Insert Ctrl+Shift+C', { type: 'copy' }],
+    ['Ctrl+v Shift+Insert Ctrl+Shift+V', { type: 'paste' }],
     ['Ctrl+l', { type: 'selectAll' }],
     ['Backspace Delete', { type: 'native' }],
   ])('carries out %s in the box', (names, command) => {
@@ -94,14 +94,9 @@ describe('getTextKeyCommand with keys that were not measured', () => {
     expect(getTextKeyCommand(keyOf('Ctrl+Z'))).toEqual({ type: 'undo' });
   });
 
-  // Paint's shortcuts for these commands are without Shift; what
-  // Ctrl+Shift+Z and the like do in the box was not measured.
-  test.each(['Ctrl+Shift+Z', 'Ctrl+Shift+X', 'Ctrl+Shift+C', 'Ctrl+Shift+V'])(
-    'leaves %s to others',
-    (name) => {
-      expect(getTextKeyCommand(keyOf(name))).toBeUndefined();
-    },
-  );
+  test('leaves Ctrl+Shift+L to others', () => {
+    expect(getTextKeyCommand(keyOf('Ctrl+Shift+L'))).toBeUndefined();
+  });
 
   // Option+Tab of a Mac would take the keys from the box.
   test('keeps Alt+Tab from the browser', () => {

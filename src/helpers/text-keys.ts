@@ -161,11 +161,13 @@ function getCtrlKeyCommand(
       return { type: 'ignore' };
   }
 
-  // Caps Lock gives the letters in upper case. Paint's shortcuts for these
-  // commands are without Shift, so Ctrl+Shift+Z and the like are not taken
-  // here; what they do was not measured.
-  const command = shiftKey ? undefined : COMMANDS[key.toLowerCase()];
-  return command ? ({ type: command } as TextKeyCommand) : undefined;
+  // Caps Lock gives the letters in upper case. Measured in Windows 95
+  // Paint (2 of 2 each): Ctrl+Shift+Z, Ctrl+Shift+X, Ctrl+Shift+C and
+  // Ctrl+Shift+V act as they do without Shift. Not measured: Ctrl+Shift+L,
+  // which is not taken here.
+  const command = COMMANDS[key.toLowerCase()];
+  const isTaken = !!command && !(shiftKey && command === 'selectAll');
+  return isTaken ? ({ type: command } as TextKeyCommand) : undefined;
 }
 
 /**
