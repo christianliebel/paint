@@ -878,6 +878,13 @@ describe('PolygonTool', () => {
             polygon().onPointerHover(8, 1);
           },
         ],
+        [
+          'a move by one pixel down and back',
+          () => {
+            polygon().onPointerHover(8, 2);
+            polygon().onPointerHover(8, 1);
+          },
+        ],
         ['the end of the menus', () => polygon().onMenuBarClose()],
       ])(
         'takes a click after Esc with no button held and %s as a step',
@@ -900,6 +907,36 @@ describe('PolygonTool', () => {
         polygon().onPointerDown(8, 1, drawingContext, black);
 
         expect(polygon().onPointerUp(8, 1, drawingContext)).toBe(false);
+      });
+
+      // Measured in Windows 95 Paint (2 of 2): a move before the Esc does
+      // not count.
+      test('takes no click after Esc with no button held as a step where the pointer stayed after a move before the Esc', () => {
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext);
+        polygon().onPointerHover(9, 1);
+        polygon().onCancel(drawingContext);
+        polygon().onPointerHover(9, 1);
+        clock.time += 1000;
+        polygon().onPointerDown(9, 1, drawingContext, black);
+
+        expect(polygon().onPointerUp(9, 1, drawingContext)).toBe(false);
+      });
+
+      // The place of a press is where the pointer is, also when no move has
+      // told of it: a command that discards the polygon during the press
+      // leaves the next click there no step.
+      test('takes no click after Esc with no button held as a step where a press was during which the polygon was discarded', () => {
+        press(3, 1);
+        polygon().onPointerUp(8, 1, drawingContext);
+        press(6, 1);
+        polygon().onCancel(drawingContext);
+        polygon().onPointerHover(6, 1);
+        polygon().onPointerUp(6, 1, drawingContext);
+        clock.time += 1000;
+        polygon().onPointerDown(6, 1, drawingContext, black);
+
+        expect(polygon().onPointerUp(6, 1, drawingContext)).toBe(false);
       });
 
       // Measured in Windows 95 Paint (2 of 2).

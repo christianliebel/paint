@@ -41,6 +41,9 @@ describe('StrokeMask', () => {
       'grows only downwards for a block that ends where the box does | 100x100 | 40,40,20,2:1 40,42,20:1 | 40,40,20 40,41,20 40,42,20 |  | 60',
       'grows no further than the edges of the picture | 25x10 | 2,5,20:1 1,5,1:1 23,5,1:1 | 1,5,21 23,5,1 |  | 25',
       'ignores a block that is outside the picture in one direction | 10x10 | 3,3,1:1 3,20,1:1 | 3,3,1 |  | 1',
+      'marks only the rows of a block inside the picture where it reaches above it | 4x4 | 1,-1,2,3:1 | 1,0,2 1,1,2 |  | 4',
+      'marks only the rows of a block inside the picture where it reaches below it | 4x4 | 1,2,2,3:1 | 1,2,2 1,3,2 |  | 4',
+      'marks only the columns of a block inside the picture where it reaches beyond its right edge | 4x4 | 3,1,2:1 | 3,1,1 |  | 1',
     ].map((row) => row.split(' | ')),
   )('%s', (_, picture, marks, ones, twos, size) => {
     const [width, height] = picture.split('x').map(Number);
