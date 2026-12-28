@@ -28,9 +28,8 @@ export class PencilTool extends FreehandTool {
   protected readonly isLockedByShift = true;
 
   /**
-   * The pixels of the stroke, marked WIDE, and of the line of one pixel
-   * through its points, marked THIN, once a step has been recorded over the
-   * sides of a polygon that Undo left on the screen, see onPointerUp().
+   * The pixels of a stroke wider than one pixel, marked WIDE, and of the
+   * line of one pixel through its points, marked THIN, see onPointerUp().
    */
   private mask?: StrokeMask;
   /**
@@ -50,27 +49,28 @@ export class PencilTool extends FreehandTool {
   }
 
   /**
-   * Ends the stroke as a step. Over sides that a step holds, the pixels of
-   * a stroke wider than one pixel outside of the line of one pixel through
-   * its points become part of the pictures of the steps before, so that its
-   * Undo leaves them.
+   * Ends the stroke as a step. The pixels of a stroke wider than one pixel
+   * outside of the line of one pixel through its points become part of the
+   * pictures of the steps before, so that its Undo leaves them: Windows 95
+   * Paint does so, and the app does the same, though Undo then does not
+   * take the whole stroke back.
    *
-   * Measured in Windows 95 Paint: the Undo of a red stroke at size 3 across
-   * a side puts back only the line of one pixel through the points of the
-   * stroke; its two outer columns or rows and its two end pixels stay red,
-   * also where they cross the side, (249, 100) and (251, 100) for the stroke
-   * at x 250, and through two more Undo and Repeat, whatever the place and
-   * the direction (2 of 2 each, 6 strokes, down, up, left and right). They
-   * are part of the picture: a press of the Polygon tool afterwards keeps
-   * all 44 of them (2 of 2), and View Bitmap and a change of the zoom show
-   * them (2 of 2 each).
-   *
-   * Not measured, and kept here as for that stroke, once a step holds sides
-   * anywhere in the picture: a stroke at size 3 far away from the sides,
-   * whose outer pixels stay through Undo as well; the sizes 2 and 4, which
-   * keep 23 and 71 pixels of the same stroke; a click at size 3, which
-   * keeps 4; a stroke kept straight by the Shift key, which keeps 56.
-   * Without such sides, Undo puts back the whole stroke here.
+   * Measured in Windows 95 Paint (2 of 2 each), with and without sides of a
+   * polygon that Undo left on the screen: the Undo of a red stroke from
+   * (450, 90) down to (450, 110), 150 pixels away from them, puts back only
+   * x 450, y 90 to 110, and the same stroke at x 250 across them leaves the
+   * same pixels 200 pixels further left. At size 3 the 44 pixels at x 449 and 451, y 90
+   * to 110, and (450, 89) and (450, 111) stay; at size 2 the 23 pixels at x
+   * 449, y 89 to 110, and (450, 89); at size 4 71 of its 92 pixels, all but
+   * the line. A click at size 3 draws a plus of 5 pixels, and its 4 outer
+   * ones stay. A stroke kept straight by the Shift key from (290, 140) to
+   * (310, 140) leaves rows 139 and 141, x 290 to 310, and (289, 140) and
+   * (311, 140). The size at the Undo makes no difference. Across the sides,
+   * they stay through two more Undo and Repeat (2 of 2 each, 6 strokes,
+   * down, up, left and right); a press of the Polygon tool afterwards keeps
+   * them, and View Bitmap and a change of the zoom show them (2 of 2 each).
+   * Not measured: Repeat and a second Undo without such sides, which do the
+   * same here, and the sizes above 4.
    */
   onPointerUp(): boolean {
     const kept = this.mask?.getRuns(WIDE) ?? [];
@@ -97,10 +97,10 @@ export class PencilTool extends FreehandTool {
   protected getStroke(
     from: Point,
     to: Point,
-    { pencilSize, history, canvas }: DrawingContext,
+    { pencilSize, canvas }: DrawingContext,
   ): PixelBlock[] {
     const blocks = getLine(from, to, pencilSize);
-    if (pencilSize > 1 && canvas && history?.hasHeldPixels()) {
+    if (pencilSize > 1 && canvas) {
       this.mask ??= new StrokeMask(canvas);
       this.mask.mark(blocks, WIDE);
       this.mask.mark(getLine(from, to, 1), THIN);
