@@ -21,7 +21,10 @@ export type FontSizeEntry = { size: number } | { invalid: true };
  * 1 of 1); an older single reading had found no message after Enter and a
  * click. Read once each with Tab: "12+", " 12", "12.5" and "012" gave 12
  * at once; "-12" gave no message and a text of 7 by 9 pixels where size 8
- * gave 6 by 8, which is not read further: here it is a size of 1.
+ * gave 6 by 8, which is not read further: here it is a size of 1. The
+ * same four with Enter and then a click into the box (2 of 2 each): no
+ * message, Enter left the text at the size before, the click gave 12, and
+ * "-12" a text 9 pixels high.
  *
  * For the page: a size is at most the largest whole number the page counts
  * exactly, so that it is never written with an exponent.
