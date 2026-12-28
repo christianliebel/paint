@@ -711,14 +711,27 @@ export class MenuBar extends LitElement {
     if (next.highlight !== before.highlight || next.item !== before.item) {
       clearTimeout(this.subMenuTimer);
     }
-    const takes =
-      (type === 'down' && isMenuBarActive(before)) ||
-      (!isMenuBarActive(before) && isMenuBarActive(step.state)) ||
-      (type === 'down' && event.key === 'F10');
-    if (takes) {
+    if (this.takesKey(event, type, before, next)) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }
+  }
+
+  /**
+   * Whether the bar keeps a key from the rest of the page: every key that
+   * goes down while the bar is active, the key that makes it active, and
+   * F10.
+   */
+  private takesKey(
+    event: KeyboardEvent,
+    type: 'down' | 'up',
+    before: MenuBarState,
+    next: MenuBarState,
+  ): boolean {
+    if (!isMenuBarActive(before) && isMenuBarActive(next)) {
+      return true;
+    }
+    return type === 'down' && (isMenuBarActive(before) || event.key === 'F10');
   }
 
   /**
