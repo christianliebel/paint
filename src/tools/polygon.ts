@@ -372,6 +372,14 @@ export class PolygonTool implements Tool {
    * left, where the same rules hold here; Esc during the press that closes
    * a polygon by a double click, which forgets the press here, so that such
    * a click is a step.
+   *
+   * Not measured, either, what the press that draws nothing after Esc with
+   * no button held can be, and how long it waits. Here it is any press of
+   * the Polygon tool: a click anywhere, a drag elsewhere, a press of the
+   * right button, and a touch, which draw nothing and are no step (touch
+   * has no counterpart there). It still waits after Enter, Ctrl+Z, F4 and
+   * a change of the zoom, and no longer after the choice of another tool,
+   * File > New, Image > Attributes, Edit > Select All and a second Esc.
    */
   onCancel(drawingContext: DrawingContext): boolean {
     const cause = this.dragCancelCause;
