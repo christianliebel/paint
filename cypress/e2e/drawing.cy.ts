@@ -535,6 +535,84 @@ describe('Drawing', () => {
         expectSides(66, true, 2);
       });
 
+      it('gives back the part in the box of a Line across them at its Undo, one pixel wider', () => {
+        cy.selectTool('Line');
+        cy.drag([
+          [110, 40],
+          [130, 60],
+        ]);
+        // Only the line's own pixel on the first side.
+        expectSides(1, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        // x 109 to 131 of the first side.
+        expectSides(23, true, 2);
+      });
+
+      it('makes all of them part of the picture when Esc cancels a Rectangle', () => {
+        cy.selectTool('Rectangle');
+        cy.pointer('down', [110, 40]);
+        cy.pointer('move', [130, 60]);
+        expectHeld(false, true, 2);
+        cy.pressKeys('Escape');
+        cy.pointer('up', [130, 60]);
+        expectHeld(true, true, 2);
+        pressPolygon();
+        expectHeld(true, true, 2);
+      });
+
+      it('takes them off the screen in the box of a text typed and deleted again', () => {
+        cy.selectTool('Text');
+        cy.drag([
+          [140, 60],
+          [160, 80],
+        ]);
+        cy.paintApp()
+          .find('paint-text-area')
+          .find('textarea')
+          .type('ab{backspace}{backspace}', { force: true });
+        cy.clickPixel([60, 150]);
+        cy.selectTool('Pencil');
+        // y 60 to 79 of the second side.
+        expectSides(70, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, true, 2);
+        pressPolygon();
+        expectSides(20, true, 2);
+      });
+
+      it('takes them off the screen for good in a box flipped by Image > Flip/Rotate', () => {
+        cy.selectTool('Select');
+        cy.drag([
+          [110, 40],
+          [130, 60],
+        ]);
+        cy.menu('Image', 'Flip/Rotate...');
+        cy.dialog('Flip and Rotate').clickButton('OK');
+        cy.selectTool('Pencil');
+        // The box and one column beyond it.
+        expectSides(68, true, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectSides(68, true, 2);
+        pressPolygon();
+        expectHeld(false, true, 2);
+      });
+
+      it('makes none of them part of the picture at Undo of a box moved away from them', () => {
+        cy.selectTool('Select');
+        cy.drag([
+          [10, 150],
+          [40, 180],
+        ]);
+        cy.drag([
+          [20, 160],
+          [70, 160],
+        ]);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, true, 2);
+        pressPolygon();
+        expectHeld(false, true, 2);
+      });
+
       it('takes them out for good under a box cleared by Del, and keeps the others on the screen only', () => {
         cy.selectTool('Select');
         cy.drag([
