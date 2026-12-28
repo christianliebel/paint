@@ -41,23 +41,26 @@ function isSamePicture(
 
 /**
  * Copies the pixels in the given blocks from one picture into the other,
- * as far as both reach.
+ * as far as both reach. The other one may be a part of the picture that
+ * begins at the given place.
  */
 export function copyBlocks(
   source: ImageData,
   target: ImageData,
   blocks: PixelBlock[],
+  left = 0,
+  top = 0,
 ): void {
   const from = toPixels(source);
   const to = toPixels(target);
-  const width = Math.min(source.width, target.width);
-  const height = Math.min(source.height, target.height);
+  const width = Math.min(source.width, left + target.width);
+  const height = Math.min(source.height, top + target.height);
   for (const block of blocks) {
     const right = Math.min(block.x + block.width, width);
     const bottom = Math.min(block.y + block.height, height);
-    for (let y = Math.max(block.y, 0); y < bottom; y++) {
-      for (let x = Math.max(block.x, 0); x < right; x++) {
-        to[y * target.width + x] = from[y * source.width + x];
+    for (let y = Math.max(block.y, top, 0); y < bottom; y++) {
+      for (let x = Math.max(block.x, left, 0); x < right; x++) {
+        to[(y - top) * target.width + x - left] = from[y * source.width + x];
       }
     }
   }
@@ -240,9 +243,14 @@ export class History {
       return;
     }
 
+    const inside = intersectBox(leftPixels.blocks, box);
+    if (inside.length === 0) {
+      return;
+    }
+
     const outside = subtractBox(leftPixels.blocks, box);
     if (!leftPixels.isHidden) {
-      this.takeOffScreen(intersectBox(leftPixels.blocks, box));
+      this.takeOffScreen(inside);
     }
     leftPixels.blocks = outside;
     if (outside.length === 0) {
@@ -575,13 +583,30 @@ export class History {
    */
   private takeOffScreen(blocks: PixelBlock[]): void {
     const current = this.stack[this.stackPointer];
-    const { context } = this.drawingContext;
-    const shown = this.readEntry();
-    if (current && context && shown && blocks.length > 0) {
-      copyBlocks(current.imageData, shown.imageData, blocks);
-      context.putImageData(shown.imageData, 0, 0);
-      this.updateElement();
+    const { canvas, context } = this.drawingContext;
+    if (!current || !context || !canvas) {
+      return;
     }
+
+    // Only the part of the picture around the blocks is read and written.
+    const left = Math.max(0, Math.min(...blocks.map(({ x }) => x)));
+    const top = Math.max(0, Math.min(...blocks.map(({ y }) => y)));
+    const right = Math.min(
+      canvas.width,
+      Math.max(...blocks.map(({ x, width }) => x + width)),
+    );
+    const bottom = Math.min(
+      canvas.height,
+      Math.max(...blocks.map(({ y, height }) => y + height)),
+    );
+    if (right <= left || bottom <= top) {
+      return;
+    }
+
+    const shown = context.getImageData(left, top, right - left, bottom - top);
+    copyBlocks(current.imageData, shown, blocks, left, top);
+    context.putImageData(shown, left, top);
+    this.updateElement();
   }
 
   private drawLeftPixels(leftPixels: NonNullable<History['leftPixels']>): void {

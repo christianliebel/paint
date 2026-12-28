@@ -234,6 +234,87 @@ describe('EraserTool', () => {
     expect(stage.statusBar['tool-cursor']).toBeFalsy();
   });
 
+  describe('over sides of a polygon that Undo left on the screen', () => {
+    /**
+     * A stage whose history holds sides once a step is recorded over them,
+     * if so given, and notes the boxes that take them off the screen.
+     */
+    function createSidesStage(isHeld: boolean): {
+      stage: ToolStage;
+      leaveOutPixels: jest.Mock;
+    } {
+      const stage = new ToolStage(new EraserTool());
+      const leaveOutPixels = jest.fn();
+      stage.drawingContext.eraserSize = 8;
+      stage.drawingContext.history = {
+        hasHeldPixels: () => isHeld,
+        leaveOutPixels,
+      } as unknown as DrawingContext['history'];
+      return { stage, leaveOutPixels };
+    }
+
+    // Measured in Windows 95 Paint (1 of 1): x 246 to 253 for the pointer at
+    // x 250.
+    test('takes held ones off the screen under its square while no button is down', () => {
+      const { stage, leaveOutPixels } = createSidesStage(true);
+
+      stage.tool.onPointerHover?.(250, 100, stage.drawingContext, color);
+
+      expect(leaveOutPixels).toHaveBeenCalledWith({
+        x: 246,
+        y: 96,
+        width: 8,
+        height: 8,
+      });
+    });
+
+    test('leaves them to the step of a stroke while a button is down', () => {
+      const { stage, leaveOutPixels } = createSidesStage(true);
+      const { tool, drawingContext } = stage;
+
+      tool.onPointerDown?.(250, 60, drawingContext, primaryButton);
+      tool.onPointerHover?.(250, 100, drawingContext, color);
+      expect(leaveOutPixels).not.toHaveBeenCalled();
+      tool.onPointerUp?.(250, 60, drawingContext, primaryButton);
+      tool.onPointerHover?.(250, 100, drawingContext, color);
+      expect(leaveOutPixels).toHaveBeenCalledTimes(1);
+    });
+
+    test('takes them off again after a cancelled stroke, which leaves Undo its step', () => {
+      const { stage, leaveOutPixels } = createSidesStage(true);
+      const { tool, drawingContext } = stage;
+
+      tool.onPointerDown?.(250, 60, drawingContext, primaryButton);
+      expect(tool.onCancel?.(drawingContext)).toBe(false);
+      tool.onPointerHover?.(250, 100, drawingContext, color);
+
+      expect(leaveOutPixels).toHaveBeenCalledTimes(1);
+    });
+
+    // Not measured: the square does not show there.
+    test('takes them off in the part of its square that reaches into the picture from outside', () => {
+      const { stage, leaveOutPixels } = createSidesStage(true);
+
+      stage.tool.onPointerHover?.(-3, 5, stage.drawingContext, color);
+
+      expect(stage.statusBar['tool-cursor']).toBeFalsy();
+      expect(leaveOutPixels).toHaveBeenCalledWith({
+        x: -7,
+        y: 1,
+        width: 8,
+        height: 8,
+      });
+    });
+
+    test('leaves ones that no step holds', () => {
+      const { stage, leaveOutPixels } = createSidesStage(false);
+
+      stage.tool.onPointerHover?.(250, 100, stage.drawingContext, color);
+
+      expect(leaveOutPixels).not.toHaveBeenCalled();
+    });
+  });
+
   // Measured in Windows 95 Paint with a click of the eraser. The sizes other
   // than 4, 6, 8 and 10 are set with the plus and the minus key of the numeric
   // keypad.

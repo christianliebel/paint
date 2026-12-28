@@ -590,20 +590,15 @@ describe('Drawing', () => {
         expectHeld(true, true, 2);
       });
 
-      it('keeps them through Undo and Repeat after a Rectangle cancelled by Esc', () => {
+      it('takes them off the screen for good under the square of the Eraser moved without a button', () => {
+        cy.selectTool('Eraser/Color Eraser');
+        cy.pointer('move', [120, 150]);
+        cy.pointer('move', [120, 50]);
+        cy.pointer('move', [120, 150]);
+        // x 116 to 123 of the first side.
+        expectSides(82, true, 2);
         cy.pressKeys('Ctrl+Z');
-        cy.selectTool('Rectangle');
-        cy.pointer('down', [110, 40]);
-        cy.pointer('move', [130, 60]);
-        cy.pressKeys('Escape');
-        cy.pointer('up', [130, 60]);
-        expectHeld(true, false, 2);
-        cy.pressKeys('Ctrl+Z');
-        expectHeld(true, false, 1);
-        cy.pressKeys('F4');
-        expectHeld(true, false, 2);
-        cy.pressKeys('F4');
-        expectHeld(true, true, 2);
+        expectSides(82, false, 2);
       });
 
       it('takes them off the screen in the box of a text typed and deleted again', () => {

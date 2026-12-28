@@ -234,6 +234,29 @@ describe('History', () => {
       expectUndos(picture, history, 'br#rr', 'rr#rr');
     });
 
+    test('reads nothing of the picture when a box misses them', () => {
+      const { picture, history } = createWideLeft();
+      dot(picture, history, 0, '#00ff00');
+      picture.pixelsRead = 0;
+
+      history.leaveOutPixels({ x: 0, y: 1, width: 5, height: 1 });
+
+      expect(picture.pixelsRead).toBe(0);
+      expect(picture.rows).toEqual(['g####']);
+    });
+
+    test('reads only the part of the picture around the ones a box hits', () => {
+      const { picture, history } = createWideLeft();
+      dot(picture, history, 0, '#00ff00');
+      picture.pixelsRead = 0;
+
+      history.leaveOutPixels({ x: 2, y: 0, width: 2, height: 1 });
+
+      expect(picture.pixelsRead).toBe(2);
+      expect(picture.rows).toEqual(['g#rr#']);
+      expectUndos(picture, history, 'b#rr#');
+    });
+
     test('tells whether a step has been recorded since they were left', () => {
       const { picture, history } = createLeft();
 
