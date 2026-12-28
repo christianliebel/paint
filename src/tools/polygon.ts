@@ -44,6 +44,14 @@ const DOUBLE_CLICK_DISTANCE = 2;
 const CLOSING_DISTANCE = 2;
 
 /**
+ * Returns the upper left corner of a pixel of the picture on the screen,
+ * which stands in where no position on the screen is given.
+ */
+function getScreenPixel(x: number, y: number, magnifierSize = 1): Point {
+  return { x: x * magnifierSize, y: y * magnifierSize };
+}
+
+/**
  * Draws a polygon like the Polygon tool of Windows 95 Paint.
  *
  * A drag draws the first side. Every further click, or the end of every
@@ -99,12 +107,13 @@ export class PolygonTool implements Tool {
   private isAfterEscape = false;
   /**
    * Whether Esc with no button held has discarded an open polygon, so that
-   * the next press records no step for a click, unless the pointer moves
-   * before it, see onCancel().
+   * the next press records no step for a click, unless the pointer moves or
+   * the window changes before it, see onCancel().
    */
   private ignoresNextPress = false;
   /**
-   * The pixel of the picture that the pointer was last seen over.
+   * Where the pointer was last seen, in pixels of the screen, counted from
+   * the upper left corner of the picture.
    */
   private pointer?: Point;
   /**
@@ -119,24 +128,33 @@ export class PolygonTool implements Tool {
   constructor(private readonly now: () => number = () => Date.now()) {}
 
   /**
-   * Notes where the pointer is. A move to another pixel ends what Esc has
-   * left for the next press, see onCancel().
+   * Notes where the pointer is. A move by a pixel of the screen, also
+   * within a pixel of a magnified picture, ends what Esc has left for the
+   * next press, see onCancel().
    */
-  onPointerHover(x?: number, y?: number): void {
+  onPointerHover(
+    x?: number,
+    y?: number,
+    drawingContext?: DrawingContext,
+    _?: ToolColor,
+    screenPosition?: Point,
+  ): void {
     if (x === undefined || y === undefined) {
       return;
     }
-    if (x !== this.pointer?.x || y !== this.pointer.y) {
+    const position =
+      screenPosition ?? getScreenPixel(x, y, drawingContext?.magnifierSize);
+    if (position.x !== this.pointer?.x || position.y !== this.pointer.y) {
       this.ignoresNextPress = false;
     }
-    this.pointer = { x, y };
+    this.pointer = position;
   }
 
   /**
    * Ends what Esc has left for the next press, as a move of the pointer
    * does, see onCancel().
    */
-  onMenuBarClose(): void {
+  onWindowChange(): void {
     this.ignoresNextPress = false;
   }
 
@@ -145,11 +163,7 @@ export class PolygonTool implements Tool {
     y: number,
     drawingContext: DrawingContext,
     color: ToolColor,
-    // Without a position on the screen, the pixel of the picture stands in.
-    screenPosition: Point = {
-      x: x * drawingContext.magnifierSize,
-      y: y * drawingContext.magnifierSize,
-    },
+    screenPosition: Point = getScreenPixel(x, y, drawingContext.magnifierSize),
   ): void {
     // The key of the stroke color tells the two mouse buttons apart.
     const press = {
@@ -166,7 +180,7 @@ export class PolygonTool implements Tool {
         DOUBLE_CLICK_DISTANCE,
       );
     this.lastPress = press;
-    this.pointer = { x, y };
+    this.pointer = screenPosition;
     const hasWipedBefore = this.hasWiped;
     this.hasWiped = false;
     const isAfterEscape = this.isAfterEscape;
@@ -248,8 +262,14 @@ export class PolygonTool implements Tool {
    * Sets a corner. Returns whether the picture has changed, which is only the
    * case for the click that closes the polygon.
    */
-  onPointerUp(x: number, y: number, drawingContext: DrawingContext): boolean {
-    this.pointer = { x, y };
+  onPointerUp(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    _?: ToolColor,
+    screenPosition: Point = getScreenPixel(x, y, drawingContext.magnifierSize),
+  ): boolean {
+    this.pointer = screenPosition;
     if (!this.isSettingCorner) {
       // The press of this click has wiped the sides, or it was the second
       // one of a double click.
@@ -427,36 +447,56 @@ export class PolygonTool implements Tool {
    * button held on an open polygon, the next press of the Polygon tool is
    * an ordinary one, except that a click that ends the first side where it
    * started, which is a step that draws nothing otherwise, is no step, as
-   * long as the pointer has not moved since the Esc. Measured in Windows 95
-   * Paint (2 of 2 each): a click without a move, also 1 s or 5 s after the
-   * Esc, or after a second Esc, Enter or Ctrl+Z, is no step; after a right
-   * click without a move, a click is a step. Any move before the click
-   * makes it a step: 1 pixel to the right and back, to another place in
-   * the picture and back, out of the picture and back, a click on the grey
-   * of the tool box, the Polygon tool chosen again, another tool and the
-   * Polygon tool again; so of two clicks at two places 5 s after the Esc,
-   * only the second is a step. A drag 60 pixels away draws its side,
-   * which is no step yet, so that Undo takes the step before it and leaves
-   * the side. Image > Attributes cancelled, Help > About Paint, and View >
-   * Zoom to 200 % and back, each chosen from the menus, make the click a
-   * step as well, the zoom in 2 of 3 rounds (in the second, four Ctrl+Z
-   * took three changes after one that changed nothing, more than the
-   * three steps that Undo keeps; not explained). Why a command chosen from
-   * a menu ends the state is not known. Here, as a guess, the end of the
-   * menu bar's mode counts as a move, also when nothing was chosen; the
-   * pointer is not moved there. Not measured: F4 and a zoom by its keys in
-   * between, after which the press is still such a press here, and File >
-   * New, Image > Attributes by its key and Edit > Select All, after which
-   * it is an ordinary one here; Undo chosen from the Edit menu, and Alt
-   * followed by Alt or Esc, which end the state here (only Ctrl+Z was
-   * read); a move of the pointer by one screen pixel within the same
-   * pixel of the picture at 400 % or 800 %, which keeps the state here;
-   * a scroll of the view without a move of the pointer, which keeps it
-   * too, so that the click lands on another pixel of the picture; moves
-   * that the canvas drops, as it passes on at most one move every 8 ms,
-   * so that a move and back within that time can count as none here; a
-   * touch, which has no counterpart
-   * there and is such a press here unless a pointer moves.
+   * long as neither the pointer has moved nor the window has changed since
+   * the Esc. Measured in Windows 95 Paint (2 of 2 each): a click without a
+   * move, also 1 s or 5 s after the Esc, or after a second Esc, Enter or
+   * Ctrl+Z, is no step; after a right click without a move, a click is a
+   * step. Any move before the click makes it a step: 1 pixel to the right
+   * and back, to another place in the picture and back, out of the picture
+   * and back, a click on the grey of the tool box, the Polygon tool chosen
+   * again, another tool and the Polygon tool again; so of two clicks at two
+   * places 5 s after the Esc, only the second is a step. A drag 60 pixels
+   * away draws its side, which is no step yet, so that Undo takes the step
+   * before it and leaves the side. Image > Attributes cancelled, Help >
+   * About Paint, and View > Zoom to 200 % and back, each chosen from the
+   * menus, make the click a step as well, the zoom in 2 of 3 rounds (in the
+   * second, four Ctrl+Z took three changes after one that changed nothing,
+   * more than the three steps that Undo keeps; seen once, not explained).
+   *
+   * Measured in Windows 95 Paint as well (3 of 3 each): a wait of 1 s,
+   * Ctrl+Z, and a move of 30 pixels before the Esc leave the click no step.
+   * Alt and Esc, Alt and Alt, F10 and Esc, the Edit menu opened and closed
+   * by two Esc, Edit > Undo chosen by the keys of the menus, Image >
+   * Attributes by Ctrl+E and cancelled by Esc, Ctrl+PgDn and Ctrl+PgUp
+   * (Large Size and Normal Size), the tool box hidden and shown again by
+   * Ctrl+T, the colour box hidden and shown again by Ctrl+A, and a click
+   * while the tool box is hidden, which lands 57 pixels to the right in the
+   * picture, make it a step, and so did View > Zoom to 400 % and back by
+   * the keys of the menus in 5 of 5 rounds of a later run. At 400 %, a
+   * click where the pointer stayed is no step, while a move by 1 pixel of
+   * the screen to the right, within the same pixel of the picture, makes it
+   * a step, with or without the move back, as does a move into the next
+   * pixel of the picture and back (3 of 3 each).
+   *
+   * What Paint reacts to is not known. Here a move counts by pixels of the
+   * screen, see onPointerHover(), and the window counts as changed when the
+   * menu bar's mode ends, also when nothing was chosen, and when the area
+   * of the picture changes its size, as at a zoom or when a docked bar is
+   * hidden or shown, see onWindowChange(); the commands of the Image menu
+   * finish the polygon first, see finishDrawing(). Not measured: F4 in
+   * between, and a scroll of the view without a move of the pointer, after
+   * which the press is still such a press here, so that the click after
+   * the scroll lands on another pixel of the picture; File > New and Edit >
+   * Select All, which chooses the Select tool, after which it is an
+   * ordinary one here; a floating bar hidden or shown, which keeps the
+   * state here; the window resized, the status bar shown or hidden, a
+   * page that changes the size of the application, and Undo of a change
+   * of the picture's size, which end it here, as the area of the picture
+   * changes its size; a press with a drag by 1 pixel before its release,
+   * which is no step here (only unmoved clicks were read); a move by half
+   * a CSS pixel, which ends the state here, as positions are compared in
+   * CSS pixels, unrounded; a touch, which has no counterpart there and is
+   * such a press here unless a pointer moves.
    */
   onCancel(drawingContext: DrawingContext): boolean {
     const cause = this.dragCancelCause;

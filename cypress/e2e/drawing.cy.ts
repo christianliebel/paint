@@ -830,10 +830,8 @@ describe('Drawing', () => {
       expectSteps(0);
     });
 
-    // Measured in Windows 95 Paint (2 of 2 each): after a command chosen
-    // from the menus, the click is a step. The menu bar ended without a
-    // command, as here, was not measured; it is a step by the rule of the
-    // application, see PolygonTool.onCancel().
+    // Measured in Windows 95 Paint (3 of 3): Alt and Esc make the click a
+    // step.
     it('is a step once the menu bar has been active', () => {
       cy.pressKeys('Alt');
       cy.paintApp()
@@ -847,6 +845,80 @@ describe('Drawing', () => {
         .should('not.exist');
       cy.clickPixel(corner);
       expectSteps(1);
+    });
+
+    /**
+     * Presses the keys and waits until the area of the picture has changed
+     * its size, and for the frame after it.
+     */
+    function pressAndAwaitResize(keys: string): void {
+      cy.paintApp()
+        .find('paint-canvas')
+        .then(($canvas) => {
+          const view = $canvas[0].ownerDocument.defaultView as Window;
+          const resized = new Promise<void>((resolve) =>
+            $canvas[0].addEventListener(
+              'paint-area-resize',
+              () => view.requestAnimationFrame(() => resolve()),
+              { once: true },
+            ),
+          );
+          cy.pressKeys(keys);
+          cy.wrap(resized);
+        });
+    }
+
+    // Measured in Windows 95 Paint (3 of 3 each).
+    (
+      [
+        ['a change of the zoom and back', 'Ctrl+PageDown', 'Ctrl+PageUp'],
+        ['the tool box hidden and shown again', 'Ctrl+T', 'Ctrl+T'],
+        ['the colour box hidden and shown again', 'Ctrl+A', 'Ctrl+A'],
+      ] as const
+    ).forEach(([label, first, second]) =>
+      it(`is a step after ${label}`, () => {
+        pressAndAwaitResize(first);
+        pressAndAwaitResize(second);
+        cy.clickPixel(corner);
+        expectSteps(1);
+      }),
+    );
+
+    // Measured in Windows 95 Paint at 400 % (3 of 3 each).
+    describe('at 400 %', () => {
+      beforeEach(() => {
+        pressAndAwaitResize('Ctrl+PageDown');
+        cy.paintApp().its('0.drawingContext.magnifierSize').should('equal', 4);
+        cy.drag([
+          [10, 10],
+          [35, 10],
+        ]);
+        cy.clickPixel([35, 40]);
+        cy.pointer('move', [37, 62]);
+        cy.clickPixel([37, 62]);
+        cy.pressKeys('Escape');
+        expectSteps(0);
+      });
+
+      it('is no step where the pointer stayed', () => {
+        cy.clickPixel([37, 62]);
+        expectSteps(0);
+      });
+
+      // Not measured: by the rule of the application, a move that tells of
+      // the place where the pointer stayed is none, see
+      // PolygonTool.onPointerHover().
+      it('is no step after a move to the place where the pointer stayed', () => {
+        cy.pointer('move', [37, 62]);
+        cy.clickPixel([37, 62]);
+        expectSteps(0);
+      });
+
+      it('is a step after a move by one pixel of the screen within the same pixel of the picture', () => {
+        cy.pointer('move', [37.25, 62]);
+        cy.clickPixel([37.25, 62]);
+        expectSteps(1);
+      });
     });
   });
 });
