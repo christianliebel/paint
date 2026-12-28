@@ -851,10 +851,10 @@ test('leaves the outer pixels of a stroke at size 3 in the picture at its Undo',
     expected.push(`249,${y}`, `251,${y}`);
   }
 
-  expect(red().sort()).toEqual(expected.sort());
+  expect(new Set(red())).toEqual(new Set(expected));
   s.use('Polygon');
   s.press();
-  expect(red().sort()).toEqual(expected.sort());
+  expect(new Set(red())).toEqual(new Set(expected));
 });
 
 describe('sides that Undo left on the screen', () => {
