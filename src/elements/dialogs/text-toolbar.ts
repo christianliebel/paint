@@ -27,6 +27,18 @@ import type { Window } from '../window/window';
 type Style = 'bold' | 'italic' | 'underline';
 
 /**
+ * Returns the colour of the colour box that a press is on, if it is on one.
+ */
+function findColorPicker(event: Event): HTMLElement | undefined {
+  return event
+    .composedPath()
+    .find(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement && node.localName === 'paint-color-picker',
+    );
+}
+
+/**
  * The letters on the buttons for bold, italic and underline, 9 pixels high.
  */
 const BOLD =
@@ -147,10 +159,15 @@ export class TextToolbarDialog extends LitElement {
     }
 
     const text = field.takeText();
-    if (text !== undefined && !this.commitSize(text)) {
+    if (text === undefined) {
+      return;
+    }
+    if (!this.commitSize(text)) {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.pressAfterMessage(event);
+    } else if (event.button === 0 && findColorPicker(event)) {
+      this.releaseKeysAfterSize();
     }
   };
   readonly fontSizes = FONT_SIZES.map(String);
@@ -286,7 +303,9 @@ export class TextToolbarDialog extends LitElement {
       // window closes; the box stays with its text. Chrome tells the field
       // that it loses the focus when the window goes away, Firefox does
       // not: the field is asked here.
-      this.commitTypedSize();
+      if (this.commitTypedSize()) {
+        this.releaseKeysAfterSize();
+      }
       this.drawingContext.text.showToolbar = false;
       evaluateTextToolbarVisibility(this.drawingContext);
       updateContext(this);
@@ -516,16 +535,32 @@ export class TextToolbarDialog extends LitElement {
     const [target] = path;
     const isIn = (name: string): boolean =>
       path.some((node) => node instanceof Element && node.localName === name);
-    const picker = path.find(
-      (node): node is HTMLElement =>
-        node instanceof HTMLElement && node.localName === 'paint-color-picker',
-    );
+    const picker = findColorPicker(event);
     if (event.button === 0 && picker) {
       void this.sizeMessage?.then(() => picker.click());
     } else if (event.button === 2 && isIn('paint-text-area')) {
       const press = new PointerEvent(event.type, event);
       void this.sizeMessage?.then(() => target.dispatchEvent(press));
     }
+  }
+
+  /**
+   * Takes the keys from the window and the box once a press outside of the
+   * size field took the size typed there, until the box is clicked, see
+   * TextArea.releaseKeys().
+   *
+   * Measured in Windows 95 Paint with "14" typed into the size field (3 of
+   * 3 each): after a click on a colour of the colour box and after the
+   * window's close button, 14 is taken, Paint's window is active and the
+   * Fonts window inactive or closed, and a letter reaches neither the box
+   * nor the window; a click into the box then puts the letter into the
+   * text. The right button in the box does the same with its menu, see
+   * TextArea. Not measured: what Paint's shortcuts do then, which act on
+   * the text here, and the other presses that take a typed size, which
+   * leave the keys where they go.
+   */
+  private releaseKeysAfterSize(): void {
+    getTextEditing(this.drawingContext)?.releaseKeys();
   }
 
   private updateFont(font: string): void {
