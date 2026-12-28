@@ -51,7 +51,11 @@ export class ClearSelectionAction implements MenuAction {
       // Measured in Windows 95 Paint (every scene twice): Del of a box over
       // the sides of a polygon that Undo left on the screen takes them out
       // there for good, see clearSelection(), and the sides elsewhere stay
-      // on the screen only. Not measured: Cut, and Del of a pasted box.
+      // on the screen only; so does Cut (2 of 2). Del of a pasted box over
+      // them records no step (2 of 2), see endSelection() for what it takes.
+      // Not measured: Del or Cut of a paste that the other button has
+      // hidden over such sides; the rule for the hidden paste wins here, no
+      // step, and the sides stay as for any pasted box.
       const box = { x, y, width, height };
       // Measured in Windows 95 Paint, see keepStaleHole(): Del and Cut after
       // the trail of an emptied box record the hole as before the trail
