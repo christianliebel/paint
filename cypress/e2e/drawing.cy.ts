@@ -801,4 +801,45 @@ describe('Drawing', () => {
       expectMarks(2, [100, 130]);
     });
   });
+
+  // Measured in Windows 95 Paint (2 of 2 each).
+  describe('a click after Esc with no button held on an open polygon', () => {
+    const corner: Pixel = [150, 50];
+
+    /**
+     * Expects that many steps that Undo can take.
+     */
+    function expectSteps(count: number): void {
+      cy.paintApp()
+        .its('0.drawingContext.history.stackPointer')
+        .should('equal', count);
+    }
+
+    beforeEach(() => {
+      cy.selectTool('Polygon');
+      cy.drag([[100, 50], corner]);
+      cy.pressKeys('Escape');
+      expectSteps(0);
+    });
+
+    it('is no step at the pixel where the pointer stayed', () => {
+      cy.clickPixel(corner);
+      expectSteps(0);
+    });
+
+    it('is a step once the menu bar has been active', () => {
+      cy.pressKeys('Alt');
+      cy.paintApp()
+        .find('paint-menu-bar')
+        .find('li.active')
+        .should('contain.text', 'File');
+      cy.pressKeys('Escape');
+      cy.paintApp()
+        .find('paint-menu-bar')
+        .find('li.active')
+        .should('not.exist');
+      cy.clickPixel(corner);
+      expectSteps(1);
+    });
+  });
 });
