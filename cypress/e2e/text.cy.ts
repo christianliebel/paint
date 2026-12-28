@@ -1646,4 +1646,47 @@ describe('Text', () => {
     expectMenuBarItem(-1);
     expectKeysInFontField();
   });
+
+  // Measured in Windows 95 Paint (3 of 3 each): Esc with the size field
+  // emptied, or with "Z" typed there after Alt+O, brings the message, and
+  // the box is gone behind it.
+  for (const typed of ['', 'Z']) {
+    it(`brings the size message for Esc with "${typed}" in the size field and removes the box`, () => {
+      emptySizeField();
+      if (typed) {
+        cy.pressKeys('Alt+o');
+        typeIntoSizeField(typed);
+      }
+      cy.pressKeys('Escape');
+      expectSizeMessage(true);
+      expectBox();
+      cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+      expectSizeMessage(false);
+      expectBox();
+      expectMenuBarItem(-1);
+    });
+  }
+
+  /**
+   * Expects the size of the text to be the given one.
+   */
+  function expectFontSize(size: number): void {
+    cy.paintApp().should(($app) =>
+      expect(
+        ($app[0] as unknown as { drawingContext: { text: { size: number } } })
+          .drawingContext.text.size,
+      ).to.equal(size),
+    );
+  }
+
+  // Measured in Windows 95 Paint (3 of 3): Esc with "14" typed removes the
+  // box without a message, and 14 is taken.
+  it('takes a size typed into the size field with Esc', () => {
+    typeIntoBox();
+    typeIntoSizeField('14');
+    cy.pressKeys('Escape');
+    expectBox();
+    expectSizeMessage(false);
+    expectFontSize(14);
+  });
 });
