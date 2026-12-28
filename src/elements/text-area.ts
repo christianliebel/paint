@@ -392,12 +392,9 @@ export class TextArea extends LitElement implements TextEditing {
    * the text, as Esc without a button does. The canvas knows of neither of
    * these two buttons, so Esc ends the text there.
    *
-   * Not measured, and what the code does: a second Esc after Esc took a
-   * drag of the frame back from a box that has lost the keys keeps the
-   * text, as the canvas does nothing more until the release, see
-   * Canvas.onEscape(); an Esc without a drag removes such a box, see
-   * Canvas.cancel(). A pan of two fingers that took the drag back keeps the
-   * text as well.
+   * A box that has lost the keys takes Esc in the same way, see
+   * Canvas.discardEndedTextBox(). The application's own rule for touch
+   * input: a pan of two fingers that took the drag back keeps the text.
    */
   private mayDiscardOnEscape(): boolean {
     const { element } = this.drawingContext;

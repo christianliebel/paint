@@ -2344,19 +2344,43 @@ export class Canvas extends LitElement {
     // button is released. A key that is held down reports itself again and
     // again: it must not go on to let go of the box whose handle it has
     // just set free.
-    if (!isInDialog && !isDialogOpen(this) && !this.cancelled) {
-      // Measured in Windows 95 Paint: some drags go on, see
-      // Tool.keepsDragOnEscape().
-      if (this.pointerDown && this.tool?.keepsDragOnEscape?.(event.shiftKey)) {
-        return;
-      }
-      // Measured in Windows 95 Paint: a further Esc ends the text once Esc
-      // has taken back a drag of its frame, see TextArea.mayDiscardOnEscape().
-      // A pan of two fingers that takes the drag back keeps the text, the
-      // application's own rule for touch input.
-      const tookFrameBack = this.textBoxHeld;
-      this.cancel();
-      this.textBoxEnded ||= tookFrameBack;
+    if (isInDialog || isDialogOpen(this)) {
+      return;
+    }
+    if (this.cancelled) {
+      this.discardEndedTextBox();
+      return;
+    }
+    // Measured in Windows 95 Paint: some drags go on, see
+    // Tool.keepsDragOnEscape().
+    if (this.pointerDown && this.tool?.keepsDragOnEscape?.(event.shiftKey)) {
+      return;
+    }
+    // Measured in Windows 95 Paint: a further Esc ends the text once Esc
+    // has taken back a drag of its frame, see TextArea.mayDiscardOnEscape().
+    // A pan of two fingers that takes the drag back keeps the text, the
+    // application's own rule for touch input.
+    const tookFrameBack = this.textBoxHeld;
+    this.cancel();
+    this.textBoxEnded ||= tookFrameBack;
+  }
+
+  /**
+   * Throws away the text of a box that has lost the keys, for a further Esc
+   * while the button that dragged its frame is still held; the box with the
+   * keys does that itself, see TextArea.mayDiscardOnEscape().
+   *
+   * Measured in Windows 95 Paint after Edit Colors closed with Esc (3 of 3
+   * each): Esc takes back a drag of the frame or of a handle at once, and a
+   * second Esc, the button still held, removes the box and its text and
+   * hides the Fonts window; nothing is drawn at the release. The same
+   * second Esc after the release, see cancel(). Not measured: Esc after
+   * Enter has ended the drag of such a box, which ends the text here as it
+   * does for the box with the keys.
+   */
+  private discardEndedTextBox(): void {
+    if (this.textBoxEnded) {
+      this.textArea?.discardTextBox();
     }
   }
 
