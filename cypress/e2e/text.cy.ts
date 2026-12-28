@@ -809,4 +809,50 @@ describe('Text', () => {
       ]);
     });
   });
+
+  /**
+   * Sends a pointer event made up here near the upper left corner of the
+   * given element.
+   */
+  function sendPointerTo(
+    $element: JQuery<HTMLElement>,
+    type: 'pointerdown' | 'pointermove',
+    init: PointerEventInit,
+  ): void {
+    const element = $element[0];
+    const rect = element.getBoundingClientRect();
+    const view = element.ownerDocument.defaultView as Window &
+      typeof globalThis;
+    element.dispatchEvent(
+      new view.PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        clientX: rect.left + 10,
+        clientY: rect.top + 5,
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        ...init,
+      }),
+    );
+  }
+
+  // Measured in Windows 95 Paint (2 of 2): the menu opens as without the
+  // middle button. The browser tells of the right press by a move.
+  it("opens the box's menu with the right button while the middle one is held", () => {
+    typeIntoBox();
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .then(($field) => {
+        sendPointerTo($field, 'pointerdown', { button: 1, buttons: 4 });
+        sendPointerTo($field, 'pointermove', { button: 2, buttons: 6 });
+      });
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('be.visible');
+  });
 });

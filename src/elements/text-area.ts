@@ -26,6 +26,7 @@ import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-
 import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
 import { inlineStyle } from '../helpers/inline-style';
 import { isPointerHeld } from '../helpers/is-pointer-held';
+import { isPressDuringIgnoredButton } from '../helpers/mouse-buttons';
 import { quoteFontFamily } from '../helpers/quote-font-family';
 import {
   type Caret,
@@ -1532,7 +1533,11 @@ export class TextArea extends LitElement implements TextEditing {
     // events. The field does not select by itself.
     textarea.addEventListener('mousedown', (event) => this.onMouseDown(event));
     textarea.addEventListener('pointermove', (event) => {
-      if (this.dragAnchor !== undefined && event.buttons & 1) {
+      // The browser tells of the right button pressed while the middle one
+      // is held only by a move, see isPressDuringIgnoredButton().
+      if (event.button === 2 && isPressDuringIgnoredButton(event)) {
+        this.onPointerDown(event);
+      } else if (this.dragAnchor !== undefined && event.buttons & 1) {
         this.select(this.dragAnchor, this.getCaretAtPointer(event));
       }
     });
@@ -1574,7 +1579,8 @@ export class TextArea extends LitElement implements TextEditing {
    * caret to the click; a double click selects a word, see
    * getWordAtPoint(); a third click selects nothing and puts the caret. The
    * right button opens the box's own menu at the pointer and leaves the
-   * selection as it is.
+   * selection as it is, also while the middle button is held (2 of 2,
+   * with the middle press shown to reach Paint).
    */
   private onPointerDown(event: PointerEvent): void {
     const { textarea } = this;

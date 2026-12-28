@@ -129,9 +129,10 @@ export function hasReleasedDragButton(
  * fourth and the fifth button held first; a middle button pressed on the
  * page around the application or in another application. Inside an open
  * box for a text, the box's own field puts the caret and selects with the
- * left button pressed after the middle one; here the right button pressed
- * after it opens no menu there (not measured). Pens and touches are left
- * as they are.
+ * left button pressed after the middle one. Measured in Windows 95 Paint
+ * (2 of 2): the right button pressed after the middle one inside the box's
+ * text opens the box's own menu as without the middle button, see
+ * TextArea.onPointerDown(). Pens and touches are left as they are.
  */
 export function isPressDuringIgnoredButton({
   pointerType,
