@@ -1711,18 +1711,155 @@ describe('Text', () => {
       if (press === 'a colour') {
         expectFocusInSizeField(false);
       }
-      cy.paintApp()
-        .find('paint-text-area')
-        .should(($area) => {
-          const area = $area[0] as unknown as {
-            keys: { isLost: boolean };
-            shadowRoot: ShadowRoot;
-          };
-          expect(area.keys).to.have.property('isLost', true);
+      expectKeysLostByBox(true);
+    });
+  }
+
+  /**
+   * Expects the box for a text to have lost the keys until it is clicked,
+   * see TextArea.releaseKeys(), or not to have lost them.
+   */
+  function expectKeysLostByBox(isLost: boolean): void {
+    cy.paintApp()
+      .find('paint-text-area')
+      .should(($area) => {
+        const area = $area[0] as unknown as {
+          keys: { isLost: boolean };
+          shadowRoot: ShadowRoot;
+        };
+        expect(area.keys).to.have.property('isLost', isLost);
+        if (isLost) {
           expect(area.shadowRoot.activeElement).not.to.equal(
             area.shadowRoot.querySelector('textarea'),
           );
-        });
-    });
+        }
+      });
   }
+
+  /**
+   * Sends a press of the given button to the status bar.
+   */
+  function pressStatusBar(button: number): void {
+    cy.paintApp()
+      .find('paint-status-bar')
+      .then(($bar) =>
+        sendPointerTo($bar, 'pointerdown', {
+          button,
+          buttons: button === 2 ? 2 : 1,
+        }),
+      );
+  }
+
+  // Not measured: the other presses that take a typed size, here the right
+  // button on a colour and the left one on the status bar, which leave the
+  // keys where they go.
+  it('leaves the keys with the box after the right button on a colour took a typed size', () => {
+    typeIntoBox();
+    typeIntoSizeField('14');
+    cy.paintApp()
+      .find('paint-color-picker')
+      .eq(2)
+      .then(($picker) =>
+        sendPointerTo($picker, 'pointerdown', { button: 2, buttons: 2 }),
+      );
+    expectFontSize(14);
+    expectKeysLostByBox(false);
+  });
+
+  it('leaves the keys with the box after a press on the status bar took a typed size', () => {
+    typeIntoBox();
+    typeIntoSizeField('14');
+    pressStatusBar(0);
+    expectFontSize(14);
+    expectKeysLostByBox(false);
+  });
+
+  /**
+   * Expects the font name field of the Fonts window not to have the keys.
+   */
+  function expectNoKeysInFontField(): void {
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-list')
+      .should(($list) =>
+        expect(
+          $list[0].shadowRoot?.activeElement?.classList.contains('field'),
+        ).to.be.oneOf([false, undefined]),
+      );
+  }
+
+  // Not measured: the bar from the size field ended by a press, which leaves
+  // the keys where they are, also after an earlier bar ended by Esc.
+  it('leaves the keys where they are when a press ends the bar from the size field', () => {
+    emptySizeField();
+    cy.pressKeys('Alt');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    expectMenuBarItem(0);
+    cy.pressKeys('Escape');
+    expectKeysInFontField();
+    typeIntoSizeField('14');
+    cy.pressKeys('Alt');
+    expectMenuBarItem(0);
+    expectFontSize(14);
+    pressStatusBar(0);
+    expectMenuBarItem(-1);
+    waitForApp();
+    expectNoKeysInFontField();
+    expectFocusInSizeField(true);
+  });
+
+  // Not measured: a letter that chooses an entry ends the bar with its
+  // command, and the keys stay where they are.
+  it('leaves the keys where they are when a letter chooses an entry of the bar from the size field', () => {
+    emptySizeField();
+    cy.pressKeys('Alt');
+    expectSizeMessage(true);
+    cy.pressKeys('Enter');
+    expectSizeMessage(false);
+    expectMenuBarItem(0);
+    cy.pressKeys('v');
+    expectMenuOpen('View');
+    cy.pressKeys('t');
+    cy.paintApp().find('paint-tool-box').should('not.exist');
+    expectMenuBarItem(-1);
+    waitForApp();
+    expectNoKeysInFontField();
+  });
+
+  // Measured in Windows 95 Paint in Image > Attributes: a second Alt ends
+  // the waiting that F10 started. Not measured in the size message, which
+  // does the same here: Enter then closes it.
+  it('ends the waiting of the size message that F10 started with Alt', () => {
+    emptySizeField();
+    cy.pressKeys('Alt');
+    expectSizeMessage(true);
+    cy.pressKeys('F10');
+    cy.pressKeys('Alt');
+    cy.pressKeys('Enter');
+    expectSizeMessage(false);
+    expectMenuBarItem(0);
+  });
+
+  // Not measured: Esc with the list of sizes dropped down and the field
+  // emptied, which removes the box without a message here, as Esc does with
+  // the list dropped (2 of 2).
+  it('removes the box without a message for Esc with the list of sizes dropped', () => {
+    emptySizeField();
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-sizes')
+      .find('.arrow')
+      .then(($arrow) =>
+        sendPointerTo($arrow, 'pointerdown', { button: 0, buttons: 1 }),
+      );
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-sizes')
+      .should('have.prop', 'open', true);
+    focusSizeField();
+    cy.pressKeys('Escape');
+    expectBox();
+    waitForApp();
+    expectSizeMessage(false);
+  });
 });
