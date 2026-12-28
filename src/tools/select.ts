@@ -1320,17 +1320,10 @@ export class SelectTool implements Tool {
    */
   private lift(drawingContext: DrawingContext, keepsPixels: boolean): void {
     if (!drawingContext.selection?.pixels) {
-      drawingContext.history?.commit(this.getLiftBox(drawingContext));
+      // The step changes the part of the picture under the box.
+      drawingContext.history?.commit(getSelectionBox(drawingContext));
     }
     liftSelection(drawingContext, keepsPixels);
-  }
-
-  /**
-   * Returns the part of the picture that the step of a lift changes, see
-   * getSelectionBox().
-   */
-  protected getLiftBox(drawingContext: DrawingContext): Box | undefined {
-    return getSelectionBox(drawingContext);
   }
 
   /**
@@ -1971,8 +1964,9 @@ export class SelectTool implements Tool {
  * passes and one column beyond its place, and the Undo of the move gives
  * back all of them but that column, see endSelection(); here they stay.
  * Not measured: a box copied with Ctrl or dragged with Shift, and a box
- * that is stretched. For an area of the Free-Form Select tool, see
- * FreeFormSelectTool.getLiftBox().
+ * that is stretched. For an area of the Free-Form Select tool, which
+ * holds none of the sides when it is lifted, see takeHeldSides() in
+ * free-form-select.ts.
  */
 function getSelectionBox({ selection }: DrawingContext): Box | undefined {
   return selection
