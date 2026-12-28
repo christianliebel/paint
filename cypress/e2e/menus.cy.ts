@@ -611,6 +611,8 @@ describe('Menus', () => {
     [
       ['', 1, 0],
       [' on an enlarged page', 2, 0],
+      [' on a page placed less than half a pixel past a whole one', 1, 0.3],
+      [' on a page placed half a pixel past a whole one', 1, 0.5],
       [' on a page placed inside of a pixel', 1, 0.7],
     ] as const
   ).forEach(([page, scale, shift]) => {
@@ -637,11 +639,51 @@ describe('Menus', () => {
             // The sub menu begins on a whole pixel, which the browser does
             // not give to Zoom's entry otherwise.
             expect(left).to.equal(Math.round(left));
+            // It lies over the last 6 columns of the menu, its right frame
+            // included, as measured.
+            const menu = ($sub[0].getRootNode() as ShadowRoot).host;
+            const { right } = menu.getBoundingClientRect();
+            expect(Math.round(right - left)).to.equal(6 * scale);
             expect(owner(Math.ceil(left) - 1)).to.equal('menu');
             expect(owner(Math.ceil(left))).to.equal('sub');
           }),
         );
     });
+  });
+
+  it('keeps a sub menu shown left of its menu on the nearest whole pixel', () => {
+    // The menu so far right that its sub menu shows on its left.
+    cy.paintApp().then(($app) => {
+      const width = $app[0].ownerDocument.documentElement.clientWidth;
+      $app[0].style.position = 'relative';
+      $app[0].style.left = `${width - 250.3}px`;
+    });
+    restOnZoom(true);
+    menuBar()
+      .find('paint-menu.submenu')
+      .then(($sub) => {
+        const { left, right } = $sub[0].getBoundingClientRect();
+        const menu = ($sub[0].getRootNode() as ShadowRoot).host;
+        expect(right).to.be.lessThan(menu.getBoundingClientRect().right);
+        // Within the browser's unit of layout, a 64th of a pixel.
+        expect(Math.abs(left - Math.round(left))).to.be.at.most(1 / 64);
+      });
+  });
+
+  it('leaves the window of the menu itself to the menu', () => {
+    restOnZoom(true);
+    // The pointer comes into the menu's window, not into the sub menu's.
+    menuBar()
+      .find('paint-menu:not(.submenu)')
+      .then(($menu) => {
+        const view = $menu[0].ownerDocument.defaultView as Window &
+          typeof globalThis;
+        $menu[0].dispatchEvent(
+          new view.PointerEvent('pointerenter', { pointerType: 'mouse' }),
+        );
+      });
+    viewEntry('Zoom').then(($entry) => leave($entry));
+    clearsZoomBeforeItsSubMenu();
   });
 
   it('keeps Zoom when the pointer leaves the menu through the frame of its sub menu', () => {
