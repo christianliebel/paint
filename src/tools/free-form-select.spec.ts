@@ -804,6 +804,22 @@ describe('FreeFormSelectTool with a stretched area', () => {
       expect(picture.rows[1]).toBe('##......####');
     });
 
+    // Not measured: an area away from them, which makes all of them part
+    // of the picture here, while a box of the Select tool there keeps none.
+    test('makes all of them part of the picture at an area away from them', () => {
+      const stage = createHeldStage();
+      const { drawingContext, picture } = stage;
+      const history = drawingContext.history as History;
+
+      dragAlong(stage, toPoints('3,3;5,3;5,5;3,5'));
+
+      expect(picture.rows[1]).toBe('############');
+      expect(history.hideLeftPixels()).toBe(false);
+      history.undo();
+      expect(picture.rows[1]).toBe('############');
+      expect(picture.rows[6]).toBe('............');
+    });
+
     test('keeps the box of the area for sides that no step holds', () => {
       const stage = createStage(createWhiteRows(12, 7));
       const { drawingContext, picture } = stage;
