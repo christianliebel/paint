@@ -330,6 +330,13 @@ export class MenuBar extends LitElement {
   }
 
   /**
+   * Whether the bar is active, with a menu open or not.
+   */
+  get active(): boolean {
+    return isMenuBarActive(this.state);
+  }
+
+  /**
    * The key that has just ended the active bar without choosing an entry,
    * while the bar tells that it is no longer active, see
    * TextToolbarDialog.menuBarActive; otherwise undefined.
