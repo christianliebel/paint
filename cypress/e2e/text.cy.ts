@@ -350,6 +350,47 @@ describe('Text', () => {
     });
   }
 
+  // Measured in Windows 95 Paint after Edit Colors (3 of 3 each): Esc
+  // takes back a drag of the frame or of a handle of a box without the keys,
+  // and a second Esc, with the button held or after the release, removes
+  // the box and its text.
+  const dragsWithoutKeys = [
+    { part: 'frame', at: [60, 18], dragged: [70, 28], box: [30, 30, 120, 40] },
+    {
+      part: 'handle',
+      at: [141, 61],
+      dragged: [151, 71],
+      box: [20, 20, 130, 50],
+    },
+  ] as const;
+  for (const { part, at, dragged, box } of dragsWithoutKeys) {
+    for (const release of ['before', 'after']) {
+      it(`throws the text of a box without the keys away by a second Esc ${release} the release of its ${part}`, () => {
+        typeIntoBox();
+        cy.paintApp()
+          .find('paint-text-area')
+          .then(($area) =>
+            ($area[0] as unknown as { releaseKeys(): void }).releaseKeys(),
+          );
+        cy.tick(1000);
+        sendPointer('pointerdown', [...at], { button: 0, buttons: 1 });
+        sendPointer('pointermove', [...dragged], { button: -1, buttons: 1 });
+        expectBox([...box]);
+        cy.pressKeys('Escape');
+        expectBox([20, 20, 120, 40]);
+        if (release === 'after') {
+          sendPointer('pointerup', [...dragged], { button: 0, buttons: 0 });
+          expectBox([20, 20, 120, 40]);
+        }
+        cy.pressKeys('Escape');
+        expectBox();
+        cy.paintApp().find('paint-dialog-text-toolbar').should('not.exist');
+        sendPointer('pointerup', [...dragged], { button: 0, buttons: 0 });
+        expectText('picture', false);
+      });
+    }
+  }
+
   // Measured in Windows 95 Paint after View Bitmap (1 of 1): Enter ends a
   // drag of the frame also while the box has lost the keys.
   it('ends a drag of the frame of a box without the keys by Enter', () => {
