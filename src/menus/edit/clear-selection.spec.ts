@@ -66,6 +66,19 @@ describe('ClearSelectionAction', () => {
     });
   });
 
+  // The step of an emptied box and the one after it alike. Not measured:
+  // those sides at Del of an emptied box.
+  test('records the steps of an emptied box with the box as well', () => {
+    const { drawingContext } = createContext();
+    (drawingContext.selection as Selection).emptied = 'box';
+
+    action.execute(drawingContext);
+
+    const box = { x: 1, y: 0, width: 2, height: 2 };
+    expect(drawingContext.history?.commit).toHaveBeenNthCalledWith(1, box);
+    expect(drawingContext.history?.commit).toHaveBeenNthCalledWith(2, box);
+  });
+
   // Measured in Windows 95: the box goes, what it left behind stays.
   test('removes a box that has been moved without painting', () => {
     const { picture, drawingContext } = createContext();
