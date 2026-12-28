@@ -74,9 +74,10 @@ export class TextToolbarDialog extends LitElement {
 
   /**
    * Takes the size typed into the size field once the menu bar becomes
-   * active. Measured in Windows 95 Paint with the field emptied: Alt
-   * brings the message at its release (2 of 2 with the release apart from
-   * the press), and after it the bar goes on with the keys (3 of 3). Alt
+   * active. Measured in Windows 95 Paint with the field emptied (3 of 3
+   * each for Alt and F10, answered by Enter, a click on OK or Esc): the
+   * key brings the message at its release, and after it the bar goes on
+   * with the keys. Alt
    * with a letter does not make the bar active then, see
    * ComboBox.keepsAltLetters. Read once with a size typed: Alt applies it
    * at its release. Known difference, read once: the Fonts window is
