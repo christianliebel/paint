@@ -352,9 +352,9 @@ export class TextToolbarDialog extends LitElement {
   /**
    * Measured in Windows 95 Paint: Tab and Shift+Tab go back and forth
    * between the font and the size field, and Esc anywhere in the window
-   * ends the text without drawing it, as Esc in the box does: with the list
-   * of sizes dropped down, the first Esc already removes the box and its
-   * text and hides the window (2 of 2).
+   * ends the text without drawing it, as Esc in the box does, see
+   * discardText(): with the list of sizes dropped down, the first Esc
+   * already removes the box and its text and hides the window (2 of 2).
    */
   private onKeyDown(event: KeyboardEvent): void {
     // The keys typed into the fields stay there, but for those with Ctrl,
@@ -381,9 +381,51 @@ export class TextToolbarDialog extends LitElement {
       (inFontList ? this.sizeField : this.fontList)?.focus();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      this.drawingContext.element?.shadowRoot
-        ?.querySelector<TextArea>('paint-text-area')
-        ?.discardTextBox();
+      this.discardText(this.listWasDropped ? undefined : this.takeTypedText());
+    }
+  }
+
+  /**
+   * Whether the list of the size field was dropped down when the key that
+   * the window hears now went down, see noteDroppedList.
+   */
+  private listWasDropped = false;
+
+  /**
+   * Notes whether the list of sizes is dropped down before the field closes
+   * it for Esc, see onKeyDown().
+   */
+  private readonly noteDroppedList = {
+    handleEvent: (): void => {
+      this.listWasDropped = !!this.sizeField?.open;
+    },
+    capture: true,
+  };
+
+  /**
+   * Ends the text without drawing it, for Esc in the window, and takes the
+   * text typed into the size field with it, see readFontSize().
+   *
+   * Measured in Windows 95 Paint with "14" typed into the size field (3 of
+   * 3): Esc removes the box and its text at once, no message comes, and 14
+   * is taken: the next box shows 14 (2 of 2). With the field emptied (3 of
+   * 3), and with "Z" typed there after Alt+O (3 of 3 each for Alt+O and
+   * Alt+V): Esc brings the message about the size, and behind it the box,
+   * its text and the window are gone already; nothing is drawn, and the
+   * message's Enter or Esc leaves nothing behind. Not measured: a text in
+   * the field while the list of sizes is dropped down, which is taken for
+   * nothing here.
+   */
+  private discardText(typed: string | undefined): void {
+    const entry = typed === undefined ? undefined : readFontSize(typed);
+    if (typed !== undefined && entry && 'size' in entry) {
+      this.commitSize(typed);
+    }
+    this.drawingContext.element?.shadowRoot
+      ?.querySelector<TextArea>('paint-text-area')
+      ?.discardTextBox();
+    if (entry && !('size' in entry)) {
+      void this.showSizeMessage();
     }
   }
 
@@ -543,17 +585,24 @@ export class TextToolbarDialog extends LitElement {
       return true;
     }
 
-    this.sizeMessage = showMessageBox(
-      this,
-      'The font size must be a numeric value.',
-      'warning',
-      'Paint',
-    ).then(() => {
+    this.sizeMessage = this.showSizeMessage().then(() => {
       this.sizeField?.reset();
       // The window does not keep the keys either, see selectAllWithoutKeys().
       getTextEditing(this.drawingContext)?.selectAllWithoutKeys();
     });
     return false;
+  }
+
+  /**
+   * Shows the message about a size that the size field refused.
+   */
+  private async showSizeMessage(): Promise<void> {
+    await showMessageBox(
+      this,
+      'The font size must be a numeric value.',
+      'warning',
+      'Paint',
+    );
   }
 
   /**
@@ -626,6 +675,7 @@ export class TextToolbarDialog extends LitElement {
         ?inactive="${!this.active}"
         @pointerdown="${(event: PointerEvent) => this.activate(event)}"
         @mousedown="${(event: MouseEvent) => this.keepFocus(event)}"
+        @keydown="${this.noteDroppedList}"
       >
         <div class="content" @keydown="${this.onKeyDown}">
           <paint-combo-box

@@ -271,9 +271,9 @@ export class ComboBox extends LitElement {
    * not make the bar active, and a letter typed afterwards goes into the
    * field. Not measured: a field that holds a text, where Alt with a
    * letter opens the menu here, and one that holds a text that is no
-   * size, which is not taken for emptied here. Known difference: there
-   * the Esc that follows brings the message, and the second Esc removes
-   * the box and its text; here the first Esc removes them.
+   * size, which is not taken for emptied here. A letter typed after Alt+O
+   * goes into the field, and the Esc that follows brings the message about
+   * the size with the box already gone, see TextToolbarDialog.discardText().
    */
   get keepsAltLetters(): boolean {
     const input = this.field;
