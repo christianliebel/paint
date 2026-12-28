@@ -723,6 +723,12 @@ describe('PolygonTool', () => {
         },
       );
 
+      test('lets Esc cancel the press that has taken them off the screen', () => {
+        press(2, 5);
+
+        expect(polygon().keepsDragOnEscape()).toBe(false);
+      });
+
       test('wipes them at the release of the press, and Esc afterwards leaves them off', () => {
         press(2, 5);
         expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(true);
@@ -800,7 +806,8 @@ describe('PolygonTool', () => {
 
       // Measured in Windows 95 Paint (2 of 2 each): Esc with no button held
       // takes the open polygon away, and of the next two clicks one is a
-      // step: the first one, as a single click shows, see below.
+      // step: the second one, as the first records none, as a single click
+      // after Esc shows, see below.
       test.each([100, 2000])(
         'takes the polygon away at Esc after the release, and of two clicks %i ms later only the second is a step',
         (gap) => {
