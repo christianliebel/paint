@@ -333,11 +333,99 @@ describe('Text', () => {
     cy.tick(1000);
     sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
     sendPointer('pointermove', [70, 28], { button: -1, buttons: 1 });
-    cy.pressKeys('Enter');
+    // The application keeps that Enter from the page.
+    cy.document().then((doc) => {
+      const view = doc.defaultView as Window & typeof globalThis;
+      const send = (type: string): KeyboardEvent => {
+        const event = new view.KeyboardEvent(type, {
+          key: 'Enter',
+          code: 'Enter',
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        Object.defineProperty(event, 'keyCode', { get: () => 13 });
+        doc.body.dispatchEvent(event);
+        return event;
+      };
+      expect(send('keydown')).to.have.property('defaultPrevented', true);
+      send('keyup');
+    });
     sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
     expectBox([30, 30, 120, 40]);
     sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
     expectBox([30, 30, 120, 40]);
+  });
+
+  // The application's own rule for an application that is not active: it
+  // leaves every key to the page.
+  it('ends no drag of the frame by Enter while another part of the page is active', () => {
+    typeIntoBox();
+    cy.paintApp()
+      .find('paint-text-area')
+      .then(($area) =>
+        ($area[0] as unknown as { releaseKeys(): void }).releaseKeys(),
+      );
+    cy.tick(1000);
+    sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
+    sendPointer('pointermove', [70, 28], { button: -1, buttons: 1 });
+    cy.document().then((doc) => {
+      const view = doc.defaultView as Window & typeof globalThis;
+      const button = doc.createElement('button');
+      doc.body.append(button);
+      button.dispatchEvent(
+        new view.PointerEvent('pointerdown', {
+          bubbles: true,
+          composed: true,
+          pointerId: 2,
+          pointerType: 'mouse',
+        }),
+      );
+    });
+    cy.pressKeys('Enter');
+    sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+    expectBox([50, 50, 120, 40]);
+  });
+
+  // The application's own rule for touch input: a pan of two fingers that
+  // takes back a drag of the frame is no Esc, so Esc keeps the text then.
+  it('keeps the text for Esc after two fingers took back a drag of the frame', () => {
+    typeIntoBox();
+    cy.tick(1000);
+    const touch = (pointerId: number): PointerEventInit => ({
+      pointerId,
+      pointerType: 'touch',
+      isPrimary: pointerId === 11,
+      button: 0,
+      buttons: 1,
+    });
+    sendPointer('pointerdown', [60, 18], touch(11));
+    sendPointer('pointermove', [90, 48], { ...touch(11), button: -1 });
+    sendPointer('pointerdown', [300, 200], touch(12));
+    sendPointer('pointermove', [330, 230], { ...touch(12), button: -1 });
+    expectBox([20, 20, 120, 40]);
+    cy.pressKeys('Escape');
+    expectBox([20, 20, 120, 40]);
+    expectText('preview', true);
+  });
+
+  // After the release, the first Esc of the next drag of the frame takes
+  // that drag back again and keeps the text.
+  it('takes back a later drag of the frame by the first Esc again', () => {
+    typeIntoBox();
+    cy.tick(1000);
+    sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
+    sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+    cy.pressKeys('Escape');
+    sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
+    cy.tick(1000);
+    sendPointer('pointerdown', [60, 18], { button: 0, buttons: 1 });
+    sendPointer('pointermove', [90, 48], { button: -1, buttons: 1 });
+    expectBox([50, 50, 120, 40]);
+    cy.pressKeys('Escape');
+    expectBox([20, 20, 120, 40]);
+    sendPointer('pointerup', [90, 48], { button: 0, buttons: 0 });
+    expectText('preview', true);
   });
 
   it('marks the picture changed by a click next to an empty box only', () => {
@@ -911,6 +999,27 @@ describe('Text', () => {
       .find('paint-dialog-text-toolbar')
       .find('paint-window[caption="Fonts"]')
       .should('have.attr', 'inactive');
+    // After the menu, the keys reach neither the size field nor the box.
+    cy.pressKeys('Escape');
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('not.exist');
+    expectFocusInSizeField(false);
+    cy.paintApp()
+      .find('paint-text-area')
+      .should(($area) => {
+        const area = $area[0] as unknown as {
+          keys: { isLost: boolean };
+          shadowRoot: ShadowRoot;
+        };
+        expect(area.keys).to.have.property('isLost', true);
+        expect(area.shadowRoot.activeElement).not.to.equal(
+          area.shadowRoot.querySelector('textarea'),
+        );
+      });
+    expectCaret(false);
   });
 
   // Measured in Windows 95 Paint (2 of 2): the menu opens as without the
@@ -929,5 +1038,24 @@ describe('Text', () => {
       .find('paint-context-menu')
       .find('paint-menu')
       .should('be.visible');
+  });
+
+  // The right button pressed while the left one selects in the text opens
+  // no menu: that press is not one after the middle button.
+  it('opens no menu with the right button while the left one is held in the box', () => {
+    typeIntoBox();
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .then(($field) => {
+        sendPointerTo($field, 'pointerdown', { button: 0, buttons: 1 });
+        sendPointerTo($field, 'pointermove', { button: 2, buttons: 3 });
+      });
+    waitForApp();
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('not.exist');
   });
 });
