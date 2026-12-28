@@ -1009,9 +1009,11 @@ describe('Text', () => {
       });
   }
 
-  // Measured in Windows 95 Paint (2 of 2): a click beside the box after
-  // the size field was emptied brings the message, and the box stays open.
-  it('refuses an emptied size field at a click beside the box', () => {
+  /**
+   * Opens a box with "abc" and empties the size field of the Fonts window,
+   * which keeps the focus.
+   */
+  function emptySizeField(): void {
     typeIntoBox();
     cy.paintApp()
       .find('paint-dialog-text-toolbar')
@@ -1022,6 +1024,143 @@ describe('Text', () => {
         ($field[0] as HTMLInputElement).value = '';
       });
     cy.tick(1000);
+  }
+
+  /**
+   * Expects the message about the font size to show, or not.
+   */
+  function expectSizeMessage(isShown: boolean): void {
+    if (isShown) {
+      cy.paintApp()
+        .find('paint-dialog-message-box')
+        .find('#prompt')
+        .should('contain.text', 'The font size must be a numeric value.');
+    } else {
+      cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    }
+  }
+
+  /**
+   * Yields the Fonts window's own window.
+   */
+  function fontsWindow(): Cypress.Chainable<JQuery<HTMLElement>> {
+    return cy
+      .paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-window[caption="Fonts"]');
+  }
+
+  // Measured in Windows 95 Paint (3 of 3 each): with the size field
+  // emptied, a press on the window's title or on B brings no message, and
+  // the field keeps the keys.
+  for (const part of ['title', 'B button']) {
+    it(`keeps an emptied size field at a press on the Fonts window's ${part}`, () => {
+      emptySizeField();
+      if (part === 'title') {
+        fontsWindow().find('.title-bar').click();
+      } else {
+        cy.paintApp()
+          .find('paint-dialog-text-toolbar')
+          .find('.style.bold')
+          .click();
+        cy.paintApp().should(
+          ($app) =>
+            expect(
+              (
+                $app[0] as unknown as {
+                  drawingContext: { text: { bold: boolean } };
+                }
+              ).drawingContext.text.bold,
+            ).to.be.true,
+        );
+      }
+      expectSizeMessage(false);
+      expectFocusInSizeField(true);
+    });
+  }
+
+  // Measured in Windows 95 Paint (3 of 3): the close button brings the
+  // message at its release, and the window closes; the box stays.
+  it('refuses an emptied size field at the close of the Fonts window', () => {
+    emptySizeField();
+    fontsWindow().find('paint-window-title-bar-button[close]').click();
+    expectSizeMessage(true);
+    cy.paintApp().find('paint-dialog-text-toolbar').should('not.exist');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    expectBox([20, 20, 120, 40]);
+  });
+
+  // Measured in Windows 95 Paint (3 of 3): Alt brings the message at its
+  // release, as the menu bar becomes active.
+  it('refuses an emptied size field once the menu bar becomes active', () => {
+    emptySizeField();
+    cy.paintApp()
+      .find('paint-menu-bar')
+      .then(($bar) =>
+        $bar[0].dispatchEvent(
+          new CustomEvent('menu-bar-active', {
+            detail: true,
+            bubbles: true,
+            composed: true,
+          }),
+        ),
+      );
+    expectSizeMessage(true);
+  });
+
+  // Measured in Windows 95 Paint (3 of 3 each): after the message, the
+  // right button in the box opens the box's menu, and the colour clicked
+  // is chosen.
+  it("opens the box's menu after the message for an emptied size field", () => {
+    emptySizeField();
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .then(($field) =>
+        sendPointerTo($field, 'pointerdown', { button: 2, buttons: 2 }),
+      );
+    expectSizeMessage(true);
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('not.exist');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('be.visible');
+  });
+
+  it('chooses the colour after the message for an emptied size field', () => {
+    emptySizeField();
+    const primary = (): Cypress.Chainable<string> =>
+      cy.paintApp().then(
+        ($app) =>
+          (
+            $app[0] as unknown as {
+              drawingContext: { colors: { primary: string } };
+            }
+          ).drawingContext.colors.primary,
+      );
+    cy.paintApp()
+      .find('paint-color-picker')
+      .eq(2)
+      .then(($picker) =>
+        sendPointerTo($picker, 'pointerdown', { button: 0, buttons: 1 }),
+      );
+    expectSizeMessage(true);
+    primary().then((before) => {
+      cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+      primary().should('not.equal', before);
+    });
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): a click beside the box after
+  // the size field was emptied brings the message, and the box stays open.
+  it('refuses an emptied size field at a click beside the box', () => {
+    emptySizeField();
     sendPointer('pointerdown', [300, 200], { button: 0, buttons: 1 });
     sendPointer('pointerup', [300, 200], { button: 0, buttons: 0 });
     cy.paintApp()

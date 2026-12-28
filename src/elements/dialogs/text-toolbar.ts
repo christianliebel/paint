@@ -42,8 +42,9 @@ const UNDERLINE =
  * title bar is grey while the window does not have the focus. A change
  * applies to the whole text at once and stays for the next boxes. The box
  * keeps its size; it grows with the next key if the text needs more lines
- * then. After a click on B, I or U the font field has the focus, and the
- * keys go to the window until the box is clicked.
+ * then. After a click on B, I or U the font field has the focus, unless
+ * the size field has it, and the keys go to the window until the box is
+ * clicked.
  */
 @customElement('paint-dialog-text-toolbar')
 export class TextToolbarDialog extends LitElement {
@@ -66,12 +67,52 @@ export class TextToolbarDialog extends LitElement {
   @state() private typedSize?: { text: string; size: number };
 
   /**
+   * The root that the window was shown in: the menu bar tells there that
+   * it has become active, see menuBarActive.
+   */
+  private root?: Node;
+
+  /**
+   * Takes the size typed into the size field once the menu bar becomes
+   * active. Measured in Windows 95 Paint with the field emptied (3 of 3):
+   * Alt brings the message at its release, and after it the bar goes on
+   * with the keys.
+   */
+  private readonly menuBarActive = (event: Event): void => {
+    if ((event as CustomEvent<boolean>).detail) {
+      this.commitTypedSize();
+    }
+  };
+
+  /**
+   * The message about a size that the size field refused, until it was
+   * closed and the field shows the size before again, see commitSize().
+   */
+  private sizeMessage?: Promise<void>;
+
+  /**
    * Takes a size typed into the size field before a press elsewhere goes
-   * on, see commitSize().
+   * on, see commitSize(). A press that the field refuses does not go on;
+   * some act after the message, see pressAfterMessage().
+   *
+   * Measured in Windows 95 Paint with the field emptied (3 of 3 each): a
+   * press on the window's title, on its B button or on the arrow of the
+   * size list brings no message, and the field keeps the keys; the close
+   * button brings it at its release, see the window's close. Outside of
+   * the window, a press on the font name field, a menu title, the Brush's
+   * button, a colour of the colour box, the picture beside the box or into
+   * the box with the right button brings it at once. The press on the
+   * menu title, the tool's button and the picture does nothing after it.
+   *
+   * Not measured, and what the code does: the I and U buttons and the grey
+   * of the window are taken as the B button (read for B); every other press
+   * outside of the window, as on the options of the tool box, a scroll bar,
+   * the status bar, a handle of the picture, the thumbnail or by a finger,
+   * brings the message and does nothing after it.
    */
   private readonly pressElsewhere = (event: PointerEvent): void => {
     const field = this.sizeField;
-    if (!field || event.composedPath().includes(field)) {
+    if (!field || this.keepsSizeField(event)) {
       return;
     }
 
@@ -79,6 +120,7 @@ export class TextToolbarDialog extends LitElement {
     if (text !== undefined && !this.commitSize(text)) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      this.pressAfterMessage(event);
     }
   };
   readonly fontSizes = FONT_SIZES.map(String);
@@ -206,7 +248,13 @@ export class TextToolbarDialog extends LitElement {
     document.addEventListener('pointerdown', this.pressElsewhere, {
       capture: true,
     });
+    this.root = this.getRootNode();
+    this.root.addEventListener('menu-bar-active', this.menuBarActive);
     this.addEventListener('close', () => {
+      // Measured in Windows 95 Paint with the size field emptied (3 of 3):
+      // the message comes at the release of the close button, and the
+      // window closes; the box stays with its text.
+      this.commitTypedSize();
       this.drawingContext.text.showToolbar = false;
       evaluateTextToolbarVisibility(this.drawingContext);
       updateContext(this);
@@ -235,6 +283,7 @@ export class TextToolbarDialog extends LitElement {
     document.removeEventListener('pointerdown', this.pressElsewhere, {
       capture: true,
     });
+    this.root?.removeEventListener('menu-bar-active', this.menuBarActive);
     if (this.window) {
       this.drawingContext.text.fontsWindow = { ...this.window.position };
     }
@@ -315,7 +364,28 @@ export class TextToolbarDialog extends LitElement {
    * of 2), and so did a press on its title bar (2 of 2).
    */
   private activate(event: PointerEvent): void {
-    const inField = event
+    if (!this.isInField(event)) {
+      event.preventDefault();
+      if (!this.matches(':focus-within')) {
+        this.fontList?.focus();
+      }
+    }
+  }
+
+  /**
+   * Keeps the focus where it is for a press on the window outside of its
+   * fields, see activate(): the press on the close button, too, so that
+   * the size field takes its text only with the close, see
+   * pressElsewhere().
+   */
+  private keepFocus(event: MouseEvent): void {
+    if (!this.isInField(event)) {
+      event.preventDefault();
+    }
+  }
+
+  private isInField(event: Event): boolean {
+    return event
       .composedPath()
       .some(
         (target) =>
@@ -323,11 +393,57 @@ export class TextToolbarDialog extends LitElement {
           (target.localName === 'paint-combo-box' ||
             target.classList.contains('style')),
       );
-    if (!inField) {
-      event.preventDefault();
-      if (!this.matches(':focus-within')) {
-        this.fontList?.focus();
-      }
+  }
+
+  /**
+   * Returns whether a press leaves the size field alone: one on the field
+   * itself, or on the window anywhere but on its font name field, see
+   * pressElsewhere().
+   */
+  private keepsSizeField(event: PointerEvent): boolean {
+    const path = event.composedPath();
+    const { fontList, window } = this;
+    return (
+      !!window &&
+      !!fontList &&
+      path.includes(window) &&
+      !path.includes(fontList)
+    );
+  }
+
+  /**
+   * Takes the size typed into the size field while it has the focus, see
+   * commitSize().
+   */
+  private commitTypedSize(): void {
+    const field = this.sizeField;
+    const text = field?.matches(':focus-within') ? field.takeText() : undefined;
+    if (text !== undefined) {
+      this.commitSize(text);
+    }
+  }
+
+  /**
+   * Lets a press that brought the message about the size act once the
+   * message is closed. Measured in Windows 95 Paint with the size field
+   * emptied (3 of 3 each): after the message, a colour of the colour box
+   * clicked is chosen, and the right button in the box opens the box's
+   * menu; the keys reach nothing afterwards.
+   */
+  private pressAfterMessage(event: PointerEvent): void {
+    const path = event.composedPath();
+    const [target] = path;
+    const isIn = (name: string): boolean =>
+      path.some((node) => node instanceof Element && node.localName === name);
+    const picker = path.find(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement && node.localName === 'paint-color-picker',
+    );
+    if (event.button === 0 && picker) {
+      void this.sizeMessage?.then(() => picker.click());
+    } else if (event.button === 2 && isIn('paint-text-area')) {
+      const press = new PointerEvent(event.type, event);
+      void this.sizeMessage?.then(() => target.dispatchEvent(press));
     }
   }
 
@@ -363,12 +479,13 @@ export class TextToolbarDialog extends LitElement {
    * tool is not chosen either. Tab brings the message at once, and a click
    * into the box after it brings none. After Enter, a click on the picture
    * beside the box brings it, the box stays open, and the next click ends
-   * the box without opening a new one. Known difference: after Tab the
-   * message stands at the upper left of the screen there, here in the
-   * middle. Measured and not done here: after the message the press goes
-   * on there without a button, so the outline of a new box or a selection
-   * of the text follows the pointer, and the Pencil's button looks pressed
-   * while the pointer rests on it.
+   * the box without opening a new one. Which other presses bring the
+   * message, see pressElsewhere(). Known difference: after Tab and at a
+   * press on the font name field the message stands at the upper left of
+   * the screen there, here in the middle. Measured and not done here:
+   * after the message the press goes on there without a button, so the
+   * outline of a new box or a selection of the text follows the pointer,
+   * and the Pencil's button looks pressed while the pointer rests on it.
    */
   private commitSize(text: string): boolean {
     // A text that has ended takes nothing from the field any more, and the
@@ -387,7 +504,7 @@ export class TextToolbarDialog extends LitElement {
       return true;
     }
 
-    void showMessageBox(
+    this.sizeMessage = showMessageBox(
       this,
       'The font size must be a numeric value.',
       'warning',
@@ -427,7 +544,11 @@ export class TextToolbarDialog extends LitElement {
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     this.held = key;
     this.heldOver = true;
-    this.fontList?.focus();
+    // Measured in Windows 95 Paint with the size field emptied (3 of 3): B
+    // leaves the keys in the size field, and the field stays empty.
+    if (!this.sizeField?.matches(':focus-within')) {
+      this.fontList?.focus();
+    }
   }
 
   private moveHeld(event: PointerEvent): void {
@@ -465,6 +586,7 @@ export class TextToolbarDialog extends LitElement {
         close
         ?inactive="${!this.active}"
         @pointerdown="${(event: PointerEvent) => this.activate(event)}"
+        @mousedown="${(event: MouseEvent) => this.keepFocus(event)}"
       >
         <div class="content" @keydown="${this.onKeyDown}">
           <paint-combo-box
