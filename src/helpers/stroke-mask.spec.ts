@@ -45,6 +45,16 @@ describe('StrokeMask', () => {
       twos: [],
     },
     {
+      name: 'grows as far as a picture reaches that is taller than wide',
+      picture: [4, 20],
+      marks: [
+        [box(1, 1, 1), 1],
+        [box(1, 15, 1), 1],
+      ],
+      ones: [box(1, 1, 1), box(1, 15, 1)],
+      twos: [],
+    },
+    {
       name: 'keeps its marks when it grows in every direction',
       picture: [20, 20],
       marks: [
