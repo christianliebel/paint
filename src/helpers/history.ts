@@ -74,17 +74,22 @@ function getBounds(
   blocks: PixelBlock[],
   { width, height }: { width: number; height: number },
 ): PixelBlock | undefined {
-  if (blocks.length === 0) {
-    return undefined;
+  // A loop, not Math.min(...): a long stroke has more blocks than a call
+  // takes arguments.
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const block of blocks) {
+    left = Math.min(left, block.x);
+    top = Math.min(top, block.y);
+    right = Math.max(right, block.x + block.width);
+    bottom = Math.max(bottom, block.y + block.height);
   }
-
-  const left = Math.max(0, Math.min(...blocks.map(({ x }) => x)));
-  const top = Math.max(0, Math.min(...blocks.map(({ y }) => y)));
-  const right = Math.min(width, Math.max(...blocks.map((b) => b.x + b.width)));
-  const bottom = Math.min(
-    height,
-    Math.max(...blocks.map((b) => b.y + b.height)),
-  );
+  left = Math.max(0, left);
+  top = Math.max(0, top);
+  right = Math.min(width, right);
+  bottom = Math.min(height, bottom);
   return right > left && bottom > top
     ? { x: left, y: top, width: right - left, height: bottom - top }
     : undefined;

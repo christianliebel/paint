@@ -1,7 +1,7 @@
 import { getLineColor } from '../helpers/black-and-white';
 import { fillBlocks, getLine } from '../helpers/fill-line';
 import type { History } from '../helpers/history';
-import { subtractBox } from '../helpers/pixel-blocks';
+import { StrokeMask } from '../helpers/stroke-mask';
 import type { PixelBlock } from '../helpers/wide-line';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
@@ -17,16 +17,22 @@ import { FreehandTool } from './freehand';
  * The Pencil has a size of its own for that. It is one pixel, and only the
  * plus and the minus key change it, see changeToolSize().
  */
+/**
+ * The marks of the pixels of a stroke, see PencilTool.onPointerUp(): the
+ * line of one pixel through its points wins.
+ */
+const WIDE = 1;
+const THIN = 2;
+
 export class PencilTool extends FreehandTool {
   protected readonly isLockedByShift = true;
 
   /**
-   * The pixels of the stroke and the line of one pixel through its points,
-   * once a step has been recorded over the sides of a polygon that Undo
-   * left on the screen, see onPointerUp().
+   * The pixels of the stroke, marked WIDE, and of the line of one pixel
+   * through its points, marked THIN, once a step has been recorded over the
+   * sides of a polygon that Undo left on the screen, see onPointerUp().
    */
-  private wide: PixelBlock[] = [];
-  private thin: PixelBlock[] = [];
+  private mask?: StrokeMask;
   /**
    * The history of the picture that the stroke is drawn in.
    */
@@ -38,8 +44,7 @@ export class PencilTool extends FreehandTool {
     drawingContext: DrawingContext,
     color: ToolColor,
   ): void {
-    this.wide = [];
-    this.thin = [];
+    this.mask = undefined;
     this.history = drawingContext.history ?? undefined;
     super.onPointerDown(x, y, drawingContext, color);
   }
@@ -58,14 +63,18 @@ export class PencilTool extends FreehandTool {
    * the direction (2 of 2 each, 6 strokes, down, up, left and right). They
    * are part of the picture: a press of the Polygon tool afterwards keeps
    * all 44 of them (2 of 2), and View Bitmap and a change of the zoom show
-   * them (2 of 2 each). Not measured: the other sizes, a stroke away from
-   * the sides, and sides that no step holds, where Undo puts back the whole
-   * stroke here.
+   * them (2 of 2 each).
+   *
+   * Not measured, and kept here as for that stroke, once a step holds sides
+   * anywhere in the picture: a stroke at size 3 far away from the sides,
+   * whose outer pixels stay through Undo as well; the sizes 2 and 4, which
+   * keep 23 and 71 pixels of the same stroke; a click at size 3, which
+   * keeps 4; a stroke kept straight by the Shift key, which keeps 56.
+   * Without such sides, Undo puts back the whole stroke here.
    */
   onPointerUp(): boolean {
-    const kept = this.thin.reduce(subtractBox, this.wide);
-    this.wide = [];
-    this.thin = [];
+    const kept = this.mask?.getRuns(WIDE) ?? [];
+    this.mask = undefined;
     this.history?.keepShownPixels(kept);
     this.history = undefined;
     return super.onPointerUp();
@@ -88,12 +97,13 @@ export class PencilTool extends FreehandTool {
   protected getStroke(
     from: Point,
     to: Point,
-    { pencilSize, history }: DrawingContext,
+    { pencilSize, history, canvas }: DrawingContext,
   ): PixelBlock[] {
     const blocks = getLine(from, to, pencilSize);
-    if (pencilSize > 1 && history?.hasHeldPixels()) {
-      this.wide.push(...blocks);
-      this.thin.push(...getLine(from, to, 1));
+    if (pencilSize > 1 && canvas && history?.hasHeldPixels()) {
+      this.mask ??= new StrokeMask(canvas);
+      this.mask.mark(blocks, WIDE);
+      this.mask.mark(getLine(from, to, 1), THIN);
     }
     return blocks;
   }
