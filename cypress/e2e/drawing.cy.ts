@@ -387,8 +387,8 @@ describe('Drawing', () => {
       cy.pressKeys('Ctrl+Z');
     });
 
-    // Measured in Windows 95 Paint (2 of 2).
-    it('gives them back when Esc cancels the press of the Polygon tool, before a step holds them', () => {
+    // Measured in Windows 95 Paint (2 of 2; part of the picture, 1 of 1).
+    it('gives them back into the picture when Esc cancels the press of the Polygon tool, before a step holds them', () => {
       pressPolygon();
       expectHeld(false, false, 2);
       cy.pressKeys('Escape');
@@ -396,12 +396,26 @@ describe('Drawing', () => {
       expectHeld(true, false, 2);
       cy.pressKeys('Ctrl+Z');
       expectHeld(true, false, 1);
+      cy.pressKeys('F4');
+      expectHeld(true, false, 2);
+      pressPolygon();
+      expectHeld(true, false, 2);
     });
 
     describe('once a step has been recorded over them', () => {
       beforeEach(() => {
         cy.selectTool('Pencil');
         cy.clickPixel(dot);
+        expectHeld(true, true, 2);
+      });
+
+      it('gives the sides back into the picture at Esc during the press', () => {
+        pressPolygon();
+        expectHeld(false, true, 2);
+        cy.pressKeys('Escape');
+        cy.pointer('up', [90, 130]);
+        expectHeld(true, true, 2);
+        pressPolygon();
         expectHeld(true, true, 2);
       });
 
@@ -557,6 +571,22 @@ describe('Drawing', () => {
         cy.pointer('up', [130, 60]);
         expectHeld(true, true, 2);
         pressPolygon();
+        expectHeld(true, true, 2);
+      });
+
+      it('keeps them through Undo and Repeat after a Rectangle cancelled by Esc', () => {
+        cy.pressKeys('Ctrl+Z');
+        cy.selectTool('Rectangle');
+        cy.pointer('down', [110, 40]);
+        cy.pointer('move', [130, 60]);
+        cy.pressKeys('Escape');
+        cy.pointer('up', [130, 60]);
+        expectHeld(true, false, 2);
+        cy.pressKeys('Ctrl+Z');
+        expectHeld(true, false, 1);
+        cy.pressKeys('F4');
+        expectHeld(true, false, 2);
+        cy.pressKeys('F4');
         expectHeld(true, true, 2);
       });
 

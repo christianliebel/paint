@@ -704,9 +704,10 @@ describe('PolygonTool', () => {
         history.leavePixels([{ x: 3, y: 1, width: 6, height: 1 }], '#000000');
       });
 
-      // Measured in Windows 95 Paint (2 of 2 each).
+      // Measured in Windows 95 Paint (2 of 2 each); part of the picture
+      // afterwards (1 of 1).
       test.each<DragCancelCause>(['escape', 'other-button'])(
-        'gives them back at a cancel of the press by %s, which is no step',
+        'gives them back into the picture at a cancel of the press by %s, which is no step',
         (cause) => {
           press(2, 5);
           expect(picture.rows[1]).toBe('...........');
@@ -714,11 +715,26 @@ describe('PolygonTool', () => {
 
           expect(picture.rows[1]).toBe(side);
           expect(polygon().isOpen()).toBe(false);
+          expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(false);
+          expect(history.hideLeftPixels()).toBe(false);
           history.undo();
           expect(picture.rows[6]).toBe('...........');
           expect(picture.rows[1]).toBe(side);
         },
       );
+
+      // Esc forgets the press, so the next press at the same place within
+      // the double-click time starts a polygon rather than completing a
+      // double click.
+      test('starts a polygon at a press right after a cancelled one at the same place', () => {
+        press(2, 5);
+        cancel('escape');
+        polygon().onPointerUp(2, 5, drawingContext);
+
+        polygon().onPointerDown(2, 5, drawingContext, black);
+
+        expect(polygon().isOpen()).toBe(true);
+      });
 
       test('wipes them at the release of the press, and Esc afterwards leaves them off', () => {
         press(2, 5);
@@ -755,22 +771,24 @@ describe('PolygonTool', () => {
       expect(picture.rows).toEqual(rows(true, true, 2));
     }
 
-    test('gives them back for the other button during the press, and Undo keeps them', () => {
+    test('gives them back into the picture for the other button during the press, and Undo keeps them', () => {
       press(2, 5);
       polygon().onPointerMove(4, 5, drawingContext);
       cancel('other-button');
       polygon().onPointerUp(4, 5, drawingContext);
       polygon().onCancel(drawingContext);
 
+      expect(history.hideLeftPixels()).toBe(false);
       expectSidesThroughUndoAndRepeat();
     });
 
-    test('gives them back for Esc during the press', () => {
+    test('gives them back into the picture for Esc during the press', () => {
       press(2, 5);
       polygon().onPointerMove(4, 5, drawingContext);
       cancel('escape');
       polygon().onPointerUp(4, 5, drawingContext);
 
+      expect(history.hideLeftPixels()).toBe(false);
       expectSidesThroughUndoAndRepeat();
     });
 

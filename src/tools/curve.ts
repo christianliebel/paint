@@ -185,9 +185,15 @@ export class CurveTool implements Tool {
    * from (240, 80) to (260, 120) with bends at (230, 105) and (265, 95)
    * across a side gives back x 229 to 266 of it, the box of its points one
    * pixel wider on every side, see getPointsBox(), and that part stays
-   * through the Undo of the steps before. Not measured: whether a dropped
-   * curve makes them part of the picture, as a cancelled Rectangle does,
-   * see ShapeTool.onCancel(); here they are on the screen only again.
+   * through the Undo of the steps before. A dropped curve makes them part
+   * of the picture, as a cancelled Rectangle does, see
+   * ShapeTool.onCancel(): measured once a dot has been recorded over them,
+   * for a first line cancelled by Esc (1 of 1) and for a curve with its
+   * first line dropped by another tool (2 of 2). A right click after the
+   * first line sets the first bend in the secondary color, and the sides
+   * stay off the screen (2 of 2). Not measured: a curve that the Undo
+   * drops, and one dropped before a step holds the sides; they become part
+   * of the picture here as well.
    */
   private end(drawingContext: DrawingContext, isFinished = false): void {
     if (isFinished && this.start) {
@@ -197,7 +203,7 @@ export class CurveTool implements Tool {
     } else if (isFinished) {
       drawingContext.history?.wipeLeftPixels();
     } else {
-      drawingContext.history?.showLeftPixels();
+      drawingContext.history?.keepLeftPixels();
     }
     const { previewContext, element } = drawingContext;
     const hadCurve = this.start !== undefined;

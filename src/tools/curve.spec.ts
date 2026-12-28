@@ -295,5 +295,35 @@ describe('CurveTool', () => {
         height: 43,
       });
     });
+
+    // Measured in Windows 95 Paint, once a dot has been recorded over the
+    // sides: Esc (1 of 1), another tool (2 of 2).
+    test.each<['onCancel' | 'onFinish']>([['onCancel'], ['onFinish']])(
+      'makes them part of the picture when %s drops the curve after its line',
+      (drop) => {
+        const { history, wipeLeftPixels, keepLeftPixels } =
+          createSidesHistory();
+        stage.drawingContext.history = history;
+        stage.drag([240, 80], [260, 120]);
+
+        stage.tool[drop]?.(stage.drawingContext);
+
+        expect(keepLeftPixels).toHaveBeenCalledTimes(1);
+        expect(wipeLeftPixels).not.toHaveBeenCalled();
+      },
+    );
+
+    // Measured in Windows 95 Paint (2 of 2).
+    test('keeps them off the screen when a right click bends the line', () => {
+      const { history, wipeLeftPixels, keepLeftPixels } = createSidesHistory();
+      stage.drawingContext.history = history;
+      stage.drag([240, 80], [260, 120]);
+
+      stage.tool.onPointerDown?.(300, 300, stage.drawingContext, secondary);
+      stage.tool.onPointerUp?.(300, 300, stage.drawingContext);
+
+      expect(keepLeftPixels).not.toHaveBeenCalled();
+      expect(wipeLeftPixels).not.toHaveBeenCalled();
+    });
   });
 });
