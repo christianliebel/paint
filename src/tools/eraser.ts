@@ -21,6 +21,34 @@ import { FreehandTool } from './freehand';
  */
 export class EraserTool extends FreehandTool {
   /**
+   * Whether a button is down for a stroke.
+   */
+  private isPressed = false;
+
+  onPointerDown(
+    x: number,
+    y: number,
+    drawingContext: DrawingContext,
+    color: ToolColor,
+  ): void {
+    this.isPressed = true;
+    super.onPointerDown(x, y, drawingContext, color);
+  }
+
+  onPointerUp(): boolean {
+    this.isPressed = false;
+    return super.onPointerUp();
+  }
+
+  /**
+   * Nothing to discard: Undo goes on to take back the last step.
+   */
+  onCancel(): boolean {
+    this.isPressed = false;
+    return false;
+  }
+
+  /**
    * Shows the square of the eraser under the pointer.
    *
    * Measured in Windows 95 Paint: the square has a black outline and shows
@@ -28,11 +56,22 @@ export class EraserTool extends FreehandTool {
    * however much the picture is enlarged, so the canvas draws the square,
    * not the tool. At normal size, the erasers of one and two pixels are too
    * small to show anything inside.
+   *
+   * Measured in Windows 95 Paint as well, with the eraser of eight pixels
+   * moved without a button over the sides of a polygon that Undo left on
+   * the screen, once a step has been recorded over them: the square takes
+   * them off the screen where it passes, x 246 to 253 of a side for the
+   * pointer at x 250, and they never come back, neither by a press of the
+   * Polygon tool nor by Undo (1 of 1; on the way to a click, 1 of 1), see
+   * History.leaveOutPixels(). Not measured: sides that no step holds yet,
+   * which the square leaves here; a pointer just outside the picture, where
+   * the square does not show, which takes off the part of the square that
+   * reaches into the picture here.
    */
   onPointerHover(
     x: number,
     y: number,
-    { canvas, element, eraserSize, colors }: DrawingContext,
+    { canvas, element, eraserSize, colors, history }: DrawingContext,
   ): void {
     if (!canvas) {
       return;
@@ -43,6 +82,9 @@ export class EraserTool extends FreehandTool {
     const detail: ToolCursor | undefined = isInPicture
       ? { x: left, y: top, size, color: colors.secondary }
       : undefined;
+    if (!this.isPressed && history?.hasHeldPixels()) {
+      history.leaveOutPixels({ x: left, y: top, width: size, height: size });
+    }
     element?.dispatchEvent(
       new CustomEvent('tool-cursor', { detail, bubbles: true, composed: true }),
     );
@@ -68,10 +110,9 @@ export class EraserTool extends FreehandTool {
    * on the screen: a stroke from (270, 90) to (310, 130) makes the part of
    * them in the box around it, 16 pixels wider on the left and below, part
    * of the picture (2 of 2), a click the part up to 16 pixels to its right
-   * (1 of 1), and a stroke elsewhere none (1 of 1). Not measured: the other
-   * sizes, which take twice their size here. Seen once each, not built: the
-   * square under the pointer takes the sides off the screen wherever it
-   * passes; here it is drawn above the picture and leaves them.
+   * (1 of 1), and a stroke elsewhere none (1 of 1); a stroke from (250, 60)
+   * down to (250, 140) x 234 to 266 of a side across it (1 of 1). Not
+   * measured: the other sizes, which take twice their size here.
    */
   protected getStepBoxMargin({ eraserSize }: DrawingContext): number {
     return 2 * eraserSize;
