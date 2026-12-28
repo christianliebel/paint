@@ -882,6 +882,37 @@ describe('Text', () => {
     expectFocusInSizeField(true);
   });
 
+  // Measured in Windows 95 Paint (2 of 2): after the menu the keys reach
+  // neither the size field nor the box.
+  it("takes the keys from the size field to nothing with the box's menu", () => {
+    typeIntoBox();
+    focusSizeField();
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .then(($field) =>
+        sendPointerTo($field, 'pointerdown', { button: 2, buttons: 2 }),
+      );
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('be.visible');
+    expectFocusInSizeField(false);
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .should(($field) =>
+        expect(
+          ($field[0].getRootNode() as ShadowRoot).activeElement,
+        ).not.to.equal($field[0]),
+      );
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-window[caption="Fonts"]')
+      .should('have.attr', 'inactive');
+  });
+
   // Measured in Windows 95 Paint (2 of 2): the menu opens as without the
   // middle button. The browser tells of the right press by a move.
   it("opens the box's menu with the right button while the middle one is held", () => {
