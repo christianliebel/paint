@@ -353,8 +353,9 @@ export class PolygonTool implements Tool {
    *
    * Measured in Windows 95 Paint (2 of 2): Esc during that press does not
    * cancel it; the polygon is closed and is a step, as after a double click
-   * without Esc. Not measured: the other button during that press, which
-   * cancels it here, see onCancel().
+   * without Esc. Not measured: the other button during that press, and Esc
+   * during a click on the starting corner that closes the polygon, which
+   * both cancel it here, see onCancel().
    */
   keepsDragOnEscape(): boolean {
     return this.hasDrawnOnPress && !this.hasHiddenSides;
@@ -400,11 +401,12 @@ export class PolygonTool implements Tool {
    * before it and leaves the side; after a right click, a click is a step;
    * after a second Esc, Enter or Ctrl+Z, a click is no step; of two clicks
    * 5 s later, one is a step; after another tool and the Polygon tool
-   * again, both of two clicks are steps. Not measured, and as today
-   * here: F4, a change of the zoom, File > New, Image > Attributes and
-   * Edit > Select All in between, after which the press is still such a
-   * press here for F4 and the zoom, and an ordinary one for the others; a
-   * touch, which has no counterpart there and is such a press here.
+   * again, both of two clicks are steps. Not measured: F4, a change of
+   * the zoom, Help > About Paint, the Polygon tool chosen again, File >
+   * New, Image > Attributes and Edit > Select All in between, after which
+   * the press is still such a press here for the first four, and an
+   * ordinary one for the others; a touch, which has no counterpart there
+   * and is such a press here.
    */
   onCancel(drawingContext: DrawingContext): boolean {
     const cause = this.dragCancelCause;
@@ -503,9 +505,9 @@ export class PolygonTool implements Tool {
    * cancelled during its press makes them part of the picture. The press
    * of the Curve takes them out of the picture as well, for good once the
    * curve is finished; a curve dropped before makes them part of the
-   * picture, see CurveTool. A box of the Select or the Free-Form Select tool takes the
-   * part under it when it ends, see endSelection() in the selection
-   * helpers.
+   * picture, see CurveTool. A box of the Select or the Free-Form Select
+   * tool takes the part under it when it ends, see endSelection() in the
+   * selection helpers.
    */
   private leaveOnScreen(drawingContext: DrawingContext): void {
     const { color } = this;
