@@ -955,6 +955,35 @@ describe('Text', () => {
       });
   }
 
+  // Measured in Windows 95 Paint (2 of 2): a click beside the box after
+  // the size field was emptied brings the message, and the box stays open.
+  it('refuses an emptied size field at a click beside the box', () => {
+    typeIntoBox();
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-sizes')
+      .find('input')
+      .then(($field) => {
+        $field[0].focus();
+        ($field[0] as HTMLInputElement).value = '';
+      });
+    cy.tick(1000);
+    sendPointer('pointerdown', [300, 200], { button: 0, buttons: 1 });
+    sendPointer('pointerup', [300, 200], { button: 0, buttons: 0 });
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should('contain.text', 'The font size must be a numeric value.');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    expectBox([20, 20, 120, 40]);
+    // The text shows selected after the message.
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .should('have.value', 'abc');
+  });
+
   // Measured in Windows 95 Paint (2 of 2): the size field keeps the keys.
   it('keeps the keys in the size field after a press on the grey of the Fonts window', () => {
     typeIntoBox();
