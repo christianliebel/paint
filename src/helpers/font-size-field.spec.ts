@@ -19,7 +19,7 @@ describe('readFontSize', () => {
 
   // Measured in Windows 95 Paint: these brought up the message about a size
   // that is not a number.
-  test.each(['0', 'abc', 'a12'])('refuses %p', (text) => {
+  test.each(['0', 'abc', 'a12', '+12'])('refuses %p', (text) => {
     expect(readFontSize(text)).toEqual({ invalid: true });
   });
 
@@ -27,11 +27,6 @@ describe('readFontSize', () => {
     expect(readFontSize('99999999999999999999999')).toEqual({
       size: Number.MAX_SAFE_INTEGER,
     });
-  });
-
-  // Not measured: a plus sign.
-  it('reads a plus sign', () => {
-    expect(readFontSize('+20')).toEqual({ size: 20 });
   });
 
   it('keeps the size for an empty field', () => {
