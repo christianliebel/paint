@@ -136,7 +136,9 @@ export class PolygonTool implements Tool {
     // polygon. Esc, during the press or after its release, and the other
     // button during the press give them back, see forget(), and Undo
     // afterwards goes on with the dots and the steps before, the sides
-    // staying through all of them. Anything that ends the polygon otherwise
+    // staying through all of them: they are part of the picture then, as
+    // after a cancelled Rectangle, see ShapeTool.onCancel() (Esc 2 of 2,
+    // the other button 1 of 1). Anything that ends the polygon otherwise
     // leaves them off the screen for good: closing it, see close(), a
     // first side without a move, a click of the other button, Undo or
     // Repeat, see leaveOnScreen().
@@ -148,11 +150,10 @@ export class PolygonTool implements Tool {
     // Measured in Windows 95 Paint, with sides that no step holds (2 of 2
     // each, after View Bitmap, Repeat or Undo of a step before): Esc during
     // that press gives them back as well, and the press is no step. So the
-    // press only hides them, and its release wipes them. Not measured:
-    // whether the sides that Esc gives back, here or with sides that a step
-    // holds, are part of the picture then, as after a cancelled Rectangle,
-    // see ShapeTool.onCancel(); the Undo afterwards shows them either way.
-    // Here they are on the screen only again.
+    // press only hides them, and its release wipes them. The sides that
+    // Esc gives back are part of the picture then, as after a cancelled
+    // Rectangle, see ShapeTool.onCancel(): Undo afterwards takes B and A,
+    // the sides staying, and Repeat brings A back (1 of 1).
     this.hasDrawnOnPress =
       !this.hasHiddenHeldSides && (history?.hideLeftPixels() ?? false);
     if (this.hasDrawnOnPress) {
@@ -320,9 +321,10 @@ export class PolygonTool implements Tool {
   onCancel(drawingContext: DrawingContext): boolean {
     if (this.hasHiddenSides) {
       this.hasHiddenSides = false;
-      this.hasWiped = false;
+      // The press is forgotten, see forget(), so the next press cannot be
+      // the second click of a double click, whatever hasWiped says.
       this.hasDrawnOnPress = false;
-      drawingContext.history?.showLeftPixels();
+      drawingContext.history?.keepLeftPixels();
     }
     return this.end(drawingContext).length > 0;
   }
@@ -400,10 +402,11 @@ export class PolygonTool implements Tool {
    * Rectangle, Ellipse and Rounded Rectangle, also a click that draws
    * nothing: the picture shows without them again, see
    * History.wipeLeftPixels(); once a step holds them, the Undo of a shape
-   * across them gives back the part in its box, see ShapeTool. The press
+   * across them gives back the part in its box, see ShapeTool; a shape
+   * cancelled during its press makes them part of the picture. The press
    * of the Curve takes them out of the picture as well, for good once the
-   * curve is finished; a curve dropped before brings them back, see
-   * CurveTool. A box of the Select or the Free-Form Select tool takes the
+   * curve is finished; a curve dropped before makes them part of the
+   * picture, see CurveTool. A box of the Select or the Free-Form Select tool takes the
    * part under it when it ends, see endSelection() in the selection
    * helpers.
    */
@@ -437,11 +440,12 @@ export class PolygonTool implements Tool {
     // Measured in Windows 95 Paint: Esc and the other button during the
     // press and Esc after its release give back the sides that the press
     // took off the screen, unless they are gone for good, see
-    // wipeHiddenSides(); a second Esc changes nothing. Not measured: a first
-    // side too short to draw after a move, which gives them back here as
-    // well.
+    // wipeHiddenSides(); a second Esc changes nothing. They are part of the
+    // picture then, see onPointerDown(). Not measured: whether Esc after the
+    // release makes them part of the picture as well, as here; a first side
+    // too short to draw after a move, which gives them back here as well.
     if (this.hasHiddenHeldSides) {
-      history?.showLeftPixels();
+      history?.keepLeftPixels();
     }
     this.hasHiddenHeldSides = false;
     const { corners } = this;
