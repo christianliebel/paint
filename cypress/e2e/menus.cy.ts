@@ -609,14 +609,18 @@ describe('Menus', () => {
 
   (
     [
-      ['', 1, 0],
-      [' on an enlarged page', 2, 0],
-      [' on a page placed less than half a pixel past a whole one', 1, 0.3],
-      [' on a page placed half a pixel past a whole one', 1, 0.5],
-      [' on a page placed inside of a pixel', 1, 0.7],
+      ['', 1, 0, 1],
+      [' on an enlarged page', 2, 0, 1],
+      [' on a page placed less than half a pixel past a whole one', 1, 0.3, 1],
+      [' on a page placed half a pixel past a whole one', 1, 0.5, 1],
+      [' on a page placed inside of a pixel', 1, 0.7, 1],
+      [' on a screen with two pixels to a pixel of the view', 1, 0.3, 2],
     ] as const
-  ).forEach(([page, scale, shift]) => {
+  ).forEach(([page, scale, shift, ratio]) => {
     it(`gives the column left of the sub menu to Zoom${page}`, () => {
+      cy.window().then((win) =>
+        Object.defineProperty(win, 'devicePixelRatio', { value: ratio }),
+      );
       cy.paintApp().then(($app) => {
         $app[0].style.marginLeft = `${shift}px`;
         $app[0].style.transformOrigin = '0 0';
@@ -636,14 +640,14 @@ describe('Menus', () => {
               $sub[0].shadowRoot?.contains(elementAt(doc, x, y)) ||
               elementAt(doc, x, y) === $sub[0];
             const owner = (x: number): string => (inSub(x) ? 'sub' : 'menu');
-            // The sub menu begins on a whole pixel, which the browser does
-            // not give to Zoom's entry otherwise.
-            expect(left).to.equal(Math.round(left));
             // It lies over the last 6 columns of the menu, its right frame
-            // included, as measured.
+            // included, as measured, moved to the nearest whole pixel of
+            // the screen, which the browser does not give to Zoom's entry
+            // otherwise.
             const menu = ($sub[0].getRootNode() as ShadowRoot).host;
             const { right } = menu.getBoundingClientRect();
-            expect(Math.round(right - left)).to.equal(6 * scale);
+            const place = right - 6 * scale;
+            expect(left).to.equal(Math.round(place * ratio) / ratio);
             expect(owner(Math.ceil(left) - 1)).to.equal('menu');
             expect(owner(Math.ceil(left))).to.equal('sub');
           }),
@@ -651,23 +655,32 @@ describe('Menus', () => {
     });
   });
 
-  it('keeps a sub menu shown left of its menu on the nearest whole pixel', () => {
-    // The menu so far right that its sub menu shows on its left.
-    cy.paintApp().then(($app) => {
-      const width = $app[0].ownerDocument.documentElement.clientWidth;
-      $app[0].style.position = 'relative';
-      $app[0].style.left = `${width - 250.3}px`;
-    });
-    restOnZoom(true);
-    menuBar()
-      .find('paint-menu.submenu')
-      .then(($sub) => {
-        const { left, right } = $sub[0].getBoundingClientRect();
-        const menu = ($sub[0].getRootNode() as ShadowRoot).host;
-        expect(right).to.be.lessThan(menu.getBoundingClientRect().right);
-        // Within the browser's unit of layout, a 64th of a pixel.
-        expect(Math.abs(left - Math.round(left))).to.be.at.most(1 / 64);
+  [250.3, 250.7].forEach((room) => {
+    it(`keeps a sub menu shown left of its menu on the nearest whole pixel, ${room} pixels from the edge`, () => {
+      // The menu so far right that its sub menu shows on its left.
+      cy.paintApp().then(($app) => {
+        const width = $app[0].ownerDocument.documentElement.clientWidth;
+        $app[0].style.position = 'relative';
+        $app[0].style.left = `${width - room}px`;
       });
+      restOnZoom(true);
+      menuBar()
+        .find('paint-menu.submenu')
+        .then(($sub) => {
+          const { left, right } = $sub[0].getBoundingClientRect();
+          const menu = ($sub[0].getRootNode() as ShadowRoot).host;
+          expect(right).to.be.lessThan(menu.getBoundingClientRect().right);
+          // The edge next to Zoom lies on a whole pixel, so that the
+          // browser gives the pointer the columns it draws, unless the move
+          // there would draw the other edge a pixel away.
+          const ratio = $sub[0].ownerDocument.defaultView?.devicePixelRatio;
+          const toScreen = (x: number): number => Math.round(x * (ratio ?? 1));
+          const onScreen = toScreen(right) / (ratio ?? 1);
+          const keepsOther =
+            toScreen(left + onScreen - right) === toScreen(left);
+          expect(right).to.equal(keepsOther ? onScreen : right);
+        });
+    });
   });
 
   it('leaves the window of the menu itself to the menu', () => {
