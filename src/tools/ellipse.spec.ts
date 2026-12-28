@@ -7,7 +7,10 @@ import {
   shapeToolBehaviors,
   ToolStage,
 } from '../testing/win95-shapes';
-import type { DrawingContext } from '../models/drawing-context';
+import {
+  createSidesHistory,
+  type SidesHistory,
+} from '../testing/sides-history';
 import { EllipseTool } from './ellipse';
 
 const shapes = readShapes(join(__dirname, '__fixtures__'), [
@@ -44,25 +47,13 @@ describe('EllipseTool', () => {
   });
 
   describe('over sides that Undo left on the screen', () => {
-    /**
-     * Returns a stage with a history whose sides the press takes off the
-     * screen, if any are given.
-     */
-    function createSidesStage(hasSides = true): {
+    function createSidesStage(hasSides = true): SidesHistory & {
       stage: ToolStage;
-      wipeLeftPixels: jest.Mock;
-      showLeftPixels: jest.Mock;
     } {
       const stage = new ToolStage(new EllipseTool());
-      const wipeLeftPixels = jest.fn(() => false);
-      const showLeftPixels = jest.fn();
-      stage.drawingContext.history = {
-        hideLeftPixels: () => hasSides,
-        wipeLeftPixels,
-        showLeftPixels,
-        markChanged: jest.fn(),
-      } as unknown as DrawingContext['history'];
-      return { stage, wipeLeftPixels, showLeftPixels };
+      const sides = createSidesHistory(hasSides);
+      stage.drawingContext.history = sides.history;
+      return { ...sides, stage };
     }
 
     test('wipes them at the release with the box between the corners of the drag', () => {
@@ -79,24 +70,27 @@ describe('EllipseTool', () => {
       });
     });
 
-    test('wipes them without a box when the drag is cancelled', () => {
-      const { stage, wipeLeftPixels, showLeftPixels } = createSidesStage();
+    // Measured in Windows 95 Paint with the Rectangle.
+    test('makes them part of the picture when the drag is cancelled', () => {
+      const { stage, wipeLeftPixels, keepLeftPixels } = createSidesStage();
 
       stage.press([2, 3]);
       stage.moveTo([6, 8]);
       stage.tool.onCancel?.(stage.drawingContext);
+      stage.tool.onCancel?.(stage.drawingContext);
 
-      expect(wipeLeftPixels).toHaveBeenCalledWith(undefined);
-      expect(showLeftPixels).not.toHaveBeenCalled();
+      expect(keepLeftPixels).toHaveBeenCalledTimes(1);
+      expect(wipeLeftPixels).not.toHaveBeenCalled();
     });
 
-    test('wipes nothing more once the drag has ended', () => {
-      const { stage, wipeLeftPixels } = createSidesStage();
+    test('keeps nothing once the drag has ended', () => {
+      const { stage, wipeLeftPixels, keepLeftPixels } = createSidesStage();
 
       stage.drag([2, 3], [6, 8]);
       stage.tool.onCancel?.(stage.drawingContext);
 
       expect(wipeLeftPixels).toHaveBeenCalledTimes(1);
+      expect(keepLeftPixels).not.toHaveBeenCalled();
     });
 
     test('wipes nothing for a press that took none off the screen', () => {

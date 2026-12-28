@@ -82,11 +82,21 @@ export abstract class ShapeTool implements Tool {
   }
 
   /**
-   * Discards the drag. The sides that its press took off the screen stay
-   * off it. Returns false: Undo takes back the last step as well.
+   * Discards the drag. Returns false: Undo takes back the last step as
+   * well.
+   *
+   * Measured in Windows 95 Paint with the Rectangle, over sides that a
+   * step holds: Esc while the button is held (2 of 2) and the other button
+   * (1 of 1) bring back the sides that the press took off the screen and
+   * make all of them part of the picture, and neither is a step. Not
+   * measured: the Ellipse and the Rounded Rectangle, and sides that no step
+   * holds, which do the same here.
    */
-  onCancel(drawingContext: DrawingContext): boolean {
-    this.wipeHiddenSides(drawingContext);
+  onCancel({ history }: DrawingContext): boolean {
+    if (this.hasHiddenSides) {
+      this.hasHiddenSides = false;
+      history?.keepLeftPixels();
+    }
     return false;
   }
 
@@ -98,22 +108,22 @@ export abstract class ShapeTool implements Tool {
    * them: the Undo of an Ellipse or a Rounded Rectangle (2 of 2 each)
    * drawn from (240, 80) by (20, 40) across a side gives back x 240 to 259
    * of it, the part in the box of the shape, and that part stays through
-   * the Undo of the steps before and Repeat. Not measured: the Rectangle
-   * across them, which does the same here; the box at other line widths,
-   * which is the box between the two corners of the drag here; Esc during
-   * the drag, which gives back nothing here.
+   * the Undo of the steps before and Repeat. So does a Rectangle with the
+   * outline five pixels wide, and one filled only (1 of 1 each), and an
+   * Ellipse filled only (1 of 1): the box is the one between the corners of
+   * the drag, not widened by the line. Not measured: the Rectangle across
+   * them with the outline one pixel wide, and the Ellipse with an outline
+   * five pixels wide, which do the same here.
    */
-  private wipeHiddenSides({ history }: DrawingContext, box?: Box): void {
+  private wipeHiddenSides({ history }: DrawingContext, box: Box): void {
     if (this.hasHiddenSides) {
       this.hasHiddenSides = false;
-      history?.wipeLeftPixels(
-        box && {
-          x: box.left,
-          y: box.top,
-          width: box.width,
-          height: box.height,
-        },
-      );
+      history?.wipeLeftPixels({
+        x: box.left,
+        y: box.top,
+        width: box.width,
+        height: box.height,
+      });
     }
   }
 

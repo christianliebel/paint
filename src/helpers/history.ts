@@ -177,14 +177,14 @@ export class History {
     }
 
     this.leftPixels = undefined;
-    if (box && leftPixels.isHeld) {
-      this.setInSteps(intersectBox(leftPixels.blocks, box), leftPixels.value);
+    const { blocks, isHeld, isHidden, value } = leftPixels;
+    if (!isHidden) {
+      this.takeOffScreen(blocks);
     }
-    if (leftPixels.isHidden) {
-      return false;
+    if (box && isHeld) {
+      this.setInSteps(intersectBox(blocks, box), value);
     }
-    this.takeOffScreen(leftPixels.blocks);
-    return true;
+    return !isHidden;
   }
 
   /**
@@ -246,6 +246,20 @@ export class History {
     }
     leftPixels.blocks = outside;
     if (outside.length === 0) {
+      this.leftPixels = undefined;
+    }
+  }
+
+  /**
+   * Shows the pixels of leavePixels() again and makes all of them part of
+   * the pictures of the step that the history is at and of the steps before
+   * it, see ShapeTool.onCancel().
+   */
+  keepLeftPixels(): void {
+    const { leftPixels } = this;
+    if (leftPixels) {
+      this.showLeftPixels();
+      this.setInSteps(leftPixels.blocks, leftPixels.value);
       this.leftPixels = undefined;
     }
   }

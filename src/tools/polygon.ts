@@ -148,7 +148,11 @@ export class PolygonTool implements Tool {
     // Measured in Windows 95 Paint, with sides that no step holds (2 of 2
     // each, after View Bitmap, Repeat or Undo of a step before): Esc during
     // that press gives them back as well, and the press is no step. So the
-    // press only hides them, and its release wipes them.
+    // press only hides them, and its release wipes them. Not measured:
+    // whether the sides that Esc gives back, here or with sides that a step
+    // holds, are part of the picture then, as after a cancelled Rectangle,
+    // see ShapeTool.onCancel(); the Undo afterwards shows them either way.
+    // Here they are on the screen only again.
     this.hasDrawnOnPress =
       !this.hasHiddenHeldSides && (history?.hideLeftPixels() ?? false);
     if (this.hasDrawnOnPress) {
