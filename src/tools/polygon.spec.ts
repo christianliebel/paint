@@ -869,6 +869,39 @@ describe('PolygonTool', () => {
         },
       );
 
+      // Measured in Windows 95 Paint (2 of 2 each).
+      test.each<[string, () => void]>([
+        [
+          'a move by one pixel and back',
+          () => {
+            polygon().onPointerHover(9, 1);
+            polygon().onPointerHover(8, 1);
+          },
+        ],
+        ['the end of the menus', () => polygon().onMenuBarClose()],
+      ])(
+        'takes a click after Esc with no button held and %s as a step',
+        (_, act) => {
+          discardOpenPolygon();
+          polygon().onPointerHover(8, 1);
+          act();
+          clock.time += 1000;
+          polygon().onPointerDown(8, 1, drawingContext, black);
+
+          expect(polygon().onPointerUp(8, 1, drawingContext)).toBe(true);
+        },
+      );
+
+      // Measured in Windows 95 Paint (2 of 2).
+      test('takes no unmoved click after Esc with no button held as a step', () => {
+        discardOpenPolygon();
+        polygon().onPointerHover(8, 1);
+        clock.time += 1000;
+        polygon().onPointerDown(8, 1, drawingContext, black);
+
+        expect(polygon().onPointerUp(8, 1, drawingContext)).toBe(false);
+      });
+
       // Measured in Windows 95 Paint (2 of 2).
       test('takes a click after a right click after Esc with no button held as a step', () => {
         discardOpenPolygon();
