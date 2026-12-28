@@ -783,7 +783,6 @@ describe('PolygonTool', () => {
       });
     });
 
-    // Not measured, as the app does it.
     describe('when a polygon is cancelled otherwise', () => {
       beforeEach(() => {
         history.wipeLeftPixels();
@@ -799,19 +798,34 @@ describe('PolygonTool', () => {
         return polygon().onPointerUp(x, y, drawingContext);
       }
 
-      test('takes a click at the same place soon after Esc pressed after the release as a step', () => {
-        press(2, 5);
-        cancel('escape');
-        polygon().onPointerUp(2, 5, drawingContext);
-        press(3, 1);
-        polygon().onPointerUp(8, 1, drawingContext);
-        // Esc with no button held, after an Esc during a press before.
-        polygon().onCancel(drawingContext);
+      // Measured in Windows 95 Paint (2 of 2 each): Esc with no button held
+      // takes the open polygon away, and of the next two clicks one is a
+      // step; which one was not read, here the first is not.
+      test.each([100, 2000])(
+        'takes the polygon away at Esc after the release, and of two clicks %i ms later only the second is a step',
+        (gap) => {
+          // An Esc during a press before counts no more.
+          press(2, 5);
+          cancel('escape');
+          polygon().onPointerUp(2, 5, drawingContext);
+          press(3, 1);
+          polygon().onPointerUp(8, 1, drawingContext);
 
-        expect(clickSoon(3, 1)).toBe(true);
-        expect(polygon().isOpen()).toBe(false);
-      });
+          polygon().onCancel(drawingContext);
+          expect(polygon().isOpen()).toBe(false);
+          expect(picture.rows).toEqual(rows(false, true, 2));
+          clock.time += gap;
+          polygon().onPointerDown(8, 1, drawingContext, black);
+          expect(polygon().onPointerUp(8, 1, drawingContext)).toBe(false);
+          press(2, 5);
 
+          expect(polygon().onPointerUp(2, 5, drawingContext)).toBe(true);
+          expect(polygon().isOpen()).toBe(false);
+          expect(picture.rows).toEqual(rows(false, true, 2));
+        },
+      );
+
+      // Measured in Windows 95 Paint (2 of 2).
       test('swallows a click at the same place soon after Esc during the first press of a polygon', () => {
         press(2, 5);
         cancel('escape');
@@ -821,7 +835,26 @@ describe('PolygonTool', () => {
         expect(polygon().isOpen()).toBe(false);
       });
 
-      // The press that closes the polygon forgets itself, see close().
+      // Measured in Windows 95 Paint (2 of 2 each).
+      test.each<[string, number, [number, number]]>([
+        ['at the same place 2 s', 2000, [2, 5]],
+        ['away 0.6 s', 600, [8, 5]],
+      ])(
+        'takes a click %s after Esc during the first press as a step that starts no polygon',
+        (_, gap, [x, y]) => {
+          press(2, 5);
+          cancel('escape');
+          polygon().onPointerUp(2, 5, drawingContext);
+          clock.time += gap;
+          polygon().onPointerDown(x, y, drawingContext, black);
+
+          expect(polygon().onPointerUp(x, y, drawingContext)).toBe(true);
+          expect(polygon().isOpen()).toBe(false);
+        },
+      );
+
+      // Not measured: the press that closes the polygon forgets itself, see
+      // close().
       test('takes a click at the same place soon after Esc during the press that closes a polygon as a step', () => {
         press(3, 1);
         polygon().onPointerUp(8, 1, drawingContext);

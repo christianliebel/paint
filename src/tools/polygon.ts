@@ -89,14 +89,19 @@ export class PolygonTool implements Tool {
    */
   private hasHiddenSides = false;
   /**
-   * Whether Esc has cancelled the press that is held, see onDragCancel().
+   * What has cancelled the press that is held, see onDragCancel().
    */
-  private isCancelledByEscape = false;
+  private dragCancelCause?: DragCancelCause;
   /**
    * Whether the last press was cancelled by Esc, so that the next press may
    * be the second click of a double click, see onCancel().
    */
   private isAfterEscape = false;
+  /**
+   * Whether Esc with no button held has discarded an open polygon, so that
+   * the next press draws nothing, see onCancel().
+   */
+  private ignoresNextPress = false;
 
   /**
    * @param now Returns the current time in milliseconds.
@@ -133,7 +138,9 @@ export class PolygonTool implements Tool {
     this.hasWiped = false;
     const isAfterEscape = this.isAfterEscape;
     this.isAfterEscape = false;
-    if (isAfterEscape && isDoubleClick) {
+    const ignoresPress = this.ignoresNextPress;
+    this.ignoresNextPress = false;
+    if ((isAfterEscape && isDoubleClick) || ignoresPress) {
       // See onCancel(). The cancelled press has left hasDrawnOnPress false:
       // one that took sides off the screen sets it back at the cancel, and
       // one that closed the polygon has forgotten itself.
@@ -337,7 +344,7 @@ export class PolygonTool implements Tool {
    * discards the polygon as for the other button.
    */
   onDragCancel(_: DrawingContext, cause: DragCancelCause): boolean {
-    this.isCancelledByEscape = cause === 'escape';
+    this.dragCancelCause = cause;
     return false;
   }
 
@@ -350,17 +357,26 @@ export class PolygonTool implements Tool {
    * still counts the cancelled press for a double click: a click within the
    * double-click time draws nothing and is no step, while one after two
    * seconds, or after the other button, is a step that draws nothing, see
-   * onPointerUp() (2 of 2 each). Not measured: Esc during a press on sides
-   * that Undo or Repeat left, where the same rule holds here; Esc during
-   * the first press of a new polygon, after which such a click draws
-   * nothing and is no step here as well; Esc pressed after the release,
-   * with no button held, after which such a click is a step here; Esc
-   * during the press that closes a polygon by a double click, which forgets
-   * the press here, so that such a click is a step.
+   * onPointerUp() (2 of 2 each). So does Esc during the first press of a
+   * new polygon: a click at the same place 0.1 s later is no step, one
+   * after 2 s is, and a click 60 pixels away starts no polygon (2 of 2
+   * each).
+   *
+   * Measured in Windows 95 Paint as well (2 of 2, a click 0.1 s and 2 s
+   * after Esc alike): Esc with no button held takes the whole open polygon
+   * off the screen, is no step, and Undo does not bring it back; of the
+   * next two clicks, at the place of the last corner and 60 pixels away,
+   * only one is a step, and neither draws anything. Here the first press
+   * after it draws nothing and is no step; which of the two it is there was
+   * not read. Not measured: Esc during a press on sides that Undo or Repeat
+   * left, where the same rules hold here; Esc during the press that closes
+   * a polygon by a double click, which forgets the press here, so that such
+   * a click is a step.
    */
   onCancel(drawingContext: DrawingContext): boolean {
-    const press = this.isCancelledByEscape ? this.lastPress : undefined;
-    this.isCancelledByEscape = false;
+    const cause = this.dragCancelCause;
+    this.dragCancelCause = undefined;
+    const press = cause === 'escape' ? this.lastPress : undefined;
     if (this.hasHiddenSides) {
       this.hasHiddenSides = false;
       this.hasDrawnOnPress = false;
@@ -369,6 +385,7 @@ export class PolygonTool implements Tool {
     const corners = this.end(drawingContext);
     this.lastPress = press;
     this.isAfterEscape = press !== undefined;
+    this.ignoresNextPress = cause === undefined && corners.length > 0;
     return corners.length > 0;
   }
 
@@ -496,6 +513,7 @@ export class PolygonTool implements Tool {
     this.color = undefined;
     this.lastPress = undefined;
     this.isAfterEscape = false;
+    this.ignoresNextPress = false;
     this.isSettingCorner = false;
     if (corners.length > 0) {
       dispatchAreaEndEvent(element);
