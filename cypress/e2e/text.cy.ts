@@ -1701,15 +1701,36 @@ describe('Text', () => {
   }
 
   // Measured in Windows 95 Paint (3 of 3): Esc with "-12" typed brings no
-  // message, and the next box shows "-12" in the size field.
+  // message, and the next box shows "-12" in the size field, its letters
+  // equal to those of size 9.
   it('shows a size below 1 taken by Esc as typed in the next box', () => {
     typeIntoBox();
     typeIntoSizeField('-12');
     cy.pressKeys('Escape');
     expectBox();
     expectSizeMessage(false);
+    expectFontSize(9);
     typeIntoBox();
     sizeField().find('input').should('have.value', '-12');
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): the letters of "-16" match those
+  // of 13 but for the "x" in the box. "-15" was not read and is drawn at 1
+  // here.
+  (
+    [
+      ['-16', 13],
+      ['-15', 1],
+    ] as const
+  ).forEach(([typed, size]) => {
+    it(`draws "${typed}" taken by Esc at ${size}`, () => {
+      typeIntoBox();
+      typeIntoSizeField(typed);
+      cy.pressKeys('Escape');
+      expectFontSize(size);
+      typeIntoBox();
+      sizeField().find('input').should('have.value', typed);
+    });
   });
 
   // The size chosen from the list is shown as its number in the next box,
@@ -1749,7 +1770,7 @@ describe('Text', () => {
     typeIntoBox();
     typeIntoSizeField('-12abc');
     cy.pressKeys('Tab');
-    expectFontSize(1);
+    expectFontSize(9);
     cy.tick(1000);
     waitForApp();
     sizeField().find('input').should('have.value', '-12abc');
