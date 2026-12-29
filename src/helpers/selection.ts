@@ -1,6 +1,6 @@
 import type { DrawingContext } from '../models/drawing-context';
 import type { Box, Selection } from '../models/selection';
-import { becomesWhite } from './black-and-white';
+import { becomesWhite, getPatternLevel } from './black-and-white';
 import { clearContext } from './clear-context';
 import { colorToRgb } from './color-to-rgb';
 import { getPathMask } from './free-form';
@@ -431,7 +431,7 @@ export function putDownSelection(drawingContext: DrawingContext): void {
  * there before. A box whose pixels are hidden shows nothing.
  */
 export function showSelection(drawingContext: DrawingContext): void {
-  const { colors, drawOpaque, previewContext } = drawingContext;
+  const { drawOpaque, previewContext } = drawingContext;
   const selection = getShownBox(drawingContext.selection);
   if (!previewContext || !selection) {
     return;
@@ -453,12 +453,7 @@ export function showSelection(drawingContext: DrawingContext): void {
   // picture, it must not read back what the canvas holds.
   const { width, height } = pixels;
   const shown = previewContext.createImageData(width, height);
-  const isLeftOut = getLeftOutTest(
-    selection,
-    colors.secondary,
-    drawOpaque,
-    true,
-  );
+  const isLeftOut = getLeftOutTest(selection, drawingContext, true);
   for (let index = 0; index < width * height; index++) {
     if (!isLeftOut(index)) {
       const start = 4 * index;
@@ -652,11 +647,7 @@ function getShownPixels(
     return pixels;
   }
 
-  const isLeftOut = getLeftOutTest(
-    shown,
-    colors.secondary,
-    drawingContext.drawOpaque,
-  );
+  const isLeftOut = getLeftOutTest(shown, drawingContext);
   const { width, height } = shown.pixels;
   for (let row = 0; row < height; row++) {
     const target = (shown.y - selection.y + row) * selection.width;
@@ -736,6 +727,7 @@ function fillSelection(
  * inside of the picture.
  */
 function drawSelection({
+  blackAndWhite,
   colors,
   context: target,
   drawOpaque,
@@ -761,7 +753,11 @@ function drawSelection({
 
   // The pixels that are left out keep what the target shows there, and so
   // do those that are not selected.
-  const isLeftOut = getLeftOutTest(selection, colors.secondary, drawOpaque);
+  const isLeftOut = getLeftOutTest(selection, {
+    blackAndWhite,
+    colors,
+    drawOpaque,
+  });
   const imageData = target.getImageData(left, top, width, height);
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
@@ -789,8 +785,11 @@ function drawSelection({
  */
 function getLeftOutTest(
   selection: Selection,
-  secondary: string,
-  drawOpaque: boolean,
+  {
+    blackAndWhite,
+    colors: { secondary },
+    drawOpaque,
+  }: Pick<DrawingContext, 'blackAndWhite' | 'colors' | 'drawOpaque'>,
   isShown = false,
 ): (index: number) => boolean {
   const { pixels, mask } = selection;
@@ -806,12 +805,40 @@ function getLeftOutTest(
   }
 
   const never = (): boolean => false;
-  const hasSecondary = drawOpaque ? never : getColorTest(pixels, secondary);
+  const hasSecondary = drawOpaque
+    ? never
+    : getTransparentTest(pixels, secondary, blackAndWhite);
   // Only an area in black and white has a state without light pixels.
   const isWhite =
     state?.light === false ? getColorTest(pixels, '#ffffff') : never;
   return (index) =>
     isUnselected(index) || hasSecondary(4 * index) || isWhite(4 * index);
+}
+
+/**
+ * Returns a function that tells whether the pixel that begins at the given
+ * index of the data is left out by the transparent option: one of the
+ * secondary color.
+ *
+ * Measured in Windows 95 Paint, in black and white: with black as the
+ * secondary color every pixel is left out, the white ones too, and with
+ * any other well, white or a pattern, exactly the white pixels: with the
+ * Select tool, the Free-Form Select tool and a pasted box, for white, black
+ * and four patterns (wells 7, 9, 19 and 23). Not measured: a color typed
+ * into Edit Colors whose pattern is black at every pixel, as black's is.
+ */
+function getTransparentTest(
+  pixels: ImageData,
+  secondary: string,
+  blackAndWhite: boolean,
+): (index: number) => boolean {
+  if (!blackAndWhite) {
+    return getColorTest(pixels, secondary);
+  }
+
+  return getPatternLevel(colorToRgb(secondary)) === 0
+    ? () => true
+    : getColorTest(pixels, '#ffffff');
 }
 
 /**

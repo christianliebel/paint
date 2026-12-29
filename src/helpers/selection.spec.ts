@@ -749,12 +749,12 @@ describe('the pixels that a stretched selection draws', () => {
   });
 
   // Not measured in black and white: a box draws as a moved box does, an
-  // area leaves out white and, with the transparent option, the secondary
-  // color.
+  // area leaves out white. Measured: with the transparent option, white is
+  // left out whatever the secondary color, unless it is black.
   test.each<[Stretch, string]>([
-    [{ shape: 'box', drawOpaque: false, secondary: palette.a }, 'a'],
+    [{ shape: 'box', drawOpaque: false, secondary: palette.a }, '.'],
     [{ shape: 'box', drawOpaque: false }, '.'],
-    [{ shape: 'area', drawOpaque: false, secondary: palette.a }, 'a.'],
+    [{ shape: 'area', drawOpaque: false, secondary: palette.a }, '.'],
     [{ shape: 'area', drawOpaque: true, secondary: palette.a }, '.'],
   ])('keeps the rules of white in black and white: %p', (scene, leftOut) => {
     const stage = stretch({ ...scene, blackAndWhite: true });
@@ -815,7 +815,7 @@ describe('the pixels that a stretched selection draws', () => {
     pressScaledSelection(selection, false);
     moveScaledSelection(selection);
 
-    expect(shownColors(stage)).toBe(sorted(COLORS.replace(/[a.]/g, '')));
+    expect(shownColors(stage)).toBe(sorted(COLORS.replace('.', '')));
   });
 
   test('keeps hiding them after a move without a press', () => {
@@ -1186,5 +1186,49 @@ describe('the own copy of a box flipped where it lies', () => {
 
     expect(stage.preview.rows[1]).toBe('      ');
     expect(stage.picture.rows[1]).toBe('..gr..');
+  });
+});
+
+describe('a transparent box in black and white', () => {
+  /**
+   * A box of black and white pixels lifted off a picture in black and white
+   * and moved one pixel down onto a black row, with the transparent option.
+   */
+  function createBlackAndWhiteStage(secondary: string) {
+    const picture = new Picture(['......', '.#.#..', '######', '......']);
+    const preview = new Picture(['      ', '      ', '      ', '      ']);
+    const drawingContext = {
+      context: picture,
+      previewContext: preview,
+      blackAndWhite: true,
+      colors: { primary: palette['#'], secondary },
+      drawOpaque: false,
+      selection: { x: 1, y: 1, width: 3, height: 1 },
+      history: { revert: jest.fn(), leaveOutPixels: jest.fn() },
+      lastLift: {},
+    } as unknown as DrawingContext;
+    liftSelection(drawingContext, false);
+    (drawingContext.selection as Selection).y = 2;
+    return { picture, preview, drawingContext };
+  }
+
+  // Measured in Windows 95 Paint: with white or a pattern as the secondary
+  // color, exactly the white pixels are left out (wells 7, 9, 14, 19 and
+  // 23); with black, every pixel (read twice).
+  test.each([
+    ['white', '#ffffff', ' # # '],
+    ['the pattern of grey 82', '#525252', ' # # '],
+    ['the pattern of red', '#ff0000', ' # # '],
+    ['the pattern of grey 5, black but at one pixel of 64', '#050505', ' # # '],
+    ['black', '#000000', '     '],
+  ])('leaves out the right pixels with %s', (_name, secondary, row) => {
+    const stage = createBlackAndWhiteStage(secondary);
+
+    showSelection(stage.drawingContext);
+    expect(stage.preview.rows[2].slice(0, 5)).toBe(row);
+
+    // Where a pixel is left out, the black row shows.
+    stampSelection(stage.drawingContext);
+    expect(stage.picture.rows[2]).toBe('######');
   });
 });
