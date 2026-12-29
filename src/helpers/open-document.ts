@@ -6,6 +6,7 @@ import { cancelDrawing, finishDrawing } from './finish-drawing';
 import { handleUnsavedChanges } from './handle-unsaved-changes';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { resetView } from './magnifier';
+import { isBitmapFileName } from './bitmap-file';
 import { isPngFileName } from './png-file-name';
 import { UnreadableFileError } from './unreadable-file';
 import { replaceDocument } from './update-document-context';
@@ -20,8 +21,15 @@ import { replaceDocument } from './update-document-context';
  *
  * The document context is only updated after the image has been loaded, so a
  * file that cannot be loaded never becomes the target of the Save action. The
- * file handle is only kept for PNG files, as this is the only format Paint
- * writes; other files are saved via Save As.
+ * file handle is only kept for the types that Paint writes, PNG and the
+ * bitmap (.bmp, .dib), which File > Save writes as a 24-bit bitmap whatever
+ * the number of bits of the file was; files of other types are saved via
+ * Save As. Not measured: File > Save of an opened bitmap of fewer than 24
+ * bits. Measured in Windows 95 Paint: Save As of an opened file preselects
+ * the type of the file's depth ("16 Color Bitmap" for a 4-bit file, "256
+ * Color Bitmap" for an 8-bit one, "24-bit Bitmap" for a 24-bit one), so the
+ * original probably keeps the depth; here 24 bits are written, with the
+ * same pixels.
  *
  * A file that is not an image is reported to the user, after the question to
  * save, see readImageFile(). The picture keeps its pixels and its size, but
@@ -102,7 +110,9 @@ export async function openDocument(
   }
 
   replaceDocument(
-    isPngFileName(currentFile.name) ? handle : undefined,
+    isPngFileName(currentFile.name) || isBitmapFileName(currentFile.name)
+      ? handle
+      : undefined,
     currentFile.name,
     drawingContext,
   );

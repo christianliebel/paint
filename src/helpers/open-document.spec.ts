@@ -146,6 +146,18 @@ describe('openDocument', () => {
     expect(drawingContext.document.handle).toBe(handle);
   });
 
+  test.each(['image.bmp', 'SCAN.DIB'])(
+    'keeps the handle of the bitmap file %s',
+    async (name) => {
+      const handle = createHandle(name);
+
+      await openDocument(createFile(name), handle, drawingContext);
+
+      expect(drawingContext.document.title).toBe(name);
+      expect(drawingContext.document.handle).toBe(handle);
+    },
+  );
+
   test('does not keep the handle of a file in another format', async () => {
     const handle = createHandle('photo.jpg');
 
