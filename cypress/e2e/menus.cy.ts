@@ -1289,6 +1289,26 @@ describe('Menus', () => {
     });
   });
 
+  // Measured in Windows 95 Paint: with the middle button held, a left
+  // click on a menu title opens the menu, which stays open after the middle
+  // button's release. The browser tells that left click as moves.
+  it('opens a menu by a left click while the middle button is held', () => {
+    menuBar()
+      .find('li')
+      .contains('Image')
+      .then(($title) => {
+        const rect = $title[0].getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        cy.wrap($title).pointerAt('down', x, y, { button: 1, buttons: 4 });
+        cy.wrap($title).pointerAt('move', x, y, { button: 0, buttons: 5 });
+        cy.wrap($title).pointerAt('move', x, y, { button: 0, buttons: 4 });
+        cy.wrap($title).pointerAt('up', x, y, { button: 1, buttons: 0 });
+      });
+    menuBar().find('li.active').should('contain.text', 'Image');
+    menuBar().find('paint-menu').should('be.visible');
+  });
+
   it('hides and shows the thumbnail by the View menu while zoomed in', () => {
     // At a first visit the thumbnail is on and shows with the first zoom.
     cy.menu('View', 'Zoom', 'Large Size');

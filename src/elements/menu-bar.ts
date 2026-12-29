@@ -259,6 +259,8 @@ export class MenuBar extends LitElement {
                 this.onItemPointerDown(event, index)}"
               @pointerup="${(event: PointerEvent) =>
                 this.onItemPointerUp(event)}"
+              @pointermove="${(event: PointerEvent) =>
+                this.onItemChord(event, index)}"
               @pointerenter="${(event: PointerEvent) =>
                 this.onItemEnter(event, index)}"
               @mousedown="${(event: MouseEvent) => event.preventDefault()}"
@@ -463,6 +465,27 @@ export class MenuBar extends LitElement {
           { x: event.clientX, y: event.clientY },
         ),
       );
+    }
+  }
+
+  /**
+   * Takes a press or a release of the left button while another button of
+   * the mouse is held, which the browser tells as a move with the left
+   * button as the one that changed, as a press or a release on the item.
+   *
+   * Measured in Windows 95 Paint (2 of 2): with the middle button held, a
+   * left click on the title of the Image menu opened the menu, and it
+   * stayed open after the release of the middle button. Not measured: the
+   * right button held, which here does the same.
+   */
+  private onItemChord(event: PointerEvent, item: number): void {
+    if (event.button !== 0) {
+      return;
+    }
+    if ((event.buttons & 1) !== 0) {
+      this.onItemPointerDown(event, item);
+    } else {
+      this.onItemPointerUp(event);
     }
   }
 
