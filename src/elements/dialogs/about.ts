@@ -112,13 +112,15 @@ export class About extends LitElement {
 
       /*
        * A value begins at x 277, or further left where it is too long for
-       * the room up to the client area's edge, as the browser's storage can
-       * be. Not measured: a value too long for the room after its label
-       * makes the window wider.
+       * the room up to where the rule above ends, as the browser's storage
+       * can be: the values of the original end before the rule does, 11
+       * pixels and more before the client area's edge. Not measured: a
+       * value too long for the room after its label, which reaches
+       * beyond the rule here.
        */
       .row {
         display: flex;
-        align-self: stretch;
+        width: 250px;
       }
 
       .row > :first-child {
