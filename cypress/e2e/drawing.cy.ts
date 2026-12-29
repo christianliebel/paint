@@ -343,7 +343,7 @@ describe('Drawing', () => {
     holdCornerHandle(() => expectBlack('preview', 300, 200, 0));
   });
 
-  it('ends an open box for a text when a handle of the picture is dragged', () => {
+  it('keeps an open box for a text through a drag of a handle of the picture', () => {
     setSize(300, 200, 'OK');
     cy.selectTool('Text');
     cy.drag([
@@ -357,14 +357,83 @@ describe('Drawing', () => {
     holdCornerHandle(() => {
       cy.paintApp()
         .find('paint-text-area')
-        .should('have.css', 'display', 'none');
-      cy.picture()
-        .pixels(20, 20, 120, 40)
-        .should((area) =>
-          expect(countColor(area, BLACK)).to.be.greaterThan(10),
-        );
+        .should('not.have.css', 'display', 'none');
+      expectBlack('picture', 300, 200, 0);
     });
     expectSize(312, 212);
+    // Measured in Windows 95 Paint: the box stays open with its text, but
+    // the keys are no longer its own and no caret shows; Ctrl+Z still
+    // takes its last letter, and a click into the box gives the keys back.
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .should('have.value', 'abc')
+      .should(($field) =>
+        expect(
+          ($field[0].getRootNode() as ShadowRoot).activeElement,
+        ).not.to.equal($field[0]),
+      );
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('.caret')
+      .should('have.attr', 'hidden');
+    cy.pressKeys('Ctrl+Z');
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .should('have.value', 'ab')
+      .click(30, 10, { scrollBehavior: false })
+      .should(($field) =>
+        expect(($field[0].getRootNode() as ShadowRoot).activeElement).to.equal(
+          $field[0],
+        ),
+      );
+    // A click beside the box draws the text, and the change of size is a
+    // step of its own before the text's.
+    cy.clickPixel([250, 180]);
+    cy.picture()
+      .pixels(20, 20, 120, 40)
+      .should((area) => expect(countColor(area, BLACK)).to.be.greaterThan(10));
+    // A browser takes the focus from the field that no longer shows, but
+    // not always before the next event made up here.
+    cy.paintApp()
+      .find('paint-text-area')
+      .should('have.css', 'display', 'none')
+      .find('textarea')
+      .then(($field) => $field[0].blur());
+    cy.pressKeys('Ctrl+Z');
+    expectSize(312, 212);
+    expectBlack('picture', 312, 212, 0);
+    cy.pressKeys('Ctrl+Z');
+    expectSize(300, 200);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): a box outside of the smaller
+  // picture draws nothing, but its text is a step of its own.
+  it('records a step for a text box outside of the smaller picture', () => {
+    setSize(300, 200, 'OK');
+    cy.selectTool('Text');
+    cy.drag([
+      [200, 140],
+      [280, 180],
+    ]);
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .type('Hi', { scrollBehavior: false });
+    cy.paintApp().find('paint-handle[data-handle="corner"]').dragBy(-150, -100);
+    expectSize(151, 101);
+    cy.clickPixel([50, 70]);
+    expectBlack('picture', 151, 101, 0);
+    cy.paintApp()
+      .find('paint-text-area')
+      .should('have.css', 'display', 'none')
+      .find('textarea')
+      .then(($field) => $field[0].blur());
+    cy.pressKeys('Ctrl+Z');
+    expectSize(151, 101);
+    cy.pressKeys('Ctrl+Z');
+    expectSize(300, 200);
   });
 
   it('keeps a Curve unfinished while the picture gets another size', () => {

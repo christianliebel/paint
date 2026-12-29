@@ -2050,6 +2050,11 @@ export class Canvas extends LitElement {
    */
   private pressPictureHandle(handle: PictureHandle, event: PointerEvent): void {
     this.endCancel();
+    // Measured in Windows 95 Paint: an open box for a text loses the keys,
+    // see releasePictureHandle().
+    if (this.drawingContext.text.active) {
+      this.textArea?.releaseKeys();
+    }
     this.pictureDrag = {
       handle,
       pointerId: event.pointerId,
@@ -2085,6 +2090,29 @@ export class Canvas extends LitElement {
    * A release without a move, or at the size the picture has, changes
    * nothing: measured in Windows 95 Paint, it leaves no step and an open
    * polygon open, see resizeWithShape().
+   *
+   * Measured in Windows 95 Paint with an open box for a text (a box of
+   * 80 x 40 in a picture of 300 x 200, a handle dragged): the box stays
+   * open at its place with its text through the drag and the change of
+   * size (11 of 11), also after Esc during the drag, which takes back only
+   * the change of size (2 of 2). The keys are no longer the box's: a
+   * letter typed after the drag does not reach it and no caret blinks (4
+   * of 4 over the three handles, 6 of 6 in all), and Left, Home,
+   * Backspace, Enter and Tab change nothing (once); a click into the box
+   * gives them back (4 of 4), see TextArea.releaseKeys(). Paint's
+   * shortcuts still act: Esc removes the box and its text (5 of 5), Ctrl+Z
+   * takes back its last letter while the size stays (2 of 2), and a click
+   * beside the box draws the text (3 of 3). The change of size is a step
+   * of its own before the text's: the first Undo after the text was drawn
+   * takes the text, the second the change of size (2 of 2). A box that the
+   * smaller picture cuts stays whole over the edge, and its text is drawn
+   * where the picture holds it; a box that lies outside of the smaller
+   * picture draws nothing, but its text is a step of its own all the same
+   * (2 of 2 each). Known difference: there the box shows its text over
+   * the grey beside the picture, here only its frame. Not measured: a
+   * press on a handle without a move, which takes the keys here as well;
+   * where Tab goes while the Fonts window shows; a longer text across the
+   * edge that cuts the box.
    */
   private releasePictureHandle(event: PointerEvent): void {
     // The moves on the way may not have arrived.
@@ -2192,13 +2220,12 @@ export class Canvas extends LitElement {
    * during the drag; the next click adds a side to the polygon, the next
    * drag bends the curve, and choosing another tool ends them. See
    * resizeWithShape() for what the steps hold and what Undo, Repeat and Esc
-   * do afterwards, and cancelPictureDrag() for the other button. Known
-   * difference: an open box for a text is closed here when the drag begins,
-   * while in Windows 95 Paint it stays open with its text and keeps the
-   * keys. No box is selected when the drag begins: the handles do not show
-   * then, see the style of paint-handle. Measured as well: the Shift and the
-   * Ctrl key change nothing, held throughout, only at the press or only at
-   * the release.
+   * do afterwards, and cancelPictureDrag() for the other button. An open
+   * box for a text stays open with its text but loses the keys, see
+   * releasePictureHandle(). No box is selected when the drag begins: the
+   * handles do not show then, see the style of paint-handle. Measured as
+   * well: the Shift and the Ctrl key change nothing, held throughout, only
+   * at the press or only at the release.
    */
   private showPictureSize(position: Point): void {
     const drag = this.pictureDrag;
@@ -2207,7 +2234,9 @@ export class Canvas extends LitElement {
       return;
     }
 
-    if (!drag.size) {
+    // Measured in Windows 95 Paint: an open box for a text stays open, see
+    // releasePictureHandle().
+    if (!drag.size && !this.drawingContext.text.active) {
       this.endText();
       if (!KEPT_SHAPE_TOOLS.has(this.drawingContext.tool)) {
         finishDrawing(this.drawingContext);
