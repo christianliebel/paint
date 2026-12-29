@@ -1363,6 +1363,31 @@ export class Canvas extends LitElement {
   };
 
   /**
+   * Cancels a drag that is held when the browser's window loses the focus
+   * or the page is hidden, as Esc does, also with Shift held.
+   *
+   * Measured in Windows 95 Paint: another window that becomes active, the
+   * Start menu or a window chosen by Alt+Tab, cancels what Esc or the other
+   * button cancels, the same way: a stroke, a line, a shape, a Select
+   * frame, a handle of a selection or of the picture, a box for a text
+   * being drawn, an unfinished curve, a box moved with Ctrl or with Shift.
+   * Moves with the button still held draw nothing, nor does the release.
+   * An open polygon, an open box for a text and a floating box stay as
+   * they are. Pick Color and the Magnifier held: the tool before is chosen
+   * again, nothing is picked, and the last step is lost, as at Esc (2 of 2
+   * each). Not measured: the frame of an open box held, which is taken
+   * back here as by Esc. A finger on the picture is left alone: touch input
+   * has its own rules.
+   */
+  private readonly deactivationListener = ({ type }: Event): void => {
+    const isHeld = this.pointerDown || !!this.pictureDrag;
+    const isTouch = this.touches.touches.length > 0;
+    if ((type === 'blur' || document.hidden) && isHeld && !isTouch) {
+      this.cancel();
+    }
+  };
+
+  /**
    * Adds the listeners on the document, or removes them. They are added
    * once the canvas is drawn for the first time, and each time it is put
    * back on the page after that.
@@ -1374,6 +1399,12 @@ export class Canvas extends LitElement {
     toggle('pointermove', this.pointerMoveListener);
     toggle('pointerup', this.pointerUpListener);
     toggle('pointercancel', this.pointerCancelListener);
+    toggle('visibilitychange', this.deactivationListener);
+    if (on) {
+      globalThis.addEventListener('blur', this.deactivationListener);
+    } else {
+      globalThis.removeEventListener('blur', this.deactivationListener);
+    }
   }
 
   connectedCallback(): void {

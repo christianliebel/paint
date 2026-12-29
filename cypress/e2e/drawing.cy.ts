@@ -475,6 +475,68 @@ describe('Drawing', () => {
       .should((color: string) => expect(cssToHex(color)).to.equal(RED));
   });
 
+  /**
+   * Takes the focus from the window, or hides the page.
+   */
+  function loseFocus(how: 'blur' | 'visibilitychange'): void {
+    cy.window().then((win) => {
+      if (how === 'visibilitychange') {
+        Object.defineProperty(win.document, 'hidden', {
+          configurable: true,
+          get: () => true,
+        });
+        win.document.dispatchEvent(new win.Event('visibilitychange'));
+      } else {
+        win.dispatchEvent(new win.Event('blur'));
+      }
+    });
+  }
+
+  // Measured in Windows 95 Paint: another window that becomes active takes
+  // back the drag that is held, as Esc does; moves and the release with the
+  // button still held draw nothing. Pick Color held loses the last step and
+  // picks nothing, as at Esc.
+  for (const how of ['blur', 'visibilitychange'] as const) {
+    it(`takes back a held Line when the window loses the focus (${how})`, () => {
+      setSize(300, 200, 'OK');
+      cy.selectTool('Line');
+      cy.pointer('down', [20, 20]);
+      cy.pointer('move', [80, 20]);
+      expectBlack('preview', 300, 200, 61);
+      loseFocus(how);
+      expectBlack('preview', 300, 200, 0);
+      cy.pointer('move', [100, 40]);
+      cy.pointer('up', [100, 40]);
+      expectBlack('preview', 300, 200, 0);
+      expectBlack('picture', 300, 200, 0);
+    });
+
+    it(`loses the last step when the window loses the focus during Pick Color (${how})`, () => {
+      setSize(300, 200, 'OK');
+      cy.selectTool('Line');
+      cy.drag([
+        [20, 20],
+        [80, 20],
+      ]);
+      cy.drag([
+        [20, 40],
+        [80, 40],
+      ]);
+      expectBlack('picture', 300, 200, 122);
+      cy.chooseColor('#FF0000');
+      cy.selectTool('Pick Color');
+      cy.pointer('down', [50, 40]);
+      loseFocus(how);
+      cy.pointer('up', [50, 40]);
+      expectBlack('picture', 300, 200, 61);
+      cy.paintApp().should(($app) => {
+        const { drawingContext } = $app[0] as PaintAppElement;
+        expect(cssToHex(drawingContext.colors.primary)).to.equal(RED);
+        expect(drawingContext.tool.tooltip).to.equal('Line');
+      });
+    });
+  }
+
   it('sprays ten dots around the pointer with the Airbrush', () => {
     // The dots fall where Math.random says: a fixed sequence of ten values
     // puts every burst on the same ten pixels, however many bursts the
