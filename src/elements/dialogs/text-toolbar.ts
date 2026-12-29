@@ -373,7 +373,8 @@ export class TextToolbarDialog extends LitElement {
    * between the font and the size field, and Esc anywhere in the window
    * ends the text without drawing it, as Esc in the box does, see
    * discardText(): with the list of sizes dropped down, the first Esc
-   * already removes the box and its text and hides the window (2 of 2).
+   * already removes the box and its text and hides the window (2 of 2),
+   * and takes the size as without the list.
    */
   private onKeyDown(event: KeyboardEvent): void {
     // The keys typed into the fields stay there, but for those with Ctrl,
@@ -400,32 +401,14 @@ export class TextToolbarDialog extends LitElement {
       (inFontList ? this.sizeField : this.fontList)?.focus();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      this.discardText(this.takeTypedText(), this.listWasDropped);
+      this.discardText(this.takeTypedText());
     }
   }
 
   /**
-   * Whether the list of the size field was dropped down when the key that
-   * the window hears now went down, see noteDroppedList.
-   */
-  private listWasDropped = false;
-
-  /**
-   * Notes whether the list of sizes is dropped down before the field closes
-   * it for Esc, see onKeyDown().
-   */
-  private readonly noteDroppedList = {
-    handleEvent: (): void => {
-      this.listWasDropped = !!this.sizeField?.open;
-    },
-    capture: true,
-  };
-
-  /**
    * Ends the text without drawing it, for Esc in the window, and takes the
    * text typed into the size field with it, see readFontSize(), also while
-   * the list of sizes is dropped down. A text that is no size brings the
-   * message about the size, unless that list is dropped down.
+   * the list of sizes is dropped down.
    *
    * Measured in Windows 95 Paint with "14" typed into the size field (3 of
    * 3): Esc removes the box and its text at once, no message comes, and 14
@@ -433,18 +416,16 @@ export class TextToolbarDialog extends LitElement {
    * "12+" and " 12" (3 of 3 each): the next box shows "-12", "5000", "12"
    * and "12". With "14" typed and the list of sizes dropped down by its
    * arrow (3 of 3): the first Esc closes the list and removes the box and
-   * its text, the second does nothing, and 14 is taken (2 of 2). With the
-   * field emptied (3 of 3), with "0" or "abc" typed (3 of 3 each), and with
-   * "Z" typed there after Alt+O (3 of 3 each for Alt+O and Alt+V): Esc
+   * its text, the second does nothing, and 14 is taken (2 of 2); after
+   * Down twice the field shows the 18 highlighted, and Esc takes 18 (3 of
+   * 3). With the field emptied (3 of 3), with "0" or "abc" typed (3 of 3
+   * each), the same three with the list dropped down (3 of 3 each), and
+   * with "Z" typed there after Alt+O (3 of 3 each for Alt+O and Alt+V): Esc
    * brings the message about the size, and behind it the box, its text and
    * the window are gone already; nothing is drawn, the message's Enter or
-   * Esc leaves nothing behind, and the next box shows the size before. Not
-   * measured: a text that is no size while the list is dropped down, which
-   * brings no message here and is not taken; and a size highlighted in the
-   * dropped list by a key, which the field shows and Esc takes here (Down
-   * twice from a typed 14 takes 18).
+   * Esc leaves nothing behind, and the next box shows the size before.
    */
-  private discardText(typed: string | undefined, isListDropped: boolean): void {
+  private discardText(typed: string | undefined): void {
     const entry = typed === undefined ? undefined : readFontSize(typed);
     if (typed !== undefined && entry && 'size' in entry) {
       this.commitSize(typed);
@@ -452,7 +433,7 @@ export class TextToolbarDialog extends LitElement {
     this.drawingContext.element?.shadowRoot
       ?.querySelector<TextArea>('paint-text-area')
       ?.discardTextBox();
-    if (entry && !('size' in entry) && !isListDropped) {
+    if (entry && !('size' in entry)) {
       void this.showSizeMessage();
     }
   }
@@ -757,7 +738,6 @@ export class TextToolbarDialog extends LitElement {
         ?inactive="${!this.active}"
         @pointerdown="${(event: PointerEvent) => this.activate(event)}"
         @mousedown="${(event: MouseEvent) => this.keepFocus(event)}"
-        @keydown="${this.noteDroppedList}"
       >
         <div class="content" @keydown="${this.onKeyDown}">
           <paint-combo-box
