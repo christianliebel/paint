@@ -1071,8 +1071,15 @@ export class Canvas extends LitElement {
    */
   private onScroll(): void {
     // The pattern of the outline of the picture is anchored at the view,
-    // see getPictureOutlinePhase().
-    if (forgetLeftOutline(this.drawingContext) || this.pictureDrag?.size) {
+    // see getPictureOutlinePhase(), and so is the one of the frame of a
+    // selected box, see getSelectionFrame().
+    const { selection, text } = this.drawingContext;
+    const showsFrame = !!(selection ?? getOpenTextBox(text));
+    if (
+      forgetLeftOutline(this.drawingContext) ||
+      this.pictureDrag?.size ||
+      showsFrame
+    ) {
       this.requestUpdate();
     }
     this.syncScrollBars();
@@ -1125,8 +1132,12 @@ export class Canvas extends LitElement {
       return html``;
     }
 
+    const { scrollLeft = 0, scrollTop = 0 } = this.scrollContainer ?? {};
     const { left, top, right, bottom, patternOffset, handles } =
-      getSelectionFrame(box, magnifierSize);
+      getSelectionFrame(box, magnifierSize, {
+        x: Math.round(scrollLeft),
+        y: Math.round(scrollTop),
+      });
     // The area begins three pixels before the picture.
     const margin = PICTURE_MARGIN;
     const areaStyle = inlineStyle(this.getFrameAreaSize());

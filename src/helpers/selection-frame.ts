@@ -67,10 +67,27 @@ export interface SelectionFrame {
  * line shows a pattern that lies still, squares of four by four pixels that
  * are dark and light in turns like a chessboard. Counted from the corner of
  * the picture, the pattern begins in the second row.
+ *
+ * Measured in Windows 95 Paint: the pattern lies still on the screen, not
+ * on the picture: it stays where it is when the view is scrolled, so it is
+ * counted from where the corner of the picture lies while the view is not
+ * scrolled. The view is scrolled by the given pixels of the screen.
+ * Read within one start of Paint for boxes at other places and of other
+ * sizes, moved by one pixel, at (0, 0), pasted and moved, with the view
+ * scrolled by 178 and 108 pixels, and at 400 % and back; in four more
+ * starts, four boxes each came out as foreseen. The frames that View
+ * Bitmap shows, also of areas of the Free-Form Select tool, lie still on
+ * the screen as well. Not measured: the frame of an open box for a text in
+ * a scrolled view, which follows the same rule here. Where the pattern
+ * begins differs from one start of Paint to another, by two pixels; here
+ * it is always where one of them has it. Not built: hiding the tool box,
+ * which moves the picture by 57 pixels, leaves the pattern where it is on
+ * the screen; here it moves with the view.
  */
 export function getSelectionFrame(
   { x, y, width, height }: Box,
   magnifierSize: number,
+  scrolled: Point = { x: 0, y: 0 },
 ): SelectionFrame {
   const left = x * magnifierSize - DISTANCE;
   const top = y * magnifierSize - DISTANCE;
@@ -86,8 +103,8 @@ export function getSelectionFrame(
     bottom,
     middle: { x: centerX, y: centerY },
     patternOffset: {
-      x: modulo(left, FRAME_PATTERN_SIZE),
-      y: modulo(top - 1, FRAME_PATTERN_SIZE),
+      x: modulo(left - scrolled.x, FRAME_PATTERN_SIZE),
+      y: modulo(top - 1 - scrolled.y, FRAME_PATTERN_SIZE),
     },
     handles: [
       { x: left, y: top },
