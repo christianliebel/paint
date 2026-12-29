@@ -708,10 +708,12 @@ export class Canvas extends LitElement {
       this.endText();
     } else if (this.pointerDown) {
       // Another tool was chosen while a button is held. What the tool was
-      // doing is cancelled as Esc cancels it (not measured: whether Windows
-      // 95 Paint takes it back as for Esc or as for the other mouse button,
-      // which differ for a handle of a selected box): the Airbrush would go
-      // on spraying otherwise, and the next tool would get the release of a
+      // doing is cancelled as Esc cancels it. Measured in Windows 95 Paint:
+      // no way to choose a tool with a button held was found, a middle
+      // click on a tool button with the left held chose nothing (2 of 2),
+      // so whether it would take the drag back as for Esc or as for the
+      // other mouse button cannot be read. Without the cancel the Airbrush
+      // would go on spraying, and the next tool would get the release of a
       // drag it has never seen begin. A release is not made up for the
       // tool: Pick Color and the Magnifier choose a tool with it, and that
       // would replace the one that was just chosen.
