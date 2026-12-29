@@ -52,11 +52,6 @@ Paint is available as a web component, so you can easily embed it into other app
 3. Optional: If you want to react to changes of the document title, listen to the `titlechange` event. You can find the updated title in the `event.details.title` property.
 4. Done!
 
-## Wait, I’ve seen this before
-
-You’re right! The awesome [JSPaint](https://jspaint.app/) ([GitHub](https://github.com/1j01/jspaint)) has been around for a long time and is, by far, more complete.
-In contrast to JSPaint, this project is offline-capable and makes use of modern web platform APIs.
-
 ## License
 
 This project is provided for educational purposes only.
