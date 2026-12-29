@@ -1059,6 +1059,41 @@ describe('Menus', () => {
       shows('Fill With Color');
     });
 
+    // Measured in Windows 95 Paint: with the menu bar active, a tool brings
+    // no tip; Esc, which ends the bar, brings the tip of the tool under the
+    // pointer at once.
+    it('shows no tip while the menu bar is active, and at once after it', () => {
+      cy.pressKeys('Alt');
+      menuBar().find('li.active').should('contain.text', 'File');
+      button('Fill With Color').hover();
+      cy.tick(delay * 2);
+      hidden();
+      cy.pressKeys('Escape');
+      menuBar().find('li.active').should('not.exist');
+      shows('Fill With Color');
+    });
+
+    // Measured in Windows 95 Paint: with the pointer resting on Line and its
+    // tip shown, Alt and Right twice took it away; Esc ended the bar
+    // without a tip; a move of 1 pixel brought it after the full delay.
+    it('shows no tip after the bar over the button that the pointer rested on', () => {
+      restOn('Line');
+      cy.pressKeys('Alt');
+      cy.pressKeys('ArrowRight');
+      cy.pressKeys('ArrowRight');
+      menuBar().find('li.active').should('contain.text', 'View');
+      hidden();
+      cy.pressKeys('Escape');
+      menuBar().find('li.active').should('not.exist');
+      cy.tick(delay * 2);
+      hidden();
+      atButton('Line', (x, y) => moveTo(x + 1, y));
+      cy.tick(delay - 1);
+      hidden();
+      cy.tick(1);
+      shows('Line');
+    });
+
     // Measured in Windows 95 Paint: a key before the tip shows neither stops
     // nor restarts the delay; a key while it shows removes it, and a move
     // within the button brings it again after the full delay.

@@ -2,6 +2,7 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
+import { getOwnApp } from '../helpers/own-app';
 import {
   bringsToolTips,
   getToolTipPlace,
@@ -10,6 +11,7 @@ import {
 import { updateContext } from '../helpers/update-context';
 import type { Point } from '../models/point';
 import type { ToolDefinition } from '../models/tool-definition';
+import type { MenuBar } from './menu-bar';
 import {
   AIRBRUSH,
   BRUSH,
@@ -77,7 +79,26 @@ export class ToolBox extends LitElement {
     const options = { capture: true };
     window.addEventListener('pointerdown', this.onPagePointerDown, options);
     window.addEventListener('pointerup', this.onPagePointerUp, options);
+    this.app = getOwnApp(this);
+    this.app?.addEventListener('menu-bar-active', this.onMenuBarActive);
+    const bar = this.app?.shadowRoot?.querySelector<MenuBar>('paint-menu-bar');
+    this.toolTips.holdBack(!!bar?.active);
   }
+
+  /** The application whose menu bar holds the tips back, see holdBack(). */
+  private app: HTMLElement | null = null;
+
+  /**
+   * The menu bar of the application has become active or ended: no tip
+   * shows while it is active, see ToolTipTimer.holdBack(). The bar of
+   * another application inside this one does not count.
+   */
+  private readonly onMenuBarActive = (event: Event): void => {
+    const [bar] = event.composedPath();
+    if (getOwnApp(bar as Node) === this.app) {
+      this.toolTips.holdBack((event as CustomEvent<boolean>).detail);
+    }
+  };
 
   static get styles(): CSSResultGroup {
     return css`
@@ -161,6 +182,8 @@ export class ToolBox extends LitElement {
     const options = { capture: true };
     window.removeEventListener('pointerdown', this.onPagePointerDown, options);
     window.removeEventListener('pointerup', this.onPagePointerUp, options);
+    this.app?.removeEventListener('menu-bar-active', this.onMenuBarActive);
+    this.app = null;
     this.toolTips.reset();
   }
 
