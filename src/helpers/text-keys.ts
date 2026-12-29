@@ -15,6 +15,7 @@ export type TextKeyCommand =
   | {
       type:
         | 'deleteToLineEnd'
+        | 'deleteBack'
         | 'undo'
         | 'cut'
         | 'copy'
@@ -68,6 +69,10 @@ const COMMANDS: Record<string, TextKeyCommand['type']> = {
  * - The other shortcuts are Paint's: Ctrl+A shows or hides the color box,
  *   Ctrl+T the tool box, Ctrl+I inverts the picture, and so on.
  *
+ * - Ctrl+H acts as Backspace in every font (9 of 9) and never inserts a
+ *   character. Not measured: Ctrl+Shift+H, which deletes as well here;
+ *   Command+H of a Mac is left to the system.
+ *
  * Ctrl+Backspace inserts a character that shows as an empty rectangle in
  * Windows 95 Paint, which is not done here: it does nothing.
  *
@@ -103,7 +108,7 @@ export function getTextKeyCommand({
   }
 
   if (isCtrl) {
-    return getCtrlKeyCommand(key, shiftKey);
+    return getCtrlKeyCommand(key, shiftKey, metaKey);
   }
 
   if (shiftKey && key === 'Delete') {
@@ -149,7 +154,13 @@ function getMoveCommand(
 function getCtrlKeyCommand(
   key: string,
   shiftKey: boolean,
+  metaKey: boolean,
 ): TextKeyCommand | undefined {
+  // Command+H of a Mac hides the browser's window: only Ctrl deletes.
+  if (!metaKey && key.toLowerCase() === 'h') {
+    return { type: 'deleteBack' };
+  }
+
   switch (key) {
     case 'Enter':
       return { type: 'insert', text: '\n' };

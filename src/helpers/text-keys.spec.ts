@@ -50,6 +50,7 @@ describe('getTextKeyCommand', () => {
     ['Shift+Tab', { type: 'insert', text: '\t' }],
     ['Ctrl+Backspace', { type: 'ignore' }],
     ['Ctrl+Delete', { type: 'deleteToLineEnd' }],
+    ['Ctrl+h', { type: 'deleteBack' }],
     ['Ctrl+z Cmd+z Alt+Backspace Ctrl+Shift+Z', { type: 'undo' }],
     ['Ctrl+x Shift+Delete Ctrl+Shift+X', { type: 'cut' }],
     ['Ctrl+c Ctrl+Insert Ctrl+Shift+C', { type: 'copy' }],
@@ -78,6 +79,8 @@ describe('getTextKeyCommand', () => {
     'Ctrl+Shift+A',
     'Ctrl+Shift+T',
     'Ctrl+Shift+E',
+    'h',
+    'Shift+H',
   ])('leaves %s to others', (name) => {
     expect(getTextKeyCommand(keyOf(name))).toBeUndefined();
   });
@@ -103,6 +106,18 @@ describe('getTextKeyCommand with keys that were not measured', () => {
   // Caps Lock gives the letters in upper case: Ctrl+Z is still Undo.
   test('takes a letter in upper case without Shift', () => {
     expect(getTextKeyCommand(keyOf('Ctrl+Z'))).toEqual({ type: 'undo' });
+  });
+
+  // Ctrl+H with Caps Lock and Ctrl+Shift+H delete as Ctrl+H does;
+  // Command+H hides the browser's
+  // window on a Mac and is not the box's.
+  test.each([
+    ['Ctrl+H', { type: 'deleteBack' }],
+    ['Ctrl+Shift+H', { type: 'deleteBack' }],
+    ['Cmd+h', undefined],
+    ['Ctrl+Cmd+h', undefined],
+  ])('takes %s for the box: %o', (name, command) => {
+    expect(getTextKeyCommand(keyOf(name))).toEqual(command);
   });
 
   // Option+Tab of a Mac would take the keys from the box.
