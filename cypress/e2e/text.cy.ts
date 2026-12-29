@@ -1759,6 +1759,36 @@ describe('Text', () => {
     sizeField().find('input').should('have.value', '-12');
   });
 
+  /**
+   * Drops the list of sizes down by its arrow, with "14" typed into the
+   * size field.
+   */
+  function dropSizesAfterTyping(): void {
+    typeIntoBox();
+    typeIntoSizeField('14');
+    sizeField()
+      .find('.arrow')
+      .then(($arrow) =>
+        sendPointerTo($arrow, 'pointerdown', { button: 0, buttons: 1 }),
+      );
+    sizeField().should('have.prop', 'open', true);
+    sizeField().find('input').should('have.value', '14');
+    expectFontSize(12);
+  }
+
+  // Measured in Windows 95 Paint (3 of 3): with "14" typed and the list of
+  // sizes dropped down, Esc closes the list, removes the box, and 14 is
+  // taken.
+  it('takes a size typed into the size field with Esc while the list of sizes is dropped', () => {
+    dropSizesAfterTyping();
+    focusSizeField();
+    cy.pressKeys('Escape');
+    expectBox();
+    cy.paintApp().find('paint-dialog-text-toolbar').should('not.exist');
+    expectSizeMessage(false);
+    expectFontSize(14);
+  });
+
   // Measured in Windows 95 Paint (3 of 3 each): with "14" typed, a click
   // on a colour or the window's close button takes 14, and a letter then
   // reaches neither the box nor the window.
