@@ -998,6 +998,172 @@ describe('DialogKeys', () => {
       expect(ok.click).toHaveBeenCalledTimes(2);
     });
   });
+  describe('arrows between the push buttons', () => {
+    /**
+     * Returns a dialog with OK and Cancel whose buttons take the focus, the
+     * given one focused.
+     */
+    function createFocusedDialog(
+      focused: 'ok' | 'cancel',
+      extra?: Partial<DialogKeyOptions>,
+    ) {
+      const dialog = createDialog(jest.fn(), extra);
+      const { ok, cancelButton, root } = dialog;
+      for (const button of [ok, cancelButton]) {
+        Object.assign(button, {
+          focus: () => (root.activeElement = button),
+        });
+      }
+      root.activeElement = focused === 'ok' ? ok : cancelButton;
+      dialog.keys.hostConnected();
+      return dialog;
+    }
+
+    // Measured in Windows 95 Paint (2 of 2 each): in Flip and Rotate,
+    // Stretch and Skew and View > Zoom > Custom every arrow went between OK
+    // and Cancel; Shift with it changed nothing.
+    test.each([
+      ['ArrowRight', 'ok', 'cancel'],
+      ['ArrowDown', 'ok', 'cancel'],
+      ['ArrowLeft', 'ok', 'cancel'],
+      ['ArrowUp', 'cancel', 'ok'],
+      ['ArrowRight', 'cancel', 'ok'],
+    ] as const)('moves the focus by %s from %s to %s', (key, from, to) => {
+      const { ok, cancelButton, root, keys } = createFocusedDialog(from);
+
+      const event = sendKey('keydown', key);
+      keys.hostDisconnected();
+
+      expect(root.activeElement).toBe(to === 'ok' ? ok : cancelButton);
+      expect(event.defaultPrevented).toBe(true);
+      expect(ok.click).not.toHaveBeenCalled();
+      expect(cancelButton.click).not.toHaveBeenCalled();
+    });
+
+    // Measured in Windows 95 Paint (2 of 2 each): in Image > Attributes,
+    // from OK, Right gave Cancel, Default and OK, Left Default, Cancel and
+    // OK.
+    test.each([
+      ['ArrowRight', ['cancel', 'default', 'ok']],
+      ['ArrowLeft', ['default', 'cancel', 'ok']],
+    ] as const)('walks three push buttons by %s', (key, expected) => {
+      const { ok, cancelButton, root, keys } = createFocusedDialog('ok');
+      const defaultButton = createButton();
+      Object.assign(defaultButton, {
+        focus: () => (root.activeElement = defaultButton),
+      });
+      const buttons = { ok, cancel: cancelButton, default: defaultButton };
+      root.querySelectorAll = (selector: string) =>
+        selector === 'paint-button' ? [ok, cancelButton, defaultButton] : [];
+
+      const walk = [1, 2, 3].map(() => {
+        sendKey('keydown', key);
+        return root.activeElement;
+      });
+      keys.hostDisconnected();
+
+      expect(walk).toEqual(expected.map((name) => buttons[name]));
+    });
+
+    // Measured in Windows 95 Paint (2 of 2): Enter then pressed the button
+    // that had the focus.
+    test('lets Enter press the button that an arrow moved the focus to', () => {
+      const { ok, cancelButton, keys } = createFocusedDialog('ok');
+
+      sendKey('keydown', 'ArrowRight');
+      sendKey('keydown', 'Enter');
+      keys.hostDisconnected();
+
+      expect(cancelButton.click).toHaveBeenCalledTimes(1);
+      expect(ok.click).not.toHaveBeenCalled();
+    });
+
+    // As in the message boxes: an arrow while the space bar holds a button
+    // down presses that button after the focus has moved on.
+    test('presses the held button after moving the focus on', () => {
+      const { ok, cancelButton, root, keys } = createFocusedDialog('ok');
+      Object.assign(ok, { spaceHeld: true });
+      let focusedAtPress: unknown;
+      ok.click.mockImplementation(() => {
+        focusedAtPress = root.activeElement;
+      });
+
+      sendKey('keydown', 'ArrowRight');
+      keys.hostDisconnected();
+
+      expect(ok.click).toHaveBeenCalledTimes(1);
+      expect(focusedAtPress).toBe(cancelButton);
+      expect(cancelButton.click).not.toHaveBeenCalled();
+    });
+
+    test('keeps a moving arrow from the dialog and from later listeners', () => {
+      const onOtherKey = jest.fn();
+      const later = jest.fn();
+      const { keys } = createFocusedDialog('ok', { onOtherKey });
+      window.addEventListener('keydown', later);
+
+      sendKey('keydown', 'ArrowRight');
+      window.removeEventListener('keydown', later);
+      keys.hostDisconnected();
+
+      expect(onOtherKey).not.toHaveBeenCalled();
+      expect(later).not.toHaveBeenCalled();
+    });
+
+    test('moves the focus with Shift as without it', () => {
+      const { cancelButton, root, keys } = createFocusedDialog('ok');
+
+      window.dispatchEvent(
+        Object.assign(new Event('keydown', { cancelable: true }), {
+          key: 'ArrowRight',
+          shiftKey: true,
+          composedPath: () => [],
+        }),
+      );
+      keys.hostDisconnected();
+
+      expect(root.activeElement).toBe(cancelButton);
+    });
+
+    // Measured in Windows 95 Paint (2 of 2 each): in Options > Edit Colors
+    // no arrow did anything on its push buttons.
+    test('leaves the focus where the dialog keeps the arrows from them', () => {
+      const onOtherKey = jest.fn();
+      const { ok, root, keys } = createFocusedDialog('ok', {
+        buttonArrows: false,
+        onOtherKey,
+      });
+
+      sendKey('keydown', 'ArrowRight');
+      keys.hostDisconnected();
+
+      expect(root.activeElement).toBe(ok);
+      expect(onOtherKey).toHaveBeenCalledTimes(1);
+    });
+
+    test('leaves another key on a push button to the dialog', () => {
+      const onOtherKey = jest.fn();
+      const { ok, root, keys } = createFocusedDialog('ok', { onOtherKey });
+
+      sendKey('keydown', 'x');
+      keys.hostDisconnected();
+
+      expect(root.activeElement).toBe(ok);
+      expect(onOtherKey).toHaveBeenCalledTimes(1);
+    });
+
+    test('leaves an arrow to the dialog where no push button has the focus', () => {
+      const onOtherKey = jest.fn();
+      const { root, keys } = createFocusedDialog('ok', { onOtherKey });
+      root.activeElement = null;
+
+      sendKey('keydown', 'ArrowRight');
+      keys.hostDisconnected();
+
+      expect(root.activeElement).toBeNull();
+      expect(onOtherKey).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe('keepsWaiting', () => {

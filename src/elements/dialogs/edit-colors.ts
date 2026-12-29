@@ -235,6 +235,10 @@ export class EditColors extends LitElement {
         ? findMnemonic(this.getMnemonics())(event)
         : undefined,
     onOtherKey: (event) => this.onCellKey(event),
+    // Measured in Windows 95 Paint (2 of 2 each): on OK and on Define
+    // Custom Colors no arrow key did anything, unlike the other dialogs;
+    // why is not known.
+    buttonArrows: false,
   });
 
   static get styles(): CSSResultGroup {

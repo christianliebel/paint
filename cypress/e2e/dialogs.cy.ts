@@ -1236,6 +1236,44 @@ describe('Dialogs', () => {
     inAttributes('input[value="pels"]').should('be.checked');
   });
 
+  // Measured in Windows 95 Paint (2 of 2 each): from OK, Right gave
+  // Cancel, Default and OK, Left Default; the default line went with the
+  // focus, and Enter pressed Default, which set the fields and left the
+  // dialog open.
+  it('moves the focus among the push buttons of Attributes by the arrows', () => {
+    const focused = () =>
+      cy
+        .paintApp()
+        .find('paint-dialog-attributes')
+        .should(($dialog) => {
+          const button = $dialog[0].shadowRoot?.activeElement;
+          expect(button?.localName).to.equal('paint-button');
+          expect(button).to.have.attr('default');
+        })
+        .then(($dialog) =>
+          cy.wrap($dialog[0].shadowRoot?.activeElement as Element),
+        );
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes');
+    inAttributes('paint-button').first().focus();
+    cy.pressKeys('ArrowRight');
+    focused().should('contain.text', 'Cancel');
+    cy.pressKeys('ArrowRight');
+    focused().should('contain.text', 'Default');
+    cy.pressKeys('ArrowRight');
+    focused().should('contain.text', 'OK');
+    cy.pressKeys('ArrowLeft');
+    focused().should('contain.text', 'Default');
+    inAttributes('input[value="pels"]').should('be.checked');
+    inAttributes('input[name="width"]').clear().type('99');
+    inAttributes('paint-button').first().focus();
+    cy.pressKeys('ArrowLeft');
+    focused().should('contain.text', 'Default');
+    cy.pressKeys('Enter');
+    inAttributes('input[name="width"]').should('not.have.value', '99');
+    focused().should('contain.text', 'Default');
+  });
+
   it('closes About Paint with Esc', () => {
     cy.menu('Help', 'About Paint');
     cy.dialog('About Paint');
