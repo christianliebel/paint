@@ -62,10 +62,24 @@ export class ComboBox extends LitElement {
   @query('.field') private readonly field?: HTMLElement;
 
   private readonly documentPointerDown = (event: PointerEvent): void => {
-    if (!event.composedPath().includes(this)) {
+    if (event !== this.keptPress && !event.composedPath().includes(this)) {
       this.closeList();
     }
   };
+
+  /**
+   * A press outside of the field that leaves its open list alone, see
+   * keepListFor().
+   */
+  private keptPress?: Event;
+
+  /**
+   * Leaves the open list alone for the given press outside of the field,
+   * which closes it otherwise.
+   */
+  keepListFor(event: Event): void {
+    this.keptPress = event;
+  }
 
   static get styles(): CSSResultGroup {
     return css`
