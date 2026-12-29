@@ -1,10 +1,12 @@
 import { join } from 'node:path';
 import {
+  color,
   drawPolygon,
   expectToDrawPolygonLikeWindows95,
   fillStyles,
   parseCorners,
   readPolygons,
+  rightButtonColor,
   ToolStage,
 } from '../testing/win95-shapes';
 import { cancelDrag } from '../helpers/cancel-drag';
@@ -364,8 +366,226 @@ describe('PolygonTool', () => {
     stage.release(triangle[2]);
 
     expect(stage.context.pixels.size).toBe(0);
-    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(openTriangle);
+    // The sides show in the colour of the latest press.
+    expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(
+      openTriangle.map((row) => row.replaceAll('#', 'o')),
+    );
     expect(polygon().isOpen()).toBe(true);
+  });
+
+  // Measured in Windows 95 Paint: the button of the latest press decides
+  // the colours of the whole polygon, of the open sides (2 of 2 on a red
+  // picture) and of the closed polygon with outline and filling.
+  describe('takes the colours of the latest press', () => {
+    test('shows every open side in the secondary colour after a right click, in the primary one after a left click', () => {
+      stage.drag(triangle[0], triangle[1]);
+      clock.time += 1000;
+      stage.press(triangle[2], rightButtonColor);
+      stage.release(triangle[2]);
+
+      expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(
+        leftTriangle.map((row) => row.replaceAll('#', 'o')),
+      );
+
+      click([10, 9]);
+
+      expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual([
+        '#########',
+        '.......#.',
+        '......#..',
+        '.....#...',
+        // Without the end pixel at the last corner, see getOpenSides().
+        '.####....',
+      ]);
+    });
+
+    test.each([
+      ['a left double click', color, '#'],
+      ['a right double click', rightButtonColor, 'o'],
+      ['another tool', undefined, 'o'],
+    ])(
+      'draws all sides of a polygon closed by %s after a right click in its colour',
+      (_, close, side) => {
+        stage.drag(triangle[0], triangle[1]);
+        clock.time += 1000;
+        stage.press(triangle[2], rightButtonColor);
+        stage.release(triangle[2]);
+        if (close) {
+          clock.time += 1000;
+          stage.press(triangle[2], close);
+          stage.release(triangle[2]);
+          clock.time += 100;
+          stage.press(triangle[2], close);
+          stage.release(triangle[2]);
+        } else {
+          stage.tool.onFinish?.(stage.drawingContext);
+        }
+
+        expect(stage.context.draw(10, 5, 9, 5)).toEqual(
+          outlinedTriangle.map((row) => row.replaceAll('#', side)),
+        );
+      },
+    );
+
+    test.each([
+      [
+        'a left drag, a right corner and a right close',
+        color,
+        rightButtonColor,
+        rightButtonColor,
+        'o',
+        '#',
+      ],
+      [
+        'a left drag, a left corner and a right close',
+        color,
+        color,
+        rightButtonColor,
+        'o',
+        '#',
+      ],
+      [
+        'a right drag, a left corner and a left close',
+        rightButtonColor,
+        color,
+        color,
+        '#',
+        'o',
+      ],
+      [
+        'a left drag, a right corner and a left close',
+        color,
+        rightButtonColor,
+        color,
+        '#',
+        'o',
+      ],
+    ])(
+      'draws the outline and the filling after %s',
+      (_, drag, corner, close, outline, filling) => {
+        stage.drawingContext.fillStyle = fillStyles.filled;
+        stage.press(triangle[0], drag);
+        stage.release(triangle[1]);
+        clock.time += 1000;
+        stage.press(triangle[2], corner);
+        stage.release(triangle[2]);
+        clock.time += 1000;
+        stage.press(triangle[0], close);
+        stage.release(triangle[0]);
+
+        const expected = filledTriangle.map((row) =>
+          row
+            .replaceAll('#', 'S')
+            .replaceAll('o', filling)
+            .replaceAll('S', outline),
+        );
+        expect(stage.context.draw(10, 5, 9, 5)).toEqual(expected);
+      },
+    );
+  });
+
+  // Measured in Windows 95 Paint (one reading): in fill style 2, another
+  // tool after a right click closes the polygon with the colours swapped.
+  test('draws the outline and the filling of a right click for another tool', () => {
+    stage.drawingContext.fillStyle = fillStyles.filled;
+    stage.drag(triangle[0], triangle[1]);
+    clock.time += 1000;
+    stage.press(triangle[2], rightButtonColor);
+    stage.release(triangle[2]);
+    stage.tool.onFinish?.(stage.drawingContext);
+
+    expect(stage.context.draw(10, 5, 9, 5)).toEqual(
+      filledTriangle.map((row) =>
+        row.replaceAll('#', 'S').replaceAll('o', '#').replaceAll('S', 'o'),
+      ),
+    );
+  });
+
+  describe('in fill style 3', () => {
+    beforeEach(() => {
+      stage.drawingContext.fillStyle = fillStyles.solid;
+    });
+
+    // Measured in Windows 95 Paint (2 of 2 each).
+    test.each([
+      ['a left drag and a right click', color, rightButtonColor],
+      ['a right drag and a left click', rightButtonColor, color],
+      ['a right drag and a right click', rightButtonColor, rightButtonColor],
+    ])(
+      'shows the open sides in the primary colour after %s',
+      (_, drag, corner) => {
+        stage.press(triangle[0], drag);
+        stage.release(triangle[1]);
+        clock.time += 1000;
+        stage.press(triangle[2], corner);
+        stage.release(triangle[2]);
+
+        expect(stage.previewContext.draw(10, 5, 9, 5)).toEqual(leftTriangle);
+      },
+    );
+
+    // Measured in Windows 95 Paint (2 of 2 each): the last press alone
+    // decides, the earlier ones do not count.
+    test.each([
+      [
+        'a left drag, a right click and a right double click',
+        color,
+        rightButtonColor,
+        rightButtonColor,
+        'stroke',
+      ],
+      [
+        'a left drag, a right click and a left double click',
+        color,
+        rightButtonColor,
+        color,
+        'fill',
+      ],
+      [
+        'a right drag, a left click and a left double click',
+        rightButtonColor,
+        color,
+        color,
+        'fill',
+      ],
+      [
+        'a right drag, a right click and a right double click',
+        rightButtonColor,
+        rightButtonColor,
+        rightButtonColor,
+        'stroke',
+      ],
+      [
+        'a left drag, a right click and another tool',
+        color,
+        rightButtonColor,
+        undefined,
+        'stroke',
+      ],
+    ])(
+      'fills it with one colour after %s',
+      (_, drag, corner, close, filling) => {
+        stage.press(triangle[0], drag);
+        stage.release(triangle[1]);
+        clock.time += 1000;
+        stage.press(triangle[2], corner);
+        stage.release(triangle[2]);
+        if (close) {
+          clock.time += 1000;
+          stage.press([10, 9], close);
+          stage.release([10, 9]);
+          clock.time += 100;
+          stage.press([10, 9], close);
+          stage.release([10, 9]);
+        } else {
+          stage.tool.onFinish?.(stage.drawingContext);
+        }
+
+        expect(new Set(stage.context.pixels.values())).toEqual(
+          new Set([filling]),
+        );
+      },
+    );
   });
 
   test('does not add a corner with the second click of a double click', () => {
