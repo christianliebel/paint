@@ -200,7 +200,11 @@ export class ToolBox extends LitElement {
    * Measured in Windows 95 Paint: a press of the right button on a tool
    * keeps its tip, shown or waiting, and chooses nothing.
    *
-   * Not measured: the middle button counts like the left one.
+   * Measured, not built: in Windows 95 Paint a press of the middle button
+   * on a tool button chose nothing, and the tool's tip showed while it was
+   * held (two runs each, on the docked and on the floating tool box); here
+   * a middle press chooses nothing either, but stops the tip as a left
+   * press does.
    */
   private onPointerDown(event: PointerEvent): void {
     if (event.button !== 2) {
