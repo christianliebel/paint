@@ -1797,6 +1797,108 @@ describe('Text', () => {
     expectFontSize(12);
   }
 
+  // Measured in Windows 95 Paint (3 of 3): with the list dropped down, Down
+  // twice shows 18 in the field, and Enter closes the list and takes it,
+  // the box kept.
+  it('takes the size shown with Enter in the dropped list of sizes', () => {
+    dropSizesAfterTyping();
+    focusSizeField();
+    cy.pressKeys('ArrowDown');
+    cy.pressKeys('ArrowDown');
+    sizeField().find('input').should('have.value', '18');
+    expectFontSize(12);
+    cy.pressKeys('Enter');
+    sizeField().should('have.prop', 'open', false);
+    expectFontSize(18);
+    expectBox([20, 20, 120, 40]);
+    expectFocusInSizeField(true);
+  });
+
+  // Measured in Windows 95 Paint (3 of 3): Alt+Down drops the list of
+  // sizes, and Alt+Up closes it.
+  it('drops the list of sizes with Alt+Down and closes it with Alt+Up', () => {
+    typeIntoBox();
+    focusSizeField();
+    cy.pressKeys('Alt+ArrowDown');
+    sizeField().should('have.prop', 'open', true);
+    cy.pressKeys('Alt+ArrowUp');
+    sizeField().should('have.prop', 'open', false);
+    expectMenuBarItem(-1);
+  });
+
+  /**
+   * Sends a key made up here to the size field, and yields whether it was
+   * prevented and whether the application heard it beyond the field.
+   */
+  function sendKeyToSizeField(
+    init: KeyboardEventInit,
+  ): Cypress.Chainable<{ isPrevented: boolean; isHeard: boolean }> {
+    return cy.paintApp().then(($app) =>
+      sizeField()
+        .find('input')
+        .then(($field) => {
+          const field = $field[0];
+          const view = field.ownerDocument.defaultView as Window &
+            typeof globalThis;
+          let isHeard = false;
+          const listener = (): void => {
+            isHeard = true;
+          };
+          $app[0].addEventListener('keydown', listener);
+          const event = new view.KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            ...init,
+          });
+          field.dispatchEvent(event);
+          $app[0].removeEventListener('keydown', listener);
+          return { isPrevented: event.defaultPrevented, isHeard };
+        }),
+    );
+  }
+
+  // Seen once in Windows 95 Paint: Alt+Up with the list closed drops it,
+  // and Alt+Down with it dropped closes it, the size selected as before and
+  // the box kept.
+  it('drops the list of sizes for Alt+Up and closes it for Alt+Down, seen once', () => {
+    typeIntoBox();
+    focusSizeField();
+    sendKeyToSizeField({ key: 'ArrowUp', code: 'ArrowUp', altKey: true }).then(
+      (result) =>
+        expect(result).to.deep.equal({ isPrevented: true, isHeard: false }),
+    );
+    sizeField().should('have.prop', 'open', true);
+    sendKeyToSizeField({
+      key: 'ArrowDown',
+      code: 'ArrowDown',
+      altKey: true,
+    }).then((result) =>
+      expect(result).to.deep.equal({ isPrevented: true, isHeard: false }),
+    );
+    sizeField().should('have.prop', 'open', false);
+    sizeField().find('input').should('have.value', '12');
+    cy.paintApp().find('paint-dialog-text-toolbar').should('exist');
+  });
+
+  // Not measured: Ctrl+Alt+Down, and Alt+Down in the font name field, which
+  // drop no list here.
+  it('drops no list for Ctrl+Alt+Down or for Alt+Down in the font name field', () => {
+    typeIntoBox();
+    focusSizeField();
+    cy.pressKeys('Ctrl+Alt+ArrowDown');
+    sizeField().should('have.prop', 'open', false);
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-list')
+      .then(($list) => $list[0].focus());
+    cy.pressKeys('Alt+ArrowDown');
+    cy.paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-list')
+      .should('have.prop', 'open', false);
+  });
+
   // Measured in Windows 95 Paint (3 of 3): with "14" typed and the list of
   // sizes dropped down, Esc closes the list, removes the box, and 14 is
   // taken.
@@ -2020,10 +2122,10 @@ describe('Text', () => {
     expectMenuBarItem(0);
   });
 
-  // Not measured: Esc with the list of sizes dropped down and the field
-  // emptied, which removes the box without a message here, as Esc does with
-  // the list dropped (2 of 2).
-  it('removes the box without a message for Esc with the list of sizes dropped', () => {
+  // Measured in Windows 95 Paint (3 of 3): Esc with the list of sizes
+  // dropped down and the field emptied brings the message, and the box is
+  // gone behind it.
+  it('brings the size message for Esc with the list of sizes dropped and the field emptied', () => {
     emptySizeField();
     cy.paintApp()
       .find('paint-dialog-text-toolbar')
@@ -2039,7 +2141,6 @@ describe('Text', () => {
     focusSizeField();
     cy.pressKeys('Escape');
     expectBox();
-    waitForApp();
-    expectSizeMessage(false);
+    expectSizeMessage(true);
   });
 });

@@ -544,9 +544,14 @@ export class ComboBox extends LitElement {
    * The keys of the field and of its open list, see onClosedKey() for a
    * closed list. Tab and Esc close the list, and go on to the application.
    * Enter chooses the highlighted font; in the size field it closes the
-   * list, and the size shown is taken like a typed one.
+   * list, and the size shown is taken like a typed one, see
+   * takeShownText(). Alt+Down and Alt+Up drop the list of the size field
+   * and close it, see toggleByAltArrow().
    */
   private onKeyDown(event: KeyboardEvent): void {
+    if (this.toggleByAltArrow(event)) {
+      return;
+    }
     if (event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
@@ -564,7 +569,7 @@ export class ComboBox extends LitElement {
 
     if (key === 'Enter') {
       if (this.editable) {
-        this.closeList();
+        this.takeShownText();
       } else {
         this.choose(this.highlighted);
       }
@@ -578,6 +583,60 @@ export class ComboBox extends LitElement {
 
     event.preventDefault();
     event.stopPropagation();
+  }
+
+  /**
+   * Closes the open list of a field that can be typed into and tells the
+   * text that the field shows, as when the field loses the focus.
+   *
+   * Measured in Windows 95 Paint in the size field, with "14" typed, the
+   * list dropped down and Down pressed twice (3 of 3): Enter closes the
+   * list and takes the 18 highlighted, the box stays, and the field keeps
+   * the keys with "18" selected. Seen once, with "abc" typed into the
+   * dropped list: Enter closes the list and brings the message about the
+   * size with the box kept behind it, and Esc on the message gives the
+   * field "8" back with the box kept.
+   */
+  private takeShownText(): void {
+    this.closeList();
+    const text = this.takeText();
+    if (text !== undefined) {
+      this.tell('field-commit', text);
+    }
+  }
+
+  /**
+   * Drops or closes the list of a field that can be typed into for Alt+Down
+   * and Alt+Up alike, and returns whether the key did that.
+   *
+   * Measured in Windows 95 Paint in the size field (3 of 3): Alt+Down drops
+   * the list with nothing highlighted, Alt+Up closes it with the field's
+   * text selected as before, and F4 does not drop it. Seen once each:
+   * Alt+Down with the list dropped closes it, "8" selected and the box
+   * kept, and Alt+Up with the list closed drops it, so that both keys drop
+   * and close the list in turn. Known difference, seen once: with "2"
+   * typed, Alt+Up dropped the list with 20 highlighted and "20" in the
+   * field, and Tab then took 20; here the list drops with nothing
+   * highlighted and the field keeps "2". Not measured: the font field,
+   * where neither does anything here (the caret does not move to the end
+   * or the start of the text, as the browser moves it on some systems),
+   * and a text typed before Alt+Up closes the list, which stays in the
+   * field untaken here.
+   */
+  private toggleByAltArrow(event: KeyboardEvent): boolean {
+    const { key, altKey, ctrlKey, metaKey } = event;
+    const isArrow = key === 'ArrowDown' || key === 'ArrowUp';
+    if (!this.editable || !altKey || ctrlKey || metaKey || !isArrow) {
+      return false;
+    }
+    if (this.open) {
+      this.closeList();
+    } else {
+      this.openList();
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
   }
 
   /**
