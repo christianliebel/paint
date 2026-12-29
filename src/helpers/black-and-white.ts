@@ -249,8 +249,11 @@ export function parseColor(color: string): Rgb | undefined {
  * Measured in Windows 95 Paint on a screen of 256 colors: the primary and
  * the secondary color became black or white by the same cut as the picture
  * and drew so (FF0000 and FFFF00 became black and white, 808080 and 0000FF
- * white and black, 808040 and C0C0C0 black and white). Not measured: other
- * colors on a screen of True Color; they follow becomesWhite().
+ * white and black, 808040 and C0C0C0 black and white). Measured, not
+ * built: on a screen of True Color the primary color stayed a color, and a
+ * fill with it right after the conversion drew a pattern, of level 36 for
+ * 8080C0, 32 for 947878 and 31 for 937878 (2 of 2 each); here the colors
+ * become black or white by becomesWhite().
  */
 export function getBlackOrWhite(color: string): string {
   const rgb = parseColor(color);

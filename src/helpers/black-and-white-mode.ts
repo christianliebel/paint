@@ -43,8 +43,10 @@ export function turnBlackAndWhite(drawingContext: DrawingContext): void {
  * Measured in Windows 95 Paint: Colors chosen in Image > Attributes asks
  * nothing, gives the color box its 28 colors and leaves the picture black
  * and white; the primary and the secondary color stay the greys they were
- * (the greys 46 and 182 chosen before). Not measured: whether this is a
- * step that Undo takes back; here it is none.
+ * (the greys 46 and 182 chosen before). Measured, not built: Windows 95
+ * records a step for it, as the first Ctrl+Z after Colors changed nothing
+ * that showed and the second took back a line drawn before (one reading);
+ * here it is no step.
  */
 export function turnColors(drawingContext: DrawingContext): void {
   drawingContext.blackAndWhite = false;
@@ -69,10 +71,11 @@ export function leaveBlackAndWhite(drawingContext: DrawingContext): void {
  * picture: it shows the file's own two colors.
  *
  * Measured in Windows 95 Paint: setup.bmp, whose two colors are blue and
- * black, opened in black and white and showed in blue and black. Not
- * measured: the primary and the secondary color then; here they are black
- * and white. Unlike Windows 95 Paint, which went on showing what was drawn
- * in white in the file's blue, the application draws white.
+ * black, opened in black and white and showed in blue and black; the
+ * primary and the secondary color, red and yellow before, became black and
+ * white (one reading), as here. Unlike Windows 95 Paint, which went on
+ * showing what was drawn in white in the file's blue, the application
+ * draws white.
  */
 export function enterBlackAndWhite(drawingContext: DrawingContext): void {
   drawingContext.blackAndWhite = true;

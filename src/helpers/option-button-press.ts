@@ -59,9 +59,10 @@ export function onOptionButtonBlur(event: { currentTarget: unknown }): void {
  * Measured in Windows 95 Paint, in View > Zoom > Custom with 400 % chosen
  * and the space bar held on OK: a click on 200 % chose nothing and took no
  * focus (see keepFocus()), OK showed at rest, and the release of the space
- * bar pressed nothing. Not measured: a double click there; its first press
- * ends the held space bar, so here the second press chooses the option
- * button.
+ * bar pressed nothing. Measured as well, in Image > Attributes with the
+ * space bar held on Cancel: a double click on Cm chose Cm and gave it the
+ * focus, Cancel came up, and the release of the space bar did nothing (2
+ * of 2); here the first press ends the hold and the second chooses.
  */
 export function onOptionButtonClick(event: OptionButtonEvent): void {
   if (
