@@ -432,8 +432,9 @@ const isPart = (target: HelpTarget): boolean =>
  *   on the push buttons, an option button, the face, the title bar, Close
  *   and the question-mark button); nothing is pressed or chosen then
  *   either. The same in Stretch and Skew and Edit Colors, and in the
- *   message box and About without a help window. Not measured: a middle
- *   press on a field while a help window shows (it goes here as well).
+ *   message box and About without a help window. A middle press on
+ *   Width's field while OK's help window showed took the window away and
+ *   left the focus on OK (2 of 2), as here.
  *
  * With the question mark, the right button pressed on Width's field, on
  * Inches or outside of the dialog and released on the title bar does the
@@ -785,10 +786,10 @@ const CELL_KEYS = new Set([
  * closes the menu and ends the question mark. So does Shift+F10 on the
  * basic colours of Edit Colors (the black one chosen and focused).
  *
- * Not measured: the context-menu key, which does what Shift+F10 does here
- * as it does without the question mark; the context-menu key and the
- * custom colours, which do what Shift+F10 does on the basic colours here;
- * the keys not named, which do nothing here.
+ * The context-menu key with the focus on OK did what Shift+F10 does (2 of
+ * 2), as here. Not measured: the context-menu key and the custom colours,
+ * which do what Shift+F10 does on the basic colours here; the keys not
+ * named, which do nothing here.
  */
 function getQuestionKeyStep(input: KeyInput): HelpStep {
   const { key, inField, onButton, inCells, altKey, ctrlKey, metaKey } = input;
@@ -925,9 +926,12 @@ function keepsHelpWindow({
  * reports it (the base letter when nothing was composed), and what an
  * input method composes.
  *
- * Not measured: with the left button held, the other keys on the help
- * window (as without the button here); and the keys on the title bar
- * pressed with the question mark (as without it here).
+ * Measured as well: with the left button held on Width's help window,
+ * Backspace, Down and Delete took the window away and typed nothing, as
+ * Delete did without the button; the release did nothing (2 of 2 each).
+ * With the question mark, a press on the title bar ended it, and Enter,
+ * Tab and x then did what they do on the title held without it (2 of 2
+ * each). Both as here.
  */
 function getKeyStep(state: HelpState, input: KeyInput): HelpStep {
   const { key, shiftKey, ctrlKey, inField } = input;

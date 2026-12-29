@@ -989,8 +989,9 @@ export class HelpTopicWindow extends LitElement {
    * away, Tab goes to the first hotspot again (3 of 3 after a click);
    * after Esc, Shift+Tab goes to the last stop, the button of Related
    * Topics if there is one; with no pop-up shown before, Shift+Tab goes to
-   * the last hotspot first. Not measured: Shift+Tab after a click took the
-   * pop-up away (to the last stop here as well).
+   * the last hotspot first. After a click took the pop-up away, Shift+Tab
+   * went to the last stop as after Esc (2 of 2, in a topic whose last stop
+   * is a term, so that the last stop and the last hotspot were the same).
    */
   private focusHotspot(step: 1 | -1): void {
     const root = this.shadowRoot;
@@ -1321,9 +1322,11 @@ export class HelpTopicWindow extends LitElement {
    * nothing (2 of 2). With the right side held, a press and a release of
    * the right button changed nothing and opened no menu, the sizing went on
    * with every move, and the left release ended it (2 of 2), as here
-   * another button neither ends nor cancels the sizing. Not measured: the
-   * keys meanwhile, which stay with the window here; a finger taken away by
-   * the browser (touchcancel), which leaves the size it had reached here.
+   * another button neither ends nor cancels the sizing. With the bottom
+   * edge held, Tab, O, Alt+O and F1 did nothing and the sizing went on (2
+   * of 2 each), as here, see endSizingByKey(). Not measured: a finger taken
+   * away by the browser (touchcancel), which leaves the size it had reached
+   * here.
    *
    * A press that the browser gives to the scroll bar, as it may do with a
    * finger next to it, is the scroll bar's alone: the frame takes no hold
