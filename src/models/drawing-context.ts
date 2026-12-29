@@ -64,9 +64,10 @@ export interface DrawingContext {
    */
   airbrushSize: number;
 
-  // TODO: Tertiary color
   /**
-   * Contains the currently selected primary and secondary colors.
+   * Contains the currently selected primary and secondary colors. Measured
+   * in Windows 95 Paint: there is no third one; Ctrl with a click on a
+   * colour chooses it as a plain click does.
    */
   colors: { primary: string; secondary: string };
 
