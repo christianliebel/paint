@@ -141,6 +141,10 @@ export class ToolTipTimer<T> {
   private timer?: ReturnType<typeof setTimeout>;
   /** Set while a tip waits to show or shows. */
   private hearing = false;
+  /** Set while the menu bar is active, see holdBack(). */
+  private heldBack = false;
+  /** Set when the pointer came onto its button while the bar was active. */
+  private arrivedHeld = false;
 
   constructor(private readonly view: ToolTipView<T>) {}
 
@@ -159,6 +163,13 @@ export class ToolTipTimer<T> {
     const moved = !this.isKeptPlace(hotSpot);
     this.button = button;
     this.place = hotSpot;
+    if (this.heldBack) {
+      if (arrives) {
+        this.arrivedHeld = true;
+        this.blocked = false;
+      }
+      return;
+    }
     if (!arrives) {
       if (moved && !this.shown && !this.blocked) {
         this.wait(button);
@@ -225,6 +236,52 @@ export class ToolTipTimer<T> {
     this.blocked = true;
     this.showsAtOnce = true;
     this.hide();
+  }
+
+  /**
+   * The menu bar has become active or ended: while it is active, no tip
+   * shows and none waits. When it ends, the tip of the button under the
+   * pointer shows at once if the pointer came onto that button while the
+   * bar was active; if it rested there since before, no tip shows until
+   * the pointer moves, and then after the full delay.
+   *
+   * Measured in Windows 95 Paint (2 of 2 each): with the bar active by an
+   * Alt pressed and released alone or by F10, the pointer moved onto Line,
+   * Fill With Color and the Magnifier brought no tip; Esc, which ended the
+   * bar, brought the tip of the button under the pointer at once, without
+   * a move, and the next Esc took it away. With the pointer resting on
+   * Line and its tip shown, Alt+V took the tip away; none showed within 3
+   * seconds, also after a move of 1 pixel. With a menu open, the first Esc
+   * closed it and left the bar active, without a tip; the second ended
+   * the bar and brought the tip. With the pointer resting on Line and its
+   * tip shown, Alt and Right twice took the tip away; Alt or Esc then
+   * ended the bar without a tip, also after 1 second (1 of 1 each); a move
+   * of 1 or 2 pixels brought the tip about 1 second later (2 of 2 each).
+   * Not measured: a move within the button while the bar is active, which
+   * here brings no tip at its end either; a pointer that rested on a
+   * button, left it and came back while the bar was active, whose tip
+   * shows at once here; a menu closed by a click outside it, after which a
+   * tip waits the full delay here.
+   */
+  holdBack(held: boolean): void {
+    if (held === this.heldBack) {
+      return;
+    }
+    this.heldBack = held;
+    const arrived = this.arrivedHeld;
+    this.arrivedHeld = false;
+    if (held) {
+      this.stopTimer();
+      this.showsAtOnce = false;
+      this.hide();
+    } else if (
+      arrived &&
+      this.button !== undefined &&
+      this.place &&
+      !this.blocked
+    ) {
+      this.show(this.button, this.place);
+    }
   }
 
   /**

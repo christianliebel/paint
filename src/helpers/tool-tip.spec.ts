@@ -526,6 +526,127 @@ describe('ToolTipTimer', () => {
     timer.reset();
     expect(events).toEqual([]);
   });
+
+  // Measured in Windows 95 Paint (2 of 2): with the pointer resting on
+  // Line and its tip shown, the menu opened by Alt+V took the tip away, and
+  // none showed within 3 seconds, also after a move of 1 pixel.
+  test('hides a shown tip while the menu bar is active, also after a move', () => {
+    rest('Line');
+    timer.holdBack(true);
+    timer.move('Line', at(2, 2));
+    jest.advanceTimersByTime(3000);
+    expect(events).toEqual(['page on', 'show Line 1,2', 'hide', 'page off']);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2 each): with the bar active, the
+  // pointer moved onto a tool brought no tip; Esc, which ended the bar,
+  // brought it at once, without a move.
+  test('shows the tip under the pointer at once when the menu bar ends', () => {
+    timer.holdBack(true);
+    timer.move('Fill', at(44, 79));
+    jest.advanceTimersByTime(3000);
+    expect(events).toEqual([]);
+    timer.holdBack(false);
+    expect(events).toEqual(['page on', 'show Fill 44,79']);
+  });
+
+  // Measured in Windows 95 Paint: with the pointer resting on Line and its
+  // tip shown, Alt and Right twice, then Alt or Esc ended the bar without
+  // a tip, also after 1 second (1 of 1 each); a move of 1 pixel brought it
+  // about 1 second later (2 of 2 each).
+  test('shows no tip at the end of the bar over the button the pointer rested on', () => {
+    rest('Line');
+    timer.holdBack(true);
+    timer.holdBack(false);
+    jest.advanceTimersByTime(3000);
+    expect(events).toEqual(['page on', 'show Line 1,2', 'hide', 'page off']);
+    events = [];
+    timer.move('Line', at(2, 2));
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+    expect(events).toEqual(['page on']);
+    jest.advanceTimersByTime(1);
+    expect(events).toEqual(['page on', 'show Line 2,2']);
+  });
+
+  test('stops a wait that runs as the menu bar becomes active', () => {
+    timer.move('Line', at(1, 2));
+    timer.holdBack(true);
+    jest.advanceTimersByTime(3000);
+    timer.holdBack(false);
+    jest.advanceTimersByTime(3000);
+    expect(events).toEqual(['page on', 'page off']);
+  });
+
+  test('changes nothing when told twice that the bar is active or ended', () => {
+    timer.holdBack(false);
+    timer.holdBack(true);
+    timer.move('Fill', at(44, 79));
+    timer.holdBack(true);
+    timer.holdBack(false);
+    timer.holdBack(false);
+    expect(events).toEqual(['page on', 'show Fill 44,79']);
+  });
+
+  // The application's own: the bar ends the tips of the next buttons at
+  // once that a press began.
+  test('waits the full delay on the next button after a press and the bar', () => {
+    rest('Line');
+    timer.press();
+    timer.holdBack(true);
+    timer.holdBack(false);
+    events = [];
+    timer.move('Fill', at(44, 79));
+    expect(events).toEqual(['page on']);
+  });
+
+  test('shows no tip at the end of the bar after a press during it', () => {
+    timer.holdBack(true);
+    timer.move('Fill', at(44, 79));
+    timer.press();
+    timer.holdBack(false);
+    jest.advanceTimersByTime(3000);
+    expect(events).not.toContain('show Fill 44,79');
+  });
+
+  test('shows the tip at the end of the bar on a button reached after a press', () => {
+    rest('Line');
+    timer.press();
+    timer.holdBack(true);
+    events = [];
+    timer.move('Fill', at(44, 79));
+    timer.holdBack(false);
+    expect(events).toEqual(['page on', 'show Fill 44,79']);
+  });
+
+  test('shows no tip at the end of the bar after a move within the button during it', () => {
+    rest('Line');
+    timer.holdBack(true);
+    events = [];
+    timer.move('Line', at(2, 2));
+    timer.holdBack(false);
+    jest.advanceTimersByTime(3000);
+    expect(events).toEqual([]);
+  });
+
+  test('forgets an arrival during the bar once the bar has ended', () => {
+    timer.holdBack(true);
+    timer.move('Fill', at(44, 79));
+    timer.holdBack(false);
+    timer.holdBack(true);
+    events = [];
+    timer.holdBack(false);
+    jest.advanceTimersByTime(3000);
+    expect(events).toEqual([]);
+  });
+
+  test('shows no tip when the menu bar ends off the buttons', () => {
+    timer.holdBack(true);
+    timer.move('Fill', at(44, 79));
+    timer.leave(false, at(400, 300));
+    timer.holdBack(false);
+    jest.advanceTimersByTime(3000);
+    expect(events).toEqual([]);
+  });
 });
 
 describe('getToolTipPlace', () => {
