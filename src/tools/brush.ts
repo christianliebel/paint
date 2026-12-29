@@ -34,6 +34,21 @@ export class BrushTool extends FreehandTool {
     return 2 * brush.size;
   }
 
+  /**
+   * Measured in Windows 95 Paint: the mark drawn under the pointer before
+   * the menu bar was made active by Alt, Alt+F or F10 stays where it was
+   * under the arrow while the pointer moves 20 pixels; at the end of the
+   * bar it is drawn where the pointer is at once, before any move (2 of 2
+   * each). With a menu open, the first Esc closes the menu and the mark
+   * stays; the second ends the bar (2 of 2; not measured for the Eraser,
+   * which does the same here). See Canvas.showKeptMark() for
+   * the other ends of the bar. A pointer that comes over the picture while
+   * a menu is open has no mark (one reading).
+   */
+  keepsMarkInMenuMode(): boolean {
+    return true;
+  }
+
   onPointerHover(
     x: number,
     y: number,

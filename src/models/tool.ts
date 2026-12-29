@@ -157,6 +157,12 @@ export interface Tool {
    */
   keepsDragOnEscape?(shiftKey: boolean): boolean;
   /**
+   * Returns whether what the tool shows under the pointer stays where it is
+   * while the menu bar is active, instead of following the pointer. When
+   * the menu bar is no longer active, it is drawn where the pointer is.
+   */
+  keepsMarkInMenuMode?(): boolean;
+  /**
    * Returns whether the status bar shows no position while the pointer is at
    * the given pixel of the picture. The last argument is where the pointer
    * is on the screen, as for a press.

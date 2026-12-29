@@ -672,6 +672,7 @@ export class Canvas extends LitElement {
       this.pointerPlace.setMenuBarActive(this.menuBarActive);
       if (!this.menuBarActive && changedProperties.get('menuBarActive')) {
         this.tool?.onWindowChange?.(this.drawingContext);
+        this.showKeptMark();
       }
     }
     const tool = this.drawingContext.tool.instance;
@@ -1843,6 +1844,62 @@ export class Canvas extends LitElement {
     clearContext(this.band?.getContext('2d') ?? null);
   }
 
+  /**
+   * Draws what the tool shows under the pointer where the pointer is, for a
+   * tool that has left it in place while the menu bar was active, see
+   * Tool.keepsMarkInMenuMode(). With the pointer off the picture, it shows
+   * nothing.
+   *
+   * Measured in Windows 95 Paint: the pointer moved onto the grey beside
+   * the picture while the bar is active, the Esc that ends the bar takes
+   * the shape away (Brush 2 of 2, Eraser 1 of 1). For the Brush (2 of 2
+   * each): the bar ended by Image > Attributes, after Esc in the dialog
+   * the shape is where the pointer rests, at once; here it shows there
+   * already while the dialog is open, where Windows 95 shows only the
+   * arrow. A click on the picture that ends the bar draws there and shows
+   * the shape under the pointer at once. Not measured: these two ends with
+   * the Eraser, and a menu entry chosen with the pointer over the picture,
+   * after which the shape shows at once here as well.
+   */
+  private showKeptMark(): void {
+    if (this.pointerDown || !this.tool?.keepsMarkInMenuMode?.()) {
+      return;
+    }
+
+    const position = this.lastPointerPosition;
+    if (!position || !this.isOverShownPicture(position)) {
+      clearContext(this.drawingContext.previewContext);
+      this.toolCursor = undefined;
+      return;
+    }
+    this.onPointerMove({
+      ...position,
+      shiftKey: this.drawingContext.shiftKey,
+    });
+  }
+
+  /**
+   * Returns whether the position lies over the part of the picture that the
+   * view shows, wherever the pointer events go: also under a menu or a
+   * dialog that covers the picture.
+   */
+  private isOverShownPicture(position: PointerPosition): boolean {
+    const view = this.scrollContainer;
+    const { canvas } = this.drawingContext;
+    if (!view || !canvas) {
+      return false;
+    }
+
+    const { left, top } = view.getBoundingClientRect();
+    const { x, y } = this.getCoordinates(position);
+    const inView =
+      position.clientX >= left &&
+      position.clientX < left + view.clientWidth &&
+      position.clientY >= top &&
+      position.clientY < top + view.clientHeight;
+    return inView && x >= 0 && x < canvas.width && y >= 0 && y < canvas.height;
+  }
+
   onPointerMove(position: PointerPosition): void {
     this.setLastPointerPosition(position);
     const { x, y } = this.getCoordinates(position);
@@ -1850,7 +1907,10 @@ export class Canvas extends LitElement {
       this.dispatchCoordinates(x, y, this.getScreenPosition(position));
     }
 
-    if (this.tool?.onPointerHover) {
+    // Some tools leave what they show under the pointer while the menu bar
+    // is active, see Tool.keepsMarkInMenuMode().
+    const keepsMark = this.menuBarActive && this.tool?.keepsMarkInMenuMode?.();
+    if (this.tool?.onPointerHover && !keepsMark) {
       this.tool.onPointerHover(
         ...this.getToolEventArgs(x, y),
         this.getScreenPosition(position),
@@ -2814,7 +2874,11 @@ export class Canvas extends LitElement {
   onPointerLeave(event?: PointerEvent): void {
     this.inCanvas = false;
     this.pointerPlace.move(false);
-    this.toolCursor = undefined;
+    // A square that stays while the menu bar is active goes at its end, see
+    // showKeptMark().
+    if (!this.menuBarActive || !this.tool?.keepsMarkInMenuMode?.()) {
+      this.toolCursor = undefined;
+    }
     this.magnifierFrame = undefined;
     // The pointer that goes on to an open box for a text leaves the
     // position as it is, see dispatchCoordinates().
