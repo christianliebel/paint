@@ -17,16 +17,15 @@ import type { Box } from '../../models/selection';
  * getHelpWindowSize() and placeHelpWindow().
  *
  * Measured in Windows 95 Paint: a black line, a line of button face inside
- * it, and a light yellow inside, which Windows 95 shows in 256 colours as
- * white with 5 of every 64 pixels pure yellow; that is (255, 255, 235) on
- * average. Its shadow is the window's box 6 pixels right of and below it,
- * every second pixel of the screen black and the others showing what lies
- * under it, black where x and y add up to an even number. The text is
- * black, about 9 points high. The window lets the pointer through: a press
- * of the left button on it is taken by WindowHelp, see getHelpStep(), and
- * one of the right button goes to the part under it. In Windows 95 the
- * right button opens the window's own menu (Copy, Print Topic...), which is
- * not built here.
+ * it, and a light yellow inside, which is ffffee at True Color (256 colours
+ * showed white with 5 of every 64 pixels pure yellow). Its shadow is the
+ * window's box 6 pixels right of and below it, every second pixel of the
+ * screen black and the others showing what lies under it, black where x and
+ * y add up to an even number. The text is black, about 9 points high. The
+ * window lets the pointer through: a press of the left button on it is taken
+ * by WindowHelp, see getHelpStep(), and one of the right button goes to the
+ * part under it. In Windows 95 the right button opens the window's own menu
+ * (Copy, Print Topic...), which is not built here.
  */
 @customElement('paint-help-window')
 export class HelpWindow extends LitElement {
@@ -80,7 +79,7 @@ export class HelpWindow extends LitElement {
       div.window {
         border: 1px solid black;
         box-shadow: inset 0 0 0 1px rgb(192 192 192);
-        background-color: rgb(255 255 235);
+        background-color: rgb(255 255 238);
         color: black;
         white-space: nowrap;
         /* Inside the black line: the text's first line lies 7 pixels lower. */
