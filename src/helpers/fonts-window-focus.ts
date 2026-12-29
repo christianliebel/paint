@@ -28,9 +28,11 @@ export function hasFontsWindowFocus(
  * Measured in Windows 95 Paint with the size field emptied, after the
  * message about the size (3 of 3 each): Esc and Z end the bar, the Fonts
  * window becomes active with its font name field highlighted, and Z
- * changes no font. Read once with 14 typed: Esc does the same. Not
- * measured: the other keys that end the bar, such as Alt, F10 or a digit,
- * which leave the keys where they are.
+ * changes no font. Measured with "14" typed, taken by Alt (3 of 3 each):
+ * Z does the same, and after V opened the View menu, the first Esc closes
+ * the menu with the bar still active, and the second does the same as Z.
+ * Not measured: the other keys that end the bar, such as Alt, F10 or a
+ * digit, which leave the keys where they are.
  */
 export function givesKeysToFontField(key: string | undefined): boolean {
   return key === 'Escape' || (!!key && /^[a-z]$/i.test(key));
