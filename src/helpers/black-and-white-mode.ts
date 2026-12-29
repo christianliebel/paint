@@ -4,20 +4,31 @@ import {
   BLACK_AND_WHITE_PALETTE,
   convertToBlackAndWhite,
   getBlackAndWhitePalette,
-  getBlackOrWhite,
 } from './black-and-white';
 
 /**
- * Converts the picture to black and white and makes the colors black and
- * white.
+ * Converts the picture to black and white. The primary and the secondary
+ * color stay as they are, and draw their patterns, see getPatternLevel(),
+ * or black or white, see getLineColor().
  *
  * Measured in Windows 95 Paint: the conversion cannot be undone, and it
  * leaves nothing to undo: Ctrl+Z afterwards neither brought the colors back
  * nor took back a rectangle drawn before, and Ctrl+Y changed nothing. A
  * selection that floated was let go and converted with the picture.
+ *
+ * Measured in Windows 95 Paint on a screen of True Color: the current
+ * colors keep their color through the conversion. The wells FF0000, 808080
+ * and C0C0C0 clicked in colors, and 255,0,0 and 128,128,128 typed into Edit
+ * Colors, filled the levels 16, 32, 48, 16 and 32 afterwards, and the color
+ * indicator showed them (2 of 2 each); the secondary color 8080C0 typed
+ * into Edit Colors filled the level 36 by the right button (3 of 3) and
+ * drew its pattern as the filling of a Rectangle and with the Eraser
+ * (2 of 2). Back to Colors without a click on a well, the indicator showed
+ * the color itself and the Pencil drew it (937878 and 947878 2 of 2, 8080C0
+ * 1 of 1).
  */
 export function turnBlackAndWhite(drawingContext: DrawingContext): void {
-  const { canvas, context, history, colors, palette } = drawingContext;
+  const { canvas, context, history, palette } = drawingContext;
   if (!canvas || !context) {
     return;
   }
@@ -28,10 +39,6 @@ export function turnBlackAndWhite(drawingContext: DrawingContext): void {
 
   drawingContext.blackAndWhite = true;
   drawingContext.palette = getBlackAndWhitePalette(palette);
-  drawingContext.colors = {
-    primary: getBlackOrWhite(colors.primary),
-    secondary: getBlackOrWhite(colors.secondary),
-  };
   drawingContext.document.dirty = true;
   history?.clear();
   history?.commit();

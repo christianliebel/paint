@@ -33,20 +33,35 @@ describe('black and white', () => {
   });
 
   // Measured in Windows 95 Paint: red and blue became black, silver white;
-  // red and yellow as the colors black and white; Undo afterwards took back
-  // nothing, not even what had been drawn before.
-  test('converts the picture, its colors and leaves nothing to undo', () => {
+  // Undo afterwards took back nothing, not even what had been drawn before.
+  // On a screen of True Color, the current colors stayed: red clicked in
+  // colors filled the level 16 afterwards.
+  test('converts the picture, keeps its colors, leaves nothing to undo', () => {
     turnBlackAndWhite(drawingContext);
 
     expect(picture.rows).toEqual(['##..']);
     expect(drawingContext.blackAndWhite).toBe(true);
     expect(drawingContext.palette).toEqual(BLACK_AND_WHITE_PALETTE);
     expect(drawingContext.colors).toEqual({
-      primary: '#000000',
-      secondary: '#FFFFFF',
+      primary: '#FF0000',
+      secondary: '#FFFF00',
     });
     expect(drawingContext.document.dirty).toBe(true);
     expect(calls).toEqual(['clear', 'commit']);
+  });
+
+  // Measured in Windows 95 Paint on a screen of True Color: the primary
+  // color typed into Edit Colors in colors, and the secondary color, stayed
+  // and filled their patterns.
+  test('keeps colors that the color box does not have', () => {
+    drawingContext.colors = { primary: '#937878', secondary: '#8080C0' };
+
+    turnBlackAndWhite(drawingContext);
+
+    expect(drawingContext.colors).toEqual({
+      primary: '#937878',
+      secondary: '#8080C0',
+    });
   });
 
   test('converts nothing without a picture', () => {

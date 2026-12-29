@@ -377,6 +377,49 @@ describe('Dialogs', () => {
     });
   });
 
+  // Measured in Windows 95 Paint on a screen of True Color: the primary
+  // color 937878 typed into Edit Colors in colors, then Black and white: a
+  // Pencil stroke all black, a Fill the pattern of the level 31, 31 white
+  // pixels in every 8 by 8 (2 of 2 each).
+  it('keeps a typed primary color through Black and white', () => {
+    setSize(40, 30, 'OK');
+    cy.menu('Options', 'Edit Colors...');
+    cy.dialog('Edit Colors').clickButton('Define Custom Colors >>');
+    for (const [field, value] of [
+      ['r', '147'],
+      ['g', '120'],
+      ['b', '120'],
+    ]) {
+      cy.dialog('Edit Colors')
+        .find(`input[name="${field}"]`)
+        .clear()
+        .type(value);
+    }
+    cy.dialog('Edit Colors').clickButton('OK');
+    cy.paintApp().should(($app) => {
+      const { drawingContext } = $app[0] as PaintAppElement;
+      expect(cssToHex(drawingContext.colors.primary)).to.equal('#937878');
+    });
+    cy.menu('Image', 'Attributes...');
+    chooseOption('Attributes', 'black-and-white');
+    cy.dialog('Attributes').clickButton('OK');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('Yes');
+    cy.paintApp().its('0.drawingContext.blackAndWhite').should('be.true');
+    cy.selectTool('Pencil');
+    cy.drag([
+      [2, 2],
+      [30, 2],
+    ]);
+    cy.picture()
+      .pixels(2, 2, 29, 1)
+      .should((area) => expect(countColor(area, BLACK)).to.equal(29));
+    cy.selectTool('Fill With Color');
+    cy.clickPixel([20, 15]);
+    cy.picture()
+      .pixels(8, 8, 8, 8)
+      .should((area) => expect(countColor(area, WHITE)).to.equal(31));
+  });
+
   // A finger's release goes to where it pressed, the question-mark button,
   // also after Esc has made the help catch the mouse. A press of another
   // pointer meanwhile ends the held press, see the next test.

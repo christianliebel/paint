@@ -4,11 +4,11 @@ import {
   BLACK_AND_WHITE_PALETTE,
   convertToBlackAndWhite,
   getBlackAndWhitePalette,
-  getBlackOrWhite,
   getFramedPatternPath,
   getLineColor,
   getPatternLevel,
   getPixelColor,
+  getWellGrey,
   isPatternBlack,
   parseColor,
   stampLetters,
@@ -20,7 +20,7 @@ import {
  * hexadecimal (a set bit is a black pixel, the highest bit the leftmost
  * pixel), the rows and columns counted from the picture's upper left corner.
  * The first 28 are the wells of the color box, the others were typed into
- * Edit Colors.
+ * Edit Colors for a well, which then holds the grey of the color.
  */
 const READINGS = `
   0,0,0 ffffffffffffffff; 9,9,9 7ffffffff7ffffff; 18,18,18 77ffffff77ffffff
@@ -62,8 +62,8 @@ function parseReadings(): [string, string][] {
  * Returns the pattern of the given color, as in READINGS.
  */
 function drawPattern(color: string): string {
-  const [r, g, b] = color.split(',').map(Number);
-  const level = getPatternLevel({ r, g, b });
+  const grey = parseColor(getWellGrey(`rgb(${color})`));
+  const level = getPatternLevel(grey ?? { r: -1, g: -1, b: -1 });
   let hex = '';
   for (let y = 0; y < 8; y++) {
     let bits = 0;
@@ -124,57 +124,112 @@ describe('becomesWhite and convertToBlackAndWhite', () => {
   });
 });
 
-describe('getBlackOrWhite', () => {
-  // Measured in Windows 95 Paint: the primary and the secondary color at the
-  // conversion, and what they drew afterwards.
-  test.each([
-    ['#FF0000', '#000000'],
-    ['#FFFF00', '#FFFFFF'],
-    ['#808080', '#FFFFFF'],
-    ['#0000FF', '#000000'],
-    ['rgb(128 128 64)', '#000000'],
-    ['rgb(192 192 192)', '#FFFFFF'],
-  ])('turns %s into %s', (color, result) => {
-    expect(getBlackOrWhite(color)).toBe(result);
-  });
+/**
+ * Measured in Windows 95 Paint on a screen of True Color: a color typed into
+ * Edit Colors in black and white, the level a Fill drew with it before a
+ * well was clicked, the level a click on the well drew, and the grey that
+ * Edit Colors opened again on the well started with, where it was read. The
+ * last three were the primary color set in colors and kept by the
+ * conversion; their wells were not clicked.
+ */
+const TYPED_COLORS = `
+  0000ff 16 7; ff0000 16 19 4c4c4c; 00ff00 32 37; ffff00 48 56; c864fa 40 36
+  2828c8 20 14; e63c0a 22 26; 0ab4b4 34 32; 000080 8 3; 804080 24 22
+  0028fa 20 13 333333; 007deb 30 25 636363; 00cdf0 40 37 939393
+  3cfff5 51 49 c3c3c3; ebffcd 59 61 f3f3f3; 8080c0 36; 947878 32; 937878 31
+`;
+
+function parseTypedColors(): [string, number, number?, string?][] {
+  return TYPED_COLORS.split(/[;\n]/)
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '')
+    .map((entry) => {
+      const [color, level, wellLevel, grey] = entry.split(' ');
+      return [
+        color,
+        Number(level),
+        wellLevel ? Number(wellLevel) : undefined,
+        grey,
+      ];
+    });
+}
+
+describe('getPatternLevel and getWellGrey', () => {
+  test.each(parseTypedColors())(
+    'draw %s typed with the level %i, its well with %p',
+    (color, level, wellLevel, grey) => {
+      expect(getPatternLevel(rgb(color))).toBe(level);
+      const wellGrey = getWellGrey(`#${color}`);
+      if (grey) {
+        expect(wellGrey).toBe(`#${grey.toUpperCase()}`);
+      }
+      if (wellLevel !== undefined) {
+        expect(getPatternLevel(rgb(wellGrey.slice(1)))).toBe(wellLevel);
+      }
+    },
+  );
 
   test('leaves a text that is not a color as it is', () => {
-    expect(getBlackOrWhite('white')).toBe('white');
+    expect(getWellGrey('white')).toBe('white');
   });
 });
 
 describe('getLineColor', () => {
-  // Measured in Windows 95 Paint: a line of one pixel drawn with each well
-  // as the primary color was black for the upper row and the grey 128, and
-  // white for the other greys; 6496C8 drew a white outline.
+  // Measured in Windows 95 Paint on a screen of True Color: the Pencil and
+  // the Line of one pixel with each well as the primary color were black
+  // for the upper row and white for the lower row (28 of 28 each).
   test.each(
     BLACK_AND_WHITE_PALETTE.map((grey, index) => [
       grey,
-      index < 14 || grey === '#808080' ? '#000000' : '#FFFFFF',
+      index < 14 ? '#000000' : '#FFFFFF',
     ]),
   )('draws a line of %s in %s', (grey, color) => {
     expect(getLineColor(grey, 1, BW)).toBe(color);
   });
 
-  // Measured in Windows 95 Paint: greys typed into Edit Colors, a line each.
-  test.each([
-    ['#808080', '#000000'],
-    ...[129, 130, 131, 132, 133, 134, 135, 136].map((grey) => [
-      `rgb(${grey} ${grey} ${grey})`,
-      '#FFFFFF',
+  // Measured in Windows 95 Paint on a screen of True Color: the current
+  // color kept through the conversion, the marks of a pen of one pixel
+  // (2 of 2, 8080C0 1 of 1).
+  test.each(
+    [
+      'the Pencil',
+      'the Line of one pixel',
+      'the outline of one pixel of the Rectangle',
+      'the outline of one pixel of the Ellipse',
+      'the letters of the Text tool',
+    ].flatMap((mark) => [
+      [mark, '937878', '#000000'],
+      [mark, '947878', '#FFFFFF'],
+      [mark, '8080C0', '#FFFFFF'],
     ]),
-  ])('draws a line of the typed grey %s in %s', (grey, color) => {
-    expect(getLineColor(grey, 1, BW)).toBe(color);
-  });
-
-  test('draws a line of 6496C8 in white', () => {
-    expect(getLineColor('#6496C8', 1, BW)).toBe('#FFFFFF');
+  )('draws %s of %s in %s', (_mark, color, result) => {
+    expect(getLineColor(`#${color}`, 1, BW)).toBe(result);
   });
 
   test('leaves wider lines and colors as they are', () => {
     expect(getLineColor('#525252', 2, BW)).toBe('#525252');
     expect(getLineColor('#525252', 1, COLORS)).toBe('#525252');
     expect(getLineColor('white', 1, BW)).toBe('white');
+  });
+});
+
+describe('getPixelColor of a kept color', () => {
+  // Measured in Windows 95 Paint on a screen of True Color: the Line of
+  // three pixels, the Brush, the Airbrush and Fill With Color drew the
+  // pattern of the kept color, every pixel the Fill's pattern at its place
+  // in the picture (2 of 2, 8080C0 1 of 1).
+  test.each([
+    ['937878', 31],
+    ['947878', 32],
+    ['8080c0', 36],
+  ])('draws the pattern of %s, the level %i', (color, level) => {
+    const pixel = getPixelColor(`#${color}`, BW);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const black = isPatternBlack(level, x, y);
+        expect(pixel(x, y)).toEqual(rgb(black ? '000000' : 'ffffff'));
+      }
+    }
   });
 });
 
