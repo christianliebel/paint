@@ -1,5 +1,6 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
+import type { Size } from '../models/size';
 import {
   hasRoomToPaste,
   getDragReach,
@@ -7,6 +8,7 @@ import {
   getOpenTextBox,
   getTextBox,
   getTextBoxBottom,
+  getTextBoxGrowthBottom,
   getTextBoxHeightWithoutRoom,
   hasRoomForText,
   holdPointer,
@@ -192,6 +194,31 @@ describe('getTextBoxBottom', () => {
   });
 });
 
+describe('getTextBoxGrowthBottom', () => {
+  // Measured in Windows 95 Paint: where the window shows the rows up to
+  // 430 of a larger picture, a grown box ends on the row 427 at the
+  // latest; at the end of a picture of 120 rows, one row after it.
+  test.each<[string, Size, Box | undefined, number]>([
+    ['three rows inside of what shows', picture, boxAt(0, 0, 712, 431), 428],
+    // Not measured: a view that ends one row before the picture's end.
+    [
+      'three rows inside of what shows just before the end',
+      { width: 200, height: 120 },
+      boxAt(0, 0, 712, 119),
+      116,
+    ],
+    ['one row after the picture', { width: 200, height: 120 }, undefined, 121],
+    [
+      'one row after a picture shown to its end',
+      { width: 200, height: 120 },
+      boxAt(0, 20, 712, 100),
+      121,
+    ],
+  ])('lies %s', (_case, size, visible, bottom) => {
+    expect(getTextBoxGrowthBottom(size, visible)).toBe(bottom);
+  });
+});
+
 describe('getGrownTextBoxHeight', () => {
   // Measured in Windows 95 Paint. Each case: the first row and the height
   // of the box, the lines before and after the key, the pitch, the row
@@ -211,8 +238,12 @@ describe('getGrownTextBoxHeight', () => {
     // A line filled exactly, a line deleted.
     '100 14 1 1 14 768 14',
     '100 42 3 2 14 768 42',
-    // At the bottom of what the window shows: rows 0 to 430.
-    '390 28 2 3 14 431 -',
+    // At the bottom of what the window shows, rows 0 to 430: the frame
+    // stays inside of it, see getTextBoxGrowthBottom().
+    '380 28 2 3 14 428 42',
+    '386 28 2 3 14 428 42',
+    '387 28 2 3 14 428 -',
+    '390 28 2 3 14 428 -',
     // At the bottom of a picture of 120 rows, also in a box cut by it.
     '60 42 3 4 14 121 56',
     '60 56 4 5 14 121 -',
@@ -225,9 +256,9 @@ describe('getGrownTextBoxHeight', () => {
     // Not measured, by the same rule: a single line of a larger size.
     '20 19 1 1 35 201 54',
     '100 20 1 1 35 768 55',
-    // Not measured: a box whose new line ends exactly where it may end at
-    // the latest grows, one row further down it does not.
-    '389 28 2 3 14 431 42',
+    // Not measured at the picture's edge: a box whose new line ends
+    // exactly where it may end at the latest grows, one row further down
+    // it does not.
     '93 14 1 2 14 121 28',
     '94 14 1 2 14 121 -',
   ])('gives %s', (numbers) => {
@@ -428,8 +459,8 @@ describe('getTextBoxHeightWithoutRoom', () => {
     [5, 14, 14, 121, 112],
     [5, 19, 19, 121, 114],
     [60, 14, 14, 121, 56],
-    // At the right edge of what the window shows: rows 0 to 430.
-    [200, 14, 14, 431, 224],
+    // At the lower edge of what the window shows: rows 0 to 430.
+    [200, 14, 14, 428, 224],
     // Not measured: whole lines that end exactly where the box may end at
     // the latest count.
     [9, 14, 14, 121, 112],

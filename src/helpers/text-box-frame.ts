@@ -8,6 +8,7 @@ import {
   hitSelectionFrame,
   movesBox,
 } from './selection-frame';
+import { FRAME_REACH } from './text-box';
 
 /**
  * Returns where the frame of an open box for a text is taken hold of at the
@@ -72,11 +73,6 @@ export function moveTextBox(box: Box, by: Point, inside: Box): Box {
     y: moveSpan(box.y, box.height, by.y, inside.y, inside.y + inside.height),
   };
 }
-
-/**
- * How far the frame of a box reaches beyond it, in pixels: its handles.
- */
-const FRAME_REACH = 3;
 
 /**
  * Returns the size and the place of an open box for a text after the given
