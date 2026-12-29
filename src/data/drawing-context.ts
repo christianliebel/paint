@@ -26,7 +26,10 @@ export function createDrawingContext(): DrawingContext {
     customColors: [...DEFAULT_CUSTOM_COLORS],
     selectedPaletteIndex: 0,
     previewColor: null,
-    drawOpaque: true,
+    // Measured in Windows 95 Paint: Draw Opaque is off after every start,
+    // also in a fresh installation; it is not kept from the last time Paint
+    // ran (the restarts of many runs). File > New leaves it as it is.
+    drawOpaque: false,
     pencilSize: 1,
     eraserSize: 8,
     magnifierSize: 1,

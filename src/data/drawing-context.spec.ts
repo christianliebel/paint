@@ -42,6 +42,11 @@ describe('the drawing context at the start', () => {
     expect(second.boxPress.shift).toBe(false);
   });
 
+  // Measured in Windows 95 Paint: every start is transparent.
+  test('draws transparent', () => {
+    expect(createDrawingContext().drawOpaque).toBe(false);
+  });
+
   // The last box lifted belongs to one application, see keepStaleHole().
   test('has no box lifted, for each application', () => {
     const first = createDrawingContext();
