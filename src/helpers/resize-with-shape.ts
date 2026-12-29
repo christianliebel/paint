@@ -19,21 +19,28 @@ import type { PixelBlock } from './wide-line';
  * four times each): the shape stays unfinished through the press, the
  * drag and the change of size (the curve with the corner handle three
  * times more), and the step that the picture was at holds it as it showed,
- * though the shape is no step of its own. Undo repaints only the part of
- * the picture that its step changed: the Undo of a Pencil dot drawn before
- * the polygon leaves the sides (3 of 3 each, with Esc, Undo over and Undo
- * off the picture after the drag), and that of a dot before an unfinished
+ * though the shape is no step of its own. The Undo of a step before
+ * repaints only a box around what that step drew, see
+ * History.keepShownPixels(): the Undo of a Pencil dot drawn before the
+ * polygon leaves the sides (3 of 3 each, with Esc, Undo over and Undo off
+ * the picture after the drag), and that of a dot before an unfinished
  * curve its line (2 of 2 each, with Esc, choosing the Line tool and Undo
- * over); the Undo of Clear Image (2 of 2 each, off and over the picture)
- * and that of a filled rectangle under the sides (2 of 2) takes them with
- * it. Here, the steps that name the part they changed, see
- * History.commit(), keep the shape outside of that part, and the Undo of
- * any other step takes the whole shape with it. Not measured: a step that
- * does not name its part, drawn away from the shape, as a line, an ellipse
- * or a rectangle that does not cover it, which takes the whole shape here; a
- * rectangle over a part of it, which takes all of it here; a dot on the
- * shape, whose Undo cuts the part of the dot's box out of it here; the Undo
- * of a selected box that was moved, and that of a step that changed nothing.
+ * over); the Undo of a dot, a line, the outline of a rectangle or of an
+ * ellipse away from the sides leaves all of them, and that of a dot, a
+ * line, the outline of a rectangle or a dab of the Brush across them takes
+ * them only there (2 of 2 each); the Undo of Clear Image (2 of 2 each, off
+ * and over the picture), of a Fill of the whole picture and of a filled
+ * rectangle under the sides (2 of 2 each) takes all of them.
+ * Not measured: strokes of the Pencil and of the Brush, the Eraser, the
+ * Airbrush, a text, the other shape tools, Flip/Rotate, a selected box that was
+ * moved and a Fill of a part of the picture, whose Undo takes the shape here
+ * inside the box of the pixels that differ; the margin of a rectangle and of an
+ * ellipse on their other sides; one step that changes two places far apart,
+ * whose box here spans both, so that the shape between them goes as well; a
+ * step that Repeat or the loss of a step records once more after Clear Image,
+ * which takes the whole shape here as Clear Image does; a step that changed no
+ * pixel, which leaves the shape here; other widths of the line and other
+ * brushes, and how far the box of a line reaches along it.
  * The new size is a step that holds the shape as well. From then on, the
  * shape as it was is part of the picture, and the shape goes on above it: a
  * bend of the curve leaves the line it bends in the picture (a line of 60

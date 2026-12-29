@@ -172,21 +172,102 @@ describe('History', () => {
       expect(picture.rows).toEqual(['g..']);
     });
 
-    test('leaves out every block of a step of several blocks', () => {
-      const picture = new Picture(['...']);
+    test('leaves out the box of the pixels in which a step differs from the one before', () => {
+      const picture = new Picture(['.....', '.....', '.....']);
       const history = recordPicture(picture);
       picture.fillStyle = '#00ff00';
-      picture.fillRect(0, 0, 3, 1);
-      history.commit([
-        { x: 0, y: 0, width: 1, height: 1 },
-        { x: 2, y: 0, width: 1, height: 1 },
-      ]);
-      paintRed(picture, 1, 2);
+      picture.fillRect(1, 1, 1, 1);
+      picture.fillRect(3, 1, 1, 1);
+      history.commit();
+      picture.fillStyle = '#ff0000';
+      picture.fillRect(0, 1, 5, 1);
+      picture.fillRect(2, 0, 1, 1);
+      picture.fillRect(2, 2, 1, 1);
 
-      history.keepShownPixels([{ x: 1, y: 0, width: 2, height: 1 }], true);
+      history.keepShownPixels(
+        [
+          { x: 0, y: 1, width: 5, height: 1 },
+          { x: 2, y: 0, width: 1, height: 1 },
+          { x: 2, y: 2, width: 1, height: 1 },
+        ],
+        true,
+      );
+      history.undo();
+
+      expect(picture.rows).toEqual(['..r..', 'r...r', '..r..']);
+    });
+
+    test('leaves out the box of a change at the first pixel only', () => {
+      const picture = new Picture(['...']);
+      const history = recordPicture(picture);
+      paint(picture, '#00ff00');
+      history.commit();
+      paintRed(picture, 0, 1);
+
+      history.keepShownPixels([{ x: 0, y: 0, width: 2, height: 1 }], true);
       history.undo();
 
       expect(picture.rows).toEqual(['.r.']);
+    });
+
+    test('leaves out the box of a change down the first column', () => {
+      const picture = new Picture(['..', '..']);
+      const history = recordPicture(picture);
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(0, 0, 1, 2);
+      history.commit();
+      picture.fillStyle = '#ff0000';
+      picture.fillRect(0, 0, 2, 1);
+      picture.fillRect(0, 1, 1, 1);
+
+      history.keepShownPixels(
+        [
+          { x: 0, y: 0, width: 2, height: 1 },
+          { x: 0, y: 1, width: 1, height: 1 },
+        ],
+        true,
+      );
+      history.undo();
+
+      expect(picture.rows).toEqual(['.r', '..']);
+    });
+
+    test('leaves out the whole picture for a step of another height', () => {
+      const picture = new Picture(['...', '...']);
+      const history = recordPicture(picture);
+      Object.assign(picture, { height: 3 });
+      history.commit();
+      paintRed(picture, 1);
+
+      history.keepShownPixels([{ x: 1, y: 0, width: 1, height: 1 }], true);
+      history.undo();
+
+      expect(picture.rows).toEqual(['...', '...']);
+    });
+
+    test('keeps them in the step before one that changed no pixel', () => {
+      const picture = new Picture(['...']);
+      const history = recordPicture(picture);
+      history.commit({ x: 0, y: 0, width: 3, height: 1 });
+      paintRed(picture, 1);
+
+      history.keepShownPixels([{ x: 1, y: 0, width: 1, height: 1 }], true);
+      history.undo();
+
+      expect(picture.rows).toEqual(['.r.']);
+    });
+
+    test('leaves out the whole picture for a step that changes all of it', () => {
+      const picture = new Picture(['.g.']);
+      const history = recordPicture(picture);
+      paint(picture, '#00ff00');
+      history.commit(undefined, true);
+      paintRed(picture, 2);
+
+      history.keepShownPixels([{ x: 2, y: 0, width: 1, height: 1 }], true);
+      history.undo();
+
+      expect(picture.rows).toEqual(['.g.']);
     });
 
     test('takes the pixels out of those that Undo left on the screen', () => {

@@ -10,10 +10,9 @@ interface CanvasHistoryEntry {
   height: number;
   width: number;
   /**
-   * The part of the picture that the step changed, see commit(); without
-   * it, the whole picture.
+   * Whether the Undo of the step repaints the whole picture, see commit().
    */
-  box?: PixelBlock[];
+  changesAll?: boolean;
 }
 
 function toPixels({ data }: ImageData): Uint32Array {
@@ -162,6 +161,40 @@ function withBlocks(
   } as ImageData;
   setBlocks(copy, blocks, value);
   return copy;
+}
+
+/**
+ * Returns the box of the pixels in which two pictures of the same size
+ * differ, or nothing if they are the same.
+ */
+function getDifferenceBox(
+  image: ImageData,
+  other: ImageData,
+): PixelBlock | undefined {
+  if (image === other) {
+    return undefined;
+  }
+
+  const pixels = toPixels(image);
+  const otherPixels = toPixels(other);
+  const { width } = image;
+  let left = width;
+  let top = -1;
+  let right = -1;
+  let bottom = -1;
+  for (let index = 0; index < pixels.length; index++) {
+    if (pixels[index] !== otherPixels[index]) {
+      const x = index % width;
+      const y = (index - x) / width;
+      top = top < 0 ? y : top;
+      bottom = y;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+  }
+  return top < 0
+    ? undefined
+    : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
 export class History {
@@ -340,8 +373,8 @@ export class History {
    * With asUndoLeavesThem, the steps before the one that the history is at
    * get them only where the Undo of the steps after them would leave them
    * on the screen: outside of the parts that those steps changed, see
-   * resizeWithShape(). Measured in Windows 95 Paint: Undo repaints only the
-   * part of the picture that its step changed.
+   * getChangedBox() and resizeWithShape(). Measured in Windows 95 Paint:
+   * Undo repaints only a box around what its step drew.
    */
   keepShownPixels(blocks: PixelBlock[], asUndoLeavesThem = false): void {
     const { canvas, context } = this.drawingContext;
@@ -358,16 +391,15 @@ export class History {
     );
     let kept = blocks;
     for (let index = this.stackPointer; index >= 0; index--) {
-      const { box } = this.stack[index];
-      const imageData =
-        asUndoLeavesThem && kept.length > 0
-          ? this.ownPicture(index)
-          : this.stack[index].imageData;
+      const isPartial = asUndoLeavesThem && kept.length > 0;
+      // Read before the step gets the pixels.
+      const changed = isPartial ? this.getChangedBox(index) : undefined;
+      const imageData = isPartial
+        ? this.ownPicture(index)
+        : this.stack[index].imageData;
       copyShownBlocks(shown, bounds, imageData, kept);
-      if (asUndoLeavesThem) {
-        kept = box
-          ? box.reduce((left, part) => subtractBox(left, part), kept)
-          : [];
+      if (changed) {
+        kept = subtractBox(kept, changed);
       }
     }
     const { leftPixels } = this;
@@ -405,16 +437,18 @@ export class History {
    * pixels as that step, not a copy of its own.
    *
    * The box is the part of the picture that the step changes, see
-   * bakeLeftPixels(); without it, the whole picture.
+   * bakeLeftPixels(); without it, the whole picture. With changesAll, the
+   * Undo of the step repaints the whole picture, see keepShownPixels();
+   * without it, the part in which its pixels differ from the step before.
    */
-  commit(box?: PixelBlock | PixelBlock[]): void {
+  commit(box?: PixelBlock | PixelBlock[], changesAll = false): void {
     const entry = this.readEntry();
     if (entry) {
       this.bakeLeftPixels(entry, box);
     }
     const step = entry && this.shareUnchanged(entry);
     if (step) {
-      step.box = box && (Array.isArray(box) ? box : [box]);
+      step.changesAll = changesAll;
     }
     this.push(step);
     this.updateElement();
@@ -604,6 +638,46 @@ export class History {
     for (const { imageData } of this.stack.slice(0, end)) {
       setBlocks(imageData, blocks, value);
     }
+  }
+
+  /**
+   * Returns the box that the Undo of the given step repaints: the box of the
+   * pixels in which its picture differs from that of the step before, or
+   * nothing if none does; the whole picture for a step of another size than
+   * the one before, without one before, or one recorded with changesAll.
+   *
+   * Measured in Windows 95 Paint, with the open sides of a polygon that a
+   * handle of the picture wrote into the step before, see resizeWithShape()
+   * (2 of 2 each): the Undo of a Pencil dot, of the outline of a rectangle
+   * or of an ellipse and of a line takes the sides only inside that box; the
+   * Undo of a Fill of the whole picture and of Clear Image takes all of
+   * them. The Undo of a line or of a dab of the Brush across a side takes
+   * one more pixel on each side of the box there (a line of width 1, the
+   * round brush of 12 pixels), which is not done here.
+   *
+   * Not measured: strokes of the Pencil and of the Brush, the Eraser, the
+   * Airbrush, a text, the other shape tools, Flip/Rotate, a selected box that
+   * was moved and a Fill of a part of the picture, whose Undo takes the shape
+   * here inside the box of the pixels that differ; the margin of a rectangle
+   * and of an ellipse on their other sides; one step that changes two places
+   * far apart, whose box here spans both, so that the shape between them goes
+   * as well; a step that Repeat or the loss of a step records once more after
+   * Clear Image, which takes the whole shape here as Clear Image does; a step
+   * that changed no pixel, which leaves the shape here; other widths of the
+   * line and other brushes, and how far the box of a line reaches along it.
+   */
+  private getChangedBox(index: number): PixelBlock | undefined {
+    const step = this.stack[index];
+    const before = this.stack[index - 1];
+    const { width, height } = step;
+    if (
+      step.changesAll ||
+      before?.width !== width ||
+      before.height !== height
+    ) {
+      return { x: 0, y: 0, width, height };
+    }
+    return getDifferenceBox(step.imageData, before.imageData);
   }
 
   /**

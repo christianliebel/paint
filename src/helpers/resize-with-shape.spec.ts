@@ -10,7 +10,11 @@ import type { DrawingContext } from '../models/drawing-context';
 import type { Tool, ToolColor } from '../models/tool';
 import { Picture } from '../testing/picture';
 import { fillStyles } from '../testing/win95-shapes';
+import { BrushTool } from '../tools/brush';
 import { CurveTool } from '../tools/curve';
+import { EllipseTool } from '../tools/ellipse';
+import { FillTool } from '../tools/fill';
+import { LineTool } from '../tools/line';
 import { PencilTool } from '../tools/pencil';
 import { PolygonTool } from '../tools/polygon';
 import { RectangleTool } from '../tools/rectangle';
@@ -47,6 +51,7 @@ class Scene {
     document: { dirty: false },
     colors: { primary: '#000000', secondary: '#ffffff' },
     pencilSize: 1,
+    brush: { type: 'circle', size: 4 },
     previewColor: null,
     selection: null,
   } as unknown as DrawingContext;
@@ -91,7 +96,8 @@ class Scene {
    * "Pencil" (choosing the Pencil), "discard" (Esc after the drag), "over"
    * (the pointer moves over the picture), "off" (off it again), "dot x,y"
    * (a click of the Pencil), "clear" (Image > Clear Image), "rectangle
-   * x,y-x,y", "Ctrl+Z" and "F4".
+   * x,y-x,y", "ellipse x,y-x,y", "line x,y-x,y", "brush x,y" (a dab of the
+   * round Brush of 4 pixels), "fill x,y", "Ctrl+Z" and "F4".
    *
    * "Esc" and "right" stand for what the canvas does, see Canvas.cancel(),
    * which needs the element in a browser: the end-to-end tests of drawing
@@ -156,10 +162,11 @@ class Scene {
       },
       'Ctrl+Z': () => this.execute(new UndoAction()),
       clear: () => this.execute(new ClearImageAction()),
-      rectangle: () => {
-        this.drawingContext.tool.instance = new RectangleTool();
-        this.drag(points[0], points[1]);
-      },
+      rectangle: () => this.drawWith(new RectangleTool(), points),
+      ellipse: () => this.drawWith(new EllipseTool(), points),
+      line: () => this.drawWith(new LineTool(), points),
+      brush: () => this.drawWith(new BrushTool(), [points[0], points[0]]),
+      fill: () => this.drawWith(new FillTool(), [points[0], points[0]]),
       F4: () => this.execute(new RedoAction()),
     };
     steps[name]();
@@ -169,6 +176,14 @@ class Scene {
     if (action.canExecute(this.drawingContext)) {
       action.execute(this.drawingContext);
     }
+  }
+
+  /**
+   * Chooses the given tool and drags it between the given points.
+   */
+  private drawWith(tool: Tool, [from, to]: Point[]): void {
+    this.drawingContext.tool.instance = tool;
+    this.drag(from, to);
   }
 
   private startCurve(
@@ -301,7 +316,20 @@ describe('an unfinished shape through a drag of the corner handle', () => {
     // it: the shape goes into the step before only as the boxes say.
     'Shared: clear = 30x20 0, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, Ctrl+Z = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 0',
     'Shared: clear = 30x20 0, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, Ctrl+Z = 32x22 11, F4 = 32x22 17, Ctrl+Z = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 0',
-    'Shared: dot 22,2 = 30x20 1, dot 22,2 = 30x20 1, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, Ctrl+Z = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 7, Ctrl+Z = 30x20 7',
+    'Shared: dot 22,2 = 30x20 1, dot 22,2 = 30x20 1, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, over = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 10',
+    // Measured in Windows 95 Paint (2 of 2 each): the Undo of the step
+    // before the polygon takes its sides only within the box of what the
+    // step drew; Fill of the whole picture takes all of them. A line and a
+    // dab of the Brush take one pixel more on each side there.
+    'A dot far from the sides: dot 2,18 = 30x20 1, polygon 20,2-25,2-25,8 = 30x20 12, larger = 32x22 12, over = 32x22 12, Ctrl+Z = 30x20 12, Ctrl+Z = 30x20 11',
+    'A rectangle far from the sides: rectangle 2,10-8,16 = 30x20 20, polygon 20,2-25,2-25,8 = 30x20 31, larger = 32x22 31, over = 32x22 31, Ctrl+Z = 30x20 31, Ctrl+Z = 30x20 11',
+    'A rectangle over a side: rectangle 18,0-23,4 = 30x20 14, polygon 20,2-25,2-25,8 = 30x20 24, larger = 32x22 24, over = 32x22 24, Ctrl+Z = 30x20 24, Ctrl+Z = 30x20 8',
+    'A line far from the sides: line 2,12-8,16 = 30x20 7, polygon 20,2-25,2-25,8 = 30x20 18, larger = 32x22 18, over = 32x22 18, Ctrl+Z = 30x20 18, Ctrl+Z = 30x20 11',
+    'A line across a side: line 23,5-28,5 = 30x20 6, polygon 20,2-25,2-25,8 = 30x20 16, larger = 32x22 16, over = 32x22 16, Ctrl+Z = 30x20 16, Ctrl+Z = 30x20 10',
+    'An ellipse far from the sides: ellipse 2,10-8,16 = 30x20 16, polygon 20,2-25,2-25,8 = 30x20 27, larger = 32x22 27, over = 32x22 27, Ctrl+Z = 30x20 27, Ctrl+Z = 30x20 11',
+    'A dot on a side: dot 22,2 = 30x20 1, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, over = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 10',
+    'A dab of the Brush on a side: brush 22,2 = 30x20 12, polygon 20,2-25,2-25,8 = 30x20 19, larger = 32x22 19, over = 32x22 19, Ctrl+Z = 30x20 19, Ctrl+Z = 30x20 7',
+    'A Fill of the whole picture: fill 10,10 = 30x20 599+mark, polygon 20,2-25,2-25,8 = 30x20 599+mark, larger = 32x22 599+mark, over = 32x22 599+mark, Ctrl+Z = 30x20 599+mark, Ctrl+Z = 30x20 0',
   ])('%s', (row) => expectRow(row));
 
   test.each([
