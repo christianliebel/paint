@@ -18,10 +18,11 @@ describe('View > Zoom > Show Thumbnail', () => {
   const getStorage = useOwnLocalStorage();
 
   // Measured in Windows 95 Paint, in the open View > Zoom menu: grey at
-  // 100 %, enabled at 200, 400, 600 and 800 %; checked while the window
-  // shows.
+  // 100 %, enabled at 200, 400, 600 and 800 %; checked while the thumbnail
+  // is on, also grey at 100 % at a first start.
   test.each([
-    [1, true, false, false],
+    [1, true, false, true],
+    [1, false, false, false],
     [2, true, true, true],
     [4, false, true, false],
     [4, true, true, true],

@@ -22,11 +22,11 @@ const thumbnail = (): Cypress.Chainable<JQuery<HTMLElement>> =>
 
 /**
  * Shows the picture at 400 % with the thumbnail, which floats at its first
- * place, 12 pixels right of and below the main view's first pixel.
+ * place, 12 pixels right of and below the main view's first pixel: at a
+ * first visit the thumbnail is on and shows with the first zoom.
  */
 function showThumbnail(): void {
   cy.menu('View', 'Zoom', 'Large Size');
-  cy.menu('View', 'Zoom', 'Show Thumbnail');
   thumbnail().should('be.visible');
 }
 
@@ -640,5 +640,26 @@ describe('Thumbnail view', () => {
       expectBlackInView(26);
       cy.picture().pointerAt('up', x, y);
     });
+  });
+});
+
+describe('Thumbnail at a first visit', () => {
+  beforeEach(() => {
+    cy.openPaint();
+  });
+
+  // Measured in Windows 95 Paint, at first starts with nothing stored: the
+  // first Large Size shows the thumbnail without the entry being chosen;
+  // hidden, it stays hidden after a restart.
+  it('shows by itself at the first zoom and stays hidden once hidden', () => {
+    cy.paintApp().find('paint-dialog-thumbnail').should('not.exist');
+    cy.pressKeys('Ctrl+PageDown');
+    thumbnail().should('be.visible');
+    cy.menu('View', 'Zoom', 'Show Thumbnail');
+    cy.paintApp().find('paint-dialog-thumbnail').should('not.exist');
+    cy.openPaint();
+    cy.pressKeys('Ctrl+PageDown');
+    cy.paintApp().its('0.drawingContext.magnifierSize').should('equal', 4);
+    cy.paintApp().find('paint-dialog-thumbnail').should('not.exist');
   });
 });

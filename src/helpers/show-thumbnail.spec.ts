@@ -61,10 +61,12 @@ describe('getStoredThumbnailShown', () => {
     expect(getStoredThumbnailShown(storage)).toBe(expected);
   });
 
-  test('reads nothing as off', () => {
-    expect(getStoredThumbnailShown(createStorage())).toBe(false);
-    expect(getStoredThumbnailShown(null)).toBe(false);
-    expect(getStoredThumbnailShown(createThrowingStorage())).toBe(false);
+  // Measured in Windows 95 Paint: with nothing stored, at a first start,
+  // the thumbnail is on.
+  test('reads nothing as on', () => {
+    expect(getStoredThumbnailShown(createStorage())).toBe(true);
+    expect(getStoredThumbnailShown(null)).toBe(true);
+    expect(getStoredThumbnailShown(createThrowingStorage())).toBe(true);
   });
 
   test('turns the thumbnail on although the storage throws', () => {

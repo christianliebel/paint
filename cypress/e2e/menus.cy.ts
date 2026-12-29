@@ -1254,14 +1254,19 @@ describe('Menus', () => {
     });
   });
 
-  it('shows and hides the thumbnail by the View menu while zoomed in', () => {
+  it('hides and shows the thumbnail by the View menu while zoomed in', () => {
+    // At a first visit the thumbnail is on and shows with the first zoom.
     cy.menu('View', 'Zoom', 'Large Size');
-    cy.menu('View', 'Zoom', 'Show Thumbnail');
     cy.paintApp()
       .find('paint-dialog-thumbnail')
       .find('paint-window')
       .should('be.visible');
     cy.menu('View', 'Zoom', 'Show Thumbnail');
     cy.paintApp().find('paint-dialog-thumbnail').should('not.exist');
+    cy.menu('View', 'Zoom', 'Show Thumbnail');
+    cy.paintApp()
+      .find('paint-dialog-thumbnail')
+      .find('paint-window')
+      .should('be.visible');
   });
 });

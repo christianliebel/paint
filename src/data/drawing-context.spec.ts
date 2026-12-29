@@ -54,11 +54,12 @@ describe('the drawing context at the start', () => {
   });
 
   // Measured in Windows 95 Paint: closed with the thumbnail showing, Paint
-  // started with it turned on (it showed with the first Ctrl+PgDn).
+  // started with it turned on (it showed with the first Ctrl+PgDn); with
+  // nothing stored, at a first start, it was on as well.
   test.each([
     [{ 'paint.showThumbnail': 'true' }, true],
     [{ 'paint.showThumbnail': 'false' }, false],
-    [{}, false],
+    [{}, true],
   ])('with %j has the thumbnail on: %s', (values, on) => {
     expect(isThumbnailOnAtStart(values)).toBe(on);
   });

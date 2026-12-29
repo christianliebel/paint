@@ -12,16 +12,17 @@ import type { MenuAction } from '../../models/menu-action';
  *
  * Measured in Windows 95 Paint: the entry has no key. It is grey while the
  * picture shows in its own size and can be chosen at 200 %, 400 %, 600 % and
- * 800 %; it is checked while the window shows. The window that this shows
- * does not become the active one.
+ * 800 %; it is checked while the thumbnail is turned on, also grey at
+ * 100 % at a first start, where it is on, see getStoredThumbnailShown().
+ * The window that this shows does not become the active one.
  */
 export class ShowThumbnailAction implements MenuAction {
   canExecute({ magnifierSize }: DrawingContext): boolean {
     return magnifierSize !== 1;
   }
 
-  isChecked(drawingContext: DrawingContext): boolean {
-    return isThumbnailShown(drawingContext);
+  isChecked({ view }: DrawingContext): boolean {
+    return view.thumbnail;
   }
 
   execute(drawingContext: DrawingContext): void {

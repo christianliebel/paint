@@ -1150,6 +1150,8 @@ describe('Drawing', () => {
       beforeEach(() => {
         pressAndAwaitResize('Ctrl+PageDown');
         cy.paintApp().its('0.drawingContext.magnifierSize').should('equal', 4);
+        // The thumbnail, on at a first visit, would lie over the pixels.
+        cy.menu('View', 'Zoom', 'Show Thumbnail');
         cy.drag([
           [10, 10],
           [35, 10],

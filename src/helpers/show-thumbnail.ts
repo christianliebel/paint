@@ -44,15 +44,24 @@ export function setThumbnailShown(
 
 /**
  * Returns whether the thumbnail was turned on when the application was left,
- * see setThumbnailShown(). A value that cannot be read counts as off.
+ * see setThumbnailShown(); with nothing stored, it is on. A stored value
+ * that cannot be read counts as off.
+ *
+ * Measured in Windows 95 Paint, in a fresh installation and after Paint's
+ * key in the registry was deleted (two first starts): View > Zoom > Show
+ * Thumbnail was grey and checked at 100 %, and the first Large Size showed
+ * the thumbnail at once, without the entry being chosen. Closed with its
+ * close button, it was stored as off. Not measured: a storage that cannot
+ * be read at all, which counts as nothing stored here.
  */
 export function getStoredThumbnailShown(
   storage: Storage | null = getLocalStorage(),
 ): boolean {
   try {
-    return storage?.getItem(SHOW_THUMBNAIL_KEY) === 'true';
+    const stored = storage?.getItem(SHOW_THUMBNAIL_KEY) ?? null;
+    return stored === null || stored === 'true';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -65,7 +74,7 @@ export function getStoredThumbnailShown(
  * New and File > Open hid it, and it did not show again when the picture
  * was enlarged once more; the entry was unchecked.
  * Not measured: File > New at 100 % with the thumbnail turned on, which can
- * only happen after a restart; it stays on here.
+ * only happen at a first start or after a restart; it stays on here.
  */
 export function hideThumbnailAtNormalSize(
   drawingContext: DrawingContext,
