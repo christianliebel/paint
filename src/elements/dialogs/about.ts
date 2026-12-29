@@ -102,30 +102,28 @@ export class About extends LitElement {
         width: 250px;
       }
 
-      .memory {
+      /*
+       * The two values share a column that begins at x 277, as in the
+       * original, or further left for both where one of them is too long
+       * for the room, as the browser's storage can be. Measured in Windows
+       * 95 Paint: the longer value ended at x 330, 11 pixels before the
+       * client area's edge; that is where the room ends here. The second
+       * row follows 9 pixels below the first. Not measured: a value too
+       * long for the room after its label, which makes the rows wider
+       * here.
+       */
+      .values {
+        display: grid;
+        grid-template-columns:
+          minmax(max-content, 1fr)
+          minmax(54px, max-content);
+        row-gap: 9px;
+        min-width: 253px;
         margin-top: 11px;
       }
 
-      .resources {
-        margin-top: 9px;
-      }
-
-      /*
-       * A value begins at x 277, or further left where it is too long for
-       * the room up to where the rule above ends, as the browser's storage
-       * can be: the values of the original end before the rule does, 11
-       * pixels and more before the client area's edge. Not measured: a
-       * value too long for the room after its label, which reaches
-       * beyond the rule here.
-       */
       .row {
-        display: flex;
-        width: 250px;
-      }
-
-      .row > :first-child {
-        flex: 0 1 199px;
-        min-width: max-content;
+        display: contents;
       }
 
       .content > paint-button {
@@ -175,14 +173,16 @@ export class About extends LitElement {
           <span class="licensed">This project is licensed under:</span>
           <span class="licence">Apache 2.0</span>
           <paint-ruler></paint-ruler>
-          <span class="row memory"
-            ><span>Storage Available to Paint:</span
-            ><span>${this.getFreeMemoryInKB()} KB</span></span
-          >
-          <span class="row resources"
-            ><span>System Resources:</span
-            ><span>${this.getFreeMemoryPercentage()}% Free</span></span
-          >
+          <div class="values">
+            <span class="row memory"
+              ><span>Storage Available to Paint:</span
+              ><span>${this.getFreeMemoryInKB()} KB</span></span
+            >
+            <span class="row resources"
+              ><span>System Resources:</span
+              ><span>${this.getFreeMemoryPercentage()}% Free</span></span
+            >
+          </div>
           <paint-button tabindex="0" @click="${this.onOK}">OK</paint-button>
         </div>
       </paint-window>
