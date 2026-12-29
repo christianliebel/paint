@@ -978,6 +978,147 @@ describe('History', () => {
     expect(history.canUndo()).toBe(false);
   });
 
+  // Measured in Windows 95 Paint: a cancelled press of Pick Color or of the
+  // Magnifier loses the last step, and after an Undo it brings the undone
+  // step back.
+  describe('loseLastStep()', () => {
+    function undoAll(history: History, picture: Picture): string[] {
+      const rows = [picture.rows[0]];
+      while (history.canUndo()) {
+        history.undo();
+        rows.push(picture.rows[0]);
+      }
+      return rows;
+    }
+
+    /**
+     * Plays the steps on a white picture of four pixels: a digit draws a
+     * line, the pixel of that number in black; U is Undo, R Repeat, P a
+     * cancelled press. Returns the picture afterwards and after each Undo.
+     */
+    function play(steps: string): string[] {
+      const picture = new Picture(['....']);
+      const history = new History({
+        canvas: picture,
+        previewCanvas: {},
+        context: picture,
+        document: { dirty: false },
+      } as unknown as DrawingContext);
+      history.commit();
+      for (const step of steps) {
+        if (step === 'U') {
+          history.undo();
+        } else if (step === 'R') {
+          history.redo();
+        } else if (step === 'P') {
+          history.loseLastStep();
+        } else {
+          picture.fillStyle = '#000000';
+          picture.fillRect(Number(step) - 1, 0, 1, 1);
+          history.commit();
+        }
+      }
+      return undoAll(history, picture);
+    }
+
+    // Measured in Windows 95 Paint, with lines drawn as the steps: the
+    // picture after the cancel, then after each Undo. After an Undo the
+    // step brought back stays undone there, so that Undo takes back the
+    // step before it under it; here Undo takes it back first.
+    test.each([
+      ['P', ['....']],
+      ['12P', ['#...', '#...', '....']],
+      ['12PP', ['#...', '#...', '....']],
+      ['12UP', ['##..', '#...', '....']],
+      ['12UPP', ['##..', '#...', '....']],
+      ['123UUP', ['##..', '#...', '....']],
+      ['123P4P', ['##..', '##..', '##..', '#...']],
+      ['123UP4P', ['###.', '###.', '##..', '#...']],
+      ['12URP', ['#...', '#...', '....']],
+      ['123UURP', ['#...', '#...', '....']],
+    ])('plays %s', (steps, shown) => {
+      expect(play(steps)).toEqual(shown);
+    });
+
+    test('goes back to the step before the last one for good', () => {
+      const { picture, history } = createHistory();
+      paint(picture, '#0000ff');
+      history.commit();
+      paint(picture, '#00ff00');
+      history.commit();
+
+      history.loseLastStep();
+
+      expect(picture.rows).toEqual(['br']);
+      expect(history.canRedo()).toBe(false);
+      expect(undoAll(history, picture)).toEqual(['br', 'br', 'rr']);
+      history.redo();
+      history.redo();
+      expect(picture.rows).toEqual(['br']);
+    });
+
+    test('loses nothing more the second time', () => {
+      const { picture, history } = createHistory();
+      paint(picture, '#0000ff');
+      history.commit();
+      paint(picture, '#00ff00');
+      history.commit();
+
+      history.loseLastStep();
+      history.loseLastStep();
+
+      expect(undoAll(history, picture)).toEqual(['br', 'br', 'rr']);
+    });
+
+    test('brings back the step that Undo has taken back', () => {
+      const { picture, history } = createHistory();
+      paint(picture, '#0000ff');
+      history.commit();
+      paint(picture, '#00ff00');
+      history.commit();
+      history.undo();
+
+      history.loseLastStep();
+
+      expect(picture.rows).toEqual(['gr']);
+    });
+
+    test('changes nothing without a step', () => {
+      const { picture, history } = createHistory();
+
+      history.loseLastStep();
+
+      expect(picture.rows).toEqual(['rr']);
+      expect(history.canUndo()).toBe(false);
+    });
+
+    // Not built: Windows 95 keeps the new size and puts the pixels of the
+    // picture before at its top left.
+    test('keeps a last step that changed the size of the picture', () => {
+      const { picture, history } = createHistory();
+      picture.width = 3;
+      history.commit();
+
+      history.loseLastStep();
+
+      expect(picture.width).toBe(3);
+      history.undo();
+      expect(picture.width).toBe(2);
+    });
+
+    test('keeps a last step that changed only the height of the picture', () => {
+      const { picture, history } = createHistory();
+      picture.height = 2;
+      history.commit();
+
+      history.loseLastStep();
+
+      expect(picture.height).toBe(2);
+      history.undo();
+      expect(picture.height).toBe(1);
+    });
+  });
+
   // Measured in Windows 95 Paint, see SelectTool: a box skewed horizontally
   // by Image > Stretch/Skew and dragged with a key records the last step
   // once more; a box stretched or skewed that a press with Shift does not

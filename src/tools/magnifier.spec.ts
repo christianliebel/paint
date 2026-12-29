@@ -1,3 +1,4 @@
+import type { History } from '../helpers/history';
 import type { DrawingContext } from '../models/drawing-context';
 import type { ToolDefinition } from '../models/tool-definition';
 import { MagnifierTool } from './magnifier';
@@ -112,17 +113,37 @@ describe('MagnifierTool', () => {
     expect(drawingContext.tool).toBe(pencil);
   });
 
-  test('chooses the tool before it when the press is cancelled', () => {
+  // Measured in Windows 95 Paint: the cancel loses the last step as well.
+  test('chooses the tool before it and loses the last step when the press is cancelled', () => {
+    const loseLastStep = jest.fn();
+    drawingContext.history = { loseLastStep } as unknown as History;
     const tool = new MagnifierTool();
     magnifier.instance = tool;
     tool.onPointerDown(334, 203, drawingContext);
     expect(tool.onDragCancel(drawingContext)).toBe(true);
     expect(drawingContext.tool).toBe(pencil);
     expect(drawingContext.magnifierSize).toBe(4);
+    expect(loseLastStep).toHaveBeenCalledTimes(1);
+  });
+
+  // The application's own rule: a second finger only ends the press.
+  test('keeps the steps when the press is taken away', () => {
+    const loseLastStep = jest.fn();
+    drawingContext.history = { loseLastStep } as unknown as History;
+    const tool = new MagnifierTool();
+    magnifier.instance = tool;
+    tool.onPointerDown(334, 203, drawingContext);
+
+    expect(tool.onDragCancel(drawingContext, 'other-button', true)).toBe(true);
+
+    expect(drawingContext.tool).toBe(pencil);
+    expect(loseLastStep).not.toHaveBeenCalled();
   });
 
   // Another tool that is chosen while the button is held cancels the press.
-  test('keeps a tool that was chosen while the button is held', () => {
+  test('keeps a tool that was chosen while the button is held, and the steps', () => {
+    const loseLastStep = jest.fn();
+    drawingContext.history = { loseLastStep } as unknown as History;
     const tool = new MagnifierTool();
     magnifier.instance = tool;
     tool.onPointerDown(334, 203, drawingContext);
@@ -132,5 +153,6 @@ describe('MagnifierTool', () => {
 
     expect(drawingContext.tool).toBe(brush);
     expect(drawingContext.magnifierSize).toBe(4);
+    expect(loseLastStep).not.toHaveBeenCalled();
   });
 });

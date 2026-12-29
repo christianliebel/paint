@@ -112,7 +112,9 @@ export interface Tool {
   onRepeat?(drawingContext: DrawingContext): boolean;
   /**
    * Called when the other mouse button or the Esc key cancels a drag; the
-   * second argument says which of the two it is.
+   * second argument says which of the two it is. The third says whether
+   * neither of them has cancelled it but a second finger, which the
+   * application treats as one of them.
    * Returns true if the tool has taken the drag back itself and the picture
    * is as it should be. Otherwise the canvas discards what the tool was
    * doing {@see onCancel}, and the picture goes back to its last step.
@@ -120,6 +122,7 @@ export interface Tool {
   onDragCancel?(
     drawingContext: DrawingContext,
     cause: DragCancelCause,
+    isTakenAway?: boolean,
   ): boolean;
   /**
    * Called when the browser cancels the pointer that is held, as it may do

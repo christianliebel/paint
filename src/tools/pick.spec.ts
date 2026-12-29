@@ -1,3 +1,4 @@
+import type { History } from '../helpers/history';
 import type { DrawingContext } from '../models/drawing-context';
 import type { ToolColor } from '../models/tool';
 import type { ToolDefinition } from '../models/tool-definition';
@@ -288,6 +289,52 @@ describe('PickTool', () => {
     tool.onPointerUp(0, 0, drawingContext, primaryButton);
 
     expect(drawingContext.tool).toBe(previousTool);
+  });
+
+  // Measured in Windows 95 Paint: Esc or the other button while the button
+  // is held chooses the tool before at once, the release picks nothing, and
+  // the last step is lost.
+  test('chooses the tool before and loses the last step when the press is cancelled', () => {
+    const loseLastStep = jest.fn();
+    drawingContext.history = { loseLastStep } as unknown as History;
+    drawingContext.tool.instance = tool;
+    tool.onPointerDown(0, 0, drawingContext);
+
+    expect(tool.onDragCancel(drawingContext)).toBe(true);
+
+    expect(drawingContext.previewColor).toBeNull();
+    expect(drawingContext.tool).toBe(previousTool);
+    expect(loseLastStep).toHaveBeenCalledTimes(1);
+    expect(drawingContext.colors.primary).toBe('#000000');
+  });
+
+  // The application's own rule: a second finger only ends the press.
+  test('stays chosen and keeps the steps when the press is taken away', () => {
+    const loseLastStep = jest.fn();
+    drawingContext.history = { loseLastStep } as unknown as History;
+    drawingContext.tool.instance = tool;
+    tool.onPointerDown(0, 0, drawingContext);
+
+    expect(tool.onDragCancel(drawingContext, 'other-button', true)).toBe(false);
+
+    expect(drawingContext.previewColor).toBeNull();
+    expect(drawingContext.tool.tooltip).toBe('Pick Color');
+    expect(loseLastStep).not.toHaveBeenCalled();
+  });
+
+  // Another tool that is chosen while the button is held cancels the press.
+  test('keeps a tool that was chosen while the button is held, and the steps', () => {
+    const loseLastStep = jest.fn();
+    drawingContext.history = { loseLastStep } as unknown as History;
+    tool.onPointerDown(0, 0, drawingContext);
+    const brush = { tooltip: 'Brush' } as ToolDefinition;
+    drawingContext.tool = brush;
+
+    expect(tool.onDragCancel(drawingContext)).toBe(true);
+
+    expect(drawingContext.tool).toBe(brush);
+    expect(drawingContext.previewColor).toBeNull();
+    expect(loseLastStep).not.toHaveBeenCalled();
   });
 
   test('no longer shows a color and sets none when the press is cancelled', () => {

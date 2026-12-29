@@ -28,7 +28,7 @@ describe('cancelDrag', () => {
 
     cancelDrag(tool, drawingContext, 'escape');
 
-    expect(onDragCancel).toHaveBeenCalledWith(drawingContext, 'escape');
+    expect(onDragCancel).toHaveBeenCalledWith(drawingContext, 'escape', false);
     expect(drawingContext.history?.revert).toHaveBeenCalled();
   });
 
@@ -44,8 +44,18 @@ describe('cancelDrag', () => {
     expect(tool.onDragCancel).toHaveBeenCalledWith(
       drawingContext,
       'other-button',
+      false,
     );
     expect(tool.onCancel).not.toHaveBeenCalled();
     expect(drawingContext.history?.revert).not.toHaveBeenCalled();
+  });
+
+  test('tells the tool that the drag is taken away', () => {
+    const drawingContext = createDrawingContext();
+    const onDragCancel = jest.fn().mockReturnValue(true);
+
+    cancelDrag({ onDragCancel }, drawingContext, 'escape', true);
+
+    expect(onDragCancel).toHaveBeenCalledWith(drawingContext, 'escape', true);
   });
 });

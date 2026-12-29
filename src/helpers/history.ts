@@ -215,9 +215,22 @@ export class History {
     isHidden: boolean;
   };
 
+  /**
+   * Whether a cancel has brought back a step that Undo had taken back, see
+   * loseLastStep(), with no new step since.
+   */
+  private hasBroughtBack = false;
+  /**
+   * Whether Undo is what the history did last, so that a cancel brings the
+   * step back, see loseLastStep().
+   */
+  private isAfterUndo = false;
+
   constructor(private readonly drawingContext: DrawingContext) {}
 
   clear(): void {
+    this.hasBroughtBack = false;
+    this.isAfterUndo = false;
     this.stack.length = 0;
     this.stackPointer = -1;
     this.leftPixels = undefined;
@@ -492,6 +505,7 @@ export class History {
 
     this.stackPointer--;
     this.restoreEntry();
+    this.isAfterUndo = true;
   }
 
   redo(): void {
@@ -501,6 +515,7 @@ export class History {
 
     this.stackPointer++;
     this.restoreEntry();
+    this.isAfterUndo = false;
   }
 
   /**
@@ -557,6 +572,59 @@ export class History {
     // leavePixels(), stay out of it.
     this.push({ ...this.stack[this.stackPointer] });
     this.updateElement();
+  }
+
+  /**
+   * What a press of Pick Color or of the Magnifier that is cancelled does to
+   * the steps: they have begun no step of their own.
+   *
+   * Measured in Windows 95 Paint: Esc or the other button while the button
+   * is held loses the last step. The picture goes back to the one before
+   * it, the first Undo changes nothing that shows, and Repeat never brings
+   * the step back (Pick Color 6 of 6, the Magnifier 2 of 2, at 400 % 8 of
+   * 8; with four lines, with Clear Image, Invert Colors, a Fill, a paste or
+   * a text as the last step); a second cancel loses nothing more. After an
+   * Undo the cancel brings the step undone last back, and it still counts
+   * as undone: a second cancel changes nothing then (1 of 1), and after a
+   * new step a cancel loses that step (1 of 1). After a Repeat the cancel
+   * loses the step repeated, as after a new step (2 of 2). Without a step,
+   * nothing changes. Not measured: a cancel after an Undo or a Repeat that
+   * follows such a cancel, which changes nothing here either; and after an
+   * Undo, a stroke cancelled by Esc or the other button, a box of the
+   * Select tool ended without a change, an empty box for a text or a zoom
+   * before the cancel, which brings the undone step back here, as a
+   * completed pick there does (1 of 1).
+   *
+   * Measured, not built: the step brought back is not taken back by the
+   * next Undo, which takes back the step before it under it; here it
+   * counts as repeated. After 1 2 3, Undo, Undo, Repeat and the cancel,
+   * Repeat brings line 3 back without line 2 there; here the lost step
+   * takes the steps left to repeat with it, and the picture stays at line
+   * 1. A last step that changed the size of the picture
+   * keeps that size, and the pixels of the picture before it come back at
+   * its top left, the rest in the secondary colour; here the picture stays
+   * as it is, as Windows 95 shows it after a size changed by Attributes or
+   * a handle.
+   */
+  loseLastStep(): void {
+    const last = this.stack[this.stackPointer];
+    const before = this.stack[this.stackPointer - 1];
+    if (this.hasBroughtBack) {
+      return;
+    }
+    // Only push() takes away the steps that Undo leaves to repeat, and it
+    // ends isAfterUndo: after an Undo there is always one to repeat.
+    if (this.isAfterUndo) {
+      this.redo();
+      this.hasBroughtBack = true;
+    } else if (
+      before?.width === last?.width &&
+      before?.height === last?.height
+    ) {
+      this.dropLast();
+    } else {
+      this.revert();
+    }
   }
 
   /**
@@ -720,6 +788,8 @@ export class History {
   }
 
   private push(entry?: CanvasHistoryEntry): void {
+    this.hasBroughtBack = false;
+    this.isAfterUndo = false;
     this.drawingContext.document.dirty = true;
     this.stack.splice(this.stackPointer + 1);
 
