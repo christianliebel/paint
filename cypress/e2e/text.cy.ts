@@ -1445,6 +1445,51 @@ describe('Text', () => {
     expectBox([20, 20, 120, 40]);
   });
 
+  // Measured in Windows 95 Paint (2 of 2): a paste does not make the box
+  // grow; one that does not fit brings a message and changes nothing.
+  it('refuses a paste that does not fit into the box', () => {
+    typeIntoBox();
+    // The Fonts window lies over the menu bar: the box pastes as the Edit
+    // menu's Paste lets it.
+    const paste = () =>
+      cy
+        .paintApp()
+        .find('paint-text-area')
+        .then(($area) => {
+          void ($area[0] as unknown as { paste(): Promise<void> }).paste();
+        });
+    cy.window().then((win) => {
+      let text = 'aa\r\nbb\r\ncc';
+      Object.defineProperty(win.navigator, 'clipboard', {
+        configurable: true,
+        value: { readText: async () => text },
+      });
+      paste();
+      cy.paintApp()
+        .find('paint-dialog-message-box')
+        .find('#prompt')
+        .should(
+          'have.text',
+          'Not enough room to paste text.\nEnlarge the text area and try again.',
+        );
+      cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+      cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+      expectBox([20, 20, 120, 40]);
+      cy.paintApp()
+        .find('paint-text-area')
+        .find('textarea')
+        .should('have.value', 'abc');
+      // Two lines fill the box.
+      cy.then(() => (text = 'd\r\ne'));
+      paste();
+      cy.paintApp()
+        .find('paint-text-area')
+        .find('textarea')
+        .should('have.value', 'abcd\ne');
+      expectBox([20, 20, 120, 40]);
+    });
+  });
+
   // Measured in Windows 95 Paint (2 of 2): a click beside the box after
   // the size field was emptied brings the message, and the box stays open.
   it('refuses an emptied size field at a click beside the box', () => {

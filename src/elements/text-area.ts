@@ -27,6 +27,7 @@ import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-
 import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
 import { inlineStyle } from '../helpers/inline-style';
 import { isComposingKey } from '../helpers/hotkeys-filter';
+import { showMessageBox } from '../helpers/message-box';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { isPressDuringIgnoredButton } from '../helpers/mouse-buttons';
 import { quoteFontFamily } from '../helpers/quote-font-family';
@@ -63,6 +64,7 @@ import {
   getTextBoxBottom,
   getTextBoxHeightWithoutRoom,
   hasRoomForText,
+  hasRoomToPaste,
   isTooNarrowForText,
 } from '../helpers/text-box';
 import {
@@ -303,6 +305,15 @@ export class TextArea extends LitElement implements TextEditing {
     textarea.addEventListener('beforeinput', (event) =>
       this.keepTextBefore(event),
     );
+    // The browser's own paste, see isNativePasteKey().
+    textarea.addEventListener('paste', (event) => {
+      const pasted = event.clipboardData?.getData('text/plain') ?? '';
+      const inserted = pasted.split(/\r\n?/).join('\n');
+      if (inserted && !this.fitsPaste(inserted)) {
+        event.preventDefault();
+        void this.showNoRoomToPaste();
+      }
+    });
     // A character that is composed from several keys tells its text only
     // when it is done.
     textarea.addEventListener('compositionstart', () => {
@@ -1504,13 +1515,55 @@ export class TextArea extends LitElement implements TextEditing {
     } catch {
       // Nothing that can be read as text.
     }
-    if (textarea && pasted) {
-      this.changeText(
-        textarea.selectionStart,
-        textarea.selectionEnd,
-        pasted.split(/\r\n?/).join('\n'),
-      );
+    if (!textarea || !pasted) {
+      return;
     }
+    const inserted = pasted.split(/\r\n?/).join('\n');
+    if (this.fitsPaste(inserted)) {
+      this.changeText(textarea.selectionStart, textarea.selectionEnd, inserted);
+    } else {
+      await this.showNoRoomToPaste();
+    }
+  }
+
+  /**
+   * Returns whether the given text fits into the box in place of the
+   * selection, see hasRoomToPaste(): a paste does not make the box grow.
+   */
+  private fitsPaste(inserted: string): boolean {
+    const before = this.getTextNow();
+    const box = getOpenTextBox(this.drawingContext.text);
+    if (!before || !box) {
+      return true;
+    }
+
+    const { value, selectionStart, selectionEnd } = before;
+    const after =
+      value.slice(0, selectionStart) + inserted + value.slice(selectionEnd);
+    return hasRoomToPaste(
+      box.height,
+      before.lines,
+      this.countLines(after),
+      this.getFont().pitch,
+    );
+  }
+
+  /**
+   * Tells that a paste does not fit into the box. Measured in Windows 95
+   * Paint (2 of 2): the message "Paint" with an exclamation sign and OK
+   * only; after OK the box is unchanged, and a letter typed then does not
+   * reach it, see releaseKeys(). Not measured: whether the caret shows
+   * then, and whether a click into the box gives the keys back, as it does
+   * here.
+   */
+  private async showNoRoomToPaste(): Promise<void> {
+    await showMessageBox(
+      this,
+      'Not enough room to paste text.\nEnlarge the text area and try again.',
+      'warning',
+      'Paint',
+    );
+    this.releaseKeys();
   }
 
   clearSelection(): void {
