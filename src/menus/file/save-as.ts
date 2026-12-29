@@ -1,6 +1,7 @@
-import { fileSave } from 'browser-fs-access';
+import { fileSave, supported } from 'browser-fs-access';
 import { finishDrawing } from '../../helpers/finish-drawing';
 import { getPngFileName } from '../../helpers/png-file-name';
+import type { PictureFile } from '../../helpers/read-picture';
 import { savePicture } from '../../helpers/save-picture';
 import { updateDocumentContext } from '../../helpers/update-document-context';
 import type { DrawingContext } from '../../models/drawing-context';
@@ -19,19 +20,60 @@ export class SaveAsAction implements MenuAction {
     // place while the file is being written: that picture is not the file.
     const { document } = drawingContext;
     const generation = document.generation;
+    const fileName = getPngFileName(drawingContext.document.title);
     const file = await savePicture(
       drawingContext,
       drawingContext.canvas,
-      (blob) =>
-        fileSave(blob, {
-          fileName: getPngFileName(drawingContext.document.title),
-          extensions: ['.png'],
-          description: 'PNG files',
-        }),
+      (picture) => writePicture(picture, fileName),
     );
 
     if (file && document.generation === generation) {
       updateDocumentContext(file, file.name, drawingContext);
     }
   }
+}
+
+const PNG_FILES = {
+  extensions: ['.png'],
+  mimeTypes: ['image/png'],
+  description: 'PNG files',
+};
+
+const BITMAP_FILES = {
+  extensions: ['.bmp', '.dib'],
+  mimeTypes: ['image/bmp'],
+  description: '24-bit Bitmap',
+};
+
+/**
+ * Asks for the file and writes the picture into it, of the type of the name
+ * that was picked or typed, see readPicture(): the file dialog offers PNG,
+ * the application's own type and the first, and the 24-bit bitmap. The
+ * dialog does not tell which type was chosen, only the name.
+ *
+ * The application's own rule: without the File System Access API (or in a
+ * frame of another origin, where the library does not use it) the file is
+ * a download that the browser names, and it is always a PNG.
+ */
+export async function writePicture(
+  picture: PictureFile,
+  fileName: string,
+): Promise<FileSystemFileHandle | null> {
+  if (!supported) {
+    return fileSave(await picture(fileName), { fileName, ...PNG_FILES });
+  }
+
+  // The library writes what this promise gives once the file is picked.
+  // Its types allow no file here, which it never passes after a picker.
+  let pick: ((file: Promise<Blob>) => void) | undefined;
+  const file = new Promise<Blob>((resolve) => {
+    pick = resolve;
+  });
+  return fileSave(
+    file,
+    [{ fileName, ...PNG_FILES }, BITMAP_FILES],
+    null,
+    false,
+    (handle) => pick?.(picture(handle?.name ?? fileName)),
+  );
 }

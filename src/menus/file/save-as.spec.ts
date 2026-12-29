@@ -7,17 +7,52 @@ import {
 import type { History } from '../../helpers/history';
 import { showMessageBox } from '../../helpers/message-box';
 import { replaceDocument } from '../../helpers/update-document-context';
-import { toBlob } from '../../helpers/to-blob';
+import { readPicture } from '../../helpers/read-picture';
 import type { DrawingContext } from '../../models/drawing-context';
 import { SaveAction } from './save';
 import { SaveAsAction } from './save-as';
 
-jest.mock('browser-fs-access', () => ({ fileSave: jest.fn() }));
-jest.mock('../../helpers/to-blob', () => ({ toBlob: jest.fn() }));
+// Whether the File System Access API is there, as the library tells.
+const mockFileSystemAccess = { supported: false };
+
+jest.mock('browser-fs-access', () => ({
+  fileSave: jest.fn(),
+  get supported() {
+    return mockFileSystemAccess.supported;
+  },
+}));
+jest.mock('../../helpers/read-picture', () => ({ readPicture: jest.fn() }));
 jest.mock('../../helpers/message-box', () => ({ showMessageBox: jest.fn() }));
 
 const fileSaveMock = jest.mocked(fileSave);
-const toBlobMock = jest.mocked(toBlob);
+
+/**
+ * Returns the handle of a file of the given name that can be read, or that
+ * is gone (deleted or moved) and cannot be read any more.
+ */
+function readableFile(name: string, gone = false): FileSystemFileHandle {
+  return {
+    name,
+    getFile: async () => {
+      if (gone) {
+        throw new DOMException('Gone', 'NotFoundError');
+      }
+      return new Blob();
+    },
+  } as unknown as FileSystemFileHandle;
+}
+const readPictureMock = jest.mocked(readPicture);
+
+/**
+ * Lets readPicture() call the given function when the picture is read, and
+ * make every file of that picture from what it returns.
+ */
+function readPictureAs(read: () => unknown): void {
+  readPictureMock.mockImplementation(() => {
+    const file = read() as Blob;
+    return async () => file;
+  });
+}
 const showMessageBoxMock = jest.mocked(showMessageBox);
 
 // Measured in Windows 95: File > Save closes an open polygon first, so the
@@ -25,11 +60,7 @@ const showMessageBoxMock = jest.mocked(showMessageBox);
 describe.each([
   ['SaveAsAction', () => new SaveAsAction(), undefined],
   ['SaveAction without a file', () => new SaveAction(), undefined],
-  [
-    'SaveAction with a file',
-    () => new SaveAction(),
-    { name: 'image.png' } as FileSystemFileHandle,
-  ],
+  ['SaveAction with a file', () => new SaveAction(), readableFile('image.png')],
 ])('%s', (_name, createAction, handle) => {
   let calls: string[];
   let drawingContext: DrawingContext;
@@ -53,8 +84,8 @@ describe.each([
       },
     } as unknown as DrawingContext;
 
-    toBlobMock.mockReset();
-    toBlobMock.mockImplementation(async () => {
+    readPictureMock.mockReset();
+    readPictureAs(() => {
       calls.push('read the picture');
       return new Blob();
     });
@@ -101,8 +132,8 @@ describe('the changed flag after saving', () => {
 
   beforeEach(() => {
     drawingContext = createContext();
-    toBlobMock.mockReset();
-    toBlobMock.mockResolvedValue(new Blob());
+    readPictureMock.mockReset();
+    readPictureAs(() => new Blob());
     fileSaveMock.mockReset();
     fileSaveMock.mockResolvedValue(savedHandle);
     showMessageBoxMock.mockReset();
@@ -111,7 +142,7 @@ describe('the changed flag after saving', () => {
   // Measured in Windows 95: after File > Save of a titled picture, File >
   // New asks nothing.
   test('is cleared by Save to the file of the picture', async () => {
-    drawingContext = createContext({ name: 'image.png' } as never);
+    drawingContext = createContext(readableFile('image.png'));
 
     await new SaveAction().execute(drawingContext);
 
@@ -119,6 +150,7 @@ describe('the changed flag after saving', () => {
       expect.any(Blob),
       undefined,
       drawingContext.document.handle,
+      true,
     );
     expect(drawingContext.document.dirty).toBe(false);
     expect(drawingContext.document.title).toBe('image.png');
@@ -172,9 +204,9 @@ describe('the changed flag after saving', () => {
     expect(drawingContext.document.title).toBe('saved.png');
   });
 
-  // The picture is read when toBlob() is called, not when it resolves.
+  // The picture is read when the save is chosen, its file made later.
   test('stays set by a change while the picture is read', async () => {
-    toBlobMock.mockImplementation(async () => {
+    readPictureAs(() => {
       drawingContext.document.dirty = true;
       return new Blob();
     });
@@ -207,6 +239,7 @@ describe('the changed flag after saving', () => {
       return {
         name,
         isSameEntry: async (other: FileSystemFileHandle) => other.name === name,
+        getFile: async () => new Blob(),
       } as FileSystemFileHandle;
     }
 
@@ -253,7 +286,7 @@ describe('the changed flag after saving', () => {
       drawingContext = createContext(x);
       picture = 'first';
       writes = [];
-      toBlobMock.mockImplementation(async () => picture as unknown as Blob);
+      readPictureAs(() => picture);
       fileSaveMock.mockImplementation(() => {
         const write = deferred<FileSystemFileHandle>();
         writes.push(write);
@@ -274,8 +307,8 @@ describe('the changed flag after saving', () => {
       await end(1);
 
       expect(fileSaveMock.mock.calls).toEqual([
-        ['first', undefined, x],
-        ['second', undefined, x],
+        ['first', undefined, x, true],
+        ['second', undefined, x, true],
       ]);
     });
 
@@ -349,6 +382,8 @@ describe('the changed flag after saving', () => {
         for (const action of actions) {
           draw();
           void action();
+          // File > Save asks whether the file can still be read first.
+          await tick();
         }
         for (let i = 0; i < 3; i++) {
           await end(i, actions[i] === saveAs ? y : x);
@@ -411,6 +446,7 @@ describe('the changed flag after saving', () => {
     // that never ends.
     test('clears the flag of a new picture while a save of the one before is still writing', async () => {
       const old = save();
+      await tick();
       replaceDocument(undefined, 'untitled', drawingContext);
       draw();
       void saveAs();
@@ -467,7 +503,7 @@ describe('the changed flag after saving', () => {
   });
 
   test('writes after a save that has failed', async () => {
-    drawingContext = createContext({ name: 'image.png' } as never);
+    drawingContext = createContext(readableFile('image.png'));
     const error = new Error('Disk full');
     fileSaveMock
       .mockRejectedValueOnce(error)
@@ -503,7 +539,7 @@ describe('the changed flag after saving', () => {
 
   // The drawing context is replaced by a copy while the file is written.
   test('is cleared in the drawing context of now', async () => {
-    drawingContext = createContext({ name: 'image.png' } as never);
+    drawingContext = createContext(readableFile('image.png'));
     const current = createContext();
     drawingContext.element = { drawingContext: current } as never;
 
@@ -534,6 +570,156 @@ describe('the changed flag after saving', () => {
     await expect(handleUnsavedChanges(drawingContext)).rejects.toThrow();
     expect(hasUnsavedChanges(drawingContext)).toBe(true);
   });
+});
+
+describe('the type of the file', () => {
+  let drawingContext: DrawingContext;
+  let names: string[];
+
+  beforeEach(() => {
+    const document = createDocument();
+    Object.assign(document, { title: 'image.png' });
+    drawingContext = {
+      canvas: {},
+      document,
+      history: { commit: jest.fn() } as unknown as History,
+      element: null,
+      tool: {},
+    } as unknown as DrawingContext;
+    names = [];
+    readPictureMock.mockReset();
+    // The file of the picture says the name it was made for.
+    readPictureMock.mockImplementation(() => async (fileName) => {
+      names.push(fileName);
+      return fileName as unknown as Blob;
+    });
+    fileSaveMock.mockReset();
+  });
+
+  afterEach(() => {
+    mockFileSystemAccess.supported = false;
+  });
+
+  /**
+   * Lets the save picker return a file of the given name, and returns what
+   * is written into it.
+   */
+  function pick(name: string): Promise<unknown> {
+    return new Promise((resolve) => {
+      fileSaveMock.mockImplementation(
+        async (file, _types, _handle, _throw, shown) => {
+          const handle = { name } as FileSystemFileHandle;
+          shown?.(handle);
+          resolve(await file);
+          return handle;
+        },
+      );
+    });
+  }
+
+  test('offers PNG first, then the 24-bit bitmap', async () => {
+    mockFileSystemAccess.supported = true;
+    void pick('image.png');
+
+    await new SaveAsAction().execute(drawingContext);
+
+    expect(fileSaveMock.mock.calls[0][1]).toEqual([
+      {
+        fileName: 'image.png',
+        extensions: ['.png'],
+        mimeTypes: ['image/png'],
+        description: 'PNG files',
+      },
+      {
+        extensions: ['.bmp', '.dib'],
+        mimeTypes: ['image/bmp'],
+        description: '24-bit Bitmap',
+      },
+    ]);
+  });
+
+  test.each([
+    ['x.bmp', 'x.bmp'],
+    ['X.DIB', 'X.DIB'],
+    ['x.png', 'x.png'],
+    ['x', 'x'],
+  ])(
+    'writes into a picked %s the file made for that name',
+    async (name, made) => {
+      mockFileSystemAccess.supported = true;
+      const written = pick(name);
+
+      await new SaveAsAction().execute(drawingContext);
+
+      expect(names).toEqual([made]);
+      await expect(written).resolves.toBe(made);
+      expect(drawingContext.document.title).toBe(name);
+    },
+  );
+
+  test('makes no file when the save picker is cancelled', async () => {
+    mockFileSystemAccess.supported = true;
+    const error = new DOMException('Aborted', 'AbortError');
+    fileSaveMock.mockRejectedValue(error);
+
+    await expect(new SaveAsAction().execute(drawingContext)).rejects.toBe(
+      error,
+    );
+    expect(names).toEqual([]);
+  });
+
+  // The application's own rule: a download is always a PNG.
+  test('writes a PNG without the File System Access API', async () => {
+    drawingContext.document.title = 'photo.bmp';
+    fileSaveMock.mockResolvedValue(null);
+
+    await new SaveAsAction().execute(drawingContext);
+
+    expect(names).toEqual(['photo.png']);
+    expect(fileSaveMock).toHaveBeenCalledWith('photo.png', {
+      fileName: 'photo.png',
+      extensions: ['.png'],
+      mimeTypes: ['image/png'],
+      description: 'PNG files',
+    });
+  });
+
+  // The application's own rule: the file of the document is gone, and the
+  // picker of Save As asks for another one.
+  test.each([
+    ['x.bmp', 'new.png'],
+    ['x.png', 'new.bmp'],
+  ])(
+    'writes into a file picked instead of the gone %s the file made for %s',
+    async (gone, name) => {
+      mockFileSystemAccess.supported = true;
+      drawingContext.document.title = gone;
+      drawingContext.document.handle = readableFile(gone, true);
+      const written = pick(name);
+
+      await new SaveAction().execute(drawingContext);
+
+      expect(names).toEqual([name]);
+      await expect(written).resolves.toBe(name);
+      expect(fileSaveMock.mock.calls[0][2]).toBeNull();
+      expect(drawingContext.document.handle?.name).toBe(name);
+      expect(drawingContext.document.title).toBe(name);
+    },
+  );
+
+  test.each(['image.bmp', 'image.DIB', 'image.png', 'image.gif'])(
+    'writes the file of a document from %s by File > Save',
+    async (name) => {
+      const handle = readableFile(name);
+      drawingContext.document.handle = handle;
+      fileSaveMock.mockResolvedValue(handle);
+
+      await new SaveAction().execute(drawingContext);
+
+      expect(names).toEqual([name]);
+      expect(fileSaveMock).toHaveBeenCalledWith(name, undefined, handle, true);
+    },
+  );
 });
 
 describe('createDocument', () => {
