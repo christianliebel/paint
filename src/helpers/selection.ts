@@ -42,7 +42,8 @@ export function liftSelection(
     return;
   }
 
-  selection.pixels = takePixels(context, selection, colors.secondary);
+  selection.pixels = getShownPixels(drawingContext, selection);
+  hideCopy(drawingContext);
   if (!keepsPixels) {
     fillSelection(context, selection, colors.secondary);
     const { x, y, width, height } = selection;
@@ -284,6 +285,7 @@ export function chooseDrawOpaque(
   if (drawingContext.selection) {
     drawingContext.selection.leftOutLight = undefined;
   }
+  showCopy(drawingContext);
 }
 
 /**
@@ -301,6 +303,108 @@ export function chooseSecondaryColor(
   drawingContext.colors.secondary = color;
   if (drawingContext.selection) {
     drawingContext.selection.leftOutLight = undefined;
+  }
+  showCopy(drawingContext);
+}
+
+/**
+ * Shows the box's own copy of its pixels, see Selection.copy, over the
+ * picture once the transparent option is chosen, or a secondary color while
+ * it is chosen. The picture does not change, and nothing is recorded.
+ *
+ * Measured in Windows 95 Paint: the box keeps the pixels it held when it was
+ * selected. Flip horizontal, Flip vertical, a rotation by 180 degrees and
+ * Image > Invert Colors of a box only selected change the picture under it,
+ * not that copy, also two of them one after the other (each read once).
+ * Choosing the transparent option afterwards draws the copy over the
+ * changed picture on the screen with the secondary color left out, so the
+ * changed picture shows exactly where the copy has the secondary color:
+ * with yellow, which the copy does not hold, all of the copy shows (seven
+ * scenes once each, and three older ones); with white, its pixels that are
+ * not white over the changed picture (fourteen readings, and one older
+ * scene); with yellow and a yellow column in the copy, the changed picture
+ * in that column (twice). The picture keeps the changed pixels: after Esc,
+ * Select All, a scroll and a zoom change show them again, and so does a
+ * paste (once each). The option and Esc are no steps: after Esc, the first
+ * Undo gives back the picture before the command (once). Choosing opaque
+ * and transparent again keeps the copy shown (once); a secondary color
+ * chosen with the transparent option shows the copy as well (once). For an
+ * area of the Free-Form Select tool, the copy shows only inside of the
+ * area, the changed picture elsewhere in its box (after a flip and after
+ * Invert Colors, once each). What shows is what Copy takes (once) and what
+ * a drag with Ctrl lifts, while the picture where the box was keeps the
+ * changed pixels (three times), see liftSelection().
+ *
+ * Measured in Windows 95 Paint, not built: after Esc the stale drawing stays
+ * on the screen until the view is scrolled, zoomed or redrawn. Here the
+ * changed picture shows at once. Not explained: after the drag with Ctrl
+ * and the release, the first Undo gave the changed picture once and the
+ * picture from the selection twice; here it gives the changed picture.
+ * Measured in Windows 95 Paint, not explained: a drag without a key after
+ * the option lifts what shows, and the place where the box was gets the
+ * secondary color, as here; but with yellow, the first three Undo and the
+ * first two Repeat showed the picture from the selection, and with white,
+ * the first Undo showed the pixels that had shown, in place, the second
+ * nothing that shows, the third the picture from the selection (once each,
+ * read off the screen, which may have been stale). Here the first two
+ * Undo give the changed picture and the third the picture from the
+ * selection. Not measured: Cut after the option, which takes what shows
+ * here; a drag with Shift after the option; Copy To, which takes what shows
+ * as Copy does; Undo while the copy shows, which ends the box and shows
+ * the picture before the command here; a press inside of the box while
+ * the copy shows, which ends showing it and forgets it here, see
+ * hideCopy(); a command of the Image menu other than those above while the
+ * copy shows; choosing the option
+ * after a command that has ended the showing of the copy, see hideCopy(),
+ * which shows the copy again here; the same secondary color chosen again;
+ * secondary colors other than white and yellow; the copy in black and
+ * white; the thumbnail and View Bitmap, which show the picture here; an
+ * area that reaches beyond the picture's edge after a flip, whose copy is
+ * cut at the edge and does not show here.
+ */
+function showCopy(drawingContext: DrawingContext): void {
+  const { drawOpaque, selection } = drawingContext;
+  const copy = selection?.copy;
+  if (drawOpaque || !selection || selection.pixels || !copy) {
+    return;
+  }
+
+  const { width, height } = copy.pixels;
+  const fits = width === selection.width && height === selection.height;
+  if (!selection.mask || fits) {
+    selection.showsCopy = true;
+  }
+}
+
+/**
+ * Ends the showing of the box's own copy over the picture, see showCopy(),
+ * and forgets the copy if asked to.
+ *
+ * Measured in Windows 95 Paint: Flip horizontal, Flip vertical and Invert
+ * Colors while the copy shows change the picture, not what shows, each as a
+ * step of its own: the first Undo afterwards gives back the picture after
+ * the first command, the second the picture before it (twice each for Flip
+ * vertical and Invert Colors, once for a second Flip horizontal). A press
+ * inside of the box that does not move it, with or without Shift, before the
+ * transparent option is chosen, replaces the copy by the pixels of the
+ * picture: the option then shows the changed picture (twice each). Not
+ * measured: such a press while the copy shows, which ends showing it and
+ * forgets it here; the rotations by 90 and 270 degrees, Stretch/Skew, the
+ * plus and the minus key and a drag of a handle while the copy shows, which
+ * lift what shows here.
+ */
+export function hideCopy(drawingContext: DrawingContext, forget = false): void {
+  const { previewContext, selection } = drawingContext;
+  if (!selection) {
+    return;
+  }
+
+  if (selection.showsCopy) {
+    selection.showsCopy = undefined;
+    clearContext(previewContext);
+  }
+  if (forget) {
+    selection.copy = undefined;
   }
 }
 
@@ -327,8 +431,9 @@ export function putDownSelection(drawingContext: DrawingContext): void {
  * there before. A box whose pixels are hidden shows nothing.
  */
 export function showSelection(drawingContext: DrawingContext): void {
-  const { colors, drawOpaque, previewContext, selection } = drawingContext;
-  if (!previewContext || !selection?.pixels) {
+  const { colors, drawOpaque, previewContext } = drawingContext;
+  const selection = getShownBox(drawingContext.selection);
+  if (!previewContext || !selection) {
     return;
   }
 
@@ -361,6 +466,22 @@ export function showSelection(drawingContext: DrawingContext): void {
     }
   }
   previewContext.putImageData(shown, x, y);
+}
+
+/**
+ * Returns the box that shows above the picture: one that floats, or the
+ * copy of one only selected while it shows, see showCopy().
+ */
+function getShownBox(
+  selection: Selection | null,
+): (Selection & { pixels: ImageData }) | undefined {
+  if (selection?.pixels) {
+    // The test of the pixels left out keeps what it learns in the box.
+    return selection as Selection & { pixels: ImageData };
+  }
+  return selection?.showsCopy && selection.copy
+    ? { ...selection, ...selection.copy }
+    : undefined;
 }
 
 /**
@@ -467,6 +588,7 @@ export function clearSelection(drawingContext: DrawingContext): void {
  */
 function endSelection(drawingContext: DrawingContext): void {
   const { selection } = drawingContext;
+  hideCopy(drawingContext);
   if (selection && !selection.pixels) {
     const { x, y, width, height } = selection;
     drawingContext.history?.leaveOutPixels({
@@ -493,6 +615,63 @@ export function getSelectionPixels({
   }
 
   return selection.pixels ?? takePixels(context, selection, colors.secondary);
+}
+
+/**
+ * Returns the selected box as Copy and Copy To take it: with the pixels
+ * that show while the box's own copy shows over the picture, see
+ * showCopy().
+ */
+export function getCopiedSelection(
+  drawingContext: DrawingContext,
+): Selection | null {
+  const { context, selection } = drawingContext;
+  if (!context || !selection?.showsCopy) {
+    return selection;
+  }
+
+  return { ...selection, pixels: getShownPixels(drawingContext, selection) };
+}
+
+/**
+ * Returns the pixels of the picture in the selected box, with the box's
+ * own copy drawn over them while it shows, see showCopy().
+ */
+function getShownPixels(
+  drawingContext: DrawingContext,
+  selection: Selection,
+): ImageData {
+  const { colors, context } = drawingContext;
+  const pixels = takePixels(
+    context as CanvasRenderingContext2D,
+    selection,
+    colors.secondary,
+  );
+  const shown = getShownBox(selection);
+  if (!shown || selection.pixels) {
+    return pixels;
+  }
+
+  const isLeftOut = getLeftOutTest(
+    shown,
+    colors.secondary,
+    drawingContext.drawOpaque,
+  );
+  const { width, height } = shown.pixels;
+  for (let row = 0; row < height; row++) {
+    const target = (shown.y - selection.y + row) * selection.width;
+    for (let column = 0; column < width; column++) {
+      const index = row * width + column;
+      if (!isLeftOut(index)) {
+        const at = 4 * (target + shown.x - selection.x + column);
+        pixels.data.set(
+          shown.pixels.data.subarray(4 * index, 4 * index + 4),
+          at,
+        );
+      }
+    }
+  }
+  return pixels;
 }
 
 /**

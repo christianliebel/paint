@@ -423,6 +423,37 @@ describe('SelectTool with a selected box', () => {
     expect(stage.tool.isDrawing(stage.drawingContext)).toBe(false);
   });
 
+  // Measured in Windows 95 Paint: a press inside of a flipped box, released
+  // without a move, with or without Shift, replaces its own copy by the
+  // picture, which the transparent option then shows (twice each). Not
+  // measured: such a press while the copy shows, which forgets it here.
+  test.each([[false], [true]])(
+    'forgets the own copy of the box with a click, Shift %p',
+    (shiftKey) => {
+      const stage = createSelectedStage();
+      const selection = stage.drawingContext.selection as Selection;
+      const pixels = new Picture(['bbb', 'bbb']).getImageData(
+        0,
+        0,
+        3,
+        2,
+      ) as unknown as ImageData;
+      selection.copy = { x: 1, y: 1, pixels };
+      selection.showsCopy = true;
+      stage.drawingContext.shiftKey = shiftKey;
+      Object.assign(stage.drawingContext.history ?? {}, {
+        canRedo: () => false,
+      });
+
+      dragAlong(stage, [[2, 1]]);
+
+      expect(stage.drawingContext.selection).toMatchObject({ x: 1, y: 1 });
+      expect(stage.drawingContext.selection?.copy).toBeUndefined();
+      expect(stage.drawingContext.selection?.showsCopy).toBeUndefined();
+      expect(stage.picture.rows[1]).toBe('.rg.....');
+    },
+  );
+
   // Measured in Windows 95: two drags add up, and there is one hole.
   test('moves a floating box on from where it lies', () => {
     const stage = createSelectedStage();

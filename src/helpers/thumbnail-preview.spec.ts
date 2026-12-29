@@ -34,6 +34,13 @@ describe('showsPreviewInThumbnail', () => {
     ['a new box being dragged', SELECT, true, null, false],
     ['a new free-form box being drawn', FREE_FORM_SELECT, true, null, true],
     ['the Select tool without a button', SELECT, false, null, true],
+    [
+      'the own copy of a box only selected',
+      SELECT,
+      false,
+      { ...BOX, showsCopy: true },
+      false,
+    ],
   ])('%s', (_case, tool, held, selection, shows) => {
     expect(showsPreviewInThumbnail(createContext(tool, held, selection))).toBe(
       shows,

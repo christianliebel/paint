@@ -21,5 +21,10 @@ export function showsPreviewInThumbnail(
   drawingContext: DrawingContext,
 ): boolean {
   const { tool, selection } = drawingContext;
+  // Not measured: the copy of a box only selected that shows over the
+  // picture, see showCopy(); the thumbnail shows the picture there.
+  if (selection?.showsCopy) {
+    return false;
+  }
   return !(tool === SELECT && isPointerHeld(drawingContext) && !selection);
 }

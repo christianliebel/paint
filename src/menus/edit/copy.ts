@@ -1,6 +1,7 @@
 import type { DrawingContext } from '../../models/drawing-context';
 import { getTextEditing } from '../../helpers/text-editing';
 import { getBlobFromSelection } from '../../helpers/get-blob-from-selection';
+import { getCopiedSelection } from '../../helpers/selection';
 import type { MenuAction } from '../../models/menu-action';
 
 export class CopyAction implements MenuAction {
@@ -20,7 +21,8 @@ export class CopyAction implements MenuAction {
       return;
     }
 
-    const { colors, context, selection } = drawingContext;
+    const { colors, context } = drawingContext;
+    const selection = getCopiedSelection(drawingContext);
     if (context && selection) {
       await navigator.clipboard.write([
         new ClipboardItem({

@@ -1,4 +1,5 @@
 import { finishDrawing } from '../../helpers/finish-drawing';
+import { hideCopy } from '../../helpers/selection';
 import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
@@ -56,6 +57,10 @@ export class InvertColorsAction implements MenuAction {
           y,
           pixels: context.getImageData(x, y, width, height),
         };
+        // The box keeps its own copy, see showCopy(), and the inversion
+        // changes the picture, not what shows, see hideCopy().
+        hideCopy(drawingContext);
+        selection.copy ??= selection.before;
         // Measured in Windows 95 Paint: of an area of the Free-Form Select
         // tool that has not been moved, the whole box of the frame is
         // inverted, also its pixels that are not selected. Once the area

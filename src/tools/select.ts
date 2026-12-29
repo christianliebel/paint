@@ -8,6 +8,7 @@ import { drawAreaRectangle } from '../helpers/draw-area-rectangle';
 import {
   discardSelection,
   letGoOfSelection,
+  hideCopy,
   liftSelection,
   moveScaledSelection,
   pressScaledSelection,
@@ -1435,6 +1436,10 @@ export class SelectTool implements Tool {
       if (!drawingContext.history?.canRedo()) {
         drawingContext.history?.commit();
       }
+    }
+    if (!hasMoved && !selection.pixels) {
+      // The press replaces the box's own copy, see hideCopy().
+      hideCopy(drawingContext, true);
     }
     this.grip = undefined;
   }
