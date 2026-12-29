@@ -269,7 +269,8 @@ export function getNextCustomCell(index: number): number {
  * alone expanded it, C gave the focus to the custom colors, O to the basic
  * colors, and A did nothing. Not measured: the letters alone on a push
  * button of the expanded dialog, which choose here as in the other
- * dialogs.
+ * dialogs; and the letters alone on the custom colors, which do nothing
+ * here as on the basic colors.
  */
 export function choosesLetterHere(
   { altKey }: Pick<KeyboardEvent, 'altKey'>,
