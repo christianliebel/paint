@@ -269,6 +269,10 @@ export class Canvas extends LitElement {
   private lastPointerPosition?: PointerPosition;
   private toolSize = '';
   /**
+   * Which bars showed at the last update, see noteShownBars().
+   */
+  private shownBars?: string;
+  /**
    * While a handle of the picture is held: the handle, the pointer that
    * holds it, where it was pressed in the window and from the corner of the
    * picture, and, once the drag has begun, the size the picture gets when
@@ -673,6 +677,7 @@ export class Canvas extends LitElement {
       });
     }
 
+    this.noteShownBars();
     const { magnifierSize, selection } = this.drawingContext;
     const hasNewMagnifierSize =
       this.magnifierSize !== undefined && magnifierSize !== this.magnifierSize;
@@ -723,6 +728,20 @@ export class Canvas extends LitElement {
     // the next tool may never draw a preview that would replace it.
     clearContext(this.drawingContext.previewContext);
     this.tool = tool;
+  }
+
+  /**
+   * Tells the tool when the tool box or the colour box has been shown or
+   * hidden, docked or floating, see Tool.onWindowChange(). The status bar
+   * is shown or hidden only through the menus, which tell it anyway.
+   */
+  private noteShownBars(): void {
+    const { toolBox, colorBox } = this.drawingContext.view;
+    const shownBars = `${toolBox} ${colorBox}`;
+    if (this.shownBars !== undefined && shownBars !== this.shownBars) {
+      this.tool?.onWindowChange?.(this.drawingContext);
+    }
+    this.shownBars = shownBars;
   }
 
   /**

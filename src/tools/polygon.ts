@@ -107,8 +107,8 @@ export class PolygonTool implements Tool {
   private isAfterEscape = false;
   /**
    * Whether Esc with no button held has discarded an open polygon, so that
-   * the next press records no step for a click, unless the pointer moves or
-   * the window changes before it, see onCancel().
+   * the next press is swallowed as a whole, unless the pointer moves or the
+   * window changes before it, see onCancel().
    */
   private ignoresNextPress = false;
   /**
@@ -116,11 +116,6 @@ export class PolygonTool implements Tool {
    * the upper left corner of the picture.
    */
   private pointer?: Point;
-  /**
-   * Whether the press that is held records no step for a click, see
-   * onCancel().
-   */
-  private isStepless = false;
 
   /**
    * @param now Returns the current time in milliseconds.
@@ -185,8 +180,13 @@ export class PolygonTool implements Tool {
     this.hasWiped = false;
     const isAfterEscape = this.isAfterEscape;
     this.isAfterEscape = false;
-    this.isStepless = this.ignoresNextPress;
+    const isSwallowed = this.ignoresNextPress;
     this.ignoresNextPress = false;
+    if (isSwallowed) {
+      // See onCancel(): the press sets no corner, so that its moves and its
+      // release draw nothing either.
+      return;
+    }
     if (isAfterEscape && isDoubleClick) {
       // See onCancel(). The cancelled press has left hasDrawnOnPress false:
       // one that took sides off the screen sets it back at the cancel, and
@@ -299,9 +299,7 @@ export class PolygonTool implements Tool {
       // screen (every scene twice). Not measured: one with a move, which is
       // no step here and gives the sides back.
       const isStep =
-        this.corners[0].x === corner.x &&
-        this.corners[0].y === corner.y &&
-        !this.isStepless;
+        this.corners[0].x === corner.x && this.corners[0].y === corner.y;
       if (isStep) {
         this.wipeHiddenSides(drawingContext);
       }
@@ -382,8 +380,10 @@ export class PolygonTool implements Tool {
    * With nothing to repeat, Repeat does nothing, also to the polygon.
    */
   onRepeat(drawingContext: DrawingContext): boolean {
+    // Without an open polygon there is nothing to finish: what Esc has left
+    // for the next press stays, see onCancel().
     if (!this.isOpen()) {
-      return false;
+      return true;
     }
 
     const command = getOpenPolygonCommand(
@@ -445,23 +445,24 @@ export class PolygonTool implements Tool {
    *
    * The rule here, which fits all of these readings: after Esc with no
    * button held on an open polygon, the next press of the Polygon tool is
-   * an ordinary one, except that a click that ends the first side where it
-   * started, which is a step that draws nothing otherwise, is no step, as
-   * long as neither the pointer has moved nor the window has changed since
-   * the Esc. Measured in Windows 95 Paint (2 of 2 each): a click without a
-   * move, also 1 s or 5 s after the Esc, or after a second Esc, Enter or
-   * Ctrl+Z, is no step; after a right click without a move, a click is a
-   * step. Any move before the click makes it a step: 1 pixel to the right
-   * and back, to another place in the picture and back, out of the picture
-   * and back, a click on the grey of the tool box, the Polygon tool chosen
-   * again, another tool and the Polygon tool again; so of two clicks at two
-   * places 5 s after the Esc, only the second is a step. A drag 60 pixels
-   * away draws its side, which is no step yet, so that Undo takes the step
-   * before it and leaves the side. Image > Attributes cancelled, Help >
-   * About Paint, and View > Zoom to 200 % and back, each chosen from the
-   * menus, make the click a step as well, the zoom in 2 of 3 rounds (in the
-   * second, four Ctrl+Z took three changes after one that changed nothing,
-   * more than the three steps that Undo keeps; seen once, not explained).
+   * swallowed as a whole, as long as neither the pointer has moved nor the
+   * window has changed since the Esc: it draws nothing, sets no corner and
+   * is no step, whatever the pointer does while it is held, and only that
+   * one press is swallowed. Measured in Windows 95 Paint (2 of 2 each): a
+   * click without a move, also 1 s or 5 s after the Esc, or after a second
+   * Esc, Enter or Ctrl+Z, is no step; after a right click without a move, a
+   * click is a step. Any move before the click makes it a step: 1 pixel to
+   * the right and back, to another place in the picture and back, out of
+   * the picture and back, a click on the grey of the tool box, the Polygon
+   * tool chosen again, another tool and the Polygon tool again; so of two
+   * clicks at two places 5 s after the Esc, only the second is a step. A
+   * drag 60 pixels away draws its side, which is no step yet, so that Undo
+   * takes the step before it and leaves the side. Image > Attributes
+   * cancelled, Help > About Paint, and View > Zoom to 200 % and back, each
+   * chosen from the menus, make the click a step as well, the zoom in 2 of
+   * 3 rounds (in the second, four Ctrl+Z took three changes after one that
+   * changed nothing, more than the three steps that Undo keeps; seen once,
+   * not explained).
    *
    * Measured in Windows 95 Paint as well (3 of 3 each): a wait of 1 s,
    * Ctrl+Z, and a move of 30 pixels before the Esc leave the click no step.
@@ -478,25 +479,48 @@ export class PolygonTool implements Tool {
    * a step, with or without the move back, as does a move into the next
    * pixel of the picture and back (3 of 3 each).
    *
-   * What Paint reacts to is not known. Here a move counts by pixels of the
-   * screen, see onPointerHover(), and the window counts as changed when the
-   * menu bar's mode ends, also when nothing was chosen, and when the area
-   * of the picture changes its size, as at a zoom or when a docked bar is
-   * hidden or shown, see onWindowChange(); the commands of the Image menu
-   * finish the polygon first, see finishDrawing(). Not measured: F4 in
-   * between, and a scroll of the view without a move of the pointer, after
-   * which the press is still such a press here, so that the click after
-   * the scroll lands on another pixel of the picture; File > New and Edit >
-   * Select All, which chooses the Select tool, after which it is an
-   * ordinary one here; a floating bar hidden or shown, which keeps the
-   * state here; the window resized, the status bar shown or hidden, a
-   * page that changes the size of the application, and Undo of a change
-   * of the picture's size, which end it here, as the area of the picture
-   * changes its size; a press with a drag by 1 pixel before its release,
-   * which is no step here (only unmoved clicks were read); a move by half
-   * a CSS pixel, which ends the state here, as positions are compared in
-   * CSS pixels, unrounded; a touch, which has no counterpart there and is
-   * such a press here unless a pointer moves.
+   * Measured in Windows 95 Paint in a third run (3 of 3 each, the control
+   * 5 of 5): F4 with a step to repeat, which brings it back, F4 with nothing
+   * to repeat, and a second Esc leave the click no step, as does Ctrl+Z
+   * that takes back a dot (2 of 2); Ctrl+Z that takes back a change of the
+   * picture's size by its handle, the colour box or the tool box FLOATING
+   * hidden and shown again, and the status bar hidden and shown again by
+   * the keys of the menus make it a step. A press held 0.6 s without a
+   * move, or moved by 1 pixel of the screen, by 1 pixel and back (at 100 %
+   * and at 400 %) or by 30 pixels before its release is no step and draws
+   * nothing, no side either; the next unmoved click after a swallowed one
+   * is a step. While such a press is held, the pointer shows as the arrow
+   * (18 of 18 pictures; not compared with a press held otherwise); here it
+   * stays the tool's.
+   *
+   * What Paint reacts to is not known; whether the change of the picture's
+   * size or the repaint of its area ends the state could not be told
+   * apart. Here a move counts by pixels of the screen, see
+   * onPointerHover(), and the window counts as changed when the menu bar's
+   * mode ends, also when nothing was chosen, when a bar is shown or hidden,
+   * docked or floating, and when the area of the picture changes its size,
+   * as at a zoom or a change of the picture's size, see onWindowChange();
+   * the commands of the Image menu finish the polygon first, see
+   * finishDrawing(), and Repeat leaves the state, see onRepeat(). Not
+   * measurable: a scroll of the view without a move of the pointer, as no
+   * key scrolls the view; here the press is still swallowed then, although
+   * it lands on another pixel of the picture. Not measured: File > New and
+   * Edit > Select All, which chooses the Select tool, after which it is an
+   * ordinary press here; the window resized and a page that changes the
+   * size of the application, which end the state here, as the area of the
+   * picture changes its size; a move by half a CSS pixel, which ends it
+   * here, as positions are compared in CSS pixels, unrounded; the right
+   * button as the first press after the Esc, and a press with Shift held,
+   * which are swallowed here as well; Esc or the other button during the
+   * swallowed press, which cancel nothing that shows here; the coordinates
+   * in the status bar, which follow the pointer during a swallowed drag
+   * here; Esc during a press, then F4 with a step to repeat and a click at
+   * the same place within the double-click time, which is no step here, as
+   * Repeat keeps what the Esc has left, the cancelled press included, so
+   * that the click counts as the second of a double click (it was a step
+   * before Repeat kept the state; this follows from keeping it and is not
+   * read); a touch, which has no counterpart there and is swallowed here
+   * unless a pointer moves.
    */
   onCancel(drawingContext: DrawingContext): boolean {
     const cause = this.dragCancelCause;
