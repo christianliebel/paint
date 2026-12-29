@@ -62,10 +62,34 @@ export function getTextBoxBottom(picture: Size, visible?: Box): number {
 }
 
 /**
+ * How far the frame of a box reaches beyond it, in pixels: its handles.
+ */
+export const FRAME_REACH = 3;
+
+/**
+ * Returns the row before which a box for a text ends at the latest when it
+ * grows by a line, see getGrownTextBoxHeight(): where the window cuts the
+ * picture, its frame stays inside of what shows, otherwise as in
+ * getTextBoxBottom().
+ *
+ * Measured in Windows 95 Paint, where the window showed the rows up to 430
+ * of a larger picture: boxes of two lines of 14 pixels at the rows 380 and
+ * 383 to 386 took a third line, which ended on the row 427, and boxes at
+ * the rows 387 to 390 did not (one reading each). Not measured: a picture
+ * whose end lies less than three rows below what shows.
+ */
+export function getTextBoxGrowthBottom(picture: Size, visible?: Box): number {
+  const end = visible && visible.y + visible.height;
+  return end !== undefined && end < picture.height
+    ? end - FRAME_REACH
+    : getTextBoxBottom(picture, visible);
+}
+
+/**
  * Returns how high the box for a text is after a key, given how many lines
  * its text had before the key and has after it, how far the lines lie apart
  * and the row before which the box ends at the latest, see
- * getTextBoxBottom(). Returns undefined if the key is refused.
+ * getTextBoxGrowthBottom(). Returns undefined if the key is refused.
  *
  * Measured in Windows 95 Paint: the box grows downwards by one line at the
  * very key that puts something on a line below its last one: a character
@@ -260,7 +284,7 @@ export function getDragReach(
 /**
  * Returns how high a box without room for text is after a key, see
  * hasRoomForText(), given how far the lines lie apart and the row before
- * which the box ends at the latest, see getTextBoxBottom().
+ * which the box ends at the latest, see getTextBoxGrowthBottom().
  *
  * Measured in Windows 95 Paint: no key is refused, and the first one lets
  * the box grow by as many whole lines as fit before that row. A box at row

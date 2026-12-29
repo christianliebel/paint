@@ -61,7 +61,7 @@ import type { InlineStyle } from '../helpers/replace-inline-style';
 import {
   getGrownTextBoxHeight,
   getOpenTextBox,
-  getTextBoxBottom,
+  getTextBoxGrowthBottom,
   getTextBoxHeightWithoutRoom,
   hasRoomForText,
   hasRoomToPaste,
@@ -607,7 +607,7 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     const { pitch } = this.getFont();
-    const bottom = getTextBoxBottom(
+    const bottom = getTextBoxGrowthBottom(
       canvas,
       getVisiblePicture(this.drawingContext),
     );
