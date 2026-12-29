@@ -1,7 +1,7 @@
 import type { DrawingContext } from '../models/drawing-context';
 import type { Rgb } from './color-to-rgb';
 import type { Point } from '../models/point';
-import { isSameColor } from './black-and-white';
+import { getWellGrey, isSameColor } from './black-and-white';
 import { chooseSecondaryColor } from './selection';
 
 /**
@@ -213,13 +213,20 @@ export function getEditColorsRequest(
  * another color than the well clicked last, the dialog opened with the
  * picked color, and OK without a change gave that color to the well
  * clicked last; the primary stayed it (2 of 2).
+ *
+ * In black and white, the well holds the grey of the color, see
+ * getWellGrey(), while the primary color is the color itself until a well
+ * is clicked, see getPatternLevel(). Not measured: the same for the
+ * secondary color, after two right clicks on a well.
  */
 export function applyEditedColor(
   drawingContext: DrawingContext,
   { well, slot }: EditColorsRequest,
   color: string,
 ): void {
-  drawingContext.palette[well] = color;
+  drawingContext.palette[well] = drawingContext.blackAndWhite
+    ? getWellGrey(color)
+    : color;
   if (slot === 'primary') {
     drawingContext.colors.primary = color;
   } else {

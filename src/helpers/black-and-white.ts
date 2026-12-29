@@ -105,18 +105,51 @@ const SPECIAL_PATTERNS: Partial<Record<number, string[]>> = {
  * and white: the number of white pixels among the 64 of the pattern, from 0
  * (black) to 64 (white).
  *
- * Measured in Windows 95 Paint: a grey g has the level (g + 1) / 4, cut to a
- * whole number (the 28 wells and 40 greys typed into Edit Colors: 2 gives 0,
- * 3 gives 1, 62 gives 15, 63 gives 16, 255 gives 64). Other colors count by
- * their brightness, 0.30 red + 0.59 green + 0.11 blue: FF0000 has the level
- * 19, 00FF00 37, 0000FF 7, FFFF00 56, 00FFFF 44, FF00FF 26, 800000 9,
- * 008000 19, 000080 3 and 6496C8 35 (ten colors read; the exact weights are
- * not known further than these readings). One reading does not fit: 8080C0,
- * chosen before the picture was converted, showed the level 35 instead of
- * 34.
+ * Measured in Windows 95 Paint on a screen of True Color: the level is
+ * ((red + 2 green + blue) div 4 + 1) div 4. A grey g has the level
+ * (g + 1) div 4 (the 28 wells and 40 greys typed into Edit Colors: 2 gives
+ * 0, 3 gives 1, 62 gives 15, 63 gives 16, 255 gives 64). A color typed into
+ * Edit Colors is drawn by this rule until a well is clicked: 0000FF has the
+ * level 16, FF0000 16, 00FF00 32, FFFF00 48, C864FA 40, 2828C8 20, E63C0A 22,
+ * 0AB4B4 34, 000080 8, 804080 24, 0028FA 20, 007DEB 30, 00CDF0 40, 3CFFF5 51
+ * and EBFFCD 59 (160 of 160 fills), also after a Pencil stroke, a Fill or
+ * the Brush (15 of 15), another tool, a zoom, a menu or a right click on
+ * another well. The primary color 8080C0, 947878 or 937878 set in colors
+ * filled the levels 36, 32 and 31 after the conversion (2 of 2 each). The well holds the grey of the color, see
+ * getWellGrey(), and a click on it draws that grey's level.
  */
-export function getPatternLevel(color: Rgb): number {
-  return Math.floor((getBrightness(color) + 1) / 4);
+export function getPatternLevel({ r, g, b }: Rgb): number {
+  return Math.floor((Math.floor((r + 2 * g + b) / 4) + 1) / 4);
+}
+
+/**
+ * Returns the grey that a well holds in black and white when a color is
+ * typed into Edit Colors for it, as "#RRGGBB". A text that is not a color
+ * stays as it is.
+ *
+ * Measured in Windows 95 Paint on a screen of True Color: the grey is
+ * 0.30 red + 0.59 green + 0.11 blue, cut to a whole number: Edit Colors
+ * opened again on the well started with 76,76,76 for 255,0,0, with 51, 99,
+ * 147, 195 and 243 for 0,40,250, 0,125,235, 0,205,240, 60,255,245 and
+ * 235,255,205, and a click on the well drew the level of that grey, see
+ * getPatternLevel(): 0000FF drew 7, FF0000 19, 00FF00 37, FFFF00 56, C864FA
+ * 36, 2828C8 14, E63C0A 26, 0AB4B4 32, 000080 3 and 804080 22, and the five
+ * colors above 13, 25, 37, 49 and 61 (60 of 60 fills). On a screen of 256
+ * colors, ten colors typed into Edit Colors in black and white drew the
+ * levels of their greys as well, 00FFFF 44, FF00FF 26, 800000 9, 008000 19
+ * and 6496C8 35 among them (other weights such as 77, 151 and 28 of 256 fit
+ * those ten too).
+ */
+export function getWellGrey(color: string): string {
+  const rgb = parseColor(color);
+  if (!rgb) {
+    return color;
+  }
+  const grey = Math.floor(getBrightness(rgb))
+    .toString(16)
+    .padStart(2, '0')
+    .toUpperCase();
+  return `#${grey}${grey}${grey}`;
 }
 
 /**
@@ -165,9 +198,8 @@ function getBrightness({ r, g, b }: Rgb): number {
  * white and 126 black; 00FE00 white and 00FD00 black; FE00FE and FD00FF
  * white and FC00FF black; 0080FC white and 0081F8 black; A05EA0 white and
  * A05CA0 black. 0080FF, A060A0 and FF00FF became white, 00FC00 black.
- * This is Windows 95 Paint's own result: drawing in black and white weighs
- * the parts differently, see getPatternLevel(), so FF00FF draws a pattern
- * with more black than white but becomes white.
+ * The same rule as getPatternLevel(): the colors that become white are
+ * those of the levels 32 and above.
  */
 export function becomesWhite({ r, g, b }: Rgb): boolean {
   return r + 2 * g + b >= 508;
@@ -193,18 +225,26 @@ export function convertToBlackAndWhite(data: Uint8ClampedArray): void {
 /**
  * Returns the color a line of the given width is drawn with: in black and
  * white, a line of one pixel is black or white instead of the pattern of the
- * color.
+ * color, by the cut of the conversion, see becomesWhite().
  *
  * Measured in Windows 95 Paint, in black and white: lines of one pixel are
  * drawn in black or white, not in the pattern of the color. This holds for
  * the Line and Curve tools, for the Pencil, for the outlines of one pixel of
  * the Rectangle, Polygon, Ellipse and Rounded Rectangle, and for the letters
- * of the Text tool. With each of the 28 wells, the lines were black for the
- * greys up to 128 (808080, the ninth well of the lower row) and white for
- * 137 and lighter; greys typed into Edit Colors gave black for 128 and
- * white for 129 to 136; an outline of the color 6496C8 (brightness 140) was
- * white. Lines of 2 to 5 pixels, outlines of 2 to 5 pixels, Curves of 2 to
- * 5 pixels, and everything that is filled, take the pattern.
+ * of the Text tool. On a screen of True Color: the Pencil and the Line of
+ * one pixel with each of the 28 wells drew black for the upper row and
+ * white for the lower row, the grey 128 included (28 of 28 each, in a
+ * converted picture and in a file of one bit); the current colors 937878
+ * (red + 2 green + blue 507), 947878 (508) and 8080C0 (576), kept through
+ * the conversion, drew the Pencil, the Line of one pixel, horizontal and
+ * diagonal, the outlines of one pixel of the Rectangle and the Ellipse and
+ * transparent letters all black, all white and all white (2 of 2, 8080C0
+ * 1 of 1), the secondary color 8080C0 a Pencil stroke of the right button
+ * white (2 of 2). Not measured with such colors: the Curve, the Polygon and
+ * the Rounded Rectangle. Lines of 2 to 5 pixels, outlines of 2 to 5 pixels,
+ * Curves of 2 to 5 pixels, and everything that is filled, take the pattern
+ * (with a kept color read for the Line of 3 pixels, the Brush, the
+ * Airbrush, the Eraser, Fill With Color and the filling of a Rectangle).
  */
 export function getLineColor(
   color: string,
@@ -218,7 +258,7 @@ export function getLineColor(
   if (!rgb) {
     return color;
   }
-  return getBrightness(rgb) <= 128 ? '#000000' : '#FFFFFF';
+  return becomesWhite(rgb) ? '#FFFFFF' : '#000000';
 }
 
 const RGB_HEX = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i;
@@ -239,28 +279,6 @@ export function parseColor(color: string): Rgb | undefined {
     return { r, g, b };
   }
   return undefined;
-}
-
-/**
- * Returns the color that a color of the drawing context becomes when the
- * picture is converted to black and white: black or white, see
- * becomesWhite(). A text that is not a color stays as it is.
- *
- * Measured in Windows 95 Paint on a screen of 256 colors: the primary and
- * the secondary color became black or white by the same cut as the picture
- * and drew so (FF0000 and FFFF00 became black and white, 808080 and 0000FF
- * white and black, 808040 and C0C0C0 black and white). Measured, not
- * built: on a screen of True Color the primary color stayed a color, and a
- * fill with it right after the conversion drew a pattern, of level 36 for
- * 8080C0, 32 for 947878 and 31 for 937878 (2 of 2 each); here the colors
- * become black or white by becomesWhite().
- */
-export function getBlackOrWhite(color: string): string {
-  const rgb = parseColor(color);
-  if (!rgb) {
-    return color;
-  }
-  return becomesWhite(rgb) ? '#FFFFFF' : '#000000';
 }
 
 /**

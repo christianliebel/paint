@@ -239,6 +239,24 @@ describe('applyEditedColor', () => {
     });
   });
 
+  // Measured in Windows 95 Paint on a screen of True Color: in black and
+  // white, Edit Colors opened again on the well started with 76,76,76 after
+  // 255,0,0; the primary color filled the pattern of 255,0,0 itself.
+  test('gives the well the grey of the color in black and white', () => {
+    const drawingContext = createContext();
+    drawingContext.blackAndWhite = true;
+    drawingContext.colors.primary = '#000000';
+
+    applyEditedColor(
+      drawingContext,
+      getEditColorsRequest(drawingContext, 'left', 3),
+      '#FF0000',
+    );
+
+    expect(drawingContext.palette[3]).toBe('#4C4C4C');
+    expect(drawingContext.colors.primary).toBe('#FF0000');
+  });
+
   test('lets a floating stretched box draw its white again', () => {
     // As for any new secondary color, see chooseSecondaryColor(). Not
     // measured after Edit Colors.
