@@ -15,7 +15,9 @@ jest.mock('browser-fs-access', () => ({
   fileOpen: jest.fn(),
   fileSave: jest.fn(),
 }));
-jest.mock('./to-blob', () => ({ toBlob: jest.fn() }));
+jest.mock('./read-picture', () => ({
+  readPicture: () => async () => undefined,
+}));
 jest.mock('./stored-canvas-size', () => ({
   ...jest.requireActual('./stored-canvas-size'),
   getNewPictureSize: () => ({ width: 1024, height: 768 }),

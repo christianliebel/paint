@@ -72,7 +72,7 @@ export function encodeBitmap({
   width,
   height,
   data,
-}: BitmapPixels): Uint8Array {
+}: BitmapPixels): Uint8Array<ArrayBuffer> {
   const rowLength = Math.ceil((width * 3) / 4) * 4;
   const imageSize = rowLength * height;
   const offset = FILE_HEADER_LENGTH + INFO_HEADER_LENGTH;

@@ -1,14 +1,17 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { createSaves } from '../data/document';
 import { getCurrentContext } from './current-context';
-import { toBlob } from './to-blob';
+import { type PictureFile, readPicture } from './read-picture';
 
 type Document = DrawingContext['document'];
 
 /**
  * Writes the picture of the canvas with the given function and lets it count
- * as unchanged once that has succeeded. File > New then asks nothing, as in
- * Windows 95 Paint after Save and Save As; File > Open follows the same flag.
+ * as unchanged once that has succeeded. The function gets the picture as a
+ * function that makes its file for a file name, see readPicture(): the type
+ * of the file may be known only once the file dialog has closed. File > New
+ * then asks nothing, as in Windows 95 Paint after Save and Save As; File >
+ * Open follows the same flag.
  *
  * If the user cancels the file dialog or the file cannot be written, the
  * function rejects, and this save leaves the flag alone: the picture counts
@@ -44,7 +47,7 @@ type Document = DrawingContext['document'];
 export async function savePicture(
   drawingContext: DrawingContext,
   canvas: HTMLCanvasElement,
-  write: (blob: Blob) => Promise<FileSystemFileHandle | null>,
+  write: (picture: PictureFile) => Promise<FileSystemFileHandle | null>,
 ): Promise<FileSystemFileHandle | null> {
   const { document } = getCurrentContext(drawingContext);
   const { changes, generation } = document;
@@ -56,12 +59,10 @@ export async function savePicture(
   const mine = saves.started;
   const othersUnderWay = saves.inFlight > 0;
   saves.inFlight++;
-  // The canvas is read when toBlob() is called, not when it resolves.
-  const blob = toBlob(canvas);
-
   let file: FileSystemFileHandle | null;
   try {
-    file = await write(await blob);
+    // The canvas is read now; its file is made when its name is known.
+    file = await write(readPicture(canvas));
   } finally {
     saves.inFlight--;
   }
