@@ -52,7 +52,7 @@ describe('About', () => {
     cy.dialog('About Paint').should(($window) => {
       const parts = [
         ...$window[0].querySelectorAll(
-          '.content > :not(img, .row), .row > span',
+          '.content > :not(img, .values), .row > span',
         ),
       ].map((part) =>
         Object.assign(part.getBoundingClientRect(), {
