@@ -23,11 +23,13 @@ export class ColorPicker extends LitElement {
   constructor() {
     super();
 
-    this.addEventListener('click', () => {
-      this.dispatchColorEvent('primary');
+    // A click or a request for the menu that the application keeps from
+    // its elements chooses nothing, see keepNextFromApp().
+    this.addEventListener('click', (event) => {
+      if (!isKeptFromApp(event)) {
+        this.dispatchColorEvent('primary');
+      }
     });
-    // A request for the menu that the application keeps from its elements
-    // chooses nothing, see keepNextFromApp().
     this.addEventListener('contextmenu', (event) => {
       if (!isKeptFromApp(event)) {
         this.dispatchColorEvent('secondary');

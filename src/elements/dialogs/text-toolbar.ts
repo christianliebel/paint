@@ -576,14 +576,20 @@ export class TextToolbarDialog extends LitElement {
    * the keys then, with its text selected.
    *
    * Measured in Windows 95 Paint with "14" typed and the list of sizes
-   * dropped down by its arrow (3 of 3): a click on a colour of the colour
-   * box closes the list and takes 14, and the Fonts window stays active
-   * with "14" selected in the size field. Not measured: whether that click
-   * chooses the colour, which it does here (the colour clicked was the one
-   * chosen already), and the other presses while the list is dropped down.
+   * dropped down by its arrow (3 of 3 each): a click on a colour of the
+   * colour box closes the list and takes 14, the Fonts window stays active
+   * with "14" selected in the size field, and the colour is not chosen, as
+   * it is without the list after the size was taken. The click of the
+   * press is kept from the colour box, see keepNextFromApp(). While the
+   * list is dropped down, the press is default-prevented to keep the
+   * focus, so that the page around the application gets the pointerdown
+   * already default-prevented and no mousedown or mouseup; the pointerup
+   * and the click still reach it. Not measured: the other presses while
+   * the list is dropped down.
    */
   private keysAfterColour(event: PointerEvent, field: ComboBox): void {
     if (field.open) {
+      keepNextFromApp('click');
       // The press keeps the focus and the selection where they are. In
       // Chrome the field holds both without the call that follows; it
       // selects the text again in case a browser moved the selection,

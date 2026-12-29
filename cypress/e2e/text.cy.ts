@@ -1966,12 +1966,14 @@ describe('Text', () => {
 
   // Measured in Windows 95 Paint (3 of 3): with "14" typed and the list of
   // sizes dropped down, a click on a colour closes the list and takes 14,
-  // and the size field keeps the keys with its text selected.
+  // the size field keeps the keys with its text selected, and the colour
+  // is not chosen.
   it('keeps the keys in the size field when a click on a colour closes its list', () => {
     dropSizesAfterTyping();
     // A click of Cypress, whose press moves the focus as a real one does.
     cy.paintApp().find('paint-color-picker').eq(2).click();
     expectFontSize(14);
+    expectColours('#000000', '#FFFFFF');
     sizeField().should('have.prop', 'open', false);
     expectFocusInSizeField(true);
     sizeField()
