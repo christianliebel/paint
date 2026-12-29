@@ -110,10 +110,13 @@ export function getMenuKeyResult(
  * selected and unmoved (two runs each). Shift+Esc, Down then Up, Enter and
  * the mnemonic of Invert Colors (I) change nothing as well: nothing is
  * highlighted or chosen; after the release on the menu's corner, Esc closes
- * the menu with the box still selected (two runs each). Not measured: the
- * other keys while the button is held, which are kept the same way; keys
- * after the release other than Esc, which act in the menu here; a pen's
- * button, whose keys are not kept here (only a mouse's buttons count).
+ * the menu with the box still selected (two runs each). After a right click,
+ * with nothing highlighted, the keys act in the menu: Down highlights Cut,
+ * Up Invert Colors, Enter closes it and chooses nothing, I chooses Invert
+ * Colors, and Shift+Esc closes it as Esc does (two runs each). Not
+ * measured: the other keys while the button is held, which are kept the
+ * same way; a pen's button, whose keys are not kept here (only a mouse's
+ * buttons count).
  */
 export function isMenuKeyKeptByRightButton(buttons: number): boolean {
   return (buttons & 2) !== 0;
