@@ -167,7 +167,7 @@ export class TextToolbarDialog extends LitElement {
       event.stopImmediatePropagation();
       this.pressAfterMessage(event);
     } else if (event.button === 0 && findColorPicker(event)) {
-      this.releaseKeysAfterSize();
+      this.keysAfterColour(event, field);
     }
   };
   readonly fontSizes = FONT_SIZES.map(String);
@@ -570,6 +570,32 @@ export class TextToolbarDialog extends LitElement {
    */
   private releaseKeysAfterSize(): void {
     getTextEditing(this.drawingContext)?.releaseKeys();
+  }
+
+  /**
+   * Takes the keys from the window and the box after a press on a colour
+   * took the size typed into the size field, see releaseKeysAfterSize(),
+   * but for a press that closes the field's list of sizes: the field keeps
+   * the keys then, with its text selected.
+   *
+   * Measured in Windows 95 Paint with "14" typed and the list of sizes
+   * dropped down by its arrow (3 of 3): a click on a colour of the colour
+   * box closes the list and takes 14, and the Fonts window stays active
+   * with "14" selected in the size field. Not measured: whether that click
+   * chooses the colour, which it does here (the colour clicked was the one
+   * chosen already), and the other presses while the list is dropped down.
+   */
+  private keysAfterColour(event: PointerEvent, field: ComboBox): void {
+    if (field.open) {
+      // The press keeps the focus and the selection where they are. In
+      // Chrome the field holds both without the call that follows; it
+      // selects the text again in case a browser moved the selection,
+      // which none was seen to do.
+      event.preventDefault();
+      field.focus();
+    } else {
+      this.releaseKeysAfterSize();
+    }
   }
 
   private updateFont(font: string): void {
