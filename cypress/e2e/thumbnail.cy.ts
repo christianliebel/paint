@@ -608,6 +608,51 @@ describe('Thumbnail view', () => {
     expectMenu(true);
   });
 
+  // Measured in Windows 95 Paint (3 of 3): the silver row below the title
+  // belongs to the title, whose menu the right button opens there.
+  it('opens the menu of the title bar on the row below the title', () => {
+    thumbnail().find('.edge').parent().rightclick(40, 0);
+    expectMenu(false);
+    cy.paintApp()
+      .find('paint-window-title-menu')
+      .find('paint-context-menu')
+      .its('0.position')
+      .should('exist');
+  });
+
+  it('opens no menu of the title bar for a right press in the view released on the row', () => {
+    thumbnail()
+      .find('.edge')
+      .trigger('pointerdown', { button: 2, buttons: 2, pointerId: 1 });
+    thumbnail()
+      .find('.edge')
+      .parent()
+      .trigger('pointerup', 40, 0, { button: 2, buttons: 0, pointerId: 1 });
+    // The layer of the title bars' menus comes with the first of them.
+    cy.paintApp().find('paint-window-title-menu').should('not.exist');
+  });
+
+  it('opens no menu of the title bar for a press on the picture after one on the row released there', () => {
+    const right = { button: 2, buttons: 2 };
+    const released = { button: 2, buttons: 0 };
+    thumbnail()
+      .find('.edge')
+      .parent()
+      .then(($row) => {
+        const row = $row[0].getBoundingClientRect();
+        const [rowX, rowY] = [row.left + 40, row.top + 0.5];
+        cy.picture().then(($canvas) => {
+          const picture = $canvas[0].getBoundingClientRect();
+          const [x, y] = [picture.left + 3, picture.top + 3];
+          cy.paintApp().pointerAt('down', rowX, rowY, right);
+          cy.paintApp().pointerAt('up', x, y, released);
+          cy.paintApp().pointerAt('down', x, y, right);
+          cy.paintApp().pointerAt('up', rowX, rowY, released);
+        });
+      });
+    cy.paintApp().find('paint-window-title-menu').should('not.exist');
+  });
+
   it('shows the line of a new free-form box while it is drawn', () => {
     /**
      * Expects at least the given number of black pixels in the view.
