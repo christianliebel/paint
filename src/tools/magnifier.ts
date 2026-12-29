@@ -9,7 +9,7 @@ import { updateContext } from '../helpers/update-context';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
-import type { Tool } from '../models/tool';
+import type { DragCancelCause, Tool } from '../models/tool';
 
 /**
  * Measured in Windows 95 Paint: at normal size, a frame under the pointer
@@ -64,11 +64,28 @@ export class MagnifierTool implements Tool {
 
   /**
    * Esc or the other mouse button while the button is held: the picture
-   * keeps the size the press has given it. Another tool that is chosen
+   * keeps the size the press has given it, and the last step is lost, as
+   * for Pick Color, see History.loseLastStep(). Another tool that is chosen
    * meanwhile cancels the press as well, and stays chosen.
+   *
+   * Measured in Windows 95 Paint: Esc chooses the tool before, the picture
+   * stays enlarged, and the last step is gone (2 of 2, the other button 2
+   * of 2). Pressed at 400 %, the picture is back in its own size at the
+   * press and stays so after Esc, and the step is lost the same way (8 of
+   * 8). Another window that becomes active does the same as Esc (2 of 2).
+   *
+   * The application's own rule: a press taken away by a second finger loses
+   * no step.
    */
-  onDragCancel(drawingContext: DrawingContext): boolean {
+  onDragCancel(
+    drawingContext: DrawingContext,
+    _?: DragCancelCause,
+    isTakenAway = false,
+  ): boolean {
     if (drawingContext.tool.instance === this) {
+      if (!isTakenAway) {
+        drawingContext.history?.loseLastStep();
+      }
       this.chooseToolBefore(drawingContext);
     }
     return true;

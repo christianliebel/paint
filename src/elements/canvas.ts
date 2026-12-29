@@ -1958,9 +1958,11 @@ export class Canvas extends LitElement {
    * typed.
    *
    * The argument says what cancels: some tools take a drag back in another
-   * way for the other button than for Esc, see cancelDrag().
+   * way for the other button than for Esc, see cancelDrag(). The second one
+   * says whether a second finger takes the drag away as one of them, see
+   * Tool.onDragCancel().
    */
-  cancel(cause: DragCancelCause = 'escape'): void {
+  cancel(cause: DragCancelCause = 'escape', isTakenAway = false): void {
     // The press next to an open box for a text throws its text away, see
     // textEnd, and makes no new box.
     if (this.textEnd) {
@@ -1993,7 +1995,7 @@ export class Canvas extends LitElement {
     } else if (!wasPointerDown) {
       this.tool?.onCancel?.(this.drawingContext);
     } else {
-      cancelDrag(this.tool, this.drawingContext, cause);
+      cancelDrag(this.tool, this.drawingContext, cause, isTakenAway);
     }
 
     if (wasPointerDown) {
@@ -2267,7 +2269,7 @@ export class Canvas extends LitElement {
       this.endText();
     } else if (step.cancel && isHeld) {
       const keepsDrag = this.tool?.keepsDragOnOtherButton?.();
-      this.cancel(keepsDrag ? 'escape' : 'other-button');
+      this.cancel(keepsDrag ? 'escape' : 'other-button', true);
     }
     if (step.handled) {
       event.preventDefault();

@@ -3,7 +3,7 @@ import { updateContext } from '../helpers/update-context';
 import { PICTURE_MARGIN } from '../helpers/visible-picture';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Point } from '../models/point';
-import type { ToolColor, Tool } from '../models/tool';
+import type { DragCancelCause, ToolColor, Tool } from '../models/tool';
 
 export class PickTool implements Tool {
   onPointerDown(
@@ -54,6 +54,36 @@ export class PickTool implements Tool {
       }
       updateContext(drawingContext.element);
     }
+  }
+
+  /**
+   * Esc or the other mouse button while the button is held: nothing is
+   * picked, the tool before is chosen again, and the last step is lost, see
+   * History.loseLastStep(). Another tool that is chosen meanwhile cancels
+   * the press as well, and stays chosen.
+   *
+   * Measured in Windows 95 Paint: at the Esc, at the press of the other
+   * button and when another window becomes active, the tool before is
+   * chosen, and the release picks nothing (another window: 2 of 2).
+   *
+   * The application's own rule: a press taken away by a second finger only
+   * ends; Pick Color stays chosen, and no step is lost.
+   */
+  onDragCancel(
+    drawingContext: DrawingContext,
+    _?: DragCancelCause,
+    isTakenAway = false,
+  ): boolean {
+    if (isTakenAway) {
+      return this.onCancel(drawingContext);
+    }
+    this.onCancel(drawingContext);
+    if (drawingContext.tool.instance === this) {
+      drawingContext.history?.loseLastStep();
+      drawingContext.tool = drawingContext.previousEditingTool;
+      updateContext(drawingContext.element);
+    }
+    return true;
   }
 
   /**
