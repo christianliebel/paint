@@ -19,6 +19,12 @@ export interface TextContext extends Partial<Selection> {
   size: number;
 
   /**
+   * Contains the text that the size field of the Fonts window shows for the
+   * size, if it is not the size's number, see readFontSize().
+   */
+  sizeShown?: string;
+
+  /**
    * Determines if the text toolbar should be shown. Its actual visibility is
    * controlled by the view context.
    */
