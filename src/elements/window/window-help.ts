@@ -703,9 +703,9 @@ export class WindowHelp extends LitElement {
 
   /**
    * Measured in Windows 95 Paint: the question-mark button pressed again
-   * with the question mark comes up while the pointer is moved off it. Not
-   * measured: moved back onto it, where it is pushed again here, as a held
-   * button is.
+   * with the question mark comes up while the pointer is moved off it, and
+   * is pushed again when the pointer comes back onto it; released there,
+   * the question mark stays (2 of 2), as here.
    */
   private onCatcherMove(event: PointerEvent): void {
     const point = pointOf(event);
@@ -1204,8 +1204,9 @@ addEventListener(
     }
     // Measured in Windows 95 Paint, in Image > Attributes: Shift+F1 while
     // the left button is held on OK shows OK's help window, and the release
-    // then does nothing. Not measured: the other controls whose release
-    // acts, which are treated alike. Measured as well: with the title held,
+    // then does nothing; held on Cancel and on Default the same (2 of 2
+    // each): Cancel did not close, Default did not set its size. For an
+    // option button see DEFERRED_CLICK. Measured as well: with the title held,
     // Shift+F1 showed the help window at the release, and with the window
     // moved at the key, the window put back; here it shows at once where
     // the window is, and the press ends as usual at its release, a known

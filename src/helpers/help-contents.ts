@@ -665,14 +665,17 @@ function getBookStep(
  * one of them wider than the list, on the view's row 11 with row 2 on
  * top: star brought up the bar and the view scrolled by one row, so that
  * its last topic was the last whole row above the bar, where the view
- * stays here. Not measured: a book larger than the view whose last entry
- * already shows; a star that opens only the book where its open entries
- * fit; a closed book without books inside and with more entries than the
- * view shows, which becomes the top row here, as after plus. Measured in
- * Windows 95 Paint: star on a closed book of six topics two rows above the
- * view kept the view, the book selected out of view, and on the last book,
- * of one topic, below the view it scrolled the view to its end, as plus
- * does (2 of 2 each), see showOpened().
+ * stays here. A star that opened only the book, its books inside already
+ * open, where its open subtree fit in the view, scrolled only as far as
+ * the last entry of its subtree needed, in view and from below the view,
+ * the book staying in view (2 of 2 each), as here. Not measured: a book
+ * larger than the view whose last entry already shows; a closed book
+ * without books inside and with more entries than the view shows, which
+ * becomes the top row here, as after plus.
+ * Measured in Windows 95 Paint: star on a closed book of six topics two
+ * rows above the view kept the view, the book selected out of view, and on
+ * the last book, of one topic, below the view it scrolled the view to its
+ * end, as plus does (2 of 2 each), see showOpened().
  */
 function openAllBooks(
   content: HelpContent,
