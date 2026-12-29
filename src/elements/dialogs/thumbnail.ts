@@ -19,6 +19,7 @@ import {
 import { swallowAftermath } from '../../helpers/bar-drag';
 import { getBarDragStep } from '../../helpers/bar-drag-step';
 import { getScrollPosition } from '../../helpers/get-scroll-position';
+import { HeldPress } from '../../helpers/held-press';
 import { inlineStyle } from '../../helpers/inline-style';
 import { getOwnApp } from '../../helpers/own-app';
 import { stopAtPageEdge } from '../../helpers/page-edge';
@@ -225,6 +226,8 @@ export class ThumbnailDialog extends LitElement {
    * Whether the buttons held were pressed on the window, not on the picture.
    */
   private pressedHere = false;
+  /** The right button pressed on the row below the title, see onPointerUp(). */
+  private readonly rowPress = new HeldPress();
   private readonly readFace = (): void => {
     this.face = getComputedStyle(this).getPropertyValue('--button-face');
   };
@@ -350,6 +353,7 @@ export class ThumbnailDialog extends LitElement {
     });
     document.addEventListener('pointerup', this.endPassing);
     document.addEventListener('pointercancel', this.endPassing);
+    this.rowPress.connect(document, globalThis);
     this.readFace();
     this.colorScheme?.addEventListener('change', this.readFace);
     globalThis.addEventListener('resize', this.fitToPage);
@@ -367,6 +371,7 @@ export class ThumbnailDialog extends LitElement {
     });
     document.removeEventListener('pointerup', this.endPassing);
     document.removeEventListener('pointercancel', this.endPassing);
+    this.rowPress.disconnect();
     this.colorScheme?.removeEventListener('change', this.readFace);
     globalThis.removeEventListener('resize', this.fitToPage);
     this.stopHearingArea?.();
@@ -684,6 +689,7 @@ export class ThumbnailDialog extends LitElement {
     // Measured in Windows 95 Paint: the docked window does not take the
     // keys, see onTitleDragStart().
     this.active = !docked;
+    this.rowPress.press(event.button === 2 && this.isOnRow(event));
     if (event.button !== 0) {
       event.stopPropagation();
       return;
@@ -933,6 +939,43 @@ export class ThumbnailDialog extends LitElement {
   }
 
   /**
+   * Ends a drag of the frame, and opens the menu of the title bar when the
+   * right button was pressed and is released on the row below the title.
+   *
+   * Measured in Windows 95 Paint (3 of 3): a right click on the silver row
+   * between the floating window's title bar and the sunken edge opened the
+   * menu of the title bar (Move, Size, Close) at the pointer, as on the
+   * title. Docked, the window has no such row. Not measured: a right press
+   * and its release of which only one lies on the row, which open nothing
+   * here, see HeldPress; the right button pressed or released there while
+   * another button is held, which opens nothing here either.
+   */
+  private onPointerUp(event: PointerEvent): void {
+    this.endResize();
+    const onRow = event.button === 2 && this.isOnRow(event);
+    if (this.rowPress.release(onRow)) {
+      this.window?.openTitleMenuAt({ x: event.clientX, y: event.clientY });
+    }
+  }
+
+  /**
+   * Returns whether the event lies on the row below the title of the
+   * floating window, outside the sunken edge.
+   */
+  private isOnRow(event: PointerEvent): boolean {
+    const path = event.composedPath();
+    const content = this.renderRoot.querySelector('.content');
+    const { edge } = this;
+    return (
+      !this.getDock() &&
+      !!content &&
+      !!edge &&
+      path.includes(content) &&
+      !path.includes(edge)
+    );
+  }
+
+  /**
    * Opens the menu of the view when the right button clicks into it.
    *
    * Measured in Windows 95 Paint: at the pointer, with its upper left corner
@@ -1000,7 +1043,7 @@ export class ThumbnailDialog extends LitElement {
           capture: true,
         }}"
         @pointermove="${this.onPointerMove}"
-        @pointerup="${this.endResize}"
+        @pointerup="${this.onPointerUp}"
         @lostpointercapture="${this.endResize}"
         @contextmenu="${this.onContextMenu}"
         @close="${this.hide}"
