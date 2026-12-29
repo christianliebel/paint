@@ -1,6 +1,7 @@
 import type { Point } from '../models/point';
 import type { Box } from '../models/selection';
 import {
+  hasRoomToPaste,
   getDragReach,
   getGrownTextBoxHeight,
   getOpenTextBox,
@@ -445,4 +446,22 @@ describe('getTextBoxHeightWithoutRoom', () => {
       expect(getTextBoxHeightWithoutRoom(box, pitch, bottom)).toBe(grown);
     },
   );
+});
+
+describe('hasRoomToPaste', () => {
+  // Measured in Windows 95 Paint with Abadi MT Condensed Light at 8
+  // points, 14 pixels from line to line: four lines and the line break
+  // after them make five.
+  test.each([
+    ['refuses five lines in a box of 60 x 14', 14, 1, 5, false],
+    ['takes five lines in a box of 200 x 80', 80, 1, 5, true],
+    // Not measured: the application's rule for a paste that adds no line,
+    // and the lines that fill the box exactly or one line more.
+    ['takes a paste that adds no line', 14, 3, 3, true],
+    ['takes five lines in a box of 70 rows', 70, 1, 5, true],
+    ['refuses five lines in a box of 69 rows', 69, 1, 5, false],
+    ['refuses a sixth line in a box of 70 rows', 70, 5, 6, false],
+  ])('%s', (_, height, before, after, expected) => {
+    expect(hasRoomToPaste(height, before, after, 14)).toBe(expected);
+  });
 });

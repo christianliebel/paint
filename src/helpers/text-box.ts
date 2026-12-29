@@ -105,6 +105,28 @@ export function getGrownTextBoxHeight(
 }
 
 /**
+ * Returns whether a paste fits into the box for a text, given how many
+ * lines its text has before the paste and would have after it, how high
+ * the box is and how far the lines lie apart: a paste does not make the
+ * box grow, see getGrownTextBoxHeight().
+ *
+ * Measured in Windows 95 Paint: four lines and the line break after them,
+ * pasted into a box of 60 x 14 that typing could make larger, were
+ * refused with a message (2 of 2); into a box of 200 x 80 they were
+ * pasted, and the caret stood on the fifth line. Not measured: a paste
+ * that adds no line to a text that already needs more room than the box
+ * has, which is taken here, as a key that adds no line is.
+ */
+export function hasRoomToPaste(
+  height: number,
+  linesBefore: number,
+  linesAfter: number,
+  pitch: number,
+): boolean {
+  return linesAfter * pitch <= height || linesAfter <= linesBefore;
+}
+
+/**
  * Returns the pixel that counts as the other end of a box while it is
  * dragged, for its outline and for the size in the status bar.
  *
