@@ -244,10 +244,34 @@ export class PolygonTool implements Tool {
     }
 
     if (this.corners.length === 0) {
-      // The polygon keeps the colors of the button it was started with.
       this.corners = [{ x, y }];
-      this.color = color;
     }
+    // Measured in Windows 95 Paint: the button of the latest press decides
+    // the colours of the whole polygon. While it is open in fill styles 1
+    // and 2, every side drawn so far shows in the colour of that button:
+    // after a right click all sides in the secondary colour, after a
+    // following left click all in the primary one (white and black on a
+    // red picture, 2 of 2); with red as the secondary colour, a side
+    // dragged with the left button turns red after two right-clicked
+    // corners, and black in the mirrored case (one reading each). With
+    // black and red, fill style 1: closed by a left double click after a
+    // right click all sides black (2 of 2), by a right double click all red
+    // (1 of 1), by a click on another tool after the right click all red
+    // (2 of 2). Fill style 2: a left drag, right corners and a right
+    // closing corner give an outline in the secondary colour filled with
+    // the primary one; a left drag and left corners closed with the right
+    // button the same; the mirrored cases the other way round; closed by a
+    // right double click or by another tool after a right click, the same
+    // (one reading each). Fill style 3: the open sides show in the primary
+    // colour, also after right presses and after a right first drag, and
+    // the closed polygon is filled with the colour of the last press
+    // alone, with no outline: the secondary colour after a left press, the
+    // primary one after a right press, also when another tool closes it
+    // after a right click (2 of 2 each). The primary colour was black: a
+    // fixed black would fit as well. Measured, not built: in fill style 3
+    // the open sides are two pixels wide at line width 1 (also 2 of 2, and
+    // once before); here they have the line width.
+    this.color = color;
     this.isSettingCorner = true;
     this.drawPreview(drawingContext, this.getCorner(x, y, drawingContext));
   }
@@ -591,8 +615,13 @@ export class PolygonTool implements Tool {
     );
 
     clearContext(previewContext);
+    // Fill style 3 shows the open sides in the primary colour, see
+    // onPointerDown().
+    const sideColor = drawingContext.fillStyle.stroke
+      ? this.color.stroke.value
+      : drawingContext.colors.primary;
     previewContext.fillStyle = getLineColor(
-      this.color.stroke.value,
+      sideColor,
       lineWidth,
       drawingContext,
     );
