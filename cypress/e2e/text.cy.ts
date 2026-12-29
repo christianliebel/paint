@@ -318,6 +318,32 @@ describe('Text', () => {
       .should('have.value', 'abc');
   });
 
+  // Measured in Windows 95 Paint (8 of 8 each): a key that moves the
+  // caret starts its blink anew, End where the caret stands already
+  // leaves the blink alone; Home is taken for End here.
+  it('starts the blink of the caret anew only when the caret moves', () => {
+    typeIntoBox();
+    expectCaret(true);
+    const blink = () =>
+      cy
+        .paintApp()
+        .find('paint-text-area')
+        .find('.caret')
+        .then(($caret) => $caret[0].getAnimations()[0]);
+    // Home moves the caret to the start of the line, and Home again keeps
+    // it there.
+    cy.pressKeys('Home');
+    blink().then((animation) => (animation.currentTime = 400));
+    cy.pressKeys('Home');
+    blink().should((animation) =>
+      expect(Number(animation.currentTime)).to.be.gte(400),
+    );
+    cy.pressKeys('ArrowRight');
+    blink().should((animation) =>
+      expect(Number(animation.currentTime)).to.be.lessThan(400),
+    );
+  });
+
   it('takes back a drag of the frame of a box by Esc from its field', () => {
     typeIntoBox();
     // The frame line above the box lies two rows above it. The frame lies
