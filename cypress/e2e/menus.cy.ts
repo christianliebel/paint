@@ -1,4 +1,5 @@
 import type { PaintAppElement } from '../support/commands';
+import { boundingBox } from '../support/pixels';
 
 /**
  * An element that renders its state after a change.
@@ -49,6 +50,170 @@ describe('Menus', () => {
       .should('deep.equal', [['#ffffff']]);
     cy.pressKeys('Escape');
     menuBar().find('li.active').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: the mark of the Brush and the square of
+  // the Eraser drawn before a menu was opened by its key stay where they
+  // were while the pointer moves, also after the first Esc closes the
+  // menu, and are drawn where the pointer is at once when the second Esc
+  // ends the bar.
+  it('leaves the shape of the Brush where it is while a menu is open', () => {
+    const expectMark = ([left, top, right, bottom]: number[]): void =>
+      expectBrushMark({ left, top, right, bottom });
+    cy.selectTool('Brush');
+    cy.picture().hover();
+    cy.pointer('move', [400, 200]);
+    expectMark([398, 198, 401, 201]);
+    cy.pressKeys('Alt+F');
+    menuBar().find('li[aria-expanded="true"]').should('contain.text', 'File');
+    // The canvas knows of the open menu before the pointer moves.
+    cy.paintApp()
+      .find('paint-canvas')
+      .should('have.prop', 'menuBarActive', true);
+    cy.pointer('move', [450, 250]);
+    expectMark([398, 198, 401, 201]);
+    // The first Esc closes the menu and leaves the bar active.
+    cy.pressKeys('Escape');
+    menuBar().find('li[aria-expanded="true"]').should('not.exist');
+    cy.paintApp()
+      .find('paint-canvas')
+      .should('have.prop', 'menuBarActive', true);
+    expectMark([398, 198, 401, 201]);
+    cy.pressKeys('Escape');
+    cy.paintApp()
+      .find('paint-canvas')
+      .should('have.prop', 'menuBarActive', false);
+    expectMark([448, 248, 451, 251]);
+    cy.pointer('move', [450, 251]);
+    expectMark([448, 249, 451, 252]);
+  });
+
+  /**
+   * Moves the pointer off the picture, over the tool box, where the
+   * picture gets the move only on the document.
+   */
+  function moveOffThePicture(): void {
+    // After the least time between two moves, see cy.pointer().
+    cy.tick(20);
+    cy.picture().then(($canvas) => {
+      leave($canvas);
+      const view = $canvas[0].ownerDocument.defaultView as Window &
+        typeof globalThis;
+      $canvas[0].ownerDocument.dispatchEvent(
+        new view.PointerEvent('pointermove', {
+          bubbles: true,
+          composed: true,
+          clientX: 5,
+          clientY: 300,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+        }),
+      );
+    });
+    // The canvas has drawn what the pointer's leaving gave it.
+    cy.paintApp()
+      .find('paint-canvas')
+      .then(($canvas) => ($canvas[0] as HTMLElement & Updating).updateComplete);
+  }
+
+  /**
+   * Expects the box of the pixels that the Brush shows on the preview canvas
+   * around (400,200), or none.
+   */
+  function expectBrushMark(
+    box: { left: number; top: number; right: number; bottom: number } | null,
+  ): void {
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('canvas.preview')
+      .pixels(300, 150, 200, 150)
+      .should((area) =>
+        expect(boundingBox(area, '#0000000')).to.deep.equal(box),
+      );
+  }
+
+  // Measured in Windows 95 Paint: the pointer moved off the picture while
+  // the bar is active, the Esc that ends the bar takes the shape away.
+  it('takes the shape of the Brush away when the bar ends with the pointer off the picture', () => {
+    cy.selectTool('Brush');
+    cy.picture().hover();
+    cy.pointer('move', [400, 200]);
+    cy.pressKeys('Alt');
+    cy.paintApp()
+      .find('paint-canvas')
+      .should('have.prop', 'menuBarActive', true);
+    moveOffThePicture();
+    expectBrushMark({ left: 398, top: 198, right: 401, bottom: 201 });
+    cy.pressKeys('Escape');
+    cy.paintApp()
+      .find('paint-canvas')
+      .should('have.prop', 'menuBarActive', false);
+    expectBrushMark(null);
+  });
+
+  // Measured in Windows 95 Paint: after Esc in Image > Attributes, opened
+  // from the bar, the shape is where the pointer rests at once.
+  it('shows the shape of the Brush where the pointer rests after a dialog from the bar', () => {
+    cy.selectTool('Brush');
+    cy.picture().hover();
+    cy.pointer('move', [400, 200]);
+    cy.pressKeys('Alt+I');
+    cy.pressKeys('a');
+    cy.paintApp().find('paint-dialog-attributes').should('exist');
+    cy.pressKeys('Escape');
+    cy.paintApp().find('paint-dialog-attributes').should('not.exist');
+    expectBrushMark({ left: 398, top: 198, right: 401, bottom: 201 });
+  });
+
+  it('leaves the square of the Eraser where it is while a menu is open', () => {
+    const square = (): Cypress.Chainable<JQuery> =>
+      cy.paintApp().find('paint-canvas').find('.tool-cursor');
+    cy.selectTool('Eraser/Color Eraser');
+    cy.picture().hover();
+    cy.pointer('move', [400, 200]);
+    square()
+      .invoke('attr', 'style')
+      .should('contain', 'translate(396px, 196px)');
+    cy.pressKeys('Alt+F');
+    menuBar().find('li[aria-expanded="true"]').should('contain.text', 'File');
+    // The canvas knows of the open menu before the pointer moves.
+    cy.paintApp()
+      .find('paint-canvas')
+      .should('have.prop', 'menuBarActive', true);
+    cy.pointer('move', [450, 250]);
+    // The canvas has drawn what the move gave it.
+    cy.paintApp()
+      .find('paint-canvas')
+      .then(($canvas) => ($canvas[0] as HTMLElement & Updating).updateComplete);
+    square()
+      .invoke('attr', 'style')
+      .should('contain', 'translate(396px, 196px)');
+    cy.pressKeys('Escape');
+    cy.pressKeys('Escape');
+    square()
+      .invoke('attr', 'style')
+      .should('contain', 'translate(446px, 246px)');
+  });
+
+  // Measured in Windows 95 Paint (1 of 1): the square stays while the bar
+  // is active and the pointer moves off the picture, and goes at the Esc.
+  it('takes the square of the Eraser away when the bar ends with the pointer off the picture', () => {
+    const square = (): Cypress.Chainable<JQuery> =>
+      cy.paintApp().find('paint-canvas').find('.tool-cursor');
+    cy.selectTool('Eraser/Color Eraser');
+    cy.picture().hover();
+    cy.pointer('move', [400, 200]);
+    cy.pressKeys('Alt');
+    cy.paintApp()
+      .find('paint-canvas')
+      .should('have.prop', 'menuBarActive', true);
+    moveOffThePicture();
+    square()
+      .invoke('attr', 'style')
+      .should('contain', 'translate(396px, 196px)');
+    cy.pressKeys('Escape');
+    square().should('not.exist');
   });
 
   /**

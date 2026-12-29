@@ -33,6 +33,12 @@ describe('BrushTool', () => {
     stage.drawingContext.brush = { type: 'square', size: 2 };
   });
 
+  // Measured in Windows 95 Paint: the mark stays where it is while a
+  // menu is open.
+  test('keeps its mark in place while the menu bar is active', () => {
+    expect(new BrushTool().keepsMarkInMenuMode()).toBe(true);
+  });
+
   test.each(strokes)(
     'draws like Windows 95: %s brush of %i pixels, pointer moved to %s',
     (type, ...stroke) => {

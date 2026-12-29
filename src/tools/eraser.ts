@@ -49,6 +49,19 @@ export class EraserTool extends FreehandTool {
   }
 
   /**
+   * Measured in Windows 95 Paint: the square drawn under the pointer
+   * before the menu bar was made active by Alt, Alt+F or F10 stays where it
+   * was under the arrow while the pointer moves 20 pixels; at the end of
+   * the bar it is drawn where the pointer is at once, before any move (2
+   * of 2 each). See Canvas.showKeptMark() for the other ends of the bar. A
+   * pointer that comes over the picture while a menu is open has no square
+   * (one reading).
+   */
+  keepsMarkInMenuMode(): boolean {
+    return true;
+  }
+
+  /**
    * Shows the square of the eraser under the pointer.
    *
    * Measured in Windows 95 Paint: the square has a black outline and shows

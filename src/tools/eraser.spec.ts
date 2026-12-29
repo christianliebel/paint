@@ -16,6 +16,12 @@ const strokes = readStrokes(join(__dirname, '__fixtures__'), [
 ]);
 
 describe('EraserTool', () => {
+  // Measured in Windows 95 Paint: the square stays where it is while a
+  // menu is open.
+  test('keeps its square in place while the menu bar is active', () => {
+    expect(new EraserTool().keepsMarkInMenuMode()).toBe(true);
+  });
+
   const primaryButton: ToolColor = {
     stroke: { key: 'primary', value: palette.r },
     fill: { key: 'secondary', value: palette.b },
