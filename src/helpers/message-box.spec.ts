@@ -21,8 +21,9 @@ describe('showMessageBox', () => {
 
 describe('showDialogMessage', () => {
   // Measured in Windows 95 Paint: the messages of Stretch and Skew are
-  // centred on the dialog, which stays open behind them.
-  test('centres the message on the window of the dialog', () => {
+  // centred on the dialog, which stays open behind them, and their close
+  // button is grey.
+  test('centres the message on the window of the dialog, its close button grey', () => {
     const window = { localName: 'paint-window' };
     const dialog = {
       localName: 'paint-dialog-stretch-skew',
@@ -42,6 +43,7 @@ describe('showDialogMessage', () => {
         icon: 'warning',
         title: 'Paint',
         layout: 'ok',
+        closeDisabled: true,
         over: window,
       },
     );
