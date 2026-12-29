@@ -1,4 +1,4 @@
-import { isHotkeyHeard } from './hotkeys-filter';
+import { isComposingKey, isHotkeyHeard } from './hotkeys-filter';
 
 /**
  * An event whose target the document sees is the given element; the
@@ -136,5 +136,21 @@ describe('isHotkeyHeard', () => {
     expect(
       isHotkeyHeard({ target: null, srcElement: { tagName: 'TEXTAREA' } }),
     ).toBe(false);
+  });
+});
+
+describe('isComposingKey', () => {
+  test.each([
+    ['during a composition', { isComposing: true, keyCode: 229 }, true],
+    [
+      'that Safari sends at the end',
+      { isComposing: false, keyCode: 229 },
+      true,
+    ],
+    ['of a composition without a code', { isComposing: true }, true],
+    ['of its own', { isComposing: false, keyCode: 27 }, false],
+    ['without either', {}, false],
+  ])('tells a key %s', (_, event, expected) => {
+    expect(isComposingKey(event)).toBe(expected);
   });
 });

@@ -273,6 +273,51 @@ describe('Text', () => {
     cy.paintApp().find('paint-tool-box').should('be.visible');
   });
 
+  /**
+   * Sends a key of an input method's composition to the field of the box:
+   * with `isComposing` and the key code 229, or, as Safari sends the key
+   * that ends a composition, with the code alone.
+   */
+  function sendComposingKey(key: string, isComposing: boolean): void {
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .then(($field) => {
+        const view = $field[0].ownerDocument.defaultView as Window &
+          typeof globalThis;
+        const event = new view.KeyboardEvent('keydown', {
+          key,
+          code: key,
+          isComposing,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        Object.defineProperty(event, 'keyCode', { get: () => 229 });
+        $field[0].dispatchEvent(event);
+      });
+  }
+
+  // The application's own rule: Esc of an input method's composition only
+  // ends the composition, as the browser does.
+  it('keeps the box for Esc during a composition', () => {
+    typeIntoBox();
+    sendComposingKey('Escape', true);
+    expectBox([20, 20, 120, 40]);
+    expectText('preview', true);
+  });
+
+  // The application's own rule: the key that ends a composition is the
+  // input method's, also when only its key code tells so.
+  it('makes no new line for Enter that ends a composition', () => {
+    typeIntoBox();
+    sendComposingKey('Enter', false);
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .should('have.value', 'abc');
+  });
+
   it('takes back a drag of the frame of a box by Esc from its field', () => {
     typeIntoBox();
     // The frame line above the box lies two rows above it. The frame lies

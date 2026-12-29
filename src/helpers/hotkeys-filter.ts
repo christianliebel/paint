@@ -51,6 +51,18 @@ function isTextField(target: KeyTarget): boolean {
 }
 
 /**
+ * Returns whether a key belongs to a composition of an input method: it is
+ * the method's. Such a key is known by `isComposing` or by the key code
+ * 229, which browsers give a key the method takes; Safari sends the key
+ * that ends a composition with `isComposing` false but code 229.
+ */
+export function isComposingKey(
+  event: Pick<HotkeyEvent, 'isComposing' | 'keyCode'>,
+): boolean {
+  return !!event.isComposing || event.keyCode === 229;
+}
+
+/**
  * Returns whether the shortcuts hear a key, see hotkeys.filter.
  *
  * - A key pressed in an edit control of a dialog stays with the control:
@@ -68,10 +80,8 @@ function isTextField(target: KeyTarget): boolean {
  *   getTextKeyCommand(), and so does the Fonts window, see TextToolbar;
  *   for the rest the application decides what they do, see
  *   App.registerHotkeys().
- * - A key that belongs to a composition of an input method is not heard:
- *   it is the method's. Such a key is known by `isComposing` or by the key
- *   code 229, which browsers give a key the method takes; Safari sends the
- *   key that ends a composition with `isComposing` false but code 229.
+ * - A key that belongs to a composition of an input method is not heard,
+ *   see isComposingKey().
  *
  * Known limits: the library also sets `window.hotkeys`, so a page that
  * uses that global for its own shortcuts gets this filter as well; its
@@ -80,7 +90,7 @@ function isTextField(target: KeyTarget): boolean {
  * controls, EDIT_CONTROL_CLASS.
  */
 export function isHotkeyHeard(event: HotkeyEvent): boolean {
-  if (event.isComposing || event.keyCode === 229) {
+  if (isComposingKey(event)) {
     return false;
   }
   const pressedIn = event.composedPath?.()[0] as KeyTarget | undefined;

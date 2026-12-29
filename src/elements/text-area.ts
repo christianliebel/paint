@@ -26,6 +26,7 @@ import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
 import { inlineStyle } from '../helpers/inline-style';
+import { isComposingKey } from '../helpers/hotkeys-filter';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { isPressDuringIgnoredButton } from '../helpers/mouse-buttons';
 import { quoteFontFamily } from '../helpers/quote-font-family';
@@ -336,6 +337,12 @@ export class TextArea extends LitElement implements TextEditing {
     textarea.addEventListener('keydown', (event) => {
       // The box's own keys first: while the frame is held they do nothing.
       this.onKeyDown(event);
+      // A key of an input method's composition is the method's: Esc then
+      // only ends the composition, as the browser does, and leaves the box.
+      // Windows 95 Paint knows no such method.
+      if (isComposingKey(event)) {
+        return;
+      }
       const { element } = this.drawingContext;
       if (element?.holdsTextBox && event.key === 'Enter') {
         event.preventDefault();
@@ -1135,7 +1142,7 @@ export class TextArea extends LitElement implements TextEditing {
    */
   private onKeyDown(event: KeyboardEvent): void {
     const command =
-      isDialogOpen(this) || event.isComposing
+      isDialogOpen(this) || isComposingKey(event)
         ? undefined
         : getTextKeyCommand(event);
     if (!command) {
