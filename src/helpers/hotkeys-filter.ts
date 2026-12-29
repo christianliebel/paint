@@ -69,8 +69,9 @@ function isTextField(target: KeyTarget): boolean {
  *   for the rest the application decides what they do, see
  *   App.registerHotkeys().
  * - A key that belongs to a composition of an input method is not heard:
- *   it is the method's. Browsers that do not tell `isComposing` give such
- *   a key the key code 229.
+ *   it is the method's. Such a key is known by `isComposing` or by the key
+ *   code 229, which browsers give a key the method takes; Safari sends the
+ *   key that ends a composition with `isComposing` false but code 229.
  *
  * Known limits: the library also sets `window.hotkeys`, so a page that
  * uses that global for its own shortcuts gets this filter as well; its
