@@ -91,8 +91,10 @@ export function getStretchSources(
  * percent, 8 of 8), where in colors it shows its last one. A picture made
  * one pixel larger or smaller doubles or loses its last column or row, as
  * in colors (pictures of 20 and 100 pixels, 8 of 8), see
- * getStretchSources(). Not measured: a picture in black and white opened
- * from a file.
+ * getStretchSources(). Measured, not built: Windows 95 Paint shrinks a
+ * picture opened from a file of one bit with black winning over the
+ * columns or rows that merge, and grows it by the rules in colors (both
+ * rounds, five and four sizes); here it takes the rules above.
  */
 function getBlackAndWhiteSources(
   size: number,

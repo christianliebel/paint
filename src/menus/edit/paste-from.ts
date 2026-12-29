@@ -10,7 +10,9 @@ import type { MenuAction } from '../../models/menu-action';
  * floats above the picture {@see pasteImage}. A file that is not an image is
  * reported to the user and pastes nothing, see readImageFile(). Measured in
  * Windows 95 Paint: the same message as File > Open, at the same place
- * (4 readings). Not measured: Paste From while a box for a text is open.
+ * (4 readings). Measured as well: Paste From while a box for a text is
+ * open puts the text into the picture first, see pasteImage() (one
+ * reading).
  */
 export class PasteFromAction implements MenuAction {
   async execute(context: DrawingContext): Promise<void> {

@@ -126,9 +126,9 @@ export function scaleSelection(
 
   // Measured in Windows 95 Paint with the Select tool: the outline that
   // Esc has left after the drag of a handle goes with the plus and with the
-  // minus key, see SelectTool.onDragCancel(). Not measured: the Free-Form
-  // Select tool, and a key while a button is held, which take it away here
-  // as well.
+  // minus key, see SelectTool.onDragCancel(), and so does the one of the
+  // Free-Form Select tool (one reading each). Not measured: a key while a
+  // handle is held, which takes it away here as well.
   forgetLeftOutline(drawingContext);
   liftSelection(drawingContext, true);
   // A box of one pixel stays as it is with the minus key: nothing is
