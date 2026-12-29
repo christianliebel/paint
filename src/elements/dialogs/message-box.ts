@@ -207,8 +207,14 @@ export class MessageBox extends LitElement {
    * Alt brought while the bar became active (3 of 3): a second Alt pressed
    * and released changed nothing, and Enter then closed the message, the
    * bar active with File highlighted. F10 instead made the message wait as
-   * after Alt: Enter opened its menu with Move highlighted. Not measured:
-   * the other keys after that Alt.
+   * after Alt: Enter opened its menu with Move highlighted. The same with
+   * Alt before F10 (3 of 3): Esc closed the menu, the next Esc changed
+   * nothing and the third closed the message. F10 and then Alt (3 of 3):
+   * Enter closed the message, the bar active. Alt+Space (3 of 3) opened the
+   * menu, Esc closed it, and Enter opened it again. Known difference, read
+   * in all three: the menu showed the one entry Move (whether an entry
+   * Close was left undrawn cannot be told); here it has Close as well. Not
+   * measured: the other keys after that Alt.
    */
   private isOverActiveMenuBar(): boolean {
     const bar =

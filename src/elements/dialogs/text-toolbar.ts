@@ -93,13 +93,13 @@ export class TextToolbarDialog extends LitElement {
    * Paint with the field emptied (3 of 3 each for Alt and F10, answered by
    * Enter, a click on OK or Esc): the key brings the message at its
    * release, and after it the bar goes on with the keys. Alt with a letter
-   * does not make the bar active then, see ComboBox.keepsAltLetters. Read
-   * once with a size typed: Alt applies it at its release. Known
-   * difference, read once: with a size typed, the Fonts window is inactive
-   * while the bar is active; here the size field keeps the keys until the
-   * bar ends. Not measured: the bar made active from a size field that
-   * holds the size unchanged, which keeps the keys here, and a bar that
-   * ends by a press or by a command.
+   * does not make the bar active then, see ComboBox.keepsAltLetters.
+   * Measured with "14" typed (3 of 3): Alt applies it at its release.
+   * Known difference (3 of 3): with a size typed, the Fonts window is
+   * inactive while the bar is active; here the size field keeps the keys
+   * until the bar ends. Not measured: the bar made active from a size
+   * field that holds the size unchanged, which keeps the keys here, and a
+   * bar that ends by a press or by a command.
    */
   private readonly menuBarActive = (event: Event): void => {
     if ((event as CustomEvent<boolean>).detail) {
@@ -564,9 +564,19 @@ export class TextToolbarDialog extends LitElement {
    * Fonts window inactive or closed, and a letter reaches neither the box
    * nor the window; a click into the box then puts the letter into the
    * text. The right button in the box does the same with its menu, see
-   * TextArea. Not measured: what Paint's shortcuts do then, which act on
-   * the text here, and the other presses that take a typed size, which
-   * leave the keys where they go.
+   * TextArea. After the click on a colour (3 of 3 each): Del, Backspace and
+   * Enter change nothing, Ctrl+A hides the colour box, Ctrl+L selects the
+   * whole text, Esc removes the box and its text and 14 stays for the next
+   * box, and F1 opens Help Topics.
+   *
+   * Known differences: there Ctrl+Z takes the size back (8 again, the text
+   * kept, 3 of 3); here it takes back the last change of the text, as a
+   * change of the font is no step of the box's Undo. After Help Topics
+   * opened by F1 is closed, the box and its text are gone there and
+   * nothing is drawn (3 of 3; whether at F1 or at the close is not seen,
+   * the help covers the box), also with the caret in the box (2 of 2);
+   * here the box stays open. Not measured: the other presses that take a
+   * typed size, which leave the keys where they go.
    */
   private releaseKeysAfterSize(): void {
     getTextEditing(this.drawingContext)?.releaseKeys();
