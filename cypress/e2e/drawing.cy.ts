@@ -82,10 +82,11 @@ function expectShape(
 
 /**
  * Draws an open polygon of two sides, 100 black pixels, in a white picture
- * of 300 x 200 pixels.
+ * of 300 x 200 pixels, after the given steps in that picture.
  */
-function drawOpenPolygon(): void {
+function drawOpenPolygon(before?: () => void): void {
   setSize(300, 200, 'OK');
+  before?.();
   cy.selectTool('Polygon');
   cy.drag([
     [40, 40],
@@ -298,6 +299,36 @@ describe('Drawing', () => {
       cy.selectTool('Pencil');
       expectBlack('picture', 300, 200, 279);
     });
+  });
+
+  it('gives back the sides that a new Polygon took off the screen at the other button during the drag of a handle', () => {
+    drawOpenPolygon(() => {
+      cy.selectTool('Pencil');
+      cy.clickPixel([30, 30]);
+    });
+    // Undo with the pointer over the picture takes the dot back and leaves
+    // the sides on the screen; a step afterwards holds them, and the press
+    // of a new polygon takes them off it.
+    cy.picture().hover();
+    cy.pressKeys('Ctrl+Z');
+    cy.selectTool('Pencil');
+    cy.clickPixel([20, 20]);
+    cy.selectTool('Polygon');
+    cy.drag([
+      [150, 100],
+      [250, 100],
+    ]);
+    expectBlack('picture', 300, 200, 1);
+    holdCornerHandle((handle, x, y) =>
+      handle.pointerAt('move', x, y, { button: 2, buttons: 3 }),
+    );
+    // Measured in Windows 95 Paint: they come back, and they are part of
+    // the picture then: the Undo of the dot leaves them.
+    expectBlack('picture', 300, 200, 101);
+    cy.selectTool('Pencil');
+    cy.pressKeys('Ctrl+Z');
+    cy.pressKeys('Ctrl+Z');
+    expectBlack('picture', 300, 200, 100);
   });
 
   it('takes the shape of the Brush off the screen while a handle of the picture is dragged', () => {

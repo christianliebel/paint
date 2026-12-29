@@ -2136,9 +2136,18 @@ export class Canvas extends LitElement {
     // Measured in Windows 95 Paint: the other button takes the sides of an
     // open polygon off the screen at once, but the polygon stays open, and
     // the next click draws them again with the new side. Esc leaves them.
-    // Not measured: an unfinished curve, which stays here.
+    // Sides left over the picture by an Undo that the polygon's first press
+    // took off the screen come back, and they are part of the picture then,
+    // also for Undo (3 of 3, and 2 of 2 with the other button pressed before
+    // any move). Not measured: an unfinished curve, which stays here; a
+    // second finger of a touch, which takes this path here, see
+    // pressTouchPan().
     if (cause === 'other-button' && this.drawingContext.tool === POLYGON) {
+      const isOpen = this.hasUnfinishedShape();
       clearContext(this.drawingContext.previewContext);
+      if (isOpen) {
+        this.drawingContext.history?.keepLeftPixels();
+      }
     }
     this.cancelled = true;
     this.discardPictureDrag();
