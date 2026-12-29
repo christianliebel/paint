@@ -4,6 +4,7 @@ import type { Tool, ToolColor } from '../../models/tool';
 import { Picture } from '../../testing/picture';
 import { fillStyles } from '../../testing/win95-shapes';
 import { cancelDrawing, finishDrawing } from '../../helpers/finish-drawing';
+import { cancelDrag } from '../../helpers/cancel-drag';
 import { CurveTool } from '../../tools/curve';
 import { FillTool } from '../../tools/fill';
 import { LineTool } from '../../tools/line';
@@ -676,3 +677,26 @@ test.each([
     ).toBe(false);
   },
 );
+
+// Measured in Windows 95 Paint (2 of 2 each): after Esc during a press on
+// an open polygon and F4 with a step to repeat, an unmoved click 0.3 s or
+// 2 s after F4, 1.2 s or more after the cancelled press, is a step. Not
+// measured: such a click within the double-click time of that press, which
+// is a step here too, as Repeat leaves the cancelled press out of a double
+// click, as a finished polygon does.
+test('takes a click right after Esc during a press on an open polygon and F4 as a step', () => {
+  const scene = new Scene();
+  const place: [number, number] = [5, 8];
+  scene.mark('A');
+  scene.run('Ctrl+Z');
+  scene.draw('polygon');
+  scene.tool?.onPointerDown?.(...place, scene.drawingContext, black);
+  cancelDrag(scene.tool, scene.drawingContext, 'escape');
+  scene.run('F4');
+  expect(scene.describe(closeShape('polygon'))).toBe('A');
+  scene.tool?.onPointerDown?.(...place, scene.drawingContext, black);
+
+  expect(scene.tool?.onPointerUp?.(...place, scene.drawingContext, black)).toBe(
+    true,
+  );
+});
