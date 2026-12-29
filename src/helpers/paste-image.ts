@@ -108,7 +108,7 @@ export async function pasteImage(
   // Measured in Windows 95 Paint: a picture in colors pasted while the
   // picture is black and white arrives black and white by the cut of the
   // conversion, while it floats and after it is let go; the clipboard keeps
-  // its colors. Not measured: Paste From, which pastes the same way here.
+  // its colors. Measured as well: Paste From does the same (two files).
   // The drawing context of now tells, as the question to enlarge the
   // picture may have been open meanwhile.
   if (current.blackAndWhite) {

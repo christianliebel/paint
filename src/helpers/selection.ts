@@ -150,9 +150,9 @@ export function liftSelection(
  * each). A box with the opaque option draws them also after a change to the
  * transparent one (read once), and the option changed by the tool box ends the
  * hiding for a box put down at the click outside (read once). Measured in
- * Windows 95 Paint, not built: an area turned by 270 degrees shows its dark
+ * Windows 95 Paint as well: an area turned by 270 degrees shows its dark
  * pixels only in the bottom rows of the turned box, as its shape is not turned
- * (read twice); here the shape turns with it. Not measured: the light pixels of
+ * (read twice), see getTurnedAreaMask(). Not measured: the light pixels of
  * that area, the picture enlarged, the option changed by the tool box, after
  * which a box vanished at the click outside in one other reading, and pictures
  * in black and white, where a stretched area leaves out only its white pixels,
@@ -166,8 +166,10 @@ export function liftSelection(
  * already and changing the primary color change nothing. Colors that are
  * inverted afterwards leave the shape as it is, and the pixels that were
  * white are drawn. These were read with white pixels and black or red
- * ones; that the lighter colors follow white is not measured, and neither
- * is a box with the transparent option, which follows the same rules here.
+ * ones. For the option changed and for a skew, the lighter colors were
+ * read as well, and a box with the transparent option: they follow white
+ * (2 of 2 each). Not measured: the lighter colors and such a box when a
+ * secondary color is chosen, which follow the same rules here.
  *
  * Measured in Windows 95 Paint: an area stretched vertically by Image >
  * Stretch/Skew draws its white pixels at once; the caller tells by the last
@@ -181,9 +183,13 @@ export function liftSelection(
  * Measured in Windows 95 Paint at True Color: a box in a picture in black
  * and white that is stretched by its handles takes its columns and rows by
  * the rules of a picture in black and white (20 and 37 pixels made 8, 15,
- * one pixel more or less and twice as large, both handles, 20 of 20). Not
- * measured in black and white: a box stretched by Image > Stretch/Skew, by
- * the plus and the minus key, an area of the Free-Form Select tool, a box
+ * one pixel more or less and twice as large, both handles, 20 of 20), and
+ * so does a box stretched by Image > Stretch/Skew (24 of 24, and seven
+ * boxes in both rounds). Measured, not built: in a picture opened from a
+ * file of one bit, a box stretched by Image > Stretch/Skew takes the rules
+ * in colors (seven boxes, both rounds); here it takes those of black and
+ * white. Not measured in black and white: a box stretched by the plus and
+ * the minus key, an area of the Free-Form Select tool, a box
  * shrunk to a single column or row, and a box that is stretched a second
  * time; they take the same rules here. Not measured either: a box in a
  * picture that was put back into colors, which takes the rules in colors.

@@ -249,8 +249,10 @@ export class FlipRotateAction implements MenuAction {
    * Measured in Windows 95 Paint: the path is not turned. A stretch of the
    * turned area draws its turned pixels where the path as it was before
    * selects them in the new box, see stretchSelection(), also for areas
-   * that are not square and were moved, at 90 and at 270 degrees. Not
-   * measured: a secondary color chosen between the move and the command.
+   * that are not square and were moved, at 90 and at 270 degrees. Measured
+   * as well at 270 degrees: a secondary color chosen between the move and
+   * the command leaves the pixels outside the path in the color of the lift
+   * (2 of 2).
    */
   private static turnArea(
     drawingContext: DrawingContext,

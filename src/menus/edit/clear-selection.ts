@@ -77,9 +77,10 @@ export class ClearSelectionAction implements MenuAction {
       // moved box leaves its hole as a step, and so does the box that the
       // other button has left hidden, see SelectTool.onDragCancel(); with a
       // pasted box, that button takes the whole paste back, and Del or Cut
-      // of the box it leaves records no step, see Selection.revertedPaste. Not
-      // measured: a box scaled by the plus or the minus key, which floats
-      // above the picture as it was as well, and is a step here.
+      // of the box it leaves records no step, see Selection.revertedPaste.
+      // Measured as well: Del of a box scaled by the plus key, which floats
+      // above the picture as it was, clears nothing, and the key and Del
+      // are one step that changes nothing that shows (2 of 2), as here.
       if (!isPasted) {
         history?.commit(box);
       } else if (history?.commitIfChanged()) {

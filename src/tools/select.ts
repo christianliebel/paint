@@ -585,9 +585,9 @@ export class SelectTool implements Tool {
    * a scroll of the picture, see forgetLeftOutline(), and the plus and the
    * minus key, see scaleSelection(). A press on a handle takes it away at
    * the release, and a press of the other button on the frame leaves it,
-   * see keepsLeftOutline(). The other button leaves no outline. Not measured:
-   * at 400 % it is drawn as at normal size, on the outermost pixels of the
-   * screen of its box.
+   * see keepsLeftOutline(). The other button leaves no outline. Measured as
+   * well: at 400 % it is drawn as at normal size, on the outermost pixels of
+   * the screen of its box (2 of 2).
    */
   onDragCancel(
     drawingContext: DrawingContext,
@@ -893,8 +893,10 @@ export class SelectTool implements Tool {
    * Measured in Windows 95 Paint with the Free-Form Select tool: the same
    * for an area that is moved, and with Shift held, Esc does nothing to a
    * handle being dragged, which the release stretches, nor to a new area
-   * being drawn, which the release selects (2 of 2 each). Not measured
-   * with either tool: a drag of the right button.
+   * being drawn, which the release selects (2 of 2 each). Measured with
+   * either tool as well: the right button pressed inside the box opens its
+   * menu at the press, and Esc while that button is held leaves the menu
+   * open (2 of 2 each), see ContextMenu.
    */
   keepsDragOnEscape(shiftKey: boolean): boolean {
     return shiftKey;
@@ -1315,8 +1317,10 @@ export class SelectTool implements Tool {
    *
    * Measured in Windows 95 Paint with the Free-Form Select tool: a click on
    * a handle of an area, let go of by Esc, leaves the same two steps that
-   * change nothing that shows (2 of 2). Not measured with that tool: the
-   * other cases, which do the same here.
+   * change nothing that shows (2 of 2); a handle dragged with the plus key
+   * on the way leaves two steps as a stretched box: the first Undo takes
+   * back the stretch, the second changes nothing that shows (2 of 2). Not
+   * measured with that tool: the other cases, which do the same here.
    */
   private lift(drawingContext: DrawingContext, keepsPixels: boolean): void {
     if (!drawingContext.selection?.pixels) {
@@ -1338,8 +1342,9 @@ export class SelectTool implements Tool {
    * all: the box is lifted and leaves the hole. A box that floats already
    * is drawn into the picture where it lies by the first move, and the place
    * it was lifted from keeps its hole. Read with both keys for the Select
-   * tool, with Ctrl and with Shift for the Free-Form Select tool. Not
-   * measured: a box that floats already, with a key released before the
+   * tool, with Ctrl and with Shift for the Free-Form Select tool. Measured
+   * as well for Shift on a box that floats after a move, see leavesTrail()
+   * (2 of 2 each). Not measured: Ctrl on such a box, released before the
    * first move or pressed after the press. The press counts for it as well
    * here.
    */
