@@ -884,6 +884,49 @@ describe('Drawing', () => {
       }),
     );
 
+    // Measured in Windows 95 Paint (3 of 3 each): a floating bar hidden
+    // and shown again, which leaves the area of the picture as it is.
+    describe('with the bars floating', () => {
+      const floatingBars = (): Cypress.Chainable<JQuery<HTMLElement>> =>
+        cy.paintApp().find('paint-dialog-floating-bar');
+
+      beforeEach(() => {
+        cy.openPaint({
+          onBeforeLoad: (win) =>
+            win.localStorage.setItem(
+              'paint.bars',
+              JSON.stringify({
+                toolBox: true,
+                colorBox: true,
+                toolBoxPlace: { docked: false, x: 700, y: 200 },
+                colorBoxPlace: { docked: false, x: 300, y: 450 },
+              }),
+            ),
+        });
+        floatingBars().should('have.length', 2);
+        cy.selectTool('Polygon');
+        cy.drag([[100, 50], corner]);
+        cy.pressKeys('Escape');
+        expectSteps(0);
+      });
+
+      it('is no step where the pointer stayed', () => {
+        cy.clickPixel(corner);
+        expectSteps(0);
+      });
+
+      ['Ctrl+A', 'Ctrl+T'].forEach((keys) =>
+        it(`is a step after ${keys} twice`, () => {
+          cy.pressKeys(keys);
+          floatingBars().should('have.length', 1);
+          cy.pressKeys(keys);
+          floatingBars().should('have.length', 2);
+          cy.clickPixel(corner);
+          expectSteps(1);
+        }),
+      );
+    });
+
     // Measured in Windows 95 Paint at 400 % (3 of 3 each).
     describe('at 400 %', () => {
       beforeEach(() => {

@@ -650,3 +650,29 @@ describe('the sides of a polygon left by Undo', () => {
     expect(scene.picture.rows[3]).toBe('......####..');
   });
 });
+
+// Measured in Windows 95 Paint (3 of 3 each): after Esc with no button held
+// on an open polygon, F4 with a step to repeat, which brings it back, and
+// F4 with nothing to repeat leave the next unmoved click no step.
+test.each([
+  ['a step to repeat', true, 'A'],
+  ['nothing to repeat', false, 'A'],
+])(
+  'keeps the next unmoved click after Esc on an open polygon no step at F4 with %s',
+  (_, hasStep, marksAfter) => {
+    const scene = new Scene();
+    scene.mark('A');
+    if (hasStep) {
+      scene.run('Ctrl+Z');
+    }
+    scene.draw('polygon');
+    scene.tool?.onCancel?.(scene.drawingContext);
+    scene.run('F4');
+    expect(scene.describe(closeShape('polygon'))).toBe(marksAfter);
+    scene.tool?.onPointerDown?.(...corner, scene.drawingContext, black);
+
+    expect(
+      scene.tool?.onPointerUp?.(...corner, scene.drawingContext, black),
+    ).toBe(false);
+  },
+);

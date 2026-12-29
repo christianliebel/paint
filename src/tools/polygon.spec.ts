@@ -843,9 +843,79 @@ describe('PolygonTool', () => {
         polygon().onCancel(drawingContext);
       }
 
-      // Measured in Windows 95 Paint (2 of 2).
-      test('draws the side of a drag after Esc with no button held as no step yet', () => {
+      // Measured in Windows 95 Paint (3 of 3 each): the press after Esc
+      // with no button held, where the pointer stayed, is swallowed as a
+      // whole, whatever the pointer does while it is held: no corner and no
+      // side while it is held, no step, nothing drawn, and no polygon open
+      // after its release.
+      test.each<[string, [number, number][]]>([
+        ['held without a move', []],
+        ['moved by 1 pixel', [[9, 1]]],
+        [
+          'moved by 1 pixel and back',
+          [
+            [9, 1],
+            [8, 1],
+          ],
+        ],
+        [
+          'moved by 30 pixels',
+          [
+            [9, 1],
+            [38, 1],
+          ],
+        ],
+      ])('swallows the press after Esc with no button held %s', (_, moves) => {
         discardOpenPolygon();
+        const before = picture.rows;
+        clock.time += 1000;
+        polygon().onPointerDown(8, 1, drawingContext, black);
+        moves.forEach(([x, y]) =>
+          polygon().onPointerMove(x, y, drawingContext),
+        );
+        const [x, y] = moves.at(-1) ?? [8, 1];
+        expect(polygon().isOpen()).toBe(false);
+        expect(stage.previewContext.pixels.size).toBe(0);
+
+        expect(polygon().onPointerUp(x, y, drawingContext)).toBe(false);
+        expect(polygon().isOpen()).toBe(false);
+        expect(polygon().onFinish(drawingContext)).toBe(false);
+        expect(picture.rows).toEqual(before);
+      });
+
+      // Not measured, by the rule here: a first side that ends next to its
+      // start but not on it, in x only or in y only, is no step.
+      test.each<[string, [number, number]]>([
+        ['in x only', [3, 5]],
+        ['in y only', [2, 6]],
+      ])(
+        'takes a first side that ends 1 pixel from its start %s as no step',
+        (_, [x, y]) => {
+          press(2, 5);
+          polygon().onPointerMove(x, y, drawingContext);
+
+          expect(polygon().onPointerUp(x, y, drawingContext)).toBe(false);
+          expect(polygon().isOpen()).toBe(false);
+        },
+      );
+
+      // Measured in Windows 95 Paint (3 of 3): only one press is swallowed.
+      test('takes a second unmoved click after Esc with no button held as a step', () => {
+        discardOpenPolygon();
+        clock.time += 1000;
+        polygon().onPointerDown(8, 1, drawingContext, black);
+        polygon().onPointerUp(8, 1, drawingContext);
+        clock.time += 1000;
+        polygon().onPointerDown(8, 1, drawingContext, black);
+
+        expect(polygon().onPointerUp(8, 1, drawingContext)).toBe(true);
+      });
+
+      // Measured in Windows 95 Paint (2 of 2): the pointer moved to the
+      // press 60 pixels away.
+      test('draws the side of a drag after Esc with no button held and a move as no step yet', () => {
+        discardOpenPolygon();
+        polygon().onPointerHover(2, 4);
         press(2, 4);
         polygon().onPointerMove(6, 4, drawingContext);
 
@@ -1328,9 +1398,9 @@ describe('PolygonTool', () => {
     });
   });
 
-  test('leaves the last step to Undo when no polygon is open', () => {
+  test('leaves the last step to Undo and Repeat, with nothing to finish, when no polygon is open', () => {
     expect(stage.tool.onUndo?.(stage.drawingContext)).toBe(false);
-    expect(stage.tool.onRepeat?.(stage.drawingContext)).toBe(false);
+    expect(stage.tool.onRepeat?.(stage.drawingContext)).toBe(true);
   });
 
   test('only discards a polygon for Undo whose first side is still dragged', () => {

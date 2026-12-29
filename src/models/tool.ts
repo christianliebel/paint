@@ -129,9 +129,10 @@ export interface Tool {
    */
   onPointerCancel?(drawingContext: DrawingContext): void;
   /**
-   * Called when the menu bar is no longer active, and when the area of the
-   * picture has changed its size, as at a change of the zoom or when a
-   * docked bar is hidden or shown; a floating bar leaves the area as it is.
+   * Called when the menu bar is no longer active, when the tool box or the
+   * colour box has been shown or hidden, docked or floating, and when the
+   * area of the picture has changed its size, as at a change of the zoom or
+   * of the picture's size.
    */
   onWindowChange?(drawingContext: DrawingContext): void;
   /**
