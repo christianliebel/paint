@@ -11,6 +11,8 @@ interface FakeFiles {
   savePickers: number;
   /** Whether the save picker is cancelled, as by its Cancel button. */
   cancelSave?: boolean;
+  /** The name of the file that the save picker hands out. */
+  saveName?: string;
 }
 
 /**
@@ -24,15 +26,24 @@ function fakeFileSystem(files: FakeFiles): (win: Cypress.AUTWindow) => void {
       kind: 'file',
       name,
       getFile: async () => read(),
+      // A stream that is written to by piping into it, or by its write()
+      // and close(), as the writable file stream of a real file.
       createWritable: async () => {
         const chunks: BlobPart[] = [];
-        return new win.WritableStream({
+        const close = (): void => {
+          files.saved.push(new win.Blob(chunks, { type: 'image/png' }));
+        };
+        const stream = new win.WritableStream({
           write: (chunk: BlobPart) => {
             chunks.push(chunk);
           },
-          close: () => {
-            files.saved.push(new win.Blob(chunks, { type: 'image/png' }));
+          close,
+        });
+        return Object.assign(stream, {
+          write: async (chunk: BlobPart) => {
+            chunks.push(chunk);
           },
+          close: async () => close(),
         });
       },
     });
@@ -48,10 +59,8 @@ function fakeFileSystem(files: FakeFiles): (win: Cypress.AUTWindow) => void {
             'AbortError',
           );
         }
-        return handle(
-          'saved.png',
-          () => new win.File(files.saved.slice(-1), 'saved.png'),
-        );
+        const name = files.saveName ?? 'saved.png';
+        return handle(name, () => new win.File(files.saved.slice(-1), name));
       },
     });
   };
@@ -120,14 +129,16 @@ function countDifferentBytes(
 }
 
 /**
- * Yields a canvas with the pixels of the first saved PNG, in an object so
- * that Cypress does not wrap it in jQuery.
+ * Yields a canvas with the pixels of the saved file of the given index (the
+ * first one by default), in an object so that Cypress does not wrap it in
+ * jQuery.
  */
 function decodeSaved(
   files: FakeFiles,
+  index = 0,
 ): Cypress.Chainable<{ saved: HTMLCanvasElement }> {
   return cy.window().then((win) =>
-    win.createImageBitmap(files.saved[0]).then((bitmap) => {
+    win.createImageBitmap(files.saved[index]).then((bitmap) => {
       const canvas = win.document.createElement('canvas');
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
@@ -236,6 +247,53 @@ describe('File', () => {
     cy.menu('File', 'New');
     answerSaveChanges('Cancel', 'saved.png');
     expectDot(BLACK);
+  });
+
+  /**
+   * Expects the saved file of the given index to be a 24-bit bitmap of the
+   * picture's size whose pixels are those of the picture.
+   */
+  function expectSavedBitmap(index: number): void {
+    cy.wrap(files)
+      .its('saved')
+      .should('have.length.above', index)
+      .then((saved) => (saved as Blob[])[index].arrayBuffer())
+      .then((buffer) => {
+        const view = new DataView(buffer);
+        cy.picture().then(($picture) => {
+          const picture = $picture[0];
+          expect(view.getUint16(0, false), 'BM').to.equal(0x424d);
+          expect(view.getUint16(28, true), 'bits').to.equal(24);
+          expect([
+            view.getInt32(18, true),
+            view.getInt32(22, true),
+          ]).to.deep.equal([picture.width, picture.height]);
+        });
+      });
+    decodeSaved(files, index).then(({ saved }) => {
+      cy.picture().then(($picture) => {
+        expect(countDifferentBytes(saved, $picture[0])).to.equal(0);
+      });
+    });
+  }
+
+  it('saves the picture as a 24-bit bitmap for a name ending in .bmp', () => {
+    files.saveName = 'saved.bmp';
+    cy.menu('File', 'Save');
+    expectSavedBitmap(0);
+    cy.title().should('equal', 'saved.bmp - Paint');
+
+    // The file opens with the same pixels, and File > Save writes it as a
+    // bitmap again, without a file dialog.
+    cy.window().then((win) => {
+      files.toOpen = new win.File(files.saved, 'saved.bmp');
+    });
+    cy.menu('File', 'Open...');
+    expectDot(BLACK);
+    cy.clickPixel([12, 12]);
+    cy.menu('File', 'Save');
+    expectSavedBitmap(1);
+    cy.wrap(files).its('savePickers').should('equal', 1);
   });
 
   it('opens a PNG by File > Open after asking to save the change', () => {
