@@ -380,9 +380,12 @@ export class PolygonTool implements Tool {
    * With nothing to repeat, Repeat does nothing, also to the polygon.
    */
   onRepeat(drawingContext: DrawingContext): boolean {
-    // Without an open polygon there is nothing to finish: what Esc has left
-    // for the next press stays, see onCancel().
+    // Without an open polygon there is nothing to finish: what Esc with no
+    // button held has left for the next press stays, see onCancel(), while a
+    // press cancelled by Esc no longer counts for a double click, as when
+    // the polygon is finished.
     if (!this.isOpen()) {
+      this.isAfterEscape = false;
       return true;
     }
 
@@ -489,9 +492,29 @@ export class PolygonTool implements Tool {
    * move, or moved by 1 pixel of the screen, by 1 pixel and back (at 100 %
    * and at 400 %) or by 30 pixels before its release is no step and draws
    * nothing, no side either; the next unmoved click after a swallowed one
-   * is a step. While such a press is held, the pointer shows as the arrow
-   * (18 of 18 pictures; not compared with a press held otherwise); here it
-   * stays the tool's.
+   * is a step.
+   *
+   * Measured in Windows 95 Paint in a fourth run (2 of 2 each, unless
+   * said): the right button as the first press, unmoved, is swallowed as
+   * well (3 of 3), and a left click afterwards is the step (3 of 3); so is
+   * a press with Shift held, unmoved or dragged by 30 pixels, while Shift
+   * pressed and released before the click keeps the state. Esc or the
+   * right button during the swallowed press, after a drag of 10 pixels,
+   * end it without a step and draw nothing; the next click is a step.
+   * After Esc during a press on an open polygon, an unmoved click 0.3 s or
+   * 2 s after the release, with or without F4 with a step to repeat in
+   * between, is a step, 1.2 s or more after the cancelled press.
+   *
+   * Measured, not built: while the swallowed press is held, the pointer
+   * shows as the arrow (18 of 18 pictures in the third run, the right
+   * button 3 of 3), the cross again after Esc while it is still held, and
+   * none at all for a moment after the right button during it (4 of 4);
+   * an ordinary held press of the Polygon tool shows the cross (2 of 2
+   * each, with a polygon open and without). Here the pointer stays the
+   * tool's while held, and the arrow after Esc. The coordinates in the
+   * status bar keep the place of the press during the swallowed drag, also
+   * after its release (5 of 5 pictures, one round); here they follow the
+   * pointer.
    *
    * What Paint reacts to is not known; whether the change of the picture's
    * size or the repaint of its area ends the state could not be told
@@ -501,7 +524,8 @@ export class PolygonTool implements Tool {
    * docked or floating, and when the area of the picture changes its size,
    * as at a zoom or a change of the picture's size, see onWindowChange();
    * the commands of the Image menu finish the polygon first, see
-   * finishDrawing(), and Repeat leaves the state, see onRepeat(). Not
+   * finishDrawing(), and Repeat leaves the state but takes a press
+   * cancelled by Esc out of a double click, see onRepeat(). Not
    * measurable: a scroll of the view without a move of the pointer, as no
    * key scrolls the view; here the press is still swallowed then, although
    * it lands on another pixel of the picture. Not measured: File > New and
@@ -509,18 +533,12 @@ export class PolygonTool implements Tool {
    * ordinary press here; the window resized and a page that changes the
    * size of the application, which end the state here, as the area of the
    * picture changes its size; a move by half a CSS pixel, which ends it
-   * here, as positions are compared in CSS pixels, unrounded; the right
-   * button as the first press after the Esc, and a press with Shift held,
-   * which are swallowed here as well; Esc or the other button during the
-   * swallowed press, which cancel nothing that shows here; the coordinates
-   * in the status bar, which follow the pointer during a swallowed drag
-   * here; Esc during a press, then F4 with a step to repeat and a click at
-   * the same place within the double-click time, which is no step here, as
-   * Repeat keeps what the Esc has left, the cancelled press included, so
-   * that the click counts as the second of a double click (it was a step
-   * before Repeat kept the state; this follows from keeping it and is not
-   * read); a touch, which has no counterpart there and is swallowed here
-   * unless a pointer moves.
+   * here, as positions are compared in CSS pixels, unrounded; Shift
+   * pressed while the swallowed press is held; Esc during a press, F4 and
+   * a click within the double-click time of that press, which is a step
+   * here, as Repeat takes the cancelled press out of a double click; a
+   * touch, which has no counterpart there and is swallowed here unless a
+   * pointer moves.
    */
   onCancel(drawingContext: DrawingContext): boolean {
     const cause = this.dragCancelCause;
