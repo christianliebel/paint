@@ -568,8 +568,10 @@ export class TextToolbarDialog extends LitElement {
     updateContext(this);
   }
 
-  private updateSize(size: number): void {
+  private updateSize(size: number, shown?: string): void {
     this.drawingContext.text.size = size;
+    this.drawingContext.text.sizeShown =
+      shown === String(size) ? undefined : shown;
     updateContext(this);
   }
 
@@ -616,7 +618,7 @@ export class TextToolbarDialog extends LitElement {
     const entry = readFontSize(text);
     if ('size' in entry) {
       this.typedSize = { text, size: entry.size };
-      this.updateSize(entry.size);
+      this.updateSize(entry.size, entry.shown);
       return true;
     }
 
@@ -641,13 +643,13 @@ export class TextToolbarDialog extends LitElement {
   }
 
   /**
-   * Returns what the size field shows: the text typed for the size, or the
-   * size.
+   * Returns what the size field shows: the text typed for the size in this
+   * box, or the size as the field reads it, see readFontSize().
    */
   private getSizeText(): string {
-    const { size } = this.drawingContext.text;
+    const { size, sizeShown } = this.drawingContext.text;
     const typed = this.typedSize;
-    return typed?.size === size ? typed.text : String(size);
+    return typed?.size === size ? typed.text : (sizeShown ?? String(size));
   }
 
   /**

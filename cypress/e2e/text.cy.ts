@@ -1690,6 +1690,75 @@ describe('Text', () => {
     expectFontSize(14);
   });
 
+  /**
+   * Yields the size field of the Fonts window.
+   */
+  function sizeField(): Cypress.Chainable<JQuery<HTMLElement>> {
+    return cy
+      .paintApp()
+      .find('paint-dialog-text-toolbar')
+      .find('paint-combo-box.font-sizes');
+  }
+
+  // Measured in Windows 95 Paint (3 of 3): Esc with "-12" typed brings no
+  // message, and the next box shows "-12" in the size field.
+  it('shows a size below 1 taken by Esc as typed in the next box', () => {
+    typeIntoBox();
+    typeIntoSizeField('-12');
+    cy.pressKeys('Escape');
+    expectBox();
+    expectSizeMessage(false);
+    typeIntoBox();
+    sizeField().find('input').should('have.value', '-12');
+  });
+
+  // The size chosen from the list is shown as its number in the next box,
+  // also after a size below 1.
+  it('shows a size chosen from the list in the next box after a size below 1', () => {
+    typeIntoBox();
+    typeIntoSizeField('-12');
+    cy.pressKeys('Escape');
+    typeIntoBox();
+    sizeField()
+      .find('.arrow')
+      .then(($arrow) =>
+        sendPointerTo($arrow, 'pointerdown', { button: 0, buttons: 1 }),
+      );
+    sizeField().find('.entry').contains('10').click();
+    expectFontSize(10);
+    cy.paintApp().should(
+      ($app) =>
+        expect(
+          (
+            $app[0] as unknown as {
+              drawingContext: { text: { sizeShown?: string } };
+            }
+          ).drawingContext.text.sizeShown,
+        ).to.be.undefined,
+    );
+    focusSizeField();
+    cy.pressKeys('Escape');
+    expectBox();
+    typeIntoBox();
+    sizeField().find('input').should('have.value', '10');
+  });
+
+  // The field keeps showing the text typed in the box where it was taken,
+  // and the next box shows the number read.
+  it('keeps showing a size below 1 as typed in its own box', () => {
+    typeIntoBox();
+    typeIntoSizeField('-12abc');
+    cy.pressKeys('Tab');
+    expectFontSize(1);
+    cy.tick(1000);
+    waitForApp();
+    sizeField().find('input').should('have.value', '-12abc');
+    cy.pressKeys('Escape');
+    expectBox();
+    typeIntoBox();
+    sizeField().find('input').should('have.value', '-12');
+  });
+
   // Measured in Windows 95 Paint (3 of 3 each): with "14" typed, a click
   // on a colour or the window's close button takes 14, and a letter then
   // reaches neither the box nor the window.
