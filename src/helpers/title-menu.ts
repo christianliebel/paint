@@ -332,11 +332,11 @@ export interface SizeStep {
  * before any arrow key moves nothing and turns the pointer into the
  * four-headed arrow. Esc puts the window back to its size. On the floating
  * Tools and Colors windows, which have one size only, the pointer shows the
- * chosen sides the same way and Esc, Enter and a click end it. Not
- * measured: Left and Up as the first keys (they choose the left and the top
- * side here), Up or Down after a vertical side was chosen (they move it by
- * 9 pixels here, as Right does the right side), Enter and a click on the
- * thumbnail (they keep its size here).
+ * chosen sides the same way and Esc, Enter and a click end it. Measured on
+ * the thumbnail as well: Left and Up as the first keys choose the left and
+ * the top side; once a side is chosen, both keys of its axis move it by 9
+ * pixels (the bottom down and back up, the right side out and back in);
+ * Enter and a click keep the new size.
  *
  * Not built: on the Tools window, the mouse moved over the window's right
  * edge before any arrow key showed the left-right double arrow there. In
