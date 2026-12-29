@@ -37,6 +37,19 @@ function expectRows(left: number, top: number, rows: string[]): void {
   cy.picture().symbols(picture, LEGEND).should('equal', symbolRows(picture));
 }
 
+/**
+ * Expects the rows of what shows above the picture from the given pixel
+ * on: " " where nothing does.
+ */
+function expectShownRows(left: number, top: number, rows: string[]): void {
+  const legend: Legend = { ...LEGEND, ' ': '#0000000' };
+  cy.paintApp()
+    .find('paint-canvas')
+    .find<HTMLCanvasElement>('canvas.preview')
+    .symbols({ left, top, rows }, legend)
+    .should('equal', symbolRows({ left, top, rows }));
+}
+
 const BLOCK = ['rrrrrr', 'rrrrrr', 'rrrrrr', 'rrrrrr'];
 const NOTHING = ['......', '......', '......', '......'];
 
@@ -237,6 +250,49 @@ describe('Selection', () => {
     // picture is as before the trail.
     expectRows(6, 6, BLOCK);
     expectRows(19, 19, Array(9).fill('.'.repeat(11)));
+  });
+
+  // Measured in Windows 95 Paint: after Flip horizontal and Flip vertical
+  // of a box only selected, the transparent option draws the box's own
+  // copy of its pixels when it was selected, with a secondary color that
+  // the box does not hold all of it.
+  it('shows the pixels from the selection over the flipped picture with the transparent option', () => {
+    // A black dot at the left of the block tells the flips apart.
+    cy.selectTool('Pencil');
+    cy.clickPixel([21, 21]);
+    cy.chooseColor('#FFFF00', 'right');
+    selectAroundBlock();
+    cy.menu('Image', 'Flip/Rotate...');
+    cy.dialog('Flip and Rotate').clickButton('OK');
+    const flipped = [
+      '....rrrrrr..',
+      '....rrrr#r..',
+      '....rrrrrr..',
+      '....rrrrrr..',
+    ];
+    expectRows(18, 20, flipped);
+    cy.paintApp().find('paint-tool-draw-opaque').find('li.transparent').click();
+    // The box shows its pixels from the selection above the picture, which
+    // keeps the flipped ones.
+    expectShownRows(18, 20, [
+      '..rrrrrr....',
+      '..r#rrrr....',
+      '..rrrrrr....',
+      '..rrrrrr....',
+    ]);
+    expectRows(18, 20, flipped);
+    cy.menu('Image', 'Flip/Rotate...');
+    cy.dialog('Flip and Rotate')
+      .find('label.option-button.flip-vertical')
+      .click();
+    cy.dialog('Flip and Rotate').clickButton('OK');
+    expectShownRows(18, 20, Array(4).fill(' '.repeat(12)));
+    expectRows(18, 22, [
+      '....rrrrrr..',
+      '....rrrrrr..',
+      '....rrrr#r..',
+      '....rrrrrr..',
+    ]);
   });
 
   it('takes a box back to where it was with Esc while it is dragged', () => {

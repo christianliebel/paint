@@ -99,6 +99,19 @@ export interface Selection extends Box {
   before?: StaleBox;
 
   /**
+   * The pixels of the box when it was selected, kept from the first time
+   * Image > Flip/Rotate or Image > Invert Colors changed them in the
+   * picture while it is only selected: the transparent option shows them
+   * over the picture, see showCopy().
+   */
+  copy?: StaleBox;
+
+  /**
+   * Whether the box's own copy shows over the picture, see showCopy().
+   */
+  showsCopy?: boolean;
+
+  /**
    * Where the box was lifted off the picture, leaving its hole in the
    * secondary color, see liftSelection().
    */

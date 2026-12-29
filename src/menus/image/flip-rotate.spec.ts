@@ -5,6 +5,8 @@ import { getFreeFormSelection, getPathMask } from '../../helpers/free-form';
 import { History } from '../../helpers/history';
 import {
   discardSelection,
+  chooseDrawOpaque,
+  getCopiedSelection,
   getSelectionPixels,
   letGoOfSelection,
   liftSelection,
@@ -212,6 +214,72 @@ describe('FlipRotateAction', () => {
         width: 60,
         height: 20,
       });
+    });
+
+    // Measured in Windows 95 Paint: the box keeps the pixels it held when it
+    // was selected, which the commands do not change; the transparent
+    // option, with a secondary color that the box does not hold, shows them
+    // over the changed picture, and Copy takes them (each read once, Flip
+    // horizontal three times). The option is no step.
+    test.each<[string, FlipRotateResult[]]>([
+      ['Flip horizontal', [FLIP_HORIZONTAL]],
+      ['Flip horizontal twice', [FLIP_HORIZONTAL, FLIP_HORIZONTAL]],
+      ['Flip horizontal and Flip vertical', [FLIP_HORIZONTAL, FLIP_VERTICAL]],
+      ['Flip vertical', [FLIP_VERTICAL]],
+      ['a rotation by 180 degrees', [rotate(180)]],
+    ])(
+      'shows the pixels from the selection after %s with the transparent option',
+      async (_name, results) => {
+        const { drawingContext, picture, commit } = createContext();
+        const selected = [...picture.getImageData(100, 100, 60, 20).data];
+
+        for (const result of results) {
+          await run(drawingContext, result);
+        }
+        const changed = picture.rows;
+        chooseDrawOpaque(drawingContext, false);
+
+        const shown = getCopiedSelection(drawingContext)?.pixels;
+        expect([...(shown?.data ?? [])]).toEqual(selected);
+        expect(picture.rows).toEqual(changed);
+        expect(commit).toHaveBeenCalledTimes(results.length);
+      },
+    );
+
+    // Measured in Windows 95 Paint: a flip while the copy shows changes the
+    // picture as a step of its own, not the copy, and the changed picture
+    // shows (twice for Flip vertical, once for Flip horizontal).
+    test('flips the picture while the copy shows', async () => {
+      const { drawingContext, picture, commit } = createContext();
+      await run(drawingContext, FLIP_HORIZONTAL);
+      chooseDrawOpaque(drawingContext, false);
+      const { copy } = drawingContext.selection as Selection;
+      const before = picture.rows;
+
+      await run(drawingContext, FLIP_VERTICAL);
+
+      const selection = drawingContext.selection as Selection;
+      expect(selection.showsCopy).toBeUndefined();
+      expect(selection.copy).toBe(copy);
+      expect(picture.rows).not.toEqual(before);
+      expect(commit).toHaveBeenCalledTimes(2);
+    });
+
+    // A box that reaches beyond the picture's edge is flipped where it is
+    // cut, see changeAreaPicture(), and keeps the pixels of that part.
+    test('keeps the pixels of a box cut at the edge where they lie', async () => {
+      const { drawingContext, picture } = createContext();
+      Object.assign(drawingContext.selection ?? {}, { x: -10, width: 200 });
+      const selected = [...picture.getImageData(0, 100, 190, 20).data];
+
+      await run(drawingContext, FLIP_HORIZONTAL);
+
+      const { copy } = drawingContext.selection as Selection;
+      expect(copy).toMatchObject({ x: 0, y: 100 });
+      expect(copy?.pixels).toMatchObject({ width: 190, height: 20 });
+      expect([...(copy?.pixels.data ?? [])]).toEqual(selected);
+      chooseDrawOpaque(drawingContext, false);
+      expect(drawingContext.selection?.showsCopy).toBe(true);
     });
 
     // Measured in Windows 95 Paint: only the box changes, and it stays
@@ -550,10 +618,16 @@ describe('FlipRotateAction', () => {
 
       await run(drawingContext, result);
 
-      // The pixels before are kept, see Selection.before.
-      const { before: kept, ...rest } = drawingContext.selection as Selection;
+      // The pixels before are kept, see Selection.before and
+      // Selection.copy.
+      const {
+        before: kept,
+        copy,
+        ...rest
+      } = drawingContext.selection as Selection;
       expect(rest).toEqual(area);
       expect(kept).toMatchObject({ x: area.x, y: area.y });
+      expect(copy).toMatchObject({ x: area.x, y: area.y });
       expect(commit).toHaveBeenCalledTimes(1);
     });
 

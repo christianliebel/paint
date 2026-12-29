@@ -7,7 +7,9 @@ import {
   chooseSecondaryColor,
   clearSelection,
   discardSelection,
+  getCopiedSelection,
   getSelectionPixels,
+  hideCopy,
   letGoOfSelection,
   liftSelection,
   moveScaledSelection,
@@ -877,5 +879,312 @@ describe('the pixels that a stretched selection draws', () => {
     expect([...(pixels?.data.slice(24, 28) ?? [])]).toEqual([
       200, 200, 200, 255,
     ]);
+  });
+});
+
+describe('the own copy of a box flipped where it lies', () => {
+  /**
+   * A box of four by one pixels at (1, 1), flipped horizontally while only
+   * selected: it held red and green, which it keeps as its copy, and the
+   * picture shows them flipped. Draw Opaque is chosen.
+   */
+  function createFlippedStage(kept = true) {
+    const picture = new Picture(['......', '..gr..', '......']);
+    const preview = new Picture(['      ', '      ', '      ']);
+    const pixels = new Picture(['rg..']).getImageData(0, 0, 4, 1);
+    const history = {
+      commit: jest.fn(),
+      replaceLast: jest.fn(),
+      leaveOutPixels: jest.fn(),
+    };
+    const drawingContext = {
+      context: picture,
+      previewContext: preview,
+      colors: { primary: palette['#'], secondary: palette.y },
+      drawOpaque: true,
+      selection: {
+        x: 1,
+        y: 1,
+        width: 4,
+        height: 1,
+        copy: kept ? { x: 1, y: 1, pixels } : undefined,
+      },
+      history,
+      lastLift: {},
+    } as unknown as DrawingContext;
+    return { picture, preview, history, drawingContext };
+  }
+
+  type Stage = ReturnType<typeof createFlippedStage>;
+
+  /** Chooses the transparent option and shows the box as the view does. */
+  function chooseTransparent(stage: Stage): void {
+    chooseDrawOpaque(stage.drawingContext, false);
+    showSelection(stage.drawingContext);
+  }
+
+  /** Returns the given pixels as a row of the palette's letters. */
+  function toRow(pixels: ImageData | undefined): string {
+    return toRows(pixels)[0];
+  }
+
+  /** Returns the given pixels as rows of the palette's letters. */
+  function toRows(pixels: ImageData | undefined): string[] {
+    const { width = 0, height = 0 } = pixels ?? {};
+    const rows = new Picture(Array(height).fill('.'.repeat(width)));
+    rows.putImageData(pixels as unknown as ImageData, 0, 0);
+    return rows.rows;
+  }
+
+  function expectNoStep(stage: Stage): void {
+    expect(stage.history.commit).not.toHaveBeenCalled();
+    expect(stage.history.replaceLast).not.toHaveBeenCalled();
+  }
+
+  // Measured in Windows 95 Paint: with a secondary color that the box does
+  // not hold, the pixels before the flip show (read three times); with
+  // white, those of them that are not white over the flipped picture (three
+  // times, and in one older scene). The picture keeps the flipped pixels,
+  // and the option is no step.
+  test.each([
+    ['a secondary color the box does not hold', palette.y, ' rg.. '],
+    ['white as the secondary color', palette['.'], ' rg   '],
+  ])('shows the pixels before the flip with %s', (_name, secondary, row) => {
+    const stage = createFlippedStage();
+    stage.drawingContext.colors.secondary = secondary;
+
+    chooseTransparent(stage);
+
+    expect(stage.preview.rows[1]).toBe(row);
+    expect(stage.picture.rows[1]).toBe('..gr..');
+    expectNoStep(stage);
+  });
+
+  // Measured in Windows 95 Paint: a secondary color chosen after the flip
+  // while the transparent option is chosen shows them as well (once).
+  test('shows them when a secondary color is chosen', () => {
+    const stage = createFlippedStage();
+    stage.drawingContext.drawOpaque = false;
+
+    chooseSecondaryColor(stage.drawingContext, palette['.']);
+    showSelection(stage.drawingContext);
+
+    expect(stage.preview.rows[1]).toBe(' rg   ');
+    expectNoStep(stage);
+  });
+
+  // Measured in Windows 95 Paint: with yellow, the opaque option chosen
+  // afterwards keeps the copy shown (once). Not measured: whether it draws
+  // all of the copy again, which shows only with white.
+  test.each([
+    ['yellow', palette.y],
+    ['white, not measured', palette['.']],
+  ])(
+    'keeps showing all of the copy given the opaque option again, %s',
+    (_name, secondary) => {
+      const stage = createFlippedStage();
+      stage.drawingContext.colors.secondary = secondary;
+      chooseTransparent(stage);
+
+      chooseDrawOpaque(stage.drawingContext, true);
+      showSelection(stage.drawingContext);
+
+      expect(stage.preview.rows[1]).toBe(' rg.. ');
+    },
+  );
+
+  // Measured in Windows 95 Paint: a secondary color chosen with the opaque
+  // option, and a click on opaque while it is chosen, change nothing.
+  test.each<[string, (drawingContext: DrawingContext) => void]>([
+    [
+      'a secondary color with the opaque option',
+      (drawingContext) => chooseSecondaryColor(drawingContext, palette['.']),
+    ],
+    [
+      'the opaque option again',
+      (drawingContext) => chooseDrawOpaque(drawingContext, true),
+    ],
+  ])('shows nothing after %s', (_name, choose) => {
+    const stage = createFlippedStage();
+
+    choose(stage.drawingContext);
+    showSelection(stage.drawingContext);
+
+    expect(stage.preview.rows[1]).toBe('      ');
+    expect(stage.drawingContext.selection?.showsCopy).toBeUndefined();
+  });
+
+  test('shows nothing without a copy', () => {
+    const stage = createFlippedStage(false);
+
+    chooseTransparent(stage);
+
+    expect(stage.preview.rows[1]).toBe('      ');
+  });
+
+  test('shows the pixels of a box that floats', () => {
+    const stage = createFlippedStage();
+    const selection = stage.drawingContext.selection as Selection;
+    selection.pixels = new Picture(['bbbb']).getImageData(
+      0,
+      0,
+      4,
+      1,
+    ) as unknown as ImageData;
+
+    chooseTransparent(stage);
+
+    expect(stage.preview.rows[1]).toBe(' bbbb ');
+    expect(selection.showsCopy).toBeUndefined();
+  });
+
+  // Measured in Windows 95 Paint: the copy of an area of the Free-Form
+  // Select tool shows only inside of the area (after a flip and after
+  // Invert Colors, once each). One that reaches beyond the picture's edge
+  // is not measured and shows nothing.
+  test.each([
+    ['inside of the picture', 4, 1, ' r    '],
+    ['beyond the edge', 5, 1, '      '],
+    ['beyond the lower edge', 4, 2, '      '],
+  ])(
+    'shows the copy of an area %s only where it is selected',
+    (_name, width, height, row) => {
+      const stage = createFlippedStage();
+      const mask = new Uint8Array(width * height);
+      mask[0] = 1;
+      Object.assign(stage.drawingContext.selection ?? {}, {
+        width,
+        height,
+        mask,
+      });
+
+      chooseTransparent(stage);
+
+      expect(stage.preview.rows[1]).toBe(row);
+    },
+  );
+
+  // A box that reaches beyond the picture's edge keeps the pixels of its
+  // part inside of the picture, and they show where they were.
+  test('shows the pixels where they were taken from', () => {
+    const stage = createFlippedStage();
+    Object.assign(stage.drawingContext.selection ?? {}, { x: 0, width: 5 });
+
+    chooseTransparent(stage);
+
+    expect(stage.preview.rows[1]).toBe(' rg.. ');
+  });
+
+  // Measured in Windows 95 Paint: Copy takes what shows (once).
+  test.each([
+    ['white', palette['.'], 'rgr.'],
+    ['yellow', palette.y, 'rg..'],
+  ])('copies what shows with %s', (_name, secondary, row) => {
+    const stage = createFlippedStage();
+    stage.drawingContext.colors.secondary = secondary;
+    chooseTransparent(stage);
+
+    const copied = getCopiedSelection(stage.drawingContext);
+
+    expect(toRow(copied?.pixels)).toBe(row);
+    expect(stage.drawingContext.selection?.pixels).toBeUndefined();
+  });
+
+  // The copy lies where it was taken from in a box cut at the picture's
+  // edge, see changeAreaPicture().
+  test.each([
+    ['left', { x: 0, width: 5 }, ['.rg..']],
+    ['top', { y: 0, height: 2 }, ['....', 'rg..']],
+  ])('copies what shows of a box cut at the %s edge', (_edge, box, rows) => {
+    const stage = createFlippedStage();
+    Object.assign(stage.drawingContext.selection ?? {}, box);
+    chooseTransparent(stage);
+
+    const copied = getCopiedSelection(stage.drawingContext);
+
+    expect(toRows(copied?.pixels)).toEqual(rows);
+  });
+
+  test('lifts what shows of a box cut at the left edge', () => {
+    const stage = createFlippedStage();
+    Object.assign(stage.drawingContext.selection ?? {}, { x: 0, width: 5 });
+    chooseTransparent(stage);
+
+    liftSelection(stage.drawingContext, true);
+
+    const { pixels } = stage.drawingContext.selection as Selection;
+    expect(toRows(pixels)).toEqual(['.rg..']);
+  });
+
+  test('copies the box as it is while the copy does not show', () => {
+    const stage = createFlippedStage();
+
+    expect(getCopiedSelection(stage.drawingContext)).toBe(
+      stage.drawingContext.selection,
+    );
+  });
+
+  // Measured in Windows 95 Paint: a drag with Ctrl lifts what shows and
+  // leaves the flipped pixels where the box was (three times).
+  test('lifts what shows and leaves the picture as it is', () => {
+    const stage = createFlippedStage();
+    stage.drawingContext.colors.secondary = palette['.'];
+    chooseTransparent(stage);
+
+    liftSelection(stage.drawingContext, true);
+
+    const selection = stage.drawingContext.selection as Selection;
+    expect(toRow(selection.pixels)).toBe('rgr.');
+    expect(stage.picture.rows[1]).toBe('..gr..');
+    expect(selection.showsCopy).toBeUndefined();
+  });
+
+  // Measured in Windows 95 Paint: a press inside of the box replaces the
+  // copy by the picture (twice each, with and without Shift).
+  test('shows nothing once the copy is forgotten', () => {
+    const stage = createFlippedStage();
+    chooseTransparent(stage);
+
+    hideCopy(stage.drawingContext, true);
+    chooseDrawOpaque(stage.drawingContext, true);
+    chooseTransparent(stage);
+
+    expect(stage.preview.rows[1]).toBe('      ');
+    expect(stage.drawingContext.selection?.copy).toBeUndefined();
+  });
+
+  test('keeps the copy when it is only hidden', () => {
+    const stage = createFlippedStage();
+    chooseTransparent(stage);
+    const { copy } = stage.drawingContext.selection as Selection;
+
+    hideCopy(stage.drawingContext);
+
+    expect(stage.preview.rows[1]).toBe('      ');
+    expect(stage.drawingContext.selection?.copy).toBe(copy);
+  });
+
+  test('hides nothing without a selection', () => {
+    const stage = createFlippedStage();
+    stage.preview.fillStyle = palette['#'];
+    stage.preview.fillRect(0, 0, 1, 1);
+    stage.drawingContext.selection = null;
+
+    hideCopy(stage.drawingContext, true);
+
+    expect(stage.preview.rows[0]).toBe('#     ');
+  });
+
+  // Measured in Windows 95 Paint, not built: after Esc the screen keeps the
+  // copy until it is drawn anew. Here the picture shows at once, and it
+  // keeps the flipped pixels.
+  test('shows the picture once the box is let go of', () => {
+    const stage = createFlippedStage();
+    chooseTransparent(stage);
+
+    letGoOfSelection(stage.drawingContext);
+
+    expect(stage.preview.rows[1]).toBe('      ');
+    expect(stage.picture.rows[1]).toBe('..gr..');
   });
 });

@@ -32,6 +32,40 @@ function createContext(selection: Selection | null): {
 describe('InvertColorsAction', () => {
   const action = new InvertColorsAction();
 
+  // Measured in Windows 95 Paint: a box only selected keeps the pixels it
+  // held when it was selected as its own copy, see showCopy(), and a
+  // second command does not change it.
+  test('keeps the pixels of a box only selected from the first time', () => {
+    const selection = { x: 10, y: 5, width: 2, height: 3 };
+    const { drawingContext } = createContext(selection as unknown as Selection);
+
+    action.execute(drawingContext);
+    const { copy } = drawingContext.selection as Selection;
+    action.execute(drawingContext);
+
+    expect(copy).toEqual({ x: 10, y: 5, pixels: { box: [10, 5, 2, 3] } });
+    expect(drawingContext.selection?.copy).toBe(copy);
+    expect(drawingContext.selection?.before).not.toBe(copy);
+  });
+
+  // Measured in Windows 95 Paint: Invert Colors while the copy shows
+  // changes the picture as a step, not the copy, and the picture shows
+  // (twice).
+  test('inverts the picture while the copy of the box shows', () => {
+    const copy = { x: 10, y: 5, pixels: {} };
+    const selection = { x: 10, y: 5, width: 2, height: 3, copy };
+    const { drawingContext, fillRect } = createContext({
+      ...selection,
+      showsCopy: true,
+    } as unknown as Selection);
+
+    action.execute(drawingContext);
+
+    expect(fillRect).toHaveBeenCalledWith(10, 5, 2, 3);
+    expect(drawingContext.selection?.showsCopy).toBeUndefined();
+    expect(drawingContext.selection?.copy).toBe(copy);
+  });
+
   // The box is not part of the picture while it floats above it.
   test('inverts the pixels that a moved box carries along', () => {
     const pixels = { data: new Uint8ClampedArray([255, 0, 10, 255]) };

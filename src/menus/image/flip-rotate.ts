@@ -10,7 +10,7 @@ import {
   getTurnedAreaMask,
   turnsByQuarter,
 } from '../../helpers/flip-rotate';
-import { liftSelection } from '../../helpers/selection';
+import { hideCopy, liftSelection } from '../../helpers/selection';
 import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { Box, Selection } from '../../models/selection';
@@ -44,6 +44,7 @@ export class FlipRotateAction implements MenuAction {
     // counts after the dialog.
     const current = getCurrentContext(drawingContext);
     if (current.selection) {
+      hideCopy(current);
       FlipRotateAction.changeSelection(current, result);
       updateContext(current.element);
       return;
@@ -85,13 +86,11 @@ export class FlipRotateAction implements MenuAction {
    * key while a handle of it was held and the other button stays on the
    * screen, and the first Undo after the box is let go of gives it back.
    *
-   * Measured in Windows 95 Paint, not built: the box keeps its own copy of
-   * the pixels it held when it was selected, and a flip in place does not
-   * change that copy. Choosing the transparent option afterwards, with any
-   * secondary color, draws the box again from the copy: the pixels before
-   * the flip show, also after opaque is chosen again, and they are what is
-   * let go of or moved. Here the box is the flipped picture: the
-   * transparent option shows the flipped pixels.
+   * Measured in Windows 95 Paint: the box keeps its own copy of the pixels
+   * it held when it was selected, and a flip in place does not change that
+   * copy. Choosing the transparent option afterwards shows the copy over
+   * the picture, see showCopy(); a command while it shows changes the
+   * picture, not what shows, see hideCopy().
    *
    * Ctrl at the press of a move after the flip leaves the flipped pixels
    * and takes a flipped copy along; where the copy lies when it is let go
@@ -230,6 +229,7 @@ export class FlipRotateAction implements MenuAction {
       y,
       pixels: getStalePixels(context, pixels, result),
     };
+    selection.copy ??= { x, y, pixels };
     history?.commit(getBox(selection));
   }
 
