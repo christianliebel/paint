@@ -3,6 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { blockNextContextMenu } from '../helpers/block-context-menu';
 import { inlineStyle } from '../helpers/inline-style';
+import { isKeptFromApp } from '../helpers/kept-from-app';
 import { renderPattern } from '../helpers/pattern-graphic';
 import { chooseSecondaryColor } from '../helpers/selection';
 import { showEditColors } from '../helpers/show-edit-colors';
@@ -25,8 +26,12 @@ export class ColorPicker extends LitElement {
     this.addEventListener('click', () => {
       this.dispatchColorEvent('primary');
     });
+    // A request for the menu that the application keeps from its elements
+    // chooses nothing, see keepNextFromApp().
     this.addEventListener('contextmenu', (event) => {
-      this.dispatchColorEvent('secondary');
+      if (!isKeptFromApp(event)) {
+        this.dispatchColorEvent('secondary');
+      }
       event.preventDefault();
     });
     // Measured in Windows 95 Paint: a double click of the left button and

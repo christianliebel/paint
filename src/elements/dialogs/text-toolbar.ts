@@ -12,9 +12,11 @@ import { FONT_SIZES } from '../../data/font-sizes';
 import { setToolWindowActive } from '../../helpers/active-window';
 import { isDialogOpen } from '../../helpers/dialog';
 import { evaluateTextToolbarVisibility } from '../../helpers/evaluate-text-toolbar-visibility';
+import { blockNextContextMenu } from '../../helpers/block-context-menu';
 import { getFonts, requestLocalFonts } from '../../helpers/font-cache';
 import { readFontSize } from '../../helpers/font-size-field';
 import { givesKeysToFontField } from '../../helpers/fonts-window-focus';
+import { keepNextFromApp } from '../../helpers/kept-from-app';
 import { showMessageBox } from '../../helpers/message-box';
 import { getTextEditing } from '../../helpers/text-editing';
 import { updateContext } from '../../helpers/update-context';
@@ -155,6 +157,10 @@ export class TextToolbarDialog extends LitElement {
   private readonly pressElsewhere = (event: PointerEvent): void => {
     const field = this.sizeField;
     if (!field || this.keepsSizeField(event)) {
+      return;
+    }
+    if (field.open && event.button === 2 && findColorPicker(event)) {
+      this.ignoreRightPress(event, field);
       return;
     }
 
@@ -587,6 +593,32 @@ export class TextToolbarDialog extends LitElement {
     } else {
       this.releaseKeysAfterSize();
     }
+  }
+
+  /**
+   * Keeps a press of the right button on a colour from the size field and
+   * the colour box while the list of sizes is dropped down: the list
+   * stays, the size typed is not taken, no colour is chosen, see
+   * keepNextFromApp(), and the keys stay in the size field. As the press is
+   * default-prevented, the page around the application gets the
+   * pointerdown already default-prevented and no mousedown or mouseup;
+   * the pointerup, the auxclick and the request for the menu still reach
+   * it. Only while the list of sizes is dropped down.
+   *
+   * Measured in Windows 95 Paint with "14" typed and the list dropped down
+   * (3 of 3): a right click on a colour leaves the list dropped, takes no
+   * size and chooses no colour, the Fonts window stays active, and a letter
+   * typed then goes into the size field; a right click on another colour
+   * changes nothing either. Measured and not done here: the list showed 8
+   * to 12 after the letter, and its highlight had moved from 14 to 20
+   * before the click, which is not explained. Not measured: the right
+   * button elsewhere while the list is dropped down.
+   */
+  private ignoreRightPress(event: PointerEvent, field: ComboBox): void {
+    event.preventDefault();
+    field.keepListFor(event);
+    blockNextContextMenu();
+    keepNextFromApp('contextmenu');
   }
 
   private updateFont(font: string): void {

@@ -1797,6 +1797,23 @@ describe('Text', () => {
     expectFontSize(12);
   }
 
+  /**
+   * Expects the given colours to be the primary and the secondary one.
+   */
+  function expectColours(primary: string, secondary: string): void {
+    cy.paintApp().should(($app) => {
+      const { colors } = (
+        $app[0] as unknown as {
+          drawingContext: { colors: { primary: string; secondary: string } };
+        }
+      ).drawingContext;
+      expect([colors.primary, colors.secondary]).to.deep.equal([
+        primary,
+        secondary,
+      ]);
+    });
+  }
+
   // Measured in Windows 95 Paint (3 of 3): with the list dropped down, Down
   // twice shows 18 in the field, and Enter closes the list and takes it,
   // the box kept.
@@ -1897,6 +1914,41 @@ describe('Text', () => {
       .find('paint-dialog-text-toolbar')
       .find('paint-combo-box.font-list')
       .should('have.prop', 'open', false);
+  });
+
+  // Not measured: with the list of sizes dropped down, a right press away
+  // from a colour, and the middle button on a colour, close the list and
+  // take the size typed here.
+  for (const press of ['right on the status bar', 'middle on a colour']) {
+    it(`closes the dropped list of sizes and takes the size for the ${press} button`, () => {
+      dropSizesAfterTyping();
+      if (press === 'middle on a colour') {
+        cy.paintApp()
+          .find('paint-color-picker')
+          .eq(2)
+          .then(($picker) =>
+            sendPointerTo($picker, 'pointerdown', { button: 1, buttons: 4 }),
+          );
+      } else {
+        pressStatusBar(2);
+      }
+      sizeField().should('have.prop', 'open', false);
+      expectFontSize(14);
+    });
+  }
+
+  // Measured in Windows 95 Paint (3 of 3): with "14" typed and the list of
+  // sizes dropped down, a right click on a colour leaves the list dropped,
+  // takes no size and chooses no colour.
+  it('leaves the dropped list of sizes alone at a right click on a colour', () => {
+    dropSizesAfterTyping();
+    // A right click of Cypress, whose press moves the focus as a real one
+    // does and which asks for the browser's menu.
+    cy.paintApp().find('paint-color-picker').eq(2).rightclick();
+    sizeField().should('have.prop', 'open', true);
+    expectFontSize(12);
+    expectColours('#000000', '#FFFFFF');
+    expectFocusInSizeField(true);
   });
 
   // Measured in Windows 95 Paint (3 of 3): with "14" typed and the list of
