@@ -10,14 +10,10 @@ import { customElement, property, query } from 'lit/decorators.js';
 import { keepFocus } from '../../helpers/dialog-focus';
 import { centreOnActiveWindow, placeInRoom } from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
-import { getHeldButton } from '../../helpers/dialog-keys';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
 import { getOwnApp } from '../../helpers/own-app';
-import {
-  getAnswerByKey,
-  getArrowKeyAction,
-} from '../../helpers/message-box-keys';
+import { getAnswerByKey } from '../../helpers/message-box-keys';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import type { Point } from '../../models/point';
@@ -150,7 +146,7 @@ export class MessageBox extends LitElement {
    * the space bar press the button that has the focus, the default button.
    * Tab and the arrow keys go from button to button and stay in the message
    * box: nothing behind it can be reached with the keyboard either. See
-   * DialogKeys and getArrowKeyAction().
+   * DialogKeys and getArrowKeyAction(); the dialogs share them.
    *
    * Measured in Windows 95 Paint: the question about black and white, which
    * has Yes and No only, has to be answered: Esc left it open, Y answered
@@ -194,7 +190,6 @@ export class MessageBox extends LitElement {
       const answer = getAnswerByKey(event, this.layout);
       return answer && (() => this.onClose(answer));
     },
-    onOtherKey: (event) => this.onArrowKey(event),
     titleMenu: getDialogTitleMenu(this),
     altWaits: () => !this.isOverActiveMenuBar(),
   });
@@ -220,32 +215,6 @@ export class MessageBox extends LitElement {
     const bar =
       getOwnApp(this)?.shadowRoot?.querySelector<MenuBar>('paint-menu-bar');
     return !!bar?.active;
-  }
-
-  /**
-   * Lets the arrow keys move the focus from button to button and press the
-   * button that the space bar holds down, see getArrowKeyAction(). The
-   * message box takes them, also where they do nothing. Shift and Ctrl let
-   * go of the held button first, see DialogKeys.
-   */
-  private onArrowKey(event: KeyboardEvent): void {
-    const root = this.shadowRoot;
-    const buttons = [
-      ...(root?.querySelectorAll<HTMLElement>('paint-button') ?? []),
-    ];
-    const action = getArrowKeyAction(
-      event,
-      buttons,
-      root?.activeElement,
-      getHeldButton(root) !== undefined,
-    );
-    if (!action) {
-      return;
-    }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    action.focus?.focus();
-    action.press?.click();
   }
 
   connectedCallback(): void {

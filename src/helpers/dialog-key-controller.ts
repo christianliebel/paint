@@ -15,6 +15,7 @@ import {
   setDefaultButton,
   type DialogKeyActions,
 } from './dialog-keys';
+import { getArrowKeyAction } from './message-box-keys';
 
 /**
  * What a dialog tells the keys it shares with the others.
@@ -37,6 +38,11 @@ export interface DialogKeyOptions extends DialogKeyActions {
    * started. F10 makes the dialog wait all the same.
    */
   altWaits?: () => boolean;
+  /**
+   * Whether the arrow keys move the focus among the dialog's push buttons,
+   * see moveAmongButtons(); without this, they do.
+   */
+  buttonArrows?: boolean;
 }
 
 /**
@@ -407,9 +413,64 @@ export class DialogKeys implements ReactiveController {
     ) {
       return;
     }
-    if (!handleDialogKey(event, this.host.shadowRoot, this.actions)) {
+    if (
+      !handleDialogKey(event, this.host.shadowRoot, this.actions) &&
+      !this.moveAmongButtons(event)
+    ) {
       this.options.onOtherKey?.(event);
     }
+  }
+
+  /**
+   * Lets an arrow key move the focus, and with it the default line, from
+   * the push button that has it to the next one or the one before, and
+   * press the button that the space bar holds down, see
+   * getArrowKeyAction(); returns whether the key was such an arrow. The
+   * buttons count in the order of the page, which is their tab order.
+   *
+   * Measured in Windows 95 Paint (2 of 2 each): in Image > Attributes, from
+   * OK, Right and Down gave Cancel, Default, OK, Cancel, Left and Up
+   * Default, Cancel, OK, Default; in Flip and Rotate, Stretch and Skew and
+   * View > Zoom > Custom, every arrow went between OK and Cancel. The
+   * default line went with the focus, the arrows never reached a field or
+   * an option button, and no choice changed; Shift and Ctrl with the arrow
+   * changed nothing. Enter then pressed the button with the focus (in
+   * Image > Attributes: Cancel closed it as Cancel, Default set the fields
+   * and left the dialog open). In Options > Edit Colors the arrows did
+   * nothing on its push buttons, see buttonArrows. The message boxes, see
+   * getArrowKeyAction(), do the same. Not measured in the dialogs, and
+   * kept as in the message boxes: an arrow while the space bar holds a
+   * button down, which presses that button; Alt with an arrow, which does
+   * nothing. Not measured either: Enter after an arrow in the dialogs other
+   * than Image > Attributes, which presses the button with the focus here;
+   * the arrows in Help > About Paint, whose only button keeps the focus.
+   */
+  private moveAmongButtons(event: KeyboardEvent): boolean {
+    const root = this.host.shadowRoot;
+    const focused = root?.activeElement;
+    const buttons = [
+      ...(root?.querySelectorAll<HTMLElement>('paint-button') ?? []),
+    ];
+    if (
+      this.options.buttonArrows === false ||
+      !buttons.includes(focused as HTMLElement)
+    ) {
+      return false;
+    }
+    const action = getArrowKeyAction(
+      event,
+      buttons,
+      focused,
+      getHeldButton(root) !== undefined,
+    );
+    if (!action) {
+      return false;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    action.focus?.focus();
+    action.press?.click();
+    return true;
   }
 
   /**
