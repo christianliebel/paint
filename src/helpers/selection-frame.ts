@@ -52,6 +52,9 @@ export interface SelectionFrame {
   handles: Point[];
 }
 
+/** The view while it is not scrolled. */
+const NOT_SCROLLED: Point = { x: 0, y: 0 };
+
 /**
  * Returns the frame of a selected box in a picture that is shown magnified
  * by the given factor.
@@ -87,7 +90,7 @@ export interface SelectionFrame {
 export function getSelectionFrame(
   { x, y, width, height }: Box,
   magnifierSize: number,
-  scrolled: Point = { x: 0, y: 0 },
+  scrolled: Point = NOT_SCROLLED,
 ): SelectionFrame {
   const left = x * magnifierSize - DISTANCE;
   const top = y * magnifierSize - DISTANCE;
