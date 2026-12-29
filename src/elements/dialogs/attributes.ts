@@ -62,7 +62,7 @@ function showTooLongMessageBox(
   return showDialogMessage(owner, 'Please enter no more than 5 characters.');
 }
 
-// TODO: Pixel-perfectness
+// Not built: the dialog's layout pixel for pixel as in Windows 95.
 
 /**
  * The dialog of Image > Attributes.

@@ -7,7 +7,8 @@ import {
 import { isAltKey, isPressRefused } from '../helpers/dialog-keys';
 import { isFingerOn, pressesAtFingerRelease } from '../helpers/finger-press';
 
-// TODO: Disabled State
+// Not built: a disabled state of the push button itself; dialogs that need
+// one style it.
 
 @customElement('paint-button')
 export class Button extends LitElement {

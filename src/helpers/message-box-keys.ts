@@ -74,16 +74,16 @@ export interface ArrowKeyAction<T> {
  * and Ctrl+Down pressed nothing either and moved the focus to Yes and to
  * Cancel. Held on Cancel, Shift+Right moved the focus to Yes and pressed
  * nothing. With Shift held down before the space bar, Right with Shift
- * still down pressed No.
+ * still down pressed No. Right held down moved on at every repeat (8 and 5
+ * key-downs from Yes ended on Cancel). With the left button held on Yes,
+ * Right moved the focus and the default line to No, and the release
+ * pressed nothing. Both 2 of 2, as here.
  *
  * Not measured: the arrows with the space bar held on the buttons of the
  * other message boxes, which press here as in the question to save; Ctrl
  * held down before the space bar, which presses with an arrow here as
  * Shift does; the Command key with an arrow (moves here, as with Ctrl), the
- * question to enlarge the picture for a paste (treated the same), an arrow
- * held down (every repeat moves on here) and an arrow while the mouse holds
- * a button down (the focus moves and the release presses nothing here, as
- * with Tab).
+ * question to enlarge the picture for a paste (treated the same).
  */
 export function getArrowKeyAction<T>(
   event: Pick<KeyboardEvent, 'key' | 'altKey'>,

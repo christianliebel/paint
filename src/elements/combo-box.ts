@@ -658,8 +658,9 @@ export class ComboBox extends LitElement {
    *
    * Measured in Windows 95 Paint in the font field: Down chose the next font
    * and Up the one before, "t" the first font with T, and the text took them
-   * at once, as in the open list. Not measured: Home, End, PgUp and PgDn,
-   * which do here what they do in the open list.
+   * at once, as in the open list. Home chose the first font, End the last,
+   * PgDn went four entries on and PgUp four back (the list's five rows less
+   * one), the text taking each at once.
    */
   private onClosedKey(event: KeyboardEvent): void {
     if (this.editable) {

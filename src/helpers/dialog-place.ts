@@ -581,9 +581,11 @@ export const THUMBNAIL_CLIENT_CORNER: Readonly<Point> = { x: 6, y: 22 };
  * stops counting when it goes away, as after File > New answered No,
  * which shows the new picture at 100 %.
  *
- * Not measured: the Fonts window or a floating tool box or colour box
- * active, where the dialogs are placed from Paint's window; the file
- * dialogs.
+ * Measured as well (2 of 2 each): with the Fonts window active,
+ * Attributes, the question to save and Flip and Rotate, and with a
+ * floating tool box, Attributes and the question to save, were placed from
+ * Paint's window, as here. Not measured: a floating
+ * colour box, taken as the tool box here; the file dialogs.
  */
 function getActiveThumbnail(dialog: HTMLElement): Element | undefined {
   const thumbnail = (dialog.getRootNode() as ParentNode).querySelector?.(
