@@ -1947,9 +1947,10 @@ describe('Text', () => {
     expectNoKeysInFontField();
   });
 
-  // Measured in Windows 95 Paint in Image > Attributes: a second Alt ends
-  // the waiting that F10 started. Not measured in the size message, which
-  // does the same here: Enter then closes it.
+  // Measured in Windows 95 Paint (3 of 3): a second Alt ends the waiting
+  // that F10 started, Enter closes the size message with the bar active,
+  // the first Esc gives the Fonts window the keys, and the second removes
+  // the box.
   it('ends the waiting of the size message that F10 started with Alt', () => {
     emptySizeField();
     cy.pressKeys('Alt');
@@ -1957,6 +1958,43 @@ describe('Text', () => {
     cy.pressKeys('F10');
     cy.pressKeys('Alt');
     cy.pressKeys('Enter');
+    expectSizeMessage(false);
+    expectMenuBarItem(0);
+    cy.pressKeys('Escape');
+    expectMenuBarItem(-1);
+    expectKeysInFontField();
+    cy.pressKeys('Escape');
+    expectBox();
+  });
+
+  // Measured in Windows 95 Paint (3 of 3): Alt+Space opens the menu of the
+  // size message, Esc closes it, Enter opens it again, and of the next
+  // three Esc the third closes the message with the bar active.
+  it('opens the menu of the size message by Alt+Space and then by Enter', () => {
+    const expectTitleMenu = (isOpen: boolean): void => {
+      cy.paintApp()
+        .find('paint-window-title-menu')
+        .find('paint-context-menu')
+        .should(($menu) =>
+          expect(
+            ($menu[0] as unknown as { position?: unknown }).position,
+          ).to.satisfy((position: unknown) => !!position === isOpen),
+        );
+    };
+    emptySizeField();
+    cy.pressKeys('Alt');
+    expectSizeMessage(true);
+    cy.pressKeys('Alt+Space');
+    expectTitleMenu(true);
+    cy.pressKeys('Escape');
+    expectTitleMenu(false);
+    cy.pressKeys('Enter');
+    expectTitleMenu(true);
+    cy.pressKeys('Escape');
+    expectTitleMenu(false);
+    cy.pressKeys('Escape');
+    expectSizeMessage(true);
+    cy.pressKeys('Escape');
     expectSizeMessage(false);
     expectMenuBarItem(0);
   });
