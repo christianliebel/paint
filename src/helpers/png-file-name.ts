@@ -7,8 +7,10 @@ export function isPngFileName(fileName: string): boolean {
 }
 
 /**
- * Paint only writes PNG files. Returns a file name that says so, replacing
- * the extension of another image format if there is one.
+ * Returns the file name that Save As suggests: a PNG file name, as PNG is
+ * the application's own type, replacing the extension of another image
+ * format if there is one. Also an opened bitmap is offered as PNG; the
+ * 24-bit bitmap is the second type of the file dialog.
  */
 export function getPngFileName(fileName: string): string {
   if (isPngFileName(fileName)) {
