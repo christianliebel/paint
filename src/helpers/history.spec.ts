@@ -89,6 +89,106 @@ describe('History', () => {
       ]);
     });
 
+    test('puts them into the steps before only where the Undo of the steps after those leaves them', () => {
+      const picture = new Picture(['.g.']);
+      const history = new History({
+        canvas: picture,
+        previewCanvas: {},
+        context: picture,
+        document: { dirty: false },
+      } as unknown as DrawingContext);
+      history.commit();
+      // A step of the whole picture, then two steps of a pixel each.
+      picture.fillStyle = '#ffffff';
+      picture.fillRect(0, 0, 3, 1);
+      history.commit();
+      paint(picture, '#00ff00');
+      history.commit({ x: 0, y: 0, width: 1, height: 1 });
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(2, 0, 1, 1);
+      history.commit([{ x: 2, y: 0, width: 1, height: 1 }]);
+      picture.fillStyle = '#ff0000';
+      picture.fillRect(1, 0, 2, 1);
+
+      history.keepShownPixels([{ x: 1, y: 0, width: 2, height: 1 }], true);
+      history.undo();
+      expect(picture.rows).toEqual(['gr.']);
+      history.undo();
+      expect(picture.rows).toEqual(['.r.']);
+      history.undo();
+      expect(picture.rows).toEqual(['.g.']);
+    });
+
+    /**
+     * Returns a history of the given picture that has recorded it as its
+     * first step.
+     */
+    function recordPicture(picture: Picture): History {
+      const history = new History({
+        canvas: picture,
+        previewCanvas: {},
+        context: picture,
+        document: { dirty: false },
+      } as unknown as DrawingContext);
+      history.commit();
+      return history;
+    }
+
+    /**
+     * Paints the given pixels of the first row red, on the screen only.
+     */
+    function paintRed(picture: Picture, ...columns: number[]): void {
+      picture.fillStyle = '#ff0000';
+      for (const x of columns) {
+        picture.fillRect(x, 0, 1, 1);
+      }
+    }
+
+    test('puts them into every step before without asUndoLeavesThem', () => {
+      const picture = new Picture(['.g.']);
+      const history = recordPicture(picture);
+      picture.fillStyle = '#ffffff';
+      picture.fillRect(0, 0, 3, 1);
+      history.commit();
+      paintRed(picture, 1);
+
+      history.keepShownPixels([{ x: 1, y: 0, width: 1, height: 1 }]);
+      history.undo();
+
+      expect(picture.rows).toEqual(['.r.']);
+    });
+
+    test('leaves out the steps that Repeat can bring back', () => {
+      const picture = new Picture(['...']);
+      const history = recordPicture(picture);
+      paint(picture, '#00ff00');
+      history.commit({ x: 0, y: 0, width: 1, height: 1 });
+      history.undo();
+      paintRed(picture, 1);
+
+      history.keepShownPixels([{ x: 1, y: 0, width: 1, height: 1 }], true);
+      history.redo();
+
+      expect(picture.rows).toEqual(['g..']);
+    });
+
+    test('leaves out every block of a step of several blocks', () => {
+      const picture = new Picture(['...']);
+      const history = recordPicture(picture);
+      picture.fillStyle = '#00ff00';
+      picture.fillRect(0, 0, 3, 1);
+      history.commit([
+        { x: 0, y: 0, width: 1, height: 1 },
+        { x: 2, y: 0, width: 1, height: 1 },
+      ]);
+      paintRed(picture, 1, 2);
+
+      history.keepShownPixels([{ x: 1, y: 0, width: 2, height: 1 }], true);
+      history.undo();
+
+      expect(picture.rows).toEqual(['.r.']);
+    });
+
     test('takes the pixels out of those that Undo left on the screen', () => {
       const { picture, history } = createRedPicture();
       history.leavePixels([{ x: 0, y: 1, width: 4, height: 1 }], '#000000');

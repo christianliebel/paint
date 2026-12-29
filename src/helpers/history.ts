@@ -9,6 +9,11 @@ interface CanvasHistoryEntry {
   imageData: ImageData;
   height: number;
   width: number;
+  /**
+   * The part of the picture that the step changed, see commit(); without
+   * it, the whole picture.
+   */
+  box?: PixelBlock[];
 }
 
 function toPixels({ data }: ImageData): Uint32Array {
@@ -331,8 +336,14 @@ export class History {
    * Undo leaves them as they are, see PencilTool.onPointerUp(). The pixels
    * of leavePixels() there are no longer left: the next step does not make
    * them part of the picture again.
+   *
+   * With asUndoLeavesThem, the steps before the one that the history is at
+   * get them only where the Undo of the steps after them would leave them
+   * on the screen: outside of the parts that those steps changed, see
+   * resizeWithShape(). Measured in Windows 95 Paint: Undo repaints only the
+   * part of the picture that its step changed.
    */
-  keepShownPixels(blocks: PixelBlock[]): void {
+  keepShownPixels(blocks: PixelBlock[], asUndoLeavesThem = false): void {
     const { canvas, context } = this.drawingContext;
     const bounds = canvas && getBounds(blocks, canvas);
     if (!context || !bounds) {
@@ -345,8 +356,19 @@ export class History {
       bounds.width,
       bounds.height,
     );
-    for (const { imageData } of this.stack.slice(0, this.stackPointer + 1)) {
-      copyShownBlocks(shown, bounds, imageData, blocks);
+    let kept = blocks;
+    for (let index = this.stackPointer; index >= 0; index--) {
+      const { box } = this.stack[index];
+      const imageData =
+        asUndoLeavesThem && kept.length > 0
+          ? this.ownPicture(index)
+          : this.stack[index].imageData;
+      copyShownBlocks(shown, bounds, imageData, kept);
+      if (asUndoLeavesThem) {
+        kept = box
+          ? box.reduce((left, part) => subtractBox(left, part), kept)
+          : [];
+      }
     }
     const { leftPixels } = this;
     if (leftPixels) {
@@ -390,7 +412,11 @@ export class History {
     if (entry) {
       this.bakeLeftPixels(entry, box);
     }
-    this.push(entry && this.shareUnchanged(entry));
+    const step = entry && this.shareUnchanged(entry);
+    if (step) {
+      step.box = box && (Array.isArray(box) ? box : [box]);
+    }
+    this.push(step);
     this.updateElement();
   }
 
@@ -578,6 +604,23 @@ export class History {
     for (const { imageData } of this.stack.slice(0, end)) {
       setBlocks(imageData, blocks, value);
     }
+  }
+
+  /**
+   * Returns the picture of the given step, a copy of its own if another step
+   * holds the same pixels, see shareUnchanged(), so that what is written
+   * into it changes no other step.
+   */
+  private ownPicture(index: number): ImageData {
+    const step = this.stack[index];
+    const isShared = this.stack.some(
+      (other, otherIndex) =>
+        otherIndex !== index && other.imageData === step.imageData,
+    );
+    if (isShared) {
+      step.imageData = structuredClone(step.imageData);
+    }
+    return step.imageData;
   }
 
   /**

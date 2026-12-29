@@ -2,9 +2,10 @@ import { clearContext } from './clear-context';
 import { finishDrawing } from './finish-drawing';
 import { History } from './history';
 import { resizePicture } from './resize-picture';
-import { resizeWithShape } from './resize-with-shape';
+import { getPaintedBlocks, resizeWithShape } from './resize-with-shape';
 import { RedoAction } from '../menus/edit/redo';
 import { UndoAction } from '../menus/edit/undo';
+import { ClearImageAction } from '../menus/image/clear-image';
 import type { DrawingContext } from '../models/drawing-context';
 import type { Tool, ToolColor } from '../models/tool';
 import { Picture } from '../testing/picture';
@@ -12,6 +13,7 @@ import { fillStyles } from '../testing/win95-shapes';
 import { CurveTool } from '../tools/curve';
 import { PencilTool } from '../tools/pencil';
 import { PolygonTool } from '../tools/polygon';
+import { RectangleTool } from '../tools/rectangle';
 
 const black: ToolColor = {
   stroke: { key: 'primary', value: '#000000' },
@@ -73,20 +75,23 @@ class Scene {
     tool?.onPointerDown?.(...from, drawingContext, black);
     tool?.onPointerMove?.(...to, drawingContext, black);
     if (tool?.onPointerUp?.(...to, drawingContext, black)) {
-      drawingContext.history?.commit();
+      drawingContext.history?.commit(tool.getStepBox?.());
     }
   }
 
   /**
    * Runs a step of a row: the shape left open ("polygon": a side dragged
    * from (4, 4) to (10, 4), a click at (10, 8), or between the given
-   * corners; "curve": a line from (4, 4) to (10, 4); "bent curve": then
+   * corners; "curve": a line from (4, 4) to (10, 4), or between the given
+   * points; "bent curve": then
    * bent at (7, 7)), "larger", "again" or "smaller" by the corner handle
    * (32 x 22, 34 x 24, 8 x 10), "plain" (32 x 22 by the corner handle
    * with nothing on the preview canvas), "Esc" and "right" during the
    * drag of the handle, "click x,y", "double click x,y", "bend x,y-x,y",
    * "Pencil" (choosing the Pencil), "discard" (Esc after the drag), "over"
-   * (the pointer moves over the picture), "Ctrl+Z" and "F4".
+   * (the pointer moves over the picture), "off" (off it again), "dot x,y"
+   * (a click of the Pencil), "clear" (Image > Clear Image), "rectangle
+   * x,y-x,y", "Ctrl+Z" and "F4".
    *
    * "Esc" and "right" stand for what the canvas does, see Canvas.cancel(),
    * which needs the element in a browser: the end-to-end tests of drawing
@@ -112,7 +117,7 @@ class Scene {
         this.drag(first, second);
         this.drag(third, third);
       },
-      curve: () => this.startCurve(false),
+      curve: () => this.startCurve(false, argument ? points : undefined),
       bent: () => this.startCurve(true),
       larger: () => this.resize(32, 22),
       again: () => this.resize(34, 24),
@@ -122,9 +127,12 @@ class Scene {
       Esc: () => undefined,
       // Esc after the release of the handle.
       discard: () => this.tool?.onCancel?.(this.drawingContext),
-      // The canvas takes the sides of an open polygon off the screen.
-      right: () =>
-        clearContext(this.preview as unknown as CanvasRenderingContext2D),
+      // The canvas takes the sides of an open polygon off the screen and
+      // gives back sides that its first press took off it.
+      right: () => {
+        clearContext(this.preview as unknown as CanvasRenderingContext2D);
+        this.drawingContext.history?.keepLeftPixels();
+      },
       click: () => this.drag(points[0], points[0]),
       double: () => {
         this.drag(points[0], points[0]);
@@ -139,7 +147,19 @@ class Scene {
       over: () => {
         this.element.isPointerOverPicture = true;
       },
+      off: () => {
+        this.element.isPointerOverPicture = false;
+      },
+      dot: () => {
+        this.drawingContext.tool.instance = new PencilTool();
+        this.drag(points[0], points[0]);
+      },
       'Ctrl+Z': () => this.execute(new UndoAction()),
+      clear: () => this.execute(new ClearImageAction()),
+      rectangle: () => {
+        this.drawingContext.tool.instance = new RectangleTool();
+        this.drag(points[0], points[1]);
+      },
       F4: () => this.execute(new RedoAction()),
     };
     steps[name]();
@@ -151,9 +171,15 @@ class Scene {
     }
   }
 
-  private startCurve(bent: boolean): void {
+  private startCurve(
+    bent: boolean,
+    [from, to]: Point[] = [
+      [4, 4],
+      [10, 4],
+    ],
+  ): void {
     this.drawingContext.tool.instance = new CurveTool();
-    this.drag([4, 4], [10, 4]);
+    this.drag(from, to);
     if (bent) {
       this.drag([7, 4], [7, 7]);
     }
@@ -248,6 +274,41 @@ describe('an unfinished shape through a drag of the corner handle', () => {
     // into the step before.
     'Plain: polygon = 30x20 10, plain = 32x22 0, Ctrl+Z = 32x22 0, F4 = 32x22 16',
   ])('%s', (row) => expectRow(row));
+
+  test.each([
+    // Measured in Windows 95 Paint, with sides that an Undo over the picture
+    // left and that the press of a new polygon took off the screen: they
+    // stay off it for good after the release of the handle (Esc, Undo over
+    // and Undo off 3 of 3 each); the resize's Undo gives back the open
+    // sides, and so does the Undo of the dot before them (3 of 3 each).
+    'Held: dot 2,2 = 30x20 1, polygon = 30x20 11, over = 30x20 11, Ctrl+Z = 30x20 10, off = 30x20 10, dot 2,18 = 30x20 11, polygon 20,2-25,2-25,8 = 30x20 12, larger = 32x22 12, discard = 32x22 12, Ctrl+Z = 30x20 12, Ctrl+Z = 30x20 11, Ctrl+Z = 32x22 0',
+    'Held: dot 2,2 = 30x20 1, polygon = 30x20 11, over = 30x20 11, Ctrl+Z = 30x20 10, off = 30x20 10, dot 2,18 = 30x20 11, polygon 20,2-25,2-25,8 = 30x20 12, larger = 32x22 12, over = 32x22 12, Ctrl+Z = 30x20 12, Ctrl+Z = 30x20 11',
+    'Held: dot 2,2 = 30x20 1, polygon = 30x20 11, over = 30x20 11, Ctrl+Z = 30x20 10, off = 30x20 10, dot 2,18 = 30x20 11, polygon 20,2-25,2-25,8 = 30x20 12, larger = 32x22 12, Ctrl+Z = 32x22 12, Ctrl+Z = 30x20 12, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 11',
+    // Measured in Windows 95 Paint: so do such sides with an unfinished
+    // curve, and the Undo of the dot leaves the line (2 of 2).
+    'Held: dot 2,2 = 30x20 1, polygon = 30x20 11, over = 30x20 11, Ctrl+Z = 30x20 10, off = 30x20 10, dot 2,18 = 30x20 11, curve 20,2-25,2 = 30x20 6, larger = 32x22 6, discard = 32x22 6, Ctrl+Z = 30x20 6, Ctrl+Z = 30x20 5',
+  ])('%s', (row) => expectRow(row));
+
+  test.each([
+    // Measured in Windows 95 Paint: the Undo of a step that changed the
+    // whole picture, or a part of it under the sides, takes the sides
+    // with it: Clear Image, off or over the picture, and a rectangle
+    // drawn over their place (2 of 2 each).
+    'Clear: dot 2,2 = 30x20 1, clear = 30x20 0, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, Ctrl+Z = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 1',
+    'Clear: dot 2,2 = 30x20 1, clear = 30x20 0, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, over = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 1, Ctrl+Z = 30x20 0',
+    'Held: dot 2,2 = 30x20 1, polygon = 30x20 11, over = 30x20 11, Ctrl+Z = 30x20 10, off = 30x20 10, rectangle 18,1-28,12 = 30x20 38, polygon 20,2-25,2-25,8 = 30x20 49, larger = 32x22 49, Ctrl+Z = 32x22 49, Ctrl+Z = 30x20 49, Ctrl+Z = 30x20 0',
+    // A step that changed nothing holds the same pixels as the step before
+    // it: the shape goes into the step before only as the boxes say.
+    'Shared: clear = 30x20 0, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, Ctrl+Z = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 0',
+    'Shared: clear = 30x20 0, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, Ctrl+Z = 32x22 11, F4 = 32x22 17, Ctrl+Z = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 0',
+    'Shared: dot 22,2 = 30x20 1, dot 22,2 = 30x20 1, polygon 20,2-25,2-25,8 = 30x20 11, larger = 32x22 11, Ctrl+Z = 32x22 11, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 7, Ctrl+Z = 30x20 7',
+  ])('%s', (row) => expectRow(row));
+
+  test.each([
+    // Measured in Windows 95 Paint: the other button during the drag gives
+    // them back, and they are part of the picture then (3 of 3).
+    'Held: dot 2,2 = 30x20 1, polygon = 30x20 11, over = 30x20 11, Ctrl+Z = 30x20 10, off = 30x20 10, dot 2,18 = 30x20 11, polygon 20,2-25,2-25,8 = 30x20 12, right = 30x20 11, Pencil = 30x20 28, Ctrl+Z = 30x20 11, Ctrl+Z = 30x20 10',
+  ])('%s', (row) => expectRow(row));
 });
 
 /**
@@ -284,6 +345,27 @@ describe('resizeWithShape', () => {
 
     expect([...picture.getImageData(29, 0, 1, 1).data]).toEqual([
       255, 0, 0, 255,
+    ]);
+  });
+});
+
+describe('getPaintedBlocks', () => {
+  test('returns the runs of painted pixels row by row, up to the right edge and not into the next row', () => {
+    const rows = ['##.#', '#.##'];
+    const data = new Uint8ClampedArray(4 * 4 * rows.length);
+    rows.forEach((row, y) =>
+      [...row].forEach((pixel, x) => {
+        data[4 * (y * 4 + x) + 3] = pixel === '#' ? 255 : 0;
+      }),
+    );
+
+    expect(
+      getPaintedBlocks({ data, width: 4, height: 2 } as ImageData),
+    ).toEqual([
+      { x: 0, y: 0, width: 2, height: 1 },
+      { x: 3, y: 0, width: 1, height: 1 },
+      { x: 0, y: 1, width: 1, height: 1 },
+      { x: 2, y: 1, width: 2, height: 1 },
     ]);
   });
 });
