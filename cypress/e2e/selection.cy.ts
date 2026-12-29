@@ -287,6 +287,9 @@ describe('Selection', () => {
     cy.selectTool('Pencil');
     cy.clickPixel([21, 21]);
     cy.chooseColor('#FFFF00', 'right');
+    // The option is off at the start: it is chosen only after the flip.
+    cy.selectTool('Select');
+    cy.paintApp().find('paint-tool-draw-opaque').find('li.opaque').click();
     selectAroundBlock();
     cy.menu('Image', 'Flip/Rotate...');
     cy.dialog('Flip and Rotate').clickButton('OK');
