@@ -160,6 +160,32 @@ describe('Selection', () => {
     expectRows(50, 20, BLOCK);
   });
 
+  // Measured in Windows 95 Paint: the dashes of the frame lie still on the
+  // screen when the view is scrolled.
+  it('keeps the dashes of the frame on the screen when the view scrolls', () => {
+    // The picture is larger than the view from the start: scroll bars that
+    // come with a new size make the browser report a loop of its
+    // ResizeObserver on some machines.
+    cy.openPaint({
+      onBeforeLoad: (win) =>
+        win.localStorage.setItem(
+          'paint.canvasSize',
+          JSON.stringify({ width: 2000, height: 1500 }),
+        ),
+    });
+    paintBlock([20, 20]);
+    selectAroundBlock();
+    const frameLine = () =>
+      cy.paintApp().find('paint-canvas').find('.selection-frame .line');
+    const view = () =>
+      cy.paintApp().find('paint-canvas').find('div.scroll-container');
+    frameLine().should('have.css', 'background-position', '0px -7px');
+    view().then(($view) => {
+      $view[0].scrollTo(3, 1);
+    });
+    frameLine().should('have.css', 'background-position', '-5px -6px');
+  });
+
   it('copies a selected box when it is dragged with Ctrl', () => {
     selectAroundBlock();
     cy.drag(

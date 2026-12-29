@@ -139,6 +139,41 @@ describe('getSelectionFrame', () => {
     expect({ left, top }).toEqual({ left: -2, top: -2 });
     expect(patternOffset).toEqual({ x: 6, y: 5 });
   });
+
+  // Measured in Windows 95 Paint: the pattern stays on the screen when the
+  // view is scrolled, read with the view scrolled by 178 and 108 pixels at
+  // 100 %, and at 400 %. A frame that lies at the same place of the screen
+  // shows the same pattern, scrolled or not.
+  test.each([
+    [{ x: 183, y: 113 }, 1, { x: 178, y: 108 }],
+    [{ x: 300, y: 200 }, 1, { x: 1, y: 2 }],
+    [{ x: 64, y: 37 }, 4, { x: 176, y: 108 }],
+  ])(
+    'keeps the pattern on the screen for a box at %p at %d times its size scrolled by %p',
+    (corner, zoom, scrolled) => {
+      const box = { ...corner, width: 30, height: 20 };
+      const onScreen = {
+        x: corner.x - scrolled.x / zoom,
+        y: corner.y - scrolled.y / zoom,
+      };
+
+      const frame = getSelectionFrame(box, zoom, scrolled);
+      const unscrolled = getSelectionFrame({ ...box, ...onScreen }, zoom);
+
+      expect(frame.left - scrolled.x).toBe(unscrolled.left);
+      expect(frame.patternOffset).toEqual(unscrolled.patternOffset);
+    },
+  );
+
+  test('counts the pattern from the screen for a scrolled view', () => {
+    const { patternOffset } = getSelectionFrame(
+      { x: 5, y: 5, width: 100, height: 60 },
+      1,
+      { x: 178, y: 108 },
+    );
+
+    expect(patternOffset).toEqual({ x: 1, y: 6 });
+  });
 });
 
 /**
