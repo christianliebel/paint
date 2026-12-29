@@ -1242,4 +1242,16 @@ describe('Dialogs', () => {
     cy.pressKeys('Escape');
     cy.paintApp().find('paint-dialog-about').should('not.exist');
   });
+
+  // Measured in Windows 95 Paint at True Color: the inside of a part's
+  // help window is ffffee.
+  it('fills the help window of a part with its light yellow', () => {
+    cy.menu('Image', 'Attributes...');
+    cy.dialog('Attributes');
+    cy.pressKeys('Shift+F1');
+    cy.paintApp()
+      .find('paint-help-window')
+      .find('div.window')
+      .should('have.css', 'background-color', 'rgb(255, 255, 238)');
+  });
 });
