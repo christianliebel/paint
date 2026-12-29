@@ -308,7 +308,7 @@ export class TextArea extends LitElement implements TextEditing {
     // The browser's own paste, see isNativePasteKey().
     textarea.addEventListener('paste', (event) => {
       const pasted = event.clipboardData?.getData('text/plain') ?? '';
-      const inserted = pasted.split(/\r\n?/).join('\n');
+      const inserted = pasted.replaceAll(/\r\n?/g, '\n');
       if (inserted && !this.fitsPaste(inserted)) {
         event.preventDefault();
         void this.showNoRoomToPaste();
@@ -1255,7 +1255,7 @@ export class TextArea extends LitElement implements TextEditing {
     }
 
     const { selectionStart, selectionEnd, value } = textarea;
-    const last = [...value.slice(0, selectionStart)].pop() ?? '';
+    const last = Array.from(value.slice(0, selectionStart)).at(-1) ?? '';
     const start =
       selectionStart === selectionEnd
         ? selectionStart - last.length
@@ -1555,7 +1555,7 @@ export class TextArea extends LitElement implements TextEditing {
     if (!textarea || !pasted) {
       return;
     }
-    const inserted = pasted.split(/\r\n?/).join('\n');
+    const inserted = pasted.replaceAll(/\r\n?/g, '\n');
     if (this.fitsPaste(inserted)) {
       this.changeText(textarea.selectionStart, textarea.selectionEnd, inserted);
     } else {
