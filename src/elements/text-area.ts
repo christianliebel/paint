@@ -1223,6 +1223,9 @@ export class TextArea extends LitElement implements TextEditing {
       case 'deleteToLineEnd':
         this.deleteToLineEnd();
         return;
+      case 'deleteBack':
+        this.deleteBack();
+        return;
       case 'undo':
         this.undo();
         return;
@@ -1238,6 +1241,27 @@ export class TextArea extends LitElement implements TextEditing {
       case 'selectAll':
         this.selectAll();
         return;
+    }
+  }
+
+  /**
+   * Deletes the selection, or the character before the caret, as Backspace
+   * does, see getTextKeyCommand().
+   */
+  private deleteBack(): void {
+    const { textarea } = this;
+    if (!textarea) {
+      return;
+    }
+
+    const { selectionStart, selectionEnd, value } = textarea;
+    const last = [...value.slice(0, selectionStart)].pop() ?? '';
+    const start =
+      selectionStart === selectionEnd
+        ? selectionStart - last.length
+        : selectionStart;
+    if (start < selectionEnd) {
+      this.changeText(start, selectionEnd, '');
     }
   }
 

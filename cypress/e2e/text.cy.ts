@@ -344,6 +344,17 @@ describe('Text', () => {
     );
   });
 
+  // Measured in Windows 95 Paint (9 of 9): Ctrl+H acts as Backspace.
+  it('deletes the character before the caret with Ctrl+H', () => {
+    typeIntoBox();
+    expectFocusInTextField();
+    cy.pressKeys('Ctrl+H');
+    cy.paintApp()
+      .find('paint-text-area')
+      .find('textarea')
+      .should('have.value', 'ab');
+  });
+
   it('takes back a drag of the frame of a box by Esc from its field', () => {
     typeIntoBox();
     // The frame line above the box lies two rows above it. The frame lies
