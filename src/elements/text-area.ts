@@ -782,8 +782,8 @@ export class TextArea extends LitElement implements TextEditing {
 
   /**
    * Shows the caret where the field has its own, while the field has the
-   * focus and nothing is selected in it. It shows at once after every
-   * change, and blinks from there.
+   * focus and nothing is selected in it. It shows at once where it moves
+   * to, and blinks from there.
    */
   private updateCaret(): void {
     const { caret, textarea } = this;
@@ -818,10 +818,23 @@ export class TextArea extends LitElement implements TextEditing {
     );
     const { x = 0, y = 0, width: boxWidth = 0 } = this.drawingContext.text;
     const left = x + getCaretOffset(width, boxWidth);
-    caret.style.transform = `translate(${left}px, ${y + line * pitch}px)`;
+    const place = `translate(${left}px, ${y + line * pitch}px)`;
+    const isMoved =
+      caret.style.transform !== place || caret.style.height !== `${pitch}px`;
+    caret.style.transform = place;
     caret.style.height = `${pitch}px`;
-    for (const animation of caret.getAnimations()) {
-      animation.currentTime = 0;
+    // Measured in Windows 95 Paint: a key or a click that moves the caret
+    // shows it at once for a whole half of the blink (a letter, Backspace,
+    // Left and Right, a click and End, 8 of 8 each); End and a click where
+    // the caret stands already leave the blink alone (8 of 8 each). Not
+    // measured: a key that changes the text without moving the caret, as
+    // Del does, which leaves the blink alone here as well, a selection
+    // made with Shift and an arrow, and a caret that shows again, whose
+    // blink starts anew here, see the style of div.caret.
+    if (isMoved) {
+      for (const animation of caret.getAnimations()) {
+        animation.currentTime = 0;
+      }
     }
   }
 
