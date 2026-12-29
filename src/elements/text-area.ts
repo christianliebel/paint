@@ -386,12 +386,12 @@ export class TextArea extends LitElement implements TextEditing {
    * not take the drag back; the first Esc after it does, and the second
    * removes box and text (2 of 2). Measured in Windows 95 Paint as well
    * (one reading each): Esc while a handle of the picture is pressed keeps
-   * the box open with its text and only cancels the handle's drag. Known
-   * difference: here the press on the handle already ends the box and
-   * draws its text, so Esc finds no box. Esc with the right button held on
-   * the frame, or the left button held in the text while it selects, ends
-   * the text, as Esc without a button does. The canvas knows of neither of
-   * these two buttons, so Esc ends the text there.
+   * the box open with its text and only cancels the handle's drag, as
+   * here: the canvas holds the drag, see Canvas.isPointerHeld. Esc with
+   * the right button held on the frame, or the left button held in the
+   * text while it selects, ends the text, as Esc without a button does.
+   * The canvas knows of neither of these two buttons, so Esc ends the
+   * text there.
    *
    * A box that has lost the keys takes Esc in the same way, see
    * Canvas.discardEndedTextBox(). The application's own rule for touch
