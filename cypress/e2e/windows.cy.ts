@@ -120,8 +120,8 @@ describe('Picture and windows', () => {
     };
 
     beforeEach(() => {
+      // At a first visit the thumbnail shows with the first zoom.
       cy.menu('View', 'Zoom', 'Large Size');
-      cy.menu('View', 'Zoom', 'Show Thumbnail');
       thumbnailWindow().find('canvas').click();
       thumbnailWindow().should('not.have.attr', 'inactive');
     });

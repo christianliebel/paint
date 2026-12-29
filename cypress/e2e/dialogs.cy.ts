@@ -334,6 +334,8 @@ describe('Dialogs', () => {
   it('zooms by View > Zoom and still draws on the pixel under the pointer', () => {
     cy.menu('View', 'Zoom', 'Large Size');
     expectMagnification(4);
+    // The thumbnail, on at a first visit, would lie over the pixel.
+    cy.menu('View', 'Zoom', 'Show Thumbnail');
     cy.picture().should(($canvas) => {
       expect($canvas[0].getBoundingClientRect().width).to.equal(
         $canvas[0].width * 4,
