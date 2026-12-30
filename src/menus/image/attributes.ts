@@ -15,7 +15,7 @@ import {
 import { getCurrentContext } from '../../helpers/current-context';
 import { showDialog } from '../../helpers/dialog';
 import { finishDrawing } from '../../helpers/finish-drawing';
-import { showMessageBox } from '../../helpers/message-box';
+import { showWarning } from '../../helpers/message-box';
 import { resizePicture } from '../../helpers/resize-picture';
 import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import { updateContext } from '../../helpers/update-context';
@@ -135,12 +135,7 @@ async function checkSize(
     return 'stop';
   }
 
-  await showMessageBox(
-    owner,
-    'Bitmaps must be greater than one pixel on a side.',
-    'warning',
-    'Paint',
-  );
+  await showWarning(owner, 'Bitmaps must be greater than one pixel on a side.');
   if (width < 0 || height < 0) {
     return 'stop';
   }

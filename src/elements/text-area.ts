@@ -27,7 +27,7 @@ import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-
 import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
 import { inlineStyle } from '../helpers/inline-style';
 import { isComposingKey } from '../helpers/hotkeys-filter';
-import { showMessageBox } from '../helpers/message-box';
+import { showWarning } from '../helpers/message-box';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { isPressDuringIgnoredButton } from '../helpers/mouse-buttons';
 import { quoteFontFamily } from '../helpers/quote-font-family';
@@ -1594,11 +1594,9 @@ export class TextArea extends LitElement implements TextEditing {
    * here.
    */
   private async showNoRoomToPaste(): Promise<void> {
-    await showMessageBox(
+    await showWarning(
       this,
       'Not enough room to paste text.\nEnlarge the text area and try again.',
-      'warning',
-      'Paint',
     );
     this.releaseKeys();
   }
