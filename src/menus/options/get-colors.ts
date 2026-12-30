@@ -23,14 +23,20 @@ export class GetColorsAction implements MenuAction {
   ): Promise<void> {
     try {
       const buffer = await file.arrayBuffer();
-      this.readPalette(buffer).forEach(
-        (color, index) => (drawingContext.palette[index] = color),
-      );
+      // Measured in Windows 95 Paint: the file holds the 28 colors of the
+      // color box in the order of its wells, the upper row from the left,
+      // then the lower row, and Get Colors puts each into its well. The
+      // application's own rule: a file with fewer colors leaves the other
+      // wells as they are, and colors beyond the wells are left out.
+      const { palette } = drawingContext;
+      this.readPalette(buffer)
+        .slice(0, palette.length)
+        .forEach((color, index) => (palette[index] = color));
       updateContext(drawingContext.element);
     } catch {
       await showMessageBox(
         drawingContext.element,
-        `${file.name}\nPaint cannot open this file.\nThis file is not in the correct format.`,
+        `${file.name}\nPaint cannot open this file.\nThe file is not in the correct format.`,
         'warning',
         'Paint',
       );
@@ -74,6 +80,6 @@ export class GetColorsAction implements MenuAction {
       palette.push(`rgb(${r} ${g} ${b})`);
     }
 
-    return palette.slice(0, 26);
+    return palette;
   }
 }
