@@ -1,4 +1,5 @@
 import type { ToolCursor } from '../models/tool-cursor';
+import { getPatternLevel, isPatternBlack, parseColor } from './black-and-white';
 import { getToolCursorFill } from './tool-cursor-fill';
 
 /**
@@ -82,4 +83,27 @@ describe('getToolCursorFill', () => {
       getToolCursorFill({ x: 0, y: 0, size: 8, color: 'red' }, 1, true),
     ).toEqual({ 'background-color': 'red' });
   });
+
+  // The pattern of 0000FF is not the same with rows and columns swapped.
+  test.each<[string, number, number]>([
+    ['#0000FF', 146, 56],
+    ['#0000FF', -3, -5],
+    ['#0000FF', 5, -2],
+    ['#8080C0', -7, 3],
+  ])(
+    'shows the pattern of %s as the picture has it under a box at (%d,%d)',
+    (color, x, y) => {
+      const box = { x, y, size: 8, color };
+      const fill = getToolCursorFill(box, 1, true);
+      const level = getPatternLevel(parseColor(color) ?? { r: 0, g: 0, b: 0 });
+
+      for (let row = y; row < y + 8; row++) {
+        for (let column = x; column < x + 8; column++) {
+          expect(isBlackAt(box, fill, { x: column, y: row })).toBe(
+            isPatternBlack(level, column, row),
+          );
+        }
+      }
+    },
+  );
 });
