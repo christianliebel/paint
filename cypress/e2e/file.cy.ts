@@ -315,8 +315,9 @@ describe('File', () => {
         // What a real drag of a file over the picture reaches.
         const target = elementAt(doc, rect.left + 20, rect.top + 20);
         expect(target).to.equal(canvas);
-        // The data of a drag of a file, as the browser builds it: without
-        // a handle of the file system, as in Firefox and Safari.
+        // The data of a drag of a file, built by the page: the browser
+        // gives no handle of the file system for it (Chrome and Electron
+        // resolve it to nothing), so the file itself is opened.
         const dataTransfer = new win.DataTransfer();
         dataTransfer.items.add(file);
         const send = (type: 'dragover' | 'drop'): Event => {
