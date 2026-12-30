@@ -1,0 +1,64 @@
+import type { DrawingContext } from '../models/drawing-context';
+import { MAGNIFIER, PENCIL } from '../tools/all';
+import { ToolButtonHint } from './tool-button-hint';
+
+const HINT = 'Changes the magnification.';
+
+function createContext(tool = PENCIL, isPointerHeld = false): DrawingContext {
+  return { tool, element: { isPointerHeld } } as unknown as DrawingContext;
+}
+
+describe('ToolButtonHint', () => {
+  test('shows the hint while the pointer is over the button', () => {
+    const hint = new ToolButtonHint();
+
+    expect(hint.enter(HINT, createContext())).toBe(HINT);
+  });
+
+  // Measured in Windows 95 Paint: a button the pointer rested on without a
+  // click puts back the idle text when the pointer leaves it.
+  test('puts the text back as the pointer leaves a button it did not click', () => {
+    const hint = new ToolButtonHint();
+    hint.enter(HINT, createContext());
+
+    expect(hint.leave()).toBe(true);
+  });
+
+  // Measured in Windows 95 Paint: the hint of the Magnifier's and of the
+  // Pencil's button stays after a click, also over the picture.
+  test('keeps the hint of a button that was clicked as the pointer leaves it', () => {
+    const hint = new ToolButtonHint();
+    hint.enter(HINT, createContext());
+    hint.click();
+
+    expect(hint.leave()).toBe(false);
+  });
+
+  test('puts the text back again once the pointer comes back without a click', () => {
+    const hint = new ToolButtonHint();
+    hint.enter(HINT, createContext());
+    hint.click();
+    hint.leave();
+    hint.enter(HINT, createContext());
+
+    expect(hint.leave()).toBe(true);
+  });
+
+  // Measured in Windows 95 Paint (3 of 3): with a button of the Magnifier
+  // held in the picture, the left part keeps the Magnifier's hint over the
+  // tool box, and after the release there and back over the picture.
+  test('changes nothing while a press of the Magnifier is held', () => {
+    const hint = new ToolButtonHint();
+
+    expect(
+      hint.enter('The Brush', createContext(MAGNIFIER, true)),
+    ).toBeUndefined();
+    expect(hint.leave()).toBe(false);
+  });
+
+  test('shows the hint while another tool is held', () => {
+    const hint = new ToolButtonHint();
+
+    expect(hint.enter(HINT, createContext(PENCIL, true))).toBe(HINT);
+  });
+});

@@ -160,6 +160,7 @@ export class ToolBox extends LitElement {
         (tool) =>
           html` <paint-tool
             .tool=${tool}
+            .drawingContext=${this.drawingContext}
             role="button"
             aria-label="${tool.tooltip}"
             class="${this.drawingContext?.tool === tool
