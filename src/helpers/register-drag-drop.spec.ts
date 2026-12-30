@@ -158,6 +158,57 @@ describe('a drag that carries files', () => {
     ]);
   });
 
+  test('opens the file itself where its handle cannot be had', async () => {
+    const event = eventOf(['Files'], [fileItem(PICTURE)]);
+    event.dataTransfer.items[0].getAsFileSystemHandle = () =>
+      Promise.reject(new DOMException('Not allowed', 'NotAllowedError'));
+
+    await send('drop', event);
+
+    expect(openDocumentMock.mock.calls).toEqual([
+      [PICTURE, undefined, drawingContext],
+    ]);
+  });
+
+  test('passes over a folder that comes without a handle', async () => {
+    // A file that cannot be read, as a folder is without handles.
+    const folder = {
+      name: 'folder',
+      slice: () => ({
+        arrayBuffer: () =>
+          Promise.reject(new DOMException('Not found', 'NotFoundError')),
+      }),
+    } as unknown as File;
+    const event = eventOf(['Files'], [fileItem(folder), fileItem(PICTURE)]);
+
+    await send('drop', event);
+
+    expect(openDocumentMock.mock.calls).toEqual([
+      [PICTURE, undefined, drawingContext],
+    ]);
+  });
+
+  test('passes over an item whose file cannot be read', async () => {
+    const handle = {
+      kind: 'file',
+      getFile: () => Promise.reject(new DOMException('Gone', 'NotFoundError')),
+    } as unknown as FileSystemFileHandle;
+    const event = eventOf(
+      ['Files'],
+      [
+        {
+          kind: 'file',
+          getAsFile: () => null,
+          getAsFileSystemHandle: async () => handle,
+        },
+      ],
+    );
+
+    await expect(send('drop', event)).resolves.toBeUndefined();
+
+    expect(openDocumentMock).not.toHaveBeenCalled();
+  });
+
   test('opens only the first of two files', async () => {
     const second = new File(['png'], 'second.png', { type: 'image/png' });
     const event = eventOf(['Files'], [fileItem(PICTURE), fileItem(second)]);

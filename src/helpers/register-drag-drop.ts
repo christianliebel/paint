@@ -86,20 +86,42 @@ function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {
 }
 
 /**
- * Opens the first of the dropped files that is not a folder.
+ * Opens the first of the dropped files that can be read. A folder, or a
+ * file that cannot be read, is passed over without a message. Not
+ * measured: a folder dropped on Paint.
  */
 async function openFirstFile(
   files: DroppedFile[],
   drawingContext: DrawingContext,
 ): Promise<void> {
-  const handles = await Promise.all(files.map(({ handle }) => handle));
-  const index = handles.findIndex((handle) =>
-    handle ? isFileHandle(handle) : true,
-  );
-  const handle = handles[index] as FileSystemFileHandle | null | undefined;
-  const file = files[index]?.file ?? (await handle?.getFile());
-  if (file) {
-    await openDocument(file, handle ?? undefined, drawingContext);
+  const readable = await Promise.all(files.map(readDroppedFile));
+  const found = readable.find((entry) => entry !== undefined);
+  if (found) {
+    await openDocument(found.file, found.handle, drawingContext);
+  }
+}
+
+/**
+ * Returns the file and its handle, or nothing for a folder and for a file
+ * that cannot be read.
+ */
+async function readDroppedFile(
+  dropped: DroppedFile,
+): Promise<{ file: File; handle?: FileSystemFileHandle } | undefined> {
+  try {
+    const handle = await dropped.handle;
+    if (handle && !isFileHandle(handle)) {
+      return undefined;
+    }
+    const file = dropped.file ?? (await handle?.getFile());
+    if (!file) {
+      return undefined;
+    }
+    // Without handles, a folder comes as a file that cannot be read.
+    await file.slice(0, 1).arrayBuffer();
+    return { file, handle: handle ?? undefined };
+  } catch {
+    return undefined;
   }
 }
 
