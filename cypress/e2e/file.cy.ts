@@ -315,18 +315,10 @@ describe('File', () => {
         // What a real drag of a file over the picture reaches.
         const target = elementAt(doc, rect.left + 20, rect.top + 20);
         expect(target).to.equal(canvas);
-        const dataTransfer = {
-          items: [
-            {
-              kind: 'file',
-              getAsFileSystemHandle: async () => ({
-                kind: 'file',
-                name: file.name,
-                getFile: async () => file,
-              }),
-            },
-          ],
-        };
+        // The data of a drag of a file, as the browser builds it: without
+        // a handle of the file system, as in Firefox and Safari.
+        const dataTransfer = new win.DataTransfer();
+        dataTransfer.items.add(file);
         const send = (type: 'dragover' | 'drop'): Event => {
           const event = new win.Event(type, {
             bubbles: true,
