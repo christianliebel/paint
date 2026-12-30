@@ -18,7 +18,6 @@ export class InsetContainer extends LitElement {
    */
   @property({ reflect: true }) corners: 'light' | 'dark' | 'none' = 'none';
 
-  // TODO: InsetContainer should not define align-items, maybe not even display: flex.
   static get styles(): CSSResultGroup {
     return css`
       :host {
@@ -36,9 +35,6 @@ export class InsetContainer extends LitElement {
             bottom / var(--paint-inset-light-length) 1px no-repeat border-box,
           linear-gradient(var(--button-light), var(--button-light)) right
             bottom / 1px var(--paint-inset-light-length) no-repeat border-box;
-
-        display: flex;
-        align-items: flex-end;
       }
 
       :host([corners='light']) {

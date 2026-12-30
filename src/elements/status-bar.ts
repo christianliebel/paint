@@ -39,6 +39,8 @@ export class StatusBar extends LitElement {
       }
 
       paint-inset-container {
+        display: flex;
+        align-items: flex-end;
         margin-left: 2px;
         flex: 1 0 204px;
         overflow: hidden;
