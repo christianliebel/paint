@@ -96,7 +96,7 @@ describe('a drag that carries files', () => {
 
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, handle, drawingContext],
+      [PICTURE, handle, drawingContext, true],
     ]);
   });
 
@@ -106,7 +106,7 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, undefined, drawingContext],
+      [PICTURE, undefined, drawingContext, true],
     ]);
   });
 
@@ -116,7 +116,7 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, undefined, drawingContext],
+      [PICTURE, undefined, drawingContext, true],
     ]);
   });
 
@@ -138,7 +138,7 @@ describe('a drag that carries files', () => {
     await dropped;
 
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, undefined, drawingContext],
+      [PICTURE, undefined, drawingContext, true],
     ]);
   });
 
@@ -157,7 +157,7 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, handle, drawingContext],
+      [PICTURE, handle, drawingContext, true],
     ]);
   });
 
@@ -169,7 +169,7 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, undefined, drawingContext],
+      [PICTURE, undefined, drawingContext, true],
     ]);
   });
 
@@ -187,7 +187,7 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, undefined, drawingContext],
+      [PICTURE, undefined, drawingContext, true],
     ]);
   });
 
@@ -291,7 +291,7 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, handle, drawingContext],
+      [PICTURE, handle, drawingContext, true],
     ]);
   });
 
@@ -302,7 +302,7 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock.mock.calls).toEqual([
-      [PICTURE, undefined, drawingContext],
+      [PICTURE, undefined, drawingContext, true],
     ]);
   });
 });
@@ -361,7 +361,7 @@ test('a dialog refuses drops only in its own application', async () => {
   expect(overFirst.dataTransfer.dropEffect).toBe('none');
   expect(overSecond.dataTransfer.dropEffect).toBe('copy');
   expect(openDocumentMock.mock.calls).toEqual([
-    [PICTURE, undefined, secondContext],
+    [PICTURE, undefined, secondContext, true],
   ]);
 });
 

@@ -168,6 +168,48 @@ describe('loadFileAndAdjustCanvas', () => {
     expect(context.drawImage).not.toHaveBeenCalled();
   });
 
+  // Measured in Windows 95 Paint (2 of 2): a dropped cursor file brings
+  // the message that the file cannot be read.
+  test('refuses a cursor file that the browser could decode, where asked', async () => {
+    getImageFromBlobMock.mockResolvedValue(createImage(32, 32));
+    new Uint8Array(header).set([0, 0, 2, 0]);
+    const onUnreadable = jest.fn();
+    file = { name: 'check.cur', slice } as unknown as File;
+
+    await expect(
+      loadFileAndAdjustCanvas(
+        file,
+        drawingContext,
+        undefined,
+        onUnreadable,
+        true,
+      ),
+    ).rejects.toBeInstanceOf(UnreadableFileError);
+
+    expect(onUnreadable).toHaveBeenCalledTimes(1);
+    expect(showDialogMock).toHaveBeenCalledWith(
+      drawingContext.element,
+      'paint-dialog-message-box',
+      expect.objectContaining({
+        prompt:
+          'check.cur\nPaint cannot read this file.\nThis is not a valid bitmap file.',
+        closeDisabled: true,
+      }),
+    );
+    expect(getImageFromBlobMock).not.toHaveBeenCalled();
+    expect(drawingContext.canvas?.width).toBe(300);
+  });
+
+  test('opens a cursor file where it is not refused', async () => {
+    getImageFromBlobMock.mockResolvedValue(createImage(32, 32));
+    new Uint8Array(header).set([0, 0, 2, 0]);
+
+    await loadFileAndAdjustCanvas(file, drawingContext);
+
+    expect(showDialogMock).not.toHaveBeenCalled();
+    expect(drawingContext.canvas?.width).toBe(32);
+  });
+
   // Measured in Windows 95 Paint: a file of 0 bytes opens as a new white
   // picture of the remembered size, without a message.
   test('reads a file of no bytes as a new white picture', async () => {

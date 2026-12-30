@@ -57,14 +57,28 @@ export async function readImageFile(
   try {
     return await getImageFromBlob(file);
   } catch {
-    onUnreadable?.();
-    await showDialog(owner, 'paint-dialog-message-box', {
-      prompt: getUnreadableFileMessage(file.name),
-      icon: 'warning',
-      title: 'Paint',
-      layout: 'ok',
-      closeDisabled: true,
-    });
-    throw new UnreadableFileError(file.name);
+    return refuseImageFile(file, owner, onUnreadable);
   }
+}
+
+/**
+ * Tells in the application of the given node that the file cannot be read,
+ * as readImageFile() does for a file that is no image: the given function
+ * is called, then the message shows, and an UnreadableFileError is thrown
+ * once it is closed.
+ */
+export async function refuseImageFile(
+  file: File,
+  owner: Node | null,
+  onUnreadable?: () => void,
+): Promise<never> {
+  onUnreadable?.();
+  await showDialog(owner, 'paint-dialog-message-box', {
+    prompt: getUnreadableFileMessage(file.name),
+    icon: 'warning',
+    title: 'Paint',
+    layout: 'ok',
+    closeDisabled: true,
+  });
+  throw new UnreadableFileError(file.name);
 }

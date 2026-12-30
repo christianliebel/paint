@@ -251,6 +251,7 @@ describe('openDocument', () => {
       drawingContext,
       expect.any(Function),
       expect.any(Function),
+      false,
     );
   });
 
@@ -264,6 +265,21 @@ describe('openDocument', () => {
       drawingContext,
       expect.any(Function),
       expect.any(Function),
+      false,
+    );
+  });
+
+  test('lets the loader refuse a cursor file where asked', async () => {
+    const file = new File([], 'check.cur');
+
+    await openDocument(file, undefined, drawingContext, true);
+
+    expect(loadFileAndAdjustCanvasMock).toHaveBeenCalledWith(
+      file,
+      drawingContext,
+      expect.any(Function),
+      expect.any(Function),
+      true,
     );
   });
 

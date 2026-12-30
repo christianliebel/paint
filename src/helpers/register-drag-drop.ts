@@ -48,6 +48,14 @@ type DropEntry =
  * focus. A folder brings a message, see openFirstFile(). Not measured: a
  * drop while a menu of the application is open.
  *
+ * Measured in Windows 95 Paint (2 of 2): a dropped cursor file (.cur), on
+ * an untouched picture, brings the message that the file cannot be read,
+ * with its path, as a text file does; here it is refused by its first
+ * bytes, which the browser would decode as a picture. Not measured: File >
+ * Open of a cursor file, which opens it here as a picture, a cursor file
+ * dropped on a changed picture, which asks first here as for a text file,
+ * and icon files (.ico), which open here as pictures.
+ *
  * The application's own rule, without a reading (Windows 95 Paint was not
  * read with a dragged text): a drag that carries no files, such as a text,
  * a link or a picture of a page, is refused over the whole application, so
@@ -129,7 +137,7 @@ async function openFirstFile(
   const found = entries.find((entry) => entry && 'file' in entry);
   const folder = entries.find((entry) => entry && 'folder' in entry);
   if (found && 'file' in found) {
-    await openDocument(found.file, found.handle, drawingContext);
+    await openDocument(found.file, found.handle, drawingContext, true);
   } else if (folder && 'folder' in folder) {
     await showWarning(
       drawingContext.element,

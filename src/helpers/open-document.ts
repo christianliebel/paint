@@ -57,12 +57,14 @@ import { replaceDocument } from './update-document-context';
  * registerDragDrop(); measured in Windows 95 Paint for a drop as well: the
  * question and the message as for File > Open, a text box with text or a
  * floating box is put into the picture before the question and stays there
- * after Cancel.
+ * after Cancel. The last argument tells whether a cursor file is refused as
+ * a file that cannot be read, see registerDragDrop().
  */
 export async function openDocument(
   file: File,
   handle: FileSystemFileHandle | undefined,
   drawingContext: DrawingContext,
+  refusesCursor = false,
 ): Promise<void> {
   finishDrawing(drawingContext);
 
@@ -89,6 +91,7 @@ export async function openDocument(
       drawingContext,
       () => cancelDrawing(drawingContext),
       () => giveUpDocument(drawingContext),
+      refusesCursor,
     );
   } catch (error) {
     if (error instanceof UnreadableFileError) {

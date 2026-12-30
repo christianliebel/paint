@@ -1,0 +1,13 @@
+import { isCursorFile } from './cursor-file';
+
+describe('isCursorFile', () => {
+  test.each<[string, number[], boolean]>([
+    ['a cursor file', [0, 0, 2, 0, 1, 0], true],
+    ['an icon file', [0, 0, 1, 0, 1, 0], false],
+    ['a bitmap', [0x42, 0x4d, 0, 0], false],
+    ['a PNG file', [0x89, 0x50, 0x4e, 0x47], false],
+    ['a file of three bytes', [0, 0, 2], false],
+  ])('tells %s', (_kind, bytes, expected) => {
+    expect(isCursorFile(new Uint8Array(bytes))).toBe(expected);
+  });
+});
