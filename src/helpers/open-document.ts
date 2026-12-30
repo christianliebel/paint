@@ -24,12 +24,13 @@ import { replaceDocument } from './update-document-context';
  * file handle is only kept for the types that Paint writes, PNG and the
  * bitmap (.bmp, .dib), which File > Save writes as a 24-bit bitmap whatever
  * the number of bits of the file was; files of other types are saved via
- * Save As. Not measured: File > Save of an opened bitmap of fewer than 24
- * bits. Measured in Windows 95 Paint: Save As of an opened file preselects
- * the type of the file's depth ("16 Color Bitmap" for a 4-bit file, "256
- * Color Bitmap" for an 8-bit one, "24-bit Bitmap" for a 24-bit one), so the
- * original probably keeps the depth; here 24 bits are written, with the
- * same pixels.
+ * Save As. Measured in Windows 95 Paint: Save As of an opened file
+ * preselects the type of the file's depth ("16 Color Bitmap" for a 4-bit
+ * file, "256 Color Bitmap" for an 8-bit one, "24-bit Bitmap" for a 24-bit
+ * one), and File > Save of an opened bitmap of 8, 4 or 1 bit keeps the
+ * file's depth and its color table, with only the changed pixels changed
+ * (2 of 2 each, for files Paint had written itself). Not built: here 24
+ * bits are written, with the same pixels.
  *
  * A file that is not an image is reported to the user, after the question to
  * save, see readImageFile(). The picture keeps its pixels and its size, but
