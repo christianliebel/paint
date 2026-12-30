@@ -14,7 +14,11 @@ import { isPointerHeld } from './is-pointer-held';
  * reading). While a button of the Magnifier is held
  * in the picture, the buttons of the tool box under the pointer change
  * nothing, also after the release over them (3 of 3). Not measured: the
- * buttons under the pointer while another tool is dragged.
+ * buttons under the pointer while another tool is dragged. Not measured:
+ * the buttons of the other tools, which keep their hint the same way here.
+ * Not measured: a second click on the Magnifier's button, which goes back
+ * to the tool before, after which the Magnifier's button keeps its hint
+ * the same way here.
  */
 export class ToolButtonHint {
   private shown = false;
