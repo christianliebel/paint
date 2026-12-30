@@ -240,8 +240,11 @@ export function convertToBlackAndWhite(data: Uint8ClampedArray): void {
  * diagonal, the outlines of one pixel of the Rectangle and the Ellipse and
  * transparent letters all black, all white and all white (2 of 2, 8080C0
  * 1 of 1), the secondary color 8080C0 a Pencil stroke of the right button
- * white (2 of 2). Not measured with such colors: the Curve, the Polygon and
- * the Rounded Rectangle. Lines of 2 to 5 pixels, outlines of 2 to 5 pixels,
+ * white (2 of 2). With the kept primary color 8080C0, the Curve, the Polygon
+ * and the Rounded Rectangle of one pixel drew every pixel of their strokes
+ * white, and of three pixels the pattern of the color (2 of 2 each), and
+ * the Line of 2, 4 and 5 pixels took the pattern as well (2 of 2). Lines
+ * of 2 to 5 pixels, outlines of 2 to 5 pixels,
  * Curves of 2 to 5 pixels, and everything that is filled, take the pattern
  * (with a kept color read for the Line of 3 pixels, the Brush, the
  * Airbrush, the Eraser, Fill With Color and the filling of a Rectangle).
