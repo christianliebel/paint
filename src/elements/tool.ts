@@ -1,7 +1,9 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { inlineStyle } from '../helpers/inline-style';
+import type { DrawingContext } from '../models/drawing-context';
 import type { ToolDefinition } from '../models/tool-definition';
+import { ToolButtonHint } from '../helpers/tool-button-hint';
 
 @customElement('paint-tool')
 export class Tool extends LitElement {
@@ -73,21 +75,40 @@ export class Tool extends LitElement {
     `;
   }
 
+  /**
+   * The drawing context of the application, for the hint, see
+   * ToolButtonHint.
+   */
+  @property({ attribute: false }) drawingContext?: DrawingContext;
+
+  private readonly hint = new ToolButtonHint();
+
   constructor() {
     super();
-    this.addEventListener('pointerenter', () =>
-      this.dispatchEvent(
-        new CustomEvent('set-help-text', {
-          detail: this.tool?.helpText ?? '',
-          bubbles: true,
-          composed: true,
-        }),
-      ),
-    );
-    this.addEventListener('pointerleave', () =>
-      this.dispatchEvent(
-        new CustomEvent('set-help-text', { bubbles: true, composed: true }),
-      ),
+    this.addEventListener('pointerenter', () => {
+      const hint = this.hint.enter(
+        this.tool?.helpText ?? '',
+        this.drawingContext,
+      );
+      if (hint !== undefined) {
+        this.dispatchHelpText(hint);
+      }
+    });
+    this.addEventListener('click', () => this.hint.click());
+    this.addEventListener('pointerleave', () => {
+      if (this.hint.leave()) {
+        this.dispatchHelpText();
+      }
+    });
+  }
+
+  private dispatchHelpText(detail?: string): void {
+    this.dispatchEvent(
+      new CustomEvent('set-help-text', {
+        detail,
+        bubbles: true,
+        composed: true,
+      }),
     );
   }
 
