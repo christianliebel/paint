@@ -65,7 +65,8 @@ export class EraserTool extends FreehandTool {
    * Shows the square of the eraser under the pointer.
    *
    * Measured in Windows 95 Paint: the square has a black outline and shows
-   * the secondary color inside. The outline is one pixel of the screen wide,
+   * the secondary color inside, in black and white its pattern, see
+   * getToolCursorFill(). The outline is one pixel of the screen wide,
    * however much the picture is enlarged, so the canvas draws the square,
    * not the tool. At normal size, the erasers of one and two pixels are too
    * small to show anything inside.
