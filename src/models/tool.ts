@@ -163,6 +163,12 @@ export interface Tool {
    */
   keepsMarkInMenuMode?(): boolean;
   /**
+   * Returns whether the status bar keeps the position of the press while a
+   * button is held, wherever the pointer goes, and after a release outside
+   * of the picture.
+   */
+  keepsPressPosition?(): boolean;
+  /**
    * Returns whether the status bar shows no position while the pointer is at
    * the given pixel of the picture. The last argument is where the pointer
    * is on the screen, as for a press.

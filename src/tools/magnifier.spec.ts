@@ -108,6 +108,12 @@ describe('MagnifierTool', () => {
     ]);
   });
 
+  // Measured in Windows 95 Paint (3 of 3): the position field keeps the
+  // pixel of the press while a button is held, wherever the pointer goes.
+  test('keeps the position of the press in the status bar while held', () => {
+    expect(new MagnifierTool().keepsPressPosition()).toBe(true);
+  });
+
   test('chooses the tool before it with the release', () => {
     new MagnifierTool().onPointerUp(334, 203, drawingContext);
     expect(drawingContext.tool).toBe(pencil);
