@@ -5,7 +5,7 @@ import {
 } from '../../helpers/black-and-white-mode';
 import { showCanvasSizeError } from '../../helpers/canvas-size';
 import { showDialog } from '../../helpers/dialog';
-import { showMessageBox } from '../../helpers/message-box';
+import { showWarning } from '../../helpers/message-box';
 import { resizePicture } from '../../helpers/resize-picture';
 import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import type { DrawingContext } from '../../models/drawing-context';
@@ -22,7 +22,7 @@ jest.mock('../../helpers/canvas-size', () => ({
 }));
 jest.mock('../../helpers/dialog', () => ({ showDialog: jest.fn() }));
 jest.mock('../../helpers/finish-drawing', () => ({ finishDrawing: jest.fn() }));
-jest.mock('../../helpers/message-box', () => ({ showMessageBox: jest.fn() }));
+jest.mock('../../helpers/message-box', () => ({ showWarning: jest.fn() }));
 jest.mock('../../helpers/resize-picture', () => ({ resizePicture: jest.fn() }));
 jest.mock('../../helpers/stored-canvas-size', () => ({
   ...jest.requireActual('../../helpers/stored-canvas-size'),
@@ -30,7 +30,7 @@ jest.mock('../../helpers/stored-canvas-size', () => ({
 }));
 
 const showDialogMock = jest.mocked(showDialog) as unknown as jest.Mock;
-const showMessageBoxMock = jest.mocked(showMessageBox);
+const showWarningMock = jest.mocked(showWarning);
 const showCanvasSizeErrorMock = jest.mocked(showCanvasSizeError);
 const resizePictureMock = jest.mocked(resizePicture);
 const storeCanvasSizeMock = jest.mocked(storeCanvasSize);
@@ -219,12 +219,10 @@ describe('AttributesAction', () => {
 
       await new AttributesAction().execute(drawingContext);
 
-      expect(showMessageBoxMock.mock.calls).toEqual([
+      expect(showWarningMock.mock.calls).toEqual([
         [
           drawingContext.element,
           'Bitmaps must be greater than one pixel on a side.',
-          'warning',
-          'Paint',
         ],
       ]);
       expect(resizePictureMock).not.toHaveBeenCalled();
@@ -362,8 +360,8 @@ describe('AttributesAction', () => {
 
         await new AttributesAction().execute(drawingContext);
 
-        expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
-        expect(showMessageBoxMock.mock.invocationCallOrder[0]).toBeLessThan(
+        expect(showWarningMock).toHaveBeenCalledTimes(1);
+        expect(showWarningMock.mock.invocationCallOrder[0]).toBeLessThan(
           showDialogMock.mock.invocationCallOrder[1],
         );
         expect(question()).toEqual([
@@ -390,7 +388,7 @@ describe('AttributesAction', () => {
 
         await new AttributesAction().execute(drawingContext);
 
-        expect(showMessageBoxMock).toHaveBeenCalledTimes(1);
+        expect(showWarningMock).toHaveBeenCalledTimes(1);
         expect(turnColorsMock).toHaveBeenCalledTimes(conversions);
       },
     );

@@ -23,6 +23,30 @@ export function showMessageBox(
 }
 
 /**
+ * Shows a message of Paint with the warning icon and OK only, and returns
+ * when it was closed.
+ *
+ * Measured in Windows 95 Paint: such messages have the grey close button
+ * and Move only in the menu of their title bar, as the title menu here
+ * shows for a grey close button: "Bitmaps must be greater than one pixel
+ * on a side." of Image > Attributes, the message of Options > Get Colors
+ * about a file that is no palette, and "Not enough room to paste text." of
+ * the Text tool (one reading each).
+ */
+export function showWarning(
+  owner: Node | null,
+  prompt: string,
+): Promise<MessageBoxResult | undefined> {
+  return showDialog(owner, 'paint-dialog-message-box', {
+    prompt,
+    icon: 'warning',
+    title: 'Paint',
+    layout: 'ok',
+    closeDisabled: true,
+  });
+}
+
+/**
  * Shows a message of a dialog that stays open behind it, centred on the
  * dialog's window, see centreOnApp(), and returns when it was closed.
  *

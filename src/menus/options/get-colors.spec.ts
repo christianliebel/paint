@@ -1,12 +1,12 @@
 import { fileOpen } from 'browser-fs-access';
 import { DEFAULT_PALETTE } from '../../data/colors';
-import { showMessageBox } from '../../helpers/message-box';
+import { showWarning } from '../../helpers/message-box';
 import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import { GetColorsAction } from './get-colors';
 
 jest.mock('browser-fs-access', () => ({ fileOpen: jest.fn() }));
-jest.mock('../../helpers/message-box', () => ({ showMessageBox: jest.fn() }));
+jest.mock('../../helpers/message-box', () => ({ showWarning: jest.fn() }));
 jest.mock('../../helpers/update-context', () => ({ updateContext: jest.fn() }));
 
 type Color = [red: number, green: number, blue: number];
@@ -59,7 +59,7 @@ describe('GetColorsAction', () => {
       createColors(28).map(([red]) => `rgb(${red} 0 0)`),
     );
     expect(updateContext).toHaveBeenCalledWith(drawingContext.element);
-    expect(showMessageBox).not.toHaveBeenCalled();
+    expect(showWarning).not.toHaveBeenCalled();
   });
 
   test('leaves the other wells as they are for a file with fewer colors', async () => {
@@ -99,11 +99,9 @@ describe('GetColorsAction', () => {
 
     await new GetColorsAction().execute(drawingContext);
 
-    expect(showMessageBox).toHaveBeenCalledWith(
+    expect(showWarning).toHaveBeenCalledWith(
       drawingContext.element,
       'notes.pal\nPaint cannot open this file.\nThe file is not in the correct format.',
-      'warning',
-      'Paint',
     );
     expect(drawingContext.palette).toEqual(DEFAULT_PALETTE);
     expect(updateContext).not.toHaveBeenCalled();
@@ -116,6 +114,6 @@ describe('GetColorsAction', () => {
     await new GetColorsAction().execute(drawingContext);
 
     expect(drawingContext.palette).toEqual(DEFAULT_PALETTE);
-    expect(showMessageBox).not.toHaveBeenCalled();
+    expect(showWarning).not.toHaveBeenCalled();
   });
 });

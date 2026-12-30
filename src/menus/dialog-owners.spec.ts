@@ -1,7 +1,7 @@
 import { fileOpen } from 'browser-fs-access';
 import { showCanvasSizeError } from '../helpers/canvas-size';
 import { showDialog } from '../helpers/dialog';
-import { showMessageBox } from '../helpers/message-box';
+import { showWarning } from '../helpers/message-box';
 import type { DrawingContext } from '../models/drawing-context';
 import type { MenuAction } from '../models/menu-action';
 import { AboutAction } from './help/about';
@@ -18,7 +18,7 @@ jest.mock('../helpers/canvas-size', () => ({
 }));
 jest.mock('../helpers/dialog', () => ({ showDialog: jest.fn() }));
 jest.mock('../helpers/finish-drawing', () => ({ finishDrawing: jest.fn() }));
-jest.mock('../helpers/message-box', () => ({ showMessageBox: jest.fn() }));
+jest.mock('../helpers/message-box', () => ({ showWarning: jest.fn() }));
 
 const showDialogMock = jest.mocked(showDialog) as unknown as jest.Mock;
 
@@ -98,7 +98,7 @@ describe('the dialogs of the commands', () => {
     [
       'Get Colors',
       new GetColorsAction(),
-      () => jest.mocked(showMessageBox),
+      () => jest.mocked(showWarning),
       undefined,
     ],
   ])('%s names the canvas', async (_command, action, shown, result) => {

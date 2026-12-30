@@ -1,5 +1,5 @@
 import { showDialog } from './dialog';
-import { showDialogMessage, showMessageBox } from './message-box';
+import { showDialogMessage, showMessageBox, showWarning } from './message-box';
 
 jest.mock('./dialog', () => ({ showDialog: jest.fn() }));
 
@@ -15,6 +15,28 @@ describe('showMessageBox', () => {
       owner,
       'paint-dialog-message-box',
       { prompt: 'Prompt', icon: 'warning', title: 'Paint', layout: 'yes-no' },
+    );
+  });
+});
+
+describe('showWarning', () => {
+  // Measured in Windows 95 Paint: the messages with OK only have the grey
+  // close button and Move only in the menu of their title bar.
+  test('shows a warning of Paint with OK only, its close button grey', () => {
+    const owner = { localName: 'paint-text-area' } as unknown as Node;
+
+    void showWarning(owner, 'Not enough room to paste text.');
+
+    expect(jest.mocked(showDialog)).toHaveBeenCalledWith(
+      owner,
+      'paint-dialog-message-box',
+      {
+        prompt: 'Not enough room to paste text.',
+        icon: 'warning',
+        title: 'Paint',
+        layout: 'ok',
+        closeDisabled: true,
+      },
     );
   });
 });

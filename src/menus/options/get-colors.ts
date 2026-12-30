@@ -1,5 +1,5 @@
 import { fileOpen } from 'browser-fs-access';
-import { showMessageBox } from '../../helpers/message-box';
+import { showWarning } from '../../helpers/message-box';
 import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuAction } from '../../models/menu-action';
@@ -34,11 +34,9 @@ export class GetColorsAction implements MenuAction {
         .forEach((color, index) => (palette[index] = color));
       updateContext(drawingContext.element);
     } catch {
-      await showMessageBox(
+      await showWarning(
         drawingContext.element,
         `${file.name}\nPaint cannot open this file.\nThe file is not in the correct format.`,
-        'warning',
-        'Paint',
       );
     }
   }
