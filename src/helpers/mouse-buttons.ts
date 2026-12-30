@@ -200,6 +200,19 @@ export function isRightReleaseDuringOtherButton({
 }
 
 /**
+ * Returns whether an event of the pointer tells of the release of the right
+ * button: the release of the pointer, or a move that tells of it while
+ * another button is still held, see isRightReleaseDuringOtherButton().
+ */
+export function isRightButtonRelease(
+  event: ButtonChange & Pick<PointerEvent, 'type'>,
+): boolean {
+  return event.type === 'pointerup'
+    ? event.button === 2
+    : isRightReleaseDuringOtherButton(event);
+}
+
+/**
  * Returns whether a move of the pointer tells of the release of the left
  * mouse button while the right button is still held: the browser sends no
  * release of the pointer then.
