@@ -110,7 +110,11 @@ async function drop(file: File, drawingContext: DrawingContext) {
     preventDefault: () => undefined,
     dataTransfer: {
       items: [
-        { kind: 'file', getAsFileSystemHandle: async () => handleOf(file) },
+        {
+          kind: 'file',
+          getAsFile: () => file,
+          getAsFileSystemHandle: async () => handleOf(file),
+        },
       ],
     },
   });

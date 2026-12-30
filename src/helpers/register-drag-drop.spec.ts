@@ -96,6 +96,78 @@ describe('a drag that carries files', () => {
       [PICTURE, handle, drawingContext],
     ]);
   });
+
+  test('opens the file without a handle where the browser has none', async () => {
+    const event = eventOf(['Files'], [fileItem(PICTURE)]);
+
+    await send('drop', event);
+
+    expect(openDocumentMock.mock.calls).toEqual([
+      [PICTURE, undefined, drawingContext],
+    ]);
+  });
+
+  test('opens the file without a handle where none is given', async () => {
+    const event = eventOf(['Files'], [fileItem(PICTURE, null)]);
+
+    await send('drop', event);
+
+    expect(openDocumentMock.mock.calls).toEqual([
+      [PICTURE, undefined, drawingContext],
+    ]);
+  });
+
+  test('takes the files before the data of the drop is emptied', async () => {
+    let isEmptied = false;
+    const item: FakeItem = {
+      kind: 'file',
+      getAsFile: () => (isEmptied ? null : PICTURE),
+      getAsFileSystemHandle: async () => null,
+    };
+    const event = eventOf(['Files']);
+    Object.defineProperty(event.dataTransfer, 'items', {
+      get: () => (isEmptied ? [] : [item]),
+    });
+
+    const dropped = send('drop', event);
+    // The browser empties the data once the listener has returned.
+    isEmptied = true;
+    await dropped;
+
+    expect(openDocumentMock.mock.calls).toEqual([
+      [PICTURE, undefined, drawingContext],
+    ]);
+  });
+
+  test('passes over a folder and things that are no files', async () => {
+    const folder = { kind: 'directory' } as FileSystemHandle;
+    const handle = handleOf(PICTURE);
+    const event = eventOf(
+      ['text/plain', 'Files'],
+      [
+        { kind: 'string', getAsFile: () => null },
+        fileItem(new File([], 'folder'), folder),
+        fileItem(PICTURE, handle),
+      ],
+    );
+
+    await send('drop', event);
+
+    expect(openDocumentMock.mock.calls).toEqual([
+      [PICTURE, handle, drawingContext],
+    ]);
+  });
+
+  test('opens only the first of two files', async () => {
+    const second = new File(['png'], 'second.png', { type: 'image/png' });
+    const event = eventOf(['Files'], [fileItem(PICTURE), fileItem(second)]);
+
+    await send('drop', event);
+
+    expect(openDocumentMock.mock.calls).toEqual([
+      [PICTURE, undefined, drawingContext],
+    ]);
+  });
 });
 
 describe('while a dialog of the application is open', () => {
