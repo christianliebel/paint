@@ -1,5 +1,6 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { isDialogOpen } from './dialog';
+import { showWarning } from './message-box';
 import { openDocument } from './open-document';
 
 /**
@@ -9,7 +10,20 @@ import { openDocument } from './open-document';
 interface DroppedFile {
   file: File | null;
   handle: Promise<FileSystemHandle | null>;
+  /**
+   * The name of the folder, if the item is one.
+   */
+  folder?: string;
 }
+
+/**
+ * What a dropped item gives: a file to open, the name of a folder, or
+ * nothing.
+ */
+type DropEntry =
+  | { file: File; handle?: FileSystemFileHandle }
+  | { folder: string }
+  | undefined;
 
 /**
  * Opens a file dropped on the application, see openDocument().
@@ -31,8 +45,8 @@ interface DroppedFile {
  * dropped together, both are opened one after the other and the one that
  * had the focus in the folder shows at the end (3 of 3); here only the
  * first one is opened, as the browser does not tell which one had the
- * focus. Not measured: folders, shortcuts and a drop while a menu of the
- * application is open.
+ * focus. A folder brings a message, see openFirstFile(). Not measured: a
+ * drop while a menu of the application is open.
  *
  * The application's own rule, without a reading (Windows 95 Paint was not
  * read with a dragged text): a drag that carries no files, such as a text,
@@ -79,6 +93,9 @@ function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {
   return [...dataTransfer.items]
     .filter(({ kind }) => kind === 'file')
     .map((item) => ({
+      // All three browsers tell a folder by its entry, also without handles,
+      // where it would come as a file that cannot be read.
+      folder: getFolderName(item),
       file: item.getAsFile(),
       // Firefox and Safari have no handles: the file opens without one, as
       // after File > Open in those browsers, and File > Save works as Save As.
@@ -90,45 +107,68 @@ function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {
 }
 
 /**
- * Opens the first of the dropped files that can be read. A folder, or a
- * file that cannot be read, is passed over without a message. Not
- * measured: a folder and a file that cannot be read dropped on Paint.
+ * Opens the first of the dropped files that can be read. A file that cannot
+ * be read is passed over without a message.
+ *
+ * Measured in Windows 95 Paint (2 of 2): a dropped folder, on an untouched
+ * picture, brings the message "Unable to read from Measure, it is opened by
+ * someone else." titled "Paint", with the warning icon and OK and the grey
+ * close button; the folder MEASURE is named as the folder window showed it,
+ * here the name is the one the browser gives. Afterwards the picture is
+ * unchanged. Not measured: the window menu of that message, a folder
+ * dropped on a changed picture, which asks nothing here, and a folder
+ * dropped together with a file, of which the file is opened here.
  */
 async function openFirstFile(
   files: DroppedFile[],
   drawingContext: DrawingContext,
 ): Promise<void> {
-  const readable = await Promise.all(
+  const entries = await Promise.all(
     files.map((dropped) => readDroppedFile(dropped)),
   );
-  const found = readable.find((entry) => entry !== undefined);
-  if (found) {
+  const found = entries.find((entry) => entry && 'file' in entry);
+  const folder = entries.find((entry) => entry && 'folder' in entry);
+  if (found && 'file' in found) {
     await openDocument(found.file, found.handle, drawingContext);
+  } else if (folder && 'folder' in folder) {
+    await showWarning(
+      drawingContext.element,
+      `Unable to read from ${folder.folder}, it is opened by someone else.`,
+    );
   }
 }
 
 /**
- * Returns the file and its handle, or nothing for a folder and for a file
- * that cannot be read.
+ * Returns the file and its handle, the name of a folder, or nothing for a
+ * file that cannot be read.
  */
-async function readDroppedFile(
-  dropped: DroppedFile,
-): Promise<{ file: File; handle?: FileSystemFileHandle } | undefined> {
+async function readDroppedFile(dropped: DroppedFile): Promise<DropEntry> {
+  if (dropped.folder !== undefined) {
+    return { folder: dropped.folder };
+  }
   try {
     const handle = await dropped.handle;
     if (handle && !isFileHandle(handle)) {
-      return undefined;
+      return { folder: handle.name };
     }
     const file = dropped.file ?? (await handle?.getFile());
     if (!file) {
       return undefined;
     }
-    // Without handles, a folder comes as a file that cannot be read.
+    // A file that is gone or not allowed cannot be read.
     await file.slice(0, 1).arrayBuffer();
     return { file, handle: handle ?? undefined };
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Returns the name of a dropped folder, or undefined for anything else.
+ */
+function getFolderName(item: DataTransferItem): string | undefined {
+  const entry = item.webkitGetAsEntry?.();
+  return entry?.isDirectory ? entry.name : undefined;
 }
 
 function isFileHandle(

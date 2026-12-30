@@ -1,9 +1,11 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { isDialogOpen } from './dialog';
+import { showWarning } from './message-box';
 import { openDocument } from './open-document';
 import { registerDragDrop } from './register-drag-drop';
 
 jest.mock('./dialog', () => ({ isDialogOpen: jest.fn() }));
+jest.mock('./message-box', () => ({ showWarning: jest.fn() }));
 jest.mock('./open-document', () => ({ openDocument: jest.fn() }));
 
 const isDialogOpenMock = jest.mocked(isDialogOpen);
@@ -16,6 +18,7 @@ interface FakeItem {
   kind: string;
   getAsFile: () => File | null;
   getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
+  webkitGetAsEntry?: () => { isDirectory: boolean; name: string } | null;
 }
 
 interface FakeEvent {
@@ -27,7 +30,7 @@ interface FakeEvent {
   preventDefault: jest.Mock;
 }
 
-const drawingContext = {} as DrawingContext;
+const drawingContext = { element: {} } as DrawingContext;
 let listeners: Map<string, Listener>;
 let element: Element;
 
@@ -170,7 +173,7 @@ describe('a drag that carries files', () => {
     ]);
   });
 
-  test('passes over a folder that comes without a handle', async () => {
+  test('opens the file of a drop with a folder that comes without a handle', async () => {
     // A file that cannot be read, as a folder is without handles.
     const folder = {
       name: 'folder',
@@ -186,6 +189,69 @@ describe('a drag that carries files', () => {
     expect(openDocumentMock.mock.calls).toEqual([
       [PICTURE, undefined, drawingContext],
     ]);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): the folder brings a message,
+  // and the picture stays as it is.
+  test('tells that a dropped folder cannot be read, by its handle', async () => {
+    const folder = { kind: 'directory', name: 'Measure' } as FileSystemHandle;
+    const event = eventOf(['Files'], [fileItem(new File([], 'x'), folder)]);
+
+    await send('drop', event);
+
+    expect(openDocumentMock).not.toHaveBeenCalled();
+    expect(jest.mocked(showWarning).mock.calls).toEqual([
+      [
+        drawingContext.element,
+        'Unable to read from Measure, it is opened by someone else.',
+      ],
+    ]);
+  });
+
+  test('tells that a dropped folder cannot be read, by its entry', async () => {
+    const event = eventOf(
+      ['Files'],
+      [
+        {
+          ...fileItem(new File([], 'Measure')),
+          webkitGetAsEntry: () => ({ isDirectory: true, name: 'Measure' }),
+        },
+      ],
+    );
+
+    await send('drop', event);
+
+    expect(openDocumentMock).not.toHaveBeenCalled();
+    expect(jest.mocked(showWarning).mock.calls).toEqual([
+      [
+        drawingContext.element,
+        'Unable to read from Measure, it is opened by someone else.',
+      ],
+    ]);
+  });
+
+  test('tells nothing about a file that cannot be read', async () => {
+    const gone = {
+      name: 'gone.png',
+      slice: () => ({
+        arrayBuffer: () =>
+          Promise.reject(new DOMException('Not found', 'NotFoundError')),
+      }),
+    } as unknown as File;
+    const event = eventOf(
+      ['Files'],
+      [
+        {
+          ...fileItem(gone),
+          webkitGetAsEntry: () => ({ isDirectory: false, name: 'gone.png' }),
+        },
+      ],
+    );
+
+    await send('drop', event);
+
+    expect(openDocumentMock).not.toHaveBeenCalled();
+    expect(showWarning).not.toHaveBeenCalled();
   });
 
   test('passes over an item whose file cannot be read', async () => {
