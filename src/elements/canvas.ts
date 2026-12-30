@@ -103,6 +103,7 @@ import type { Box } from '../models/selection';
 import type { Size } from '../models/size';
 import type { DragCancelCause, Tool, ToolColor } from '../models/tool';
 import type { ToolCursor } from '../models/tool-cursor';
+import { getToolCursorFill } from '../helpers/tool-cursor-fill';
 import type { ScrollBar } from './scroll-bar';
 import type { TextArea } from './text-area';
 import { MIN_GRID_MAGNIFICATION } from '../data/magnifier-sizes';
@@ -1280,8 +1281,8 @@ export class Canvas extends LitElement {
       return html``;
     }
 
-    const { x, y, size, color } = this.toolCursor;
-    const { magnifierSize } = this.drawingContext;
+    const { x, y, size } = this.toolCursor;
+    const { magnifierSize, blackAndWhite } = this.drawingContext;
     const screenSize = size * magnifierSize;
     // A box of one or two pixels has no room for anything inside its outline.
     const isSolid = screenSize <= 2;
@@ -1290,7 +1291,9 @@ export class Canvas extends LitElement {
       width: `${screenSize}px`,
       height: `${screenSize}px`,
       'border-width': isSolid ? '0' : '1px',
-      'background-color': isSolid ? 'black' : color,
+      ...(isSolid
+        ? { 'background-color': 'black' }
+        : getToolCursorFill(this.toolCursor, magnifierSize, blackAndWhite)),
     });
     const areaStyle = inlineStyle(this.getScreenSize());
     return html`
