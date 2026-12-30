@@ -193,26 +193,37 @@ describe('while a dialog of the application is open', () => {
   });
 });
 
-// The application's own rule: Windows 95 Paint knows no such drags.
+// The application's own rule, without a reading: nothing but files can be
+// dropped into the application, also no text into one of its fields.
 describe.each([[['text/plain']], [['text/uri-list', 'text/plain']], [[]]])(
   'a drag of %j',
   (types) => {
-    test('is neither accepted nor refused', async () => {
+    test('is refused', async () => {
       const event = eventOf(types);
 
       await send('dragover', event);
 
-      expect(event.preventDefault).not.toHaveBeenCalled();
-      expect(event.dataTransfer.dropEffect).toBe('copy');
+      expect(event.preventDefault).toHaveBeenCalledTimes(1);
+      expect(event.dataTransfer.dropEffect).toBe('none');
     });
 
-    test('is left to the browser when dropped', async () => {
+    test('does nothing when dropped, and the browser neither', async () => {
       const event = eventOf(types, [{ kind: 'string', getAsFile: () => null }]);
 
       await send('drop', event);
 
-      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(event.preventDefault).toHaveBeenCalledTimes(1);
       expect(openDocumentMock).not.toHaveBeenCalled();
     });
   },
 );
+
+test('a drag without data is refused', async () => {
+  const event = { preventDefault: jest.fn() };
+
+  await (listeners.get('dragover') as Listener)(event);
+  await (listeners.get('drop') as Listener)(event);
+
+  expect(event.preventDefault).toHaveBeenCalledTimes(2);
+  expect(openDocumentMock).not.toHaveBeenCalled();
+});

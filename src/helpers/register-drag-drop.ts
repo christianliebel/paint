@@ -30,35 +30,28 @@ interface DroppedFile {
  * focus. Not measured: folders, shortcuts and a drop while a menu of the
  * application is open.
  *
- * The application's own rule, as Windows 95 Paint knows no such case: a
- * drag that carries no files, such as a text or a link, is neither taken
- * nor refused, so the browser does with it what it does elsewhere.
+ * The application's own rule, without a reading (Windows 95 Paint was not
+ * read with a dragged text): a drag that carries no files, such as a text,
+ * a link or a picture of a page, is refused over the whole application, so
+ * that nothing gets into its edit controls past their key filters.
  */
 export function registerDragDrop(
   element: HTMLElement & { drawingContext: DrawingContext },
 ): void {
   element.addEventListener('dragover', (event: DragEvent) => {
-    const { dataTransfer } = event;
-    if (!dataTransfer || !carriesFiles(dataTransfer)) {
-      return;
-    }
-
-    // Cancelling the event keeps the browser from opening the file in place
-    // of the page; a drop effect of none refuses the drag all the same.
+    // Cancelling the event keeps the browser from opening a file in place of
+    // the page or putting a text into a field; a drop effect of none refuses
+    // the drag all the same.
     event.preventDefault();
-    if (isDialogOpen(element)) {
-      dataTransfer.dropEffect = 'none';
+    if (!isTaken(event, element) && event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'none';
     }
   });
 
   element.addEventListener('drop', async (event: DragEvent) => {
-    const { dataTransfer } = event;
-    if (!dataTransfer || !carriesFiles(dataTransfer)) {
-      return;
-    }
-
     event.preventDefault();
-    if (isDialogOpen(element)) {
+    const { dataTransfer } = event;
+    if (!dataTransfer || !isTaken(event, element)) {
       return;
     }
 
@@ -69,8 +62,13 @@ export function registerDragDrop(
   });
 }
 
-function carriesFiles(dataTransfer: DataTransfer): boolean {
-  return [...dataTransfer.types].includes('Files');
+/**
+ * Returns whether the application takes the drag: one of files, while no
+ * dialog of it is open.
+ */
+function isTaken(event: DragEvent, element: HTMLElement): boolean {
+  const types = [...(event.dataTransfer?.types ?? [])];
+  return types.includes('Files') && !isDialogOpen(element);
 }
 
 function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {
