@@ -20,6 +20,7 @@ import { resizePicture } from '../../helpers/resize-picture';
 import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import { updateContext } from '../../helpers/update-context';
 import type { DrawingContext } from '../../models/drawing-context';
+import { MAGNIFIER } from '../../tools/all';
 import type { MenuAction } from '../../models/menu-action';
 import type { MessageBoxResult } from '../../elements/dialogs/message-box';
 
@@ -80,6 +81,13 @@ export class AttributesAction implements MenuAction {
     }
 
     const current = getCurrentContext(drawingContext);
+    // Measured in Windows 95 Paint: OK with a new size while the Magnifier
+    // is chosen chooses the tool before it, and no frame of the Magnifier
+    // shows (2 of 2, the Pencil came back). Not measured: OK with the size
+    // the picture has, and Cancel, which keep the Magnifier here.
+    if (size === 'apply' && hasNewSize && current.tool === MAGNIFIER) {
+      current.tool = current.previousEditingTool;
+    }
     if (answer === 'yes') {
       turnBlackAndWhite(current);
     } else if (result.color === 'colors' && current.blackAndWhite) {

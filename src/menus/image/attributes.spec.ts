@@ -10,6 +10,7 @@ import { resizePicture } from '../../helpers/resize-picture';
 import { storeCanvasSize } from '../../helpers/stored-canvas-size';
 import type { DrawingContext } from '../../models/drawing-context';
 import { useOwnLocalStorage } from '../../testing/storage';
+import { LINE, MAGNIFIER, PENCIL } from '../../tools/all';
 import { AttributesAction } from './attributes';
 
 jest.mock('../../helpers/black-and-white-mode', () => ({
@@ -200,6 +201,41 @@ describe('AttributesAction', () => {
       expect(storeCanvasSizeMock).toHaveBeenCalledWith({ width, height });
     },
   );
+
+  // Measured in Windows 95 Paint (2 of 2): OK with a new size while the
+  // Magnifier is chosen brings back the tool before, the Pencil.
+  test('chooses the tool before the Magnifier after a new size', async () => {
+    drawingContext.tool = MAGNIFIER;
+    drawingContext.previousEditingTool = PENCIL;
+    answer(100, 80);
+
+    await new AttributesAction().execute(drawingContext);
+
+    expect(drawingContext.tool).toBe(PENCIL);
+  });
+
+  test.each([
+    ['the size the picture has', { width: 1024, height: 768, unit: 'pels' }],
+    ['Cancel', undefined],
+  ])('keeps the Magnifier after %s', async (_case, result) => {
+    drawingContext.tool = MAGNIFIER;
+    drawingContext.previousEditingTool = PENCIL;
+    showDialogMock.mockResolvedValue(result);
+
+    await new AttributesAction().execute(drawingContext);
+
+    expect(drawingContext.tool).toBe(MAGNIFIER);
+  });
+
+  test('keeps another tool after a new size', async () => {
+    drawingContext.tool = LINE;
+    drawingContext.previousEditingTool = PENCIL;
+    answer(100, 80);
+
+    await new AttributesAction().execute(drawingContext);
+
+    expect(drawingContext.tool).toBe(LINE);
+  });
 
   // Measured in Windows 95 Paint (9 of 9): a width or a height of 0, also
   // read from an empty field or from letters, brings the message; the
