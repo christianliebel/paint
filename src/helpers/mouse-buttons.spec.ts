@@ -5,6 +5,7 @@ import {
   isIgnoredPress,
   getPressDuringIgnoredButtonTarget,
   isPressDuringIgnoredButton,
+  isRightButtonRelease,
   isLeftReleaseDuringRightButton,
   isRightPress,
   isRightReleaseDuringOtherButton,
@@ -92,6 +93,24 @@ describe('hasReleasedDragButton', () => {
       ).toBe(released);
     },
   );
+});
+
+describe('isRightButtonRelease', () => {
+  // Measured in Windows 95 Paint (2 of 2 each order): the menu of the
+  // thumbnail's title opens at the release of the right button, also while
+  // the left one is still held, which the browser tells by a move.
+  test.each<[string, string, number, number, boolean]>([
+    ['the release of the right button alone', 'pointerup', 2, 0, true],
+    ['the right button released, the left held', 'pointermove', 2, 1, true],
+    ['the left button pressed, the right held', 'pointermove', 0, 3, false],
+    ['the right button pressed, the left held', 'pointermove', 2, 3, false],
+    ['a move with the right button held', 'pointermove', -1, 2, false],
+    ['the release of the left button', 'pointerup', 0, 0, false],
+  ])('tells %s', (_case, type, button, buttons, expected) => {
+    expect(
+      isRightButtonRelease({ pointerType: 'mouse', type, button, buttons }),
+    ).toBe(expected);
+  });
 });
 
 describe('isPressDuringIgnoredButton', () => {

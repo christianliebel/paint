@@ -10,6 +10,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { getAppRoom } from '../../helpers/app-room';
 import { leavesMenuToBrowser } from '../../helpers/dialog-help';
 import { stopAtPageEdge } from '../../helpers/page-edge';
+import { isRightButtonRelease } from '../../helpers/mouse-buttons';
 import { leavesTitleDragBox } from '../../helpers/title-drag';
 import type { Point } from '../../models/point';
 import type { PointerPosition } from '../../models/pointer-position';
@@ -264,6 +265,11 @@ export class Window extends LitElement {
     this.addEventListener('pointerup', (event) => this.onTitleRelease(event), {
       capture: true,
     });
+    this.addEventListener(
+      'pointermove',
+      (event) => this.onTitleRelease(event),
+      { capture: true },
+    );
     // The browser's own menu stays away, see leavesMenuToBrowser().
     this.addEventListener('contextmenu', (event) => {
       if (!leavesMenuToBrowser(event.composedPath()[0] as Element)) {
@@ -472,8 +478,19 @@ export class Window extends LitElement {
     }
   }
 
+  /**
+   * Opens the menu of the title bar at the release of the right button on
+   * the title, see WindowTitleMenu.releaseTitle().
+   *
+   * Measured in Windows 95 Paint (2 of 2 each order): on the title of the
+   * thumbnail, the left button pressed while the right one is held does
+   * nothing, and the menu opens at the release of the right button, also
+   * while the left one is still held; moved off the thumbnail before the
+   * releases, no menu opens. Not measured: the titles of the other windows,
+   * which take the same rule here.
+   */
   private onTitleRelease(event: PointerEvent): void {
-    if (event.button === 2 && this.isOnTitle(event)) {
+    if (isRightButtonRelease(event) && this.isOnTitle(event)) {
       getTitleMenu(this)?.releaseTitle(this, {
         x: event.clientX,
         y: event.clientY,
