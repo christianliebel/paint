@@ -5,8 +5,6 @@ import type {
 } from '../elements/dialogs/message-box';
 import { showDialog } from './dialog';
 
-// TODO: Allow to disable the close box
-
 export function showMessageBox(
   owner: Node | null,
   prompt: string,
