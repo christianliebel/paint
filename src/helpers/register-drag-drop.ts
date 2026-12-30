@@ -1,4 +1,5 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { isDialogOpen } from './dialog';
 import { openDocument } from './open-document';
 
 // Drag & drop support for File System Access API
@@ -9,10 +10,20 @@ export function registerDragDrop(
     // TODO: Determine if Paint accepts the dragged content
 
     event.preventDefault();
+    // Measured in Windows 95 Paint: while a dialog of Paint is open, the
+    // drag is refused over the whole window (2 of 2). The cancelled event
+    // keeps the browser from opening the file in place of the page.
+    if (isDialogOpen(element) && event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'none';
+    }
   });
 
   element.addEventListener('drop', async (event: DragEvent) => {
     event.preventDefault();
+    // Measured in Windows 95 Paint: a drop does nothing then.
+    if (isDialogOpen(element)) {
+      return;
+    }
 
     const { drawingContext } = element;
     const files = [...(event.dataTransfer?.items ?? [])].filter(

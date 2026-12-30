@@ -22,7 +22,10 @@ jest.mock('./stored-canvas-size', () => ({
   ...jest.requireActual('./stored-canvas-size'),
   getNewPictureSize: () => ({ width: 1024, height: 768 }),
 }));
-jest.mock('./dialog', () => ({ showDialog: jest.fn() }));
+jest.mock('./dialog', () => ({
+  showDialog: jest.fn(),
+  isDialogOpen: () => false,
+}));
 jest.mock('./get-image-from-blob');
 jest.mock('./message-box', () => ({ showMessageBox: jest.fn() }));
 jest.mock('./paste-image', () => ({ pasteImage: jest.fn() }));
