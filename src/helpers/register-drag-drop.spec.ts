@@ -244,6 +244,41 @@ describe('while a dialog of the application is open', () => {
   });
 });
 
+// Each application on the page is a window of its own: a dialog of one
+// keeps nothing from the other.
+test('a dialog refuses drops only in its own application', async () => {
+  const first = element;
+  const firstListeners = listeners;
+  const secondContext = {} as DrawingContext;
+  const secondListeners = new Map<string, Listener>();
+  const second = {
+    drawingContext: secondContext,
+    addEventListener: (type: string, listener: Listener) =>
+      secondListeners.set(type, listener),
+  } as unknown as Element;
+  registerDragDrop(second);
+  isDialogOpenMock.mockImplementation((owner) => owner === first);
+  const sendTo = async (
+    on: Map<string, Listener>,
+    type: string,
+  ): Promise<FakeEvent> => {
+    const event = eventOf(['Files'], [fileItem(PICTURE)]);
+    await (on.get(type) as Listener)(event);
+    return event;
+  };
+
+  const overFirst = await sendTo(firstListeners, 'dragover');
+  const overSecond = await sendTo(secondListeners, 'dragover');
+  await sendTo(firstListeners, 'drop');
+  await sendTo(secondListeners, 'drop');
+
+  expect(overFirst.dataTransfer.dropEffect).toBe('none');
+  expect(overSecond.dataTransfer.dropEffect).toBe('copy');
+  expect(openDocumentMock.mock.calls).toEqual([
+    [PICTURE, undefined, secondContext],
+  ]);
+});
+
 // The application's own rule, without a reading: nothing but files can be
 // dropped into the application, also no text into one of its fields.
 describe.each([[['text/plain']], [['text/uri-list', 'text/plain']], [[]]])(
