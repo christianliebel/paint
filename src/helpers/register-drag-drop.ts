@@ -98,7 +98,9 @@ async function openFirstFile(
   files: DroppedFile[],
   drawingContext: DrawingContext,
 ): Promise<void> {
-  const readable = await Promise.all(files.map(readDroppedFile));
+  const readable = await Promise.all(
+    files.map((dropped) => readDroppedFile(dropped)),
+  );
   const found = readable.find((entry) => entry !== undefined);
   if (found) {
     await openDocument(found.file, found.handle, drawingContext);
