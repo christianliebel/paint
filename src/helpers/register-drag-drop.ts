@@ -92,7 +92,7 @@ function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {
 /**
  * Opens the first of the dropped files that can be read. A folder, or a
  * file that cannot be read, is passed over without a message. Not
- * measured: a folder dropped on Paint.
+ * measured: a folder and a file that cannot be read dropped on Paint.
  */
 async function openFirstFile(
   files: DroppedFile[],

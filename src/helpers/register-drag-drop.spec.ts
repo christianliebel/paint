@@ -209,6 +209,26 @@ describe('a drag that carries files', () => {
     expect(openDocumentMock).not.toHaveBeenCalled();
   });
 
+  test('reads the file from its handle where the item gives none', async () => {
+    const handle = handleOf(PICTURE);
+    const event = eventOf(
+      ['Files'],
+      [
+        {
+          kind: 'file',
+          getAsFile: () => null,
+          getAsFileSystemHandle: async () => handle,
+        },
+      ],
+    );
+
+    await send('drop', event);
+
+    expect(openDocumentMock.mock.calls).toEqual([
+      [PICTURE, handle, drawingContext],
+    ]);
+  });
+
   test('opens only the first of two files', async () => {
     const second = new File(['png'], 'second.png', { type: 'image/png' });
     const event = eventOf(['Files'], [fileItem(PICTURE), fileItem(second)]);
