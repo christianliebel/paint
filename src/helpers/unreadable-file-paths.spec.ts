@@ -109,6 +109,7 @@ async function drop(file: File, drawingContext: DrawingContext) {
   )({
     preventDefault: () => undefined,
     dataTransfer: {
+      types: ['Files'],
       items: [
         {
           kind: 'file',

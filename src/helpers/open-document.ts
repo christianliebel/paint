@@ -51,8 +51,12 @@ import { replaceDocument } from './update-document-context';
  *
  * Not measured: Yes on a named picture, which would save (here the picture
  * is saved, then the message shows and the picture is untitled without a
- * file to save to); a dropped file, a file opened with the application by
- * the system and a shared file, which take this way.
+ * file to save to); a file opened with the application by the system and a
+ * shared file, which take this way. A dropped file takes this way too, see
+ * registerDragDrop(); measured in Windows 95 Paint for a drop as well: the
+ * question and the message as for File > Open, a text box with text or a
+ * floating box is put into the picture before the question and stays there
+ * after Cancel.
  */
 export async function openDocument(
   file: File,
