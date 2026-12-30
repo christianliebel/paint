@@ -11,27 +11,54 @@ interface DroppedFile {
   handle: Promise<FileSystemHandle | null>;
 }
 
-// Drag & drop support for File System Access API
+/**
+ * Opens a file dropped on the application, see openDocument().
+ *
+ * Measured in Windows 95 Paint: a file dragged over any part of the window
+ * (the picture, the grey area, the tool box, the colour box, the menu bar,
+ * the title bar, the status bar) is accepted, whatever its type, and a drop
+ * opens it wherever it lands (2 of 2 per place), as File > Open does: the
+ * question to save a changed picture comes after the release, and a file
+ * that is no picture gives the message that it cannot be read. On an
+ * untouched picture an open polygon asks nothing there, the file opens at
+ * once (1 of 1); here the polygon is closed first, as for File > Open, and
+ * the question comes. While a dialog of Paint is open, the drag is refused
+ * over the whole window and a drop does nothing (2 of 2). Of two files
+ * dropped together, both are opened one after the other and the one that
+ * had the focus in the folder shows at the end (3 of 3); here only the
+ * first one is opened, as the browser does not tell which one had the
+ * focus. Not measured: folders, shortcuts and a drop while a menu of the
+ * application is open.
+ *
+ * The application's own rule, as Windows 95 Paint knows no such case: a
+ * drag that carries no files, such as a text or a link, is neither taken
+ * nor refused, so the browser does with it what it does elsewhere.
+ */
 export function registerDragDrop(
   element: HTMLElement & { drawingContext: DrawingContext },
 ): void {
   element.addEventListener('dragover', (event: DragEvent) => {
-    // TODO: Determine if Paint accepts the dragged content
+    const { dataTransfer } = event;
+    if (!dataTransfer || !carriesFiles(dataTransfer)) {
+      return;
+    }
 
+    // Cancelling the event keeps the browser from opening the file in place
+    // of the page; a drop effect of none refuses the drag all the same.
     event.preventDefault();
-    // Measured in Windows 95 Paint: while a dialog of Paint is open, the
-    // drag is refused over the whole window (2 of 2). The cancelled event
-    // keeps the browser from opening the file in place of the page.
-    if (isDialogOpen(element) && event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'none';
+    if (isDialogOpen(element)) {
+      dataTransfer.dropEffect = 'none';
     }
   });
 
   element.addEventListener('drop', async (event: DragEvent) => {
-    event.preventDefault();
-    // Measured in Windows 95 Paint: a drop does nothing then.
     const { dataTransfer } = event;
-    if (!dataTransfer || isDialogOpen(element)) {
+    if (!dataTransfer || !carriesFiles(dataTransfer)) {
+      return;
+    }
+
+    event.preventDefault();
+    if (isDialogOpen(element)) {
       return;
     }
 
@@ -40,6 +67,10 @@ export function registerDragDrop(
     const files = takeFiles(dataTransfer);
     await openFirstFile(files, element.drawingContext);
   });
+}
+
+function carriesFiles(dataTransfer: DataTransfer): boolean {
+  return [...dataTransfer.types].includes('Files');
 }
 
 function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {

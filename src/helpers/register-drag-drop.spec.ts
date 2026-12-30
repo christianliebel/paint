@@ -192,3 +192,27 @@ describe('while a dialog of the application is open', () => {
     expect(openDocumentMock).not.toHaveBeenCalled();
   });
 });
+
+// The application's own rule: Windows 95 Paint knows no such drags.
+describe.each([[['text/plain']], [['text/uri-list', 'text/plain']], [[]]])(
+  'a drag of %j',
+  (types) => {
+    test('is neither accepted nor refused', async () => {
+      const event = eventOf(types);
+
+      await send('dragover', event);
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(event.dataTransfer.dropEffect).toBe('copy');
+    });
+
+    test('is left to the browser when dropped', async () => {
+      const event = eventOf(types, [{ kind: 'string', getAsFile: () => null }]);
+
+      await send('drop', event);
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(openDocumentMock).not.toHaveBeenCalled();
+    });
+  },
+);
