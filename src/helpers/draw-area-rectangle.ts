@@ -6,7 +6,6 @@ export function drawAreaRectangle(
   endPosition: Point,
   previewContext: CanvasRenderingContext2D | null,
 ): void {
-  // TODO: Scope to canvas
   clearContext(previewContext);
   previewContext?.setLineDash([4]);
   previewContext?.strokeRect(
