@@ -40,6 +40,19 @@ export class MagnifierTool implements Tool {
     dispatchFrame(drawingContext, frame);
   }
 
+  /**
+   * Measured in Windows 95 Paint (3 of 3): while a button is held, the
+   * position field shows the pixel of the press, also when the pointer is
+   * moved, with the left and with the right button, and when it is moved
+   * off the picture onto the tool box and released there. A release over
+   * the picture shows the pixel under the pointer then, in the picture's
+   * new size. The size field stays empty. Not measured: Esc or the other
+   * button while the button is held.
+   */
+  keepsPressPosition(): boolean {
+    return true;
+  }
+
   onPointerDown(x: number, y: number, drawingContext: DrawingContext): void {
     dispatchFrame(drawingContext, undefined);
     if (drawingContext.magnifierSize !== 1) {

@@ -1948,7 +1948,7 @@ export class Canvas extends LitElement {
   onPointerMove(position: PointerPosition): void {
     this.setLastPointerPosition(position);
     const { x, y } = this.getCoordinates(position);
-    if (this.inCanvas) {
+    if (this.inCanvas && !this.keepsPressPosition()) {
       this.dispatchCoordinates(x, y, this.getScreenPosition(position));
     }
 
@@ -2008,14 +2008,17 @@ export class Canvas extends LitElement {
     this.setLastPointerPosition(event);
 
     const { x, y } = this.getCoordinates(event);
+    const keepsPress = this.keepsPressPosition();
     const hasChanged = this.tool?.onPointerUp?.(
       ...this.getToolEventArgs(x, y),
       this.getScreenPosition(event),
     );
 
     // During a drag, some tools show where it started. Afterwards, the status
-    // bar shows the position of the pointer again.
-    this.dispatchCoordinates(x, y, this.getScreenPosition(event));
+    // bar shows the position of the pointer again, see keepsPressPosition().
+    if (!keepsPress || this.inCanvas) {
+      this.dispatchCoordinates(x, y, this.getScreenPosition(event));
+    }
     this.textBoxHeld = false;
     this.updateCursor();
 
@@ -2671,6 +2674,14 @@ export class Canvas extends LitElement {
   }
 
   /**
+   * Returns whether the status bar keeps the position of the press while
+   * the button is held, see Tool.keepsPressPosition().
+   */
+  private keepsPressPosition(): boolean {
+    return this.pointerDown && !!this.tool?.keepsPressPosition?.();
+  }
+
+  /**
    * Shows the given position in the status bar. If the pointer is outside the
    * canvas, or the tool shows no position there, see Tool.hidesPosition(), the
    * position is removed from the status bar instead.
@@ -2929,7 +2940,7 @@ export class Canvas extends LitElement {
     // position as it is, see dispatchCoordinates().
     const onTextBox =
       event && this.isOverTextBox(...this.getTextBoxPixel(event));
-    if (!onTextBox) {
+    if (!onTextBox && !this.keepsPressPosition()) {
       this.dispatchEvent(
         new CustomEvent('coordinate', { bubbles: true, composed: true }),
       );
