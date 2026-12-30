@@ -439,9 +439,6 @@ export class App extends LitElement {
   }
 
   render(): TemplateResult {
-    // TODO: Should not happen as a part of the render loop.
-    this.dispatchTitleChangeEvent();
-
     return html`
       <div class="layout">
         <paint-menu-bar
@@ -560,6 +557,14 @@ export class App extends LitElement {
           .drawingContext="${this.drawingContext}"
         ></paint-dialog-floating-bar>`
       : '';
+  }
+
+  /**
+   * Tells the page when the title of the document has changed, after the
+   * application has been rendered.
+   */
+  protected updated(): void {
+    this.dispatchTitleChangeEvent();
   }
 
   private dispatchTitleChangeEvent(): void {
