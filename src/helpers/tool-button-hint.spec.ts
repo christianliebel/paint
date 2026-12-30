@@ -61,4 +61,26 @@ describe('ToolButtonHint', () => {
 
     expect(hint.enter(HINT, createContext(PENCIL, true))).toBe(HINT);
   });
+
+  test('shows the hint while the Magnifier is chosen but not held', () => {
+    const hint = new ToolButtonHint();
+
+    expect(hint.enter(HINT, createContext(MAGNIFIER, false))).toBe(HINT);
+    expect(hint.leave()).toBe(true);
+  });
+
+  test('shows the hint without a drawing context', () => {
+    const hint = new ToolButtonHint();
+
+    expect(hint.enter(HINT)).toBe(HINT);
+    expect(hint.leave()).toBe(true);
+  });
+
+  test('puts the text back only once per visit of the pointer', () => {
+    const hint = new ToolButtonHint();
+    hint.enter(HINT, createContext());
+    hint.leave();
+
+    expect(hint.leave()).toBe(false);
+  });
 });
