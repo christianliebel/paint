@@ -22,8 +22,12 @@ interface DroppedFile {
  * that is no picture gives the message that it cannot be read. On an
  * untouched picture an open polygon asks nothing there, the file opens at
  * once (1 of 1); here the polygon is closed first, as for File > Open, and
- * the question comes. While a dialog of Paint is open, the drag is refused
- * over the whole window and a drop does nothing (2 of 2). Of two files
+ * the question comes. While Image > Attributes is open, the drag is
+ * refused over the dialog, its title bar and the picture, and a drop on
+ * the picture does nothing (2 of 2); here this holds for the whole
+ * application. Not measured: the other dialogs and the message boxes,
+ * refused here as well, and the help windows, which take the drop here as
+ * the application does without a dialog. Of two files
  * dropped together, both are opened one after the other and the one that
  * had the focus in the folder shows at the end (3 of 3); here only the
  * first one is opened, as the browser does not tell which one had the
