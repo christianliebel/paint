@@ -52,7 +52,19 @@ export const TOOL_BUTTON_HINT_DELAY = 300;
  * Alt do the same. A right click on a button chooses no tool: the idle text
  * afterwards comes from the pointer that rested on the button and left it.
  * Here the menu bar puts the idle text back as it closes, see
- * takesHelpText(), and so does the context menu.
+ * takesHelpText(), and so does the context menu. A rest of 0.8 seconds on
+ * the chosen button itself, without a click, and the pointer leaving it
+ * give the idle text as well; a pass down into the colour box and back,
+ * and a rest of 0.8 seconds on the tool box's margin after a pass, keep
+ * the hint (2 of 2 each), as does a colour well under the pointer (2 of
+ * 2).
+ *
+ * Not measured: the exact delay before a button's hint shows, see
+ * TOOL_BUTTON_HINT_DELAY. Not measured: a context menu closed by a click
+ * outside it, which puts the idle text back here as Esc does. Not
+ * measured: a click on a button before its hint has shown, which shows the
+ * hint at once here. Not measured: moves within a button while its hint
+ * waits, which do not begin the wait again here.
  */
 export class ToolButtonHint {
   private shown = false;
