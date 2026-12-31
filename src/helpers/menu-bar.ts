@@ -1202,10 +1202,10 @@ export function getMenuBarHelpText(
  * text together, 0.9 to 1.1 s after the move, and so does a move off over
  * the tool box's margin and back onto the tool, counted from the last move
  * (two runs of each; once 2.1 s; read with pictures that slow the guest
- * down: with one picture per run, a tool's tip and text come about 0.6
- * seconds after the last move, see TOOL_TIP_DELAY). With the pointer on a tool, Enter or a
- * grey entry's letter on a separator of Edit's menu, which close all and
- * choose nothing, give the tool's tip and text at once (two runs of each).
+ * down, see TOOL_TIP_DELAY; after the end of the bar the delay was not
+ * timed otherwise). With the pointer on a tool, Enter or a grey entry's
+ * letter on a separator of Edit's menu, which close all and choose
+ * nothing, give the tool's tip and text at once (two runs of each).
  * This application differs, not built here: the Esc or Alt that ends the
  * bar gives the idle text, also where it brings the tip of the tool under
  * the pointer at once, and a move within the tool afterwards brings its

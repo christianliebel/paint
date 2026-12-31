@@ -8,12 +8,12 @@ import type { Point } from '../models/point';
  * times counted from the return of the move command, which came about 80
  * ms after the pointer's last message for a jump onto the button and about
  * 30 ms after it for moves of 2 pixels within the button; each picture
- * began at its time and was taken up to about 45 ms later. After the jump:
+ * began at its time and was taken 41 to 58 ms later. After the jump:
  * no tip at 0.50 seconds (2 of 2), the tip and the button's text in the
  * status bar at 0.55 seconds (2 of 2) and later (6 of 6). After the moves:
  * no tip at 0.50 to 0.54 seconds (4 of 4) and at 0.597 seconds (1 of 1),
  * the tip at 0.599 seconds (1) and later (2 of 2). From the last message
- * that is no tip at about 0.58 and 0.63 seconds, the tip by about 0.67
+ * that is no tip at about 0.58 and 0.63 seconds, the tip by about 0.69
  * seconds in both. An older reading of about 1.1 seconds came from
  * pictures taken every 40 to 50 ms, which slow the guest down (back to
  * back, the same scenes gave 1.2 to 1.5 seconds). Not measured: the exact
