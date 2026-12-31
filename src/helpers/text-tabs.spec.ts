@@ -55,8 +55,9 @@ describe('getTabbedRuns', () => {
   // Courier New 10: every letter 8 pixels wide, the stops 64 apart.
   const measure = measureOf(208, 208);
 
-  // Measured in Windows 95 Paint: the "H" after the tab, from the start of
-  // the line, in Courier New 10.
+  // The "H" after the tab, from the start of the line, in Courier New 10:
+  // the first four lines measured in Windows 95 Paint, the last two derived
+  // from the rule (a text ending one letter after or before the stop).
   test.each([
     ['\tH', 64],
     ['a\tH', 64],
