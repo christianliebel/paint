@@ -471,4 +471,23 @@ describe('File', () => {
     cy.wrap(files).its('saved').should('have.length', 1);
     expectSavedOpenPolygon(files, 0);
   });
+
+  // Known difference: Ctrl+Z after the message makes the untouched picture
+  // count as unchanged in Windows 95 Paint, so that File > New asks
+  // nothing; here Undo has no step to take back, and File > New asks.
+  it('keeps the sides of an unreadable drop through Ctrl+Z and asks for File > New', () => {
+    cy.menu('File', 'New');
+    answerSaveChanges('No');
+    drawOpenPolygon();
+    cy.window().then((win) =>
+      dropFile(new win.File(['abc'], 'notes.txt', { type: 'text/plain' })),
+    );
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    cy.pressKeys('Ctrl+Z');
+    expectFirstSide(BLACK);
+    cy.menu('File', 'New');
+    answerSaveChanges('Cancel');
+    expectFirstSide(BLACK);
+  });
 });
