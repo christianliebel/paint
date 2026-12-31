@@ -380,8 +380,10 @@ export class PolygonTool implements Tool {
    * nothing. So the polygon is no longer open and its sides were not in
    * the picture. Not measured: what the other tools, Undo, Repeat and
    * saving do with the sides then, which is here what they do with the
-   * sides that Undo leaves; Yes followed by a Save As that is cancelled,
-   * which ends the polygon in the same way here.
+   * sides that Undo leaves; Yes followed by a Save As that is cancelled:
+   * here the save closes the polygon into the picture as a step before the
+   * Save As dialog opens, see finishDrawing(), and the closed polygon stays
+   * after the cancel.
    */
   onDropCancel(drawingContext: DrawingContext): void {
     this.leaveOnScreen(drawingContext);
