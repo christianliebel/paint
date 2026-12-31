@@ -35,8 +35,8 @@ type DropEntry =
  * question to save a changed picture comes after the release, and a file
  * that is no picture gives the message that it cannot be read. On an
  * untouched picture an open polygon asks nothing there, the file opens at
- * once (1 of 1); here the polygon is closed first, as for File > Open, and
- * the question comes. While Image > Attributes is open, the drag is
+ * once (2 of 2), see PolygonTool.keepsDrawingOnDrop(). While Image >
+ * Attributes is open, the drag is
  * refused over the dialog, its title bar and the picture, and a drop on
  * the picture does nothing (2 of 2); here this holds for the whole
  * application. Not measured: the other dialogs and the message boxes,

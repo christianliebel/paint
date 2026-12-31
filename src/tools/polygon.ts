@@ -64,7 +64,8 @@ function getScreenPixel(x: number, y: number, magnifierSize = 1): Point {
  *
  * While the polygon is open, the status bar shows the size of the box around
  * its corners, extended by the line width on every side. An open polygon is
- * also closed before the picture is replaced. What Undo and Repeat do with
+ * also closed before the picture is replaced, but for a dropped file, see
+ * keepsDrawingOnDrop(). What Undo and Repeat do with
  * it depends on where the pointer is, see onUndo() and onRepeat().
  */
 export class PolygonTool implements Tool {
@@ -350,6 +351,20 @@ export class PolygonTool implements Tool {
    */
   onFinish(drawingContext: DrawingContext): boolean {
     return this.close(drawingContext);
+  }
+
+  /**
+   * Keeps an open polygon over a dropped file until the question to save
+   * has been answered.
+   *
+   * Measured in Windows 95 Paint: a bitmap dropped on an untouched new
+   * picture with an open polygon of two sides opens at once, without the
+   * question to save (2 of 2). The polygon does not count itself, see
+   * hasUnsavedChanges(), and it is discarded when the file takes the place
+   * of the picture. File > Open closes it first, see finishDrawing().
+   */
+  keepsDrawingOnDrop(): boolean {
+    return this.isOpen();
   }
 
   /**

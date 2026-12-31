@@ -645,6 +645,19 @@ describe('PolygonTool', () => {
     expect(polygon().isOpen()).toBe(false);
   });
 
+  // Measured in Windows 95 Paint: a bitmap dropped on an untouched picture
+  // with an open polygon opens without the question to save.
+  test('keeps an open polygon over a dropped file', () => {
+    expect(polygon().keepsDrawingOnDrop()).toBe(false);
+
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+    expect(polygon().keepsDrawingOnDrop()).toBe(true);
+
+    stage.tool.onFinish?.(stage.drawingContext);
+    expect(polygon().keepsDrawingOnDrop()).toBe(false);
+  });
+
   // Measured in Windows 95 Paint: an open polygon does not make Undo
   // available, see UndoAction.
   test('does not tell the menus that something is being drawn', () => {
