@@ -368,6 +368,26 @@ export class PolygonTool implements Tool {
   }
 
   /**
+   * Ends a polygon kept over a dropped file whose question to save has been
+   * cancelled: its sides are left on the screen, not closed, and are no
+   * part of the picture, see leaveOnScreen().
+   *
+   * Measured in Windows 95 Paint (2 of 2): with a Pencil dot and an open
+   * polygon of two sides, a dropped bitmap brings the question to save;
+   * after Cancel the picture is still untitled and the two sides still
+   * show, not closed; a click of the Polygon tool then takes both sides
+   * off the screen and draws nothing, and a second click there changes
+   * nothing. So the polygon is no longer open and its sides were not in
+   * the picture. Not measured: what the other tools, Undo, Repeat and
+   * saving do with the sides then, which is here what they do with the
+   * sides that Undo leaves; Yes followed by a Save As that is cancelled,
+   * which ends the polygon in the same way here.
+   */
+  onDropCancel(drawingContext: DrawingContext): void {
+    this.leaveOnScreen(drawingContext);
+  }
+
+  /**
    * Ends a polygon kept over a dropped file that cannot be read: its open
    * sides go into the picture as they show, not closed. Returns whether the
    * picture has changed.

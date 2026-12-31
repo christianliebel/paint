@@ -106,6 +106,11 @@ export interface Tool {
    */
   onDropUnreadable?(drawingContext: DrawingContext): boolean;
   /**
+   * Ends what the tool has kept over a dropped file
+   * {@see keepsDrawingOnDrop} when the question to save is cancelled.
+   */
+  onDropCancel?(drawingContext: DrawingContext): void;
+  /**
    * Discards what the tool is still drawing. Returns true if that is all Undo
    * has to do; if it returns false, Undo takes back the last step as well.
    */

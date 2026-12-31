@@ -224,6 +224,9 @@ describe('openDocument', () => {
           calls.push('unreadable');
           return changesPicture;
         },
+        onDropCancel: () => {
+          calls.push('drop cancel');
+        },
         onFinish: () => {
           calls.push('finish');
           return true;
@@ -262,6 +265,35 @@ describe('openDocument', () => {
         'commit',
         'unsaved changes',
       ]);
+    });
+
+    // Measured in Windows 95 Paint: Cancel to the question for a dropped
+    // file leaves the sides of an open polygon on the screen, not closed,
+    // and the polygon is no longer open.
+    test('lets the tool end its shape when the question for a dropped file is cancelled', async () => {
+      handleUnsavedChangesMock.mockRejectedValue(
+        new Error('User cancelled operation.'),
+      );
+
+      await openDocument(
+        createFile('image.png'),
+        undefined,
+        drawingContext,
+        true,
+      );
+
+      expect(calls).toEqual(['drop cancel']);
+      expect(loadFileAndAdjustCanvasMock).not.toHaveBeenCalled();
+    });
+
+    test('does not end a shape it has not kept when the question is cancelled', async () => {
+      handleUnsavedChangesMock.mockRejectedValue(
+        new Error('User cancelled operation.'),
+      );
+
+      await openDocument(createFile('image.png'), undefined, drawingContext);
+
+      expect(calls).toEqual(['finish', 'commit']);
     });
 
     function refuseFile(): void {
