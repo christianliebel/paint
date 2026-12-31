@@ -89,11 +89,19 @@ export class ToolButtonHint {
 
   /**
    * The pointer enters the button; nothing comes of it while a press of
-   * the Magnifier is held.
+   * the Magnifier is held. A pointer with a button held, or a finger,
+   * shows the text at once, see showsAtOnce().
    */
-  enter(drawingContext?: DrawingContext): void {
+  enter(
+    hint: string,
+    drawingContext?: DrawingContext,
+    pointer?: EnteringPointer,
+  ): void {
     this.clicked = false;
     this.armed = !drawingContext || !isMagnifierHeld(drawingContext);
+    if (pointer && showsAtOnce(pointer)) {
+      this.tipShown(hint);
+    }
   }
 
   /** The button's tool tip shows: its text goes into the status bar. */
@@ -110,7 +118,7 @@ export class ToolButtonHint {
    */
   click(hint: string): void {
     this.clicked = true;
-    if (!this.shown) {
+    if (this.armed && !this.shown) {
       this.show(hint);
     }
   }
@@ -126,6 +134,29 @@ export class ToolButtonHint {
     this.armed = false;
     this.shown = false;
   }
+}
+
+/** What the button is told of a pointer that enters it. */
+export interface EnteringPointer {
+  pointerType: string;
+  buttons: number;
+}
+
+/**
+ * Returns whether the text of a button shows as soon as the given pointer
+ * enters it, without the tool tip.
+ *
+ * Not measured: a pointer that enters with a button held, as a stroke
+ * dragged over the tool box; its text shows at once here, as before. A
+ * finger, which Windows 95 does not know and which brings no tool tip:
+ * its tap shows the text at once, and the idle text comes back as the
+ * finger goes up, before the click, as before.
+ */
+export function showsAtOnce({
+  pointerType,
+  buttons,
+}: EnteringPointer): boolean {
+  return buttons !== 0 || pointerType === 'touch';
 }
 
 function isMagnifierHeld(drawingContext: DrawingContext): boolean {

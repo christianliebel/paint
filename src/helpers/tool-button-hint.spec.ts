@@ -1,10 +1,13 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { MAGNIFIER, PENCIL } from '../tools/all';
-import { ToolButtonHint } from './tool-button-hint';
+import { showsAtOnce, ToolButtonHint } from './tool-button-hint';
 import { TOOL_TIP_DELAY, ToolTipTimer } from './tool-tip';
 
 const HINT = 'Changes the magnification.';
 const IDLE = 'idle';
+const MOUSE = { pointerType: 'mouse', buttons: 0 };
+const MOUSE_HELD = { pointerType: 'mouse', buttons: 1 };
+const FINGER = { pointerType: 'touch', buttons: 1 };
 
 function createContext(tool = PENCIL, isPointerHeld = false): DrawingContext {
   return { tool, element: { isPointerHeld } } as unknown as DrawingContext;
@@ -22,14 +25,27 @@ function createHint(): { hint: ToolButtonHint; shown: string[] } {
 
 /** The pointer enters the button and rests there until its tip shows. */
 function rest(hint: ToolButtonHint, context = createContext()): void {
-  hint.enter(context);
+  hint.enter(HINT, context);
   hint.tipShown(HINT);
 }
+
+describe('showsAtOnce', () => {
+  test.each([
+    ['mouse', 0, false],
+    ['pen', 0, false],
+    ['mouse', 1, true],
+    ['pen', 1, true],
+    ['touch', 0, true],
+    ['touch', 1, true],
+  ])('%s with buttons %i: %s', (pointerType, buttons, expected) => {
+    expect(showsAtOnce({ pointerType, buttons })).toBe(expected);
+  });
+});
 
 describe('ToolButtonHint', () => {
   test('shows the text as the tool tip shows', () => {
     const { hint, shown } = createHint();
-    hint.enter(createContext());
+    hint.enter(HINT, createContext());
 
     expect(shown).toEqual([]);
     hint.tipShown(HINT);
@@ -51,7 +67,7 @@ describe('ToolButtonHint', () => {
   // without a rest keeps the kept hint.
   test('changes nothing for a pass of the pointer without its tip', () => {
     const { hint, shown } = createHint();
-    hint.enter(createContext());
+    hint.enter(HINT, createContext());
     hint.leave();
 
     expect(shown).toEqual([]);
@@ -59,7 +75,7 @@ describe('ToolButtonHint', () => {
 
   test('shows nothing for a tip after the pointer has left', () => {
     const { hint, shown } = createHint();
-    hint.enter(createContext());
+    hint.enter(HINT, createContext());
     hint.leave();
     hint.tipShown(HINT);
 
@@ -87,7 +103,7 @@ describe('ToolButtonHint', () => {
 
   test('shows the hint at once for a click before the tip', () => {
     const { hint, shown } = createHint();
-    hint.enter(createContext());
+    hint.enter(HINT, createContext());
     hint.click(HINT);
     hint.leave();
 
@@ -128,11 +144,41 @@ describe('ToolButtonHint', () => {
     expect(shown).toEqual([]);
   });
 
-  test('shows the hint while another tool is held', () => {
+  // Not measured: a stroke of another tool dragged over the button shows
+  // its text at once, without the tip, and the idle text as it leaves.
+  test('shows the hint at once for a pointer held while another tool is held', () => {
     const { hint, shown } = createHint();
-    rest(hint, createContext(PENCIL, true));
+    hint.enter(HINT, createContext(PENCIL, true), MOUSE_HELD);
 
     expect(shown).toEqual([HINT]);
+    hint.leave();
+    expect(shown).toEqual([HINT, IDLE]);
+  });
+
+  test('shows nothing at once while a press of the Magnifier is held', () => {
+    const { hint, shown } = createHint();
+    hint.enter(HINT, createContext(MAGNIFIER, true), MOUSE_HELD);
+
+    expect(shown).toEqual([]);
+  });
+
+  test('waits for the tip for a mouse without a button held', () => {
+    const { hint, shown } = createHint();
+    hint.enter(HINT, createContext(), MOUSE);
+
+    expect(shown).toEqual([]);
+  });
+
+  // Not measured (Windows 95 knows no finger): a tap shows the text at
+  // once, and the idle text comes back as the finger goes up, before the
+  // click, which keeps nothing.
+  test('puts the idle text back after a tap of a finger', () => {
+    const { hint, shown } = createHint();
+    hint.enter(HINT, createContext(), FINGER);
+    hint.leave();
+    hint.click(HINT);
+
+    expect(shown).toEqual([HINT, IDLE]);
   });
 
   test('shows the hint while the Magnifier is chosen but not held', () => {
@@ -145,7 +191,7 @@ describe('ToolButtonHint', () => {
 
   test('shows the hint without a drawing context', () => {
     const { hint, shown } = createHint();
-    hint.enter();
+    hint.enter(HINT);
     hint.tipShown(HINT);
 
     expect(shown).toEqual([HINT]);
@@ -192,7 +238,7 @@ describe('ToolButtonHint with the tool tips', () => {
 
   /** The pointer goes from the picture onto the button at the given place. */
   function onto(button: string, x: number, y: number): void {
-    hints[button].enter(createContext());
+    hints[button].enter(button, createContext());
     timer.move(button, at(x, y));
   }
 
