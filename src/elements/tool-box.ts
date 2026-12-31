@@ -54,7 +54,10 @@ export class ToolBox extends LitElement {
   @state() private toolTip?: { text: string; hotSpot: Point };
 
   private readonly toolTips = new ToolTipTimer<ToolDefinition>({
-    show: (tool, hotSpot) => (this.toolTip = { text: tool.tooltip, hotSpot }),
+    show: (tool, hotSpot) => {
+      this.toolTip = { text: tool.tooltip, hotSpot };
+      this.getButton(tool)?.tipShown();
+    },
     hide: () => (this.toolTip = undefined),
     hearPage: (hear) => this.hearPage(hear),
   });
@@ -163,9 +166,9 @@ export class ToolBox extends LitElement {
             .drawingContext=${this.drawingContext}
             role="button"
             aria-label="${tool.tooltip}"
-            class="${this.drawingContext?.tool === tool
-              ? 'active'
-              : ''} ${tool.instance ? '' : 'unavailable'}"
+            class="${
+              this.drawingContext?.tool === tool ? 'active' : ''
+            } ${tool.instance ? '' : 'unavailable'}"
             @click="${() => this.selectTool(tool)}"
           ></paint-tool>`,
       )}
@@ -275,6 +278,13 @@ export class ToolBox extends LitElement {
       this.toolTips.move(tool, getHotSpot(event));
     }
   };
+
+  /** Returns the button of this tool box for the given tool, if any. */
+  private getButton(tool: ToolDefinition): Tool | undefined {
+    return [...this.renderRoot.querySelectorAll<Tool>('paint-tool')].find(
+      (button) => button.tool === tool,
+    );
+  }
 
   /**
    * Returns the tool of the button of this tool box that lies on top at

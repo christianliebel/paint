@@ -3,21 +3,26 @@ import { MAGNIFIER } from '../tools/all';
 import { isPointerHeld } from './is-pointer-held';
 
 /**
- * How long the pointer rests on a tool button before its hint shows in the
- * status bar, in milliseconds.
- *
- * Measured in Windows 95 Paint (2 of 2 each): with the hint of a clicked
- * button kept, a pass of the pointer over two other buttons without a rest
- * keeps it, and so does a wait of 0.2 seconds between two moves on another
- * button; after a wait of 0.5 seconds there, the idle text showed once the
- * pointer had left it (the waits are those between the moves, not timed
- * rests). Not measured: the exact delay; 0.3 seconds here.
- */
-export const TOOL_BUTTON_HINT_DELAY = 300;
-
-/**
  * What a button of the tool box puts into the left part of the status bar:
- * its hint once the pointer has rested on it, see TOOL_BUTTON_HINT_DELAY.
+ * its hint, which shows together with its tool tip, see ToolTipTimer.
+ *
+ * Measured in Windows 95 Paint, one picture per run at a set time: the
+ * button's text and its tool tip come together, not before the tip's delay
+ * after the pointer's last move (TOOL_TIP_DELAY; no text 0.50 seconds
+ * after the move had ended, the text 0.55 seconds after it, 2 of 2 each),
+ * never while the pointer moves, and every move within the button, also
+ * one of 2 pixels, begins the wait again (3 of 3, and probes 8). With the
+ * hint of another button kept, the field changes to the hovered button's
+ * own text after the same delay (probes 2 of 2 and 6 of 6), and the idle
+ * text shows as the pointer leaves it (10 of 10). Once a text and its tip
+ * show, a move onto the next button shows that button's text and tip at
+ * once, without a new wait (8 of 8 within 50 to 300 ms). A colour well
+ * and a menu title with no menu open show the idle text (3 of 3 each). A
+ * pass of the pointer over two other buttons without a rest keeps a kept
+ * hint, and so does a wait of 0.2 seconds between two moves on another
+ * button; after a wait of 0.5 seconds there, the idle text showed once the
+ * pointer had left it (2 of 2 each; the waits are those between the moves,
+ * which with the next move reach the delay).
  *
  * Measured in Windows 95 Paint: the hint of a button that was clicked stays
  * when the pointer leaves the button, also over the picture (the Magnifier
@@ -59,74 +64,67 @@ export const TOOL_BUTTON_HINT_DELAY = 300;
  * the hint (2 of 2 each), as does a colour well under the pointer (2 of
  * 2).
  *
- * Not measured: the exact delay before a button's hint shows, see
- * TOOL_BUTTON_HINT_DELAY. Not measured: a context menu closed by a click
- * outside it, which puts the idle text back here as Esc does. Not
- * measured: a click on a button before its hint has shown, which shows the
- * hint at once here. Not measured: moves within a button while its hint
- * waits, which do not begin the wait again here.
+ * Not measured: the exact delay before a button's text shows, see
+ * TOOL_TIP_DELAY. Not measured: when the text of the next button stops
+ * coming at once; here it follows the tool tip, which waits the full delay
+ * again after the pointer was off the buttons. Not measured: buttons other
+ * than Line, Curve and Brush, which show their text the same way here. Not
+ * measured: a key that takes a shown tip away, which keeps the text here.
+ * Not measured: the delay after the menu bar has ended. Not measured: a
+ * context menu closed by a click outside it, which puts the idle text back
+ * here as Esc does. Not measured: a click on a button before its text has
+ * shown, which shows it at once here.
  */
 export class ToolButtonHint {
+  /** Set while the pointer is on the button and may bring its text. */
+  private armed = false;
   private shown = false;
   private clicked = false;
-  private wait?: ReturnType<typeof setTimeout>;
 
   /**
    * @param show Puts the given hint into the status bar, or the idle text
    * for undefined.
-   * @param delay How long the pointer rests on the button before its hint
-   * shows, see TOOL_BUTTON_HINT_DELAY.
    */
-  constructor(
-    private readonly show: (hint?: string) => void,
-    private readonly delay = TOOL_BUTTON_HINT_DELAY,
-  ) {}
+  constructor(private readonly show: (hint?: string) => void) {}
 
   /**
-   * Begins the wait for the hint as the pointer enters the button; nothing
-   * while a press of the Magnifier is held.
+   * The pointer enters the button; nothing comes of it while a press of
+   * the Magnifier is held.
    */
-  enter(hint: string, drawingContext?: DrawingContext): void {
+  enter(drawingContext?: DrawingContext): void {
     this.clicked = false;
-    this.cancel();
-    if (drawingContext && isMagnifierHeld(drawingContext)) {
-      return;
-    }
-    this.wait = setTimeout(() => {
-      this.wait = undefined;
+    this.armed = !drawingContext || !isMagnifierHeld(drawingContext);
+  }
+
+  /** The button's tool tip shows: its text goes into the status bar. */
+  tipShown(hint: string): void {
+    if (this.armed && !this.shown) {
       this.shown = true;
       this.show(hint);
-    }, this.delay);
+    }
   }
 
   /**
-   * A click on the button keeps its hint, and shows it at once if it has
+   * A click on the button keeps its text, and shows it at once if it has
    * not shown yet.
    */
   click(hint: string): void {
     this.clicked = true;
-    if (this.wait !== undefined) {
-      this.cancel();
+    if (!this.shown) {
       this.show(hint);
     }
   }
 
   /**
    * Puts the status bar's idle text back as the pointer leaves the button,
-   * if its hint showed and it was not clicked.
+   * if its text showed and it was not clicked.
    */
   leave(): void {
-    this.cancel();
     if (this.shown && !this.clicked) {
       this.show();
     }
+    this.armed = false;
     this.shown = false;
-  }
-
-  /** Stops the wait for the hint, as when the button goes away. */
-  cancel(): void {
-    clearTimeout(this.wait);
-    this.wait = undefined;
   }
 }
 
