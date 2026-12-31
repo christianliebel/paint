@@ -355,6 +355,90 @@ describe('Text', () => {
       .should('have.value', 'ab');
   });
 
+  // Measured in Windows 95 Paint: Tab and Ctrl+Tab insert a tab (3 of 3
+  // each), which goes on to the next stop of its line; the stops lie
+  // eight times the average width of the letters a..z and A..Z apart.
+  it('draws the text after a tab at the next tab stop', () => {
+    cy.selectTool('Text');
+    cy.drag([
+      [20, 20],
+      [300, 90],
+    ]);
+    const field = () => cy.paintApp().find('paint-text-area').find('textarea');
+    field().type('H');
+    cy.pressKeys('Enter');
+    cy.pressKeys('Tab');
+    field().then(($field) => {
+      const style = getComputedStyle($field[0]);
+      const context = $field[0].ownerDocument
+        .createElement('canvas')
+        .getContext('2d');
+      if (!context) {
+        throw new Error('No context to measure with.');
+      }
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      let sum = 0;
+      for (const letter of 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+        sum += context.measureText(letter).width;
+      }
+      cy.wrap(8 * Math.round(sum / 52)).as('step');
+    });
+    cy.get<number>('@step').then((step) => {
+      // The caret stands one pixel into the box and at the stop.
+      cy.paintApp()
+        .find('paint-text-area')
+        .find('.caret')
+        .should(($caret) =>
+          expect($caret[0].style.transform).to.equal(
+            `translate(${21 + step}px, 39px)`,
+          ),
+        );
+      // The field lays out its tabs with the same stops.
+      field().should(($field) =>
+        expect($field[0].style.tabSize).to.equal(`${step}px`),
+      );
+      field().type('H');
+      cy.pressKeys('Enter');
+      field().type('H');
+      cy.pressKeys('Ctrl+Tab');
+      field().type('H');
+      field().should('have.value', 'H\n\tH\nH\tH');
+      // Selected, the letters after the tab show white at the stop as well.
+      cy.pressKeys('Ctrl+L');
+      cy.paintApp()
+        .find('paint-canvas')
+        .find('canvas.preview')
+        .pixels(21, 39, 2 * step, 19)
+        .should((area) => {
+          const white = (from: number, to: number) =>
+            countColor(
+              { ...area, rows: area.rows.map((row) => row.slice(from, to)) },
+              WHITE,
+            );
+          expect(white(0, step - 1)).to.equal(0);
+          expect(white(step, 2 * step)).to.be.greaterThan(10);
+        });
+      cy.clickPixel([350, 200]);
+      cy.picture()
+        .pixels(20, 20, 300, 60)
+        .should((area) => {
+          // The lines are 19 pixels apart.
+          const line = (index: number, left = 0) =>
+            boundingBox({
+              left: area.left + left,
+              top: area.top + 19 * index,
+              rows: area.rows
+                .slice(19 * index, 19 * (index + 1))
+                .map((row) => row.slice(left)),
+            })?.left;
+          const first = line(0) ?? 0;
+          expect(first).to.be.greaterThan(20);
+          expect(line(1)).to.equal(first + step);
+          expect(line(2, step / 2)).to.equal(first + step);
+        });
+    });
+  });
+
   it('takes back a drag of the frame of a box by Esc from its field', () => {
     typeIntoBox();
     // The frame line above the box lies two rows above it. The frame lies
