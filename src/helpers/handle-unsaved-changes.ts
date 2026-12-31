@@ -32,8 +32,14 @@ export function hasUnsavedChanges(drawingContext: DrawingContext): boolean {
   );
 }
 
+/**
+ * Asks whether to save the unsaved changes, if there are any, and saves the
+ * picture after Yes. The given function is called right before that save.
+ * Rejects if the user cancels the question or the save.
+ */
 export async function handleUnsavedChanges(
   drawingContext: DrawingContext,
+  beforeSave?: () => void,
 ): Promise<void> {
   if (!hasUnsavedChanges(drawingContext)) {
     return;
@@ -54,6 +60,7 @@ export async function handleUnsavedChanges(
   }
 
   if (result === 'yes') {
+    beforeSave?.();
     await new SaveAction().execute(drawingContext);
   }
 }

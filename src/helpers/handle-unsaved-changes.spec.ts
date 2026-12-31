@@ -124,6 +124,24 @@ describe('handleUnsavedChanges', () => {
     expect(save).toHaveBeenCalledWith(drawingContext);
   });
 
+  test.each([
+    ['Yes', 'yes', ['before save', 'save']],
+    ['No', 'no', []],
+  ] as const)(
+    'calls the given function before the save for %s only',
+    async (_, answer, expected) => {
+      const calls: string[] = [];
+      save.mockImplementation(async () => calls.push('save'));
+      showMessageBoxMock.mockResolvedValue(answer);
+
+      await handleUnsavedChanges(drawingContext, () =>
+        calls.push('before save'),
+      );
+
+      expect(calls).toEqual(expected);
+    },
+  );
+
   test('continues without saving when the user answers No', async () => {
     showMessageBoxMock.mockResolvedValue('no');
 

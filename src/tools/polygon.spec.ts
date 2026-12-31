@@ -590,7 +590,7 @@ describe('PolygonTool', () => {
     // Not measured: the colour of the sides that are left; here it is the
     // one they showed in while open.
     test.each([
-      ['Cancel to the question for a dropped file', 'onDropCancel'],
+      ['Cancel to the question for a dropped file', 'onDropAnswer'],
       ['Undo with the pointer over the picture', 'onUndo'],
     ] as const)(
       'leaves the open sides in the primary colour after a right press for %s',
@@ -871,7 +871,7 @@ describe('PolygonTool', () => {
     // takes them off the screen and draws nothing, and a second click
     // changes nothing.
     test('leaves the sides on the screen when the question for a dropped file is cancelled', () => {
-      polygon().onDropCancel(stage.drawingContext);
+      polygon().onDropAnswer(stage.drawingContext);
 
       expect(stage.context.draw(10, 5, 9, 5)).toEqual(leftTriangle);
       expect(stage.previewContext.pixels.size).toBe(0);

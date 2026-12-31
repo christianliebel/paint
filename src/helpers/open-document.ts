@@ -4,7 +4,7 @@ import { enterBlackAndWhite, leaveBlackAndWhite } from './black-and-white-mode';
 import { getCurrentContext } from './current-context';
 import {
   cancelDrawing,
-  endDrawingOnCancelledDrop,
+  endDrawingOnDropAnswer,
   endDrawingOnUnreadableDrop,
   finishDrawing,
   keepsDrawingOnDrop,
@@ -68,8 +68,9 @@ import { replaceDocument } from './update-document-context';
  * polygon is left open over the question, see registerDragDrop() and
  * Tool.keepsDrawingOnDrop(); if the file cannot be read, the polygon is
  * ended into the given up picture, which then counts as changed, see
- * Tool.onDropUnreadable(), and if the question is cancelled, it ends as
- * well, see Tool.onDropCancel().
+ * Tool.onDropUnreadable(), and if the question is cancelled or answered
+ * Yes, it ends as well, before the picture is saved, see
+ * Tool.onDropAnswer().
  */
 export async function openDocument(
   file: File,
@@ -83,11 +84,14 @@ export async function openDocument(
   }
 
   try {
-    await handleUnsavedChanges(drawingContext);
+    await handleUnsavedChanges(
+      drawingContext,
+      keepsDrawing ? () => endDrawingOnDropAnswer(drawingContext) : undefined,
+    );
   } catch {
     // The current document stays as it is.
     if (keepsDrawing) {
-      endDrawingOnCancelledDrop(drawingContext);
+      endDrawingOnDropAnswer(drawingContext);
     }
     return;
   }
