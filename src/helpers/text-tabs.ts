@@ -15,8 +15,9 @@ const LETTERS_PER_TAB_STEP = 8;
  * wide a part of a line is in the font of the text.
  *
  * Measured in Windows 95 Paint with Arial, Times New Roman and Courier New
- * at two sizes each (2 of 2): the stops lie eight times the average width
- * of the letters a to z and A to Z apart, rounded to the nearest whole
+ * at two sizes each (the stops and the widths of a to z 2 of 2, those of A
+ * to Z 1 of 1): the stops lie eight times the average width of the letters
+ * a to z and A to Z apart, rounded to the nearest whole
  * pixel: 72 pixels with Arial 12, 136 with Arial 24, 72 with Times New
  * Roman 12, 112 with Times New Roman 20, 64 with Courier New 10 and 104
  * with Courier New 16.
