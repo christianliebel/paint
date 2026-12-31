@@ -166,9 +166,9 @@ export class ToolBox extends LitElement {
             .drawingContext=${this.drawingContext}
             role="button"
             aria-label="${tool.tooltip}"
-            class="${
-              this.drawingContext?.tool === tool ? 'active' : ''
-            } ${tool.instance ? '' : 'unavailable'}"
+            class="${this.drawingContext?.tool === tool
+              ? 'active'
+              : ''} ${tool.instance ? '' : 'unavailable'}"
             @click="${() => this.selectTool(tool)}"
           ></paint-tool>`,
       )}
