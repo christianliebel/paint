@@ -378,6 +378,26 @@ describe('openDocument', () => {
     });
   });
 
+  // Measured in Windows 95 Paint: a drop puts a text box with text and a
+  // floating box into the picture before the question to save.
+  test('lets a tool without a rule for drops finish its shape first for a dropped file', async () => {
+    drawingContext.tool.instance = {
+      onFinish: () => {
+        calls.push('finish');
+        return true;
+      },
+    };
+
+    await openDocument(
+      createFile('image.png'),
+      undefined,
+      drawingContext,
+      true,
+    );
+
+    expect(calls.slice(0, 3)).toEqual(['finish', 'commit', 'unsaved changes']);
+  });
+
   test('keeps the previous document when the user cancels', async () => {
     handleUnsavedChangesMock.mockRejectedValue(
       new Error('User cancelled operation.'),

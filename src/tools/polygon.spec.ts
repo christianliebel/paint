@@ -716,6 +716,14 @@ describe('PolygonTool', () => {
     expect(stage.context.pixels.size).toBe(0);
   });
 
+  test('puts a polygon of one side into the picture for a dropped file that cannot be read', () => {
+    stage.drag(triangle[0], triangle[1]);
+
+    expect(polygon().onDropUnreadable(stage.drawingContext)).toBe(true);
+
+    expect(stage.context.draw(10, 5, 9, 1)).toEqual(['########.']);
+  });
+
   test('has nothing to put into the picture before the first side', () => {
     stage.press(triangle[0]);
 
@@ -1015,6 +1023,19 @@ describe('PolygonTool', () => {
       history.undo();
       paint(5, 6, '#00ff00');
       expect(picture.rows).toEqual(rows(true, true, 2));
+    });
+
+    // Not measured: here they stay off the screen, as when the polygon is
+    // closed.
+    test('leaves them off the screen when a polygon on them goes into the picture for a dropped file that cannot be read', () => {
+      press(2, 5);
+      polygon().onPointerMove(6, 5, drawingContext);
+      polygon().onPointerUp(6, 5, drawingContext);
+
+      expect(polygon().onDropUnreadable(drawingContext)).toBe(true);
+
+      expect(picture.rows[1]).toBe('...........');
+      expect(picture.rows[5]).toBe('..####.....');
     });
 
     describe('when no step holds them', () => {
