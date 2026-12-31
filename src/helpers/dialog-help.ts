@@ -1371,7 +1371,8 @@ export function getOpenMenuKeyStep(
  * with the question mark and in the waiting. The parts with help open the
  * menu "What's This?", see getHelpStep(), and the title bar its own menu.
  * In Options > Edit Colors the empty face opened "What's This?" too; the
- * application has no help for that dialog, so nothing opens there. Not
+ * application has help for the parts of that dialog but none for its
+ * face, so nothing opens there. Not
  * measured: the faces of the other message boxes; that no browser's menu
  * shows on them is the application's own choice.
  */
