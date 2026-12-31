@@ -81,8 +81,11 @@ export function isRightReleaseOfMouse(
  * as before the menu, until the release. The menu closed otherwise (its
  * entry chosen, a press outside of it, Shift+F10); here that ends the drag,
  * as the left release did before. The right button pressed and released
- * again while the menu is open, or once it has closed; here it does nothing
- * to the drag.
+ * again while the menu is open; here it does nothing to the drag. A right
+ * click alone once Esc has closed the menu, with the left button up: here
+ * it opens the help's own menu "What's This?" of the part under the
+ * pointer, as without a drag, and the fields keep following the pointer
+ * while that menu is open; Esc closes it, and the drag goes on.
  */
 export function getColorsDragStep(
   drag: ColorsDrag,
