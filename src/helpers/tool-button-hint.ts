@@ -8,10 +8,10 @@ import { isPointerHeld } from './is-pointer-held';
  *
  * Measured in Windows 95 Paint (2 of 2 each): with the hint of a clicked
  * button kept, a pass of the pointer over two other buttons without a rest
- * keeps it, and so does a rest of 0.2 seconds on another button; a rest of
- * 0.5 seconds there shows that button's hint, and the idle text follows
- * as the pointer leaves it. Not measured: the exact delay between the two;
- * 0.3 seconds here.
+ * keeps it, and so does a wait of 0.2 seconds between two moves on another
+ * button; after a wait of 0.5 seconds there, the idle text showed once the
+ * pointer had left it (the waits are those between the moves, not timed
+ * rests). Not measured: the exact delay; 0.3 seconds here.
  */
 export const TOOL_BUTTON_HINT_DELAY = 300;
 
@@ -52,10 +52,10 @@ export const TOOL_BUTTON_HINT_DELAY = 300;
  * Alt do the same. A right click on a button chooses no tool: the idle text
  * afterwards comes from the pointer that rested on the button and left it.
  * Here the menu bar puts the idle text back as it closes, see
- * takesHelpText(), and so does the context menu. A rest of 0.8 seconds on
+ * takesHelpText(), and so does the context menu. A wait of 0.8 seconds on
  * the chosen button itself, without a click, and the pointer leaving it
  * give the idle text as well; a pass down into the colour box and back,
- * and a rest of 0.8 seconds on the tool box's margin after a pass, keep
+ * and a wait of 0.8 seconds on the tool box's margin after a pass, keep
  * the hint (2 of 2 each), as does a colour well under the pointer (2 of
  * 2).
  *
@@ -107,7 +107,6 @@ export class ToolButtonHint {
     this.clicked = true;
     if (this.wait !== undefined) {
       this.cancel();
-      this.shown = true;
       this.show(hint);
     }
   }
