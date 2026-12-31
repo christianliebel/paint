@@ -24,14 +24,38 @@ describe('ToolButtonHint', () => {
     expect(hint.leave()).toBe(true);
   });
 
-  // Measured in Windows 95 Paint: the hint of the Magnifier's and of the
-  // Pencil's button stays after a click, also over the picture.
+  // Measured in Windows 95 Paint: the hint of every tool's button stays
+  // after a click, also over the picture (2 of 2).
   test('keeps the hint of a button that was clicked as the pointer leaves it', () => {
     const hint = new ToolButtonHint();
     hint.enter(HINT, createContext());
     hint.click();
 
     expect(hint.leave()).toBe(false);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): a second click on the
+  // Magnifier's button keeps the Magnifier's hint.
+  test('keeps the hint after a second click on the same button', () => {
+    const hint = new ToolButtonHint();
+    hint.enter(HINT, createContext(MAGNIFIER));
+    hint.click();
+    hint.click();
+
+    expect(hint.leave()).toBe(false);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): another button hovered and left
+  // after a click ends the kept hint; that button puts the idle text back.
+  test('puts the text back as the pointer leaves another button after a click', () => {
+    const clicked = new ToolButtonHint();
+    const other = new ToolButtonHint();
+    clicked.enter(HINT, createContext());
+    clicked.click();
+    clicked.leave();
+
+    expect(other.enter('The Curve', createContext())).toBe('The Curve');
+    expect(other.leave()).toBe(true);
   });
 
   test('puts the text back again once the pointer comes back without a click', () => {
