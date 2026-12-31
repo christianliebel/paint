@@ -1129,11 +1129,13 @@ export class EditColors extends LitElement {
    * Follows the mouse on the whole page during the drag on the matrix or
    * the bar, also once the area has lost the pointer's events with the
    * release of the left button while the menu "What's This?" is open, and
-   * after Esc has closed it. See getColorsDragStep(). Pens and fingers are
-   * followed by the area only, see onColorsMove().
+   * after Esc has closed it. See getColorsDragStep(). Only the mouse that
+   * pressed counts: a mouse moved during the drag of a finger or a pen is
+   * not followed, and pens and fingers are followed by the area only, see
+   * onColorsMove().
    */
   private readonly onPageMove = (event: PointerEvent): void => {
-    if (event.pointerType !== 'mouse') {
+    if (event.pointerType !== 'mouse' || event.pointerId !== this.dragPointer) {
       return;
     }
     this.lastPointer = pointOf(event);
