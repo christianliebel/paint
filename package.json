@@ -55,7 +55,7 @@
     "workbox-cli": "^7.4.1"
   },
   "overrides": {
-    "glob": "^14.0.7",
+    "glob": "^15.0.14",
     "tar": "^8.2.3",
     "tmp": "^0.2.7",
     "@npmcli/arborist": {
