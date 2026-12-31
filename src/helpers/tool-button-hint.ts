@@ -43,7 +43,10 @@ import { isPointerHeld } from './is-pointer-held';
  * (1 reading, then 2 of 2). While a button of the Magnifier is held
  * in the picture, the buttons of the tool box under the pointer change
  * nothing, also after the release over them (3 of 3). Not measured: the
- * buttons under the pointer while another tool is dragged.
+ * buttons under the pointer while another tool is dragged. Not measured:
+ * the tool tip of the button the Magnifier's press was released on, which
+ * comes after the tip's delay here while the Magnifier's hint stays, also
+ * after a move within the button, as before.
  *
  * Measured as well (2 of 2 each): the kept text is the hint of the last
  * clicked button also when a tool is chosen without a click on its button:
