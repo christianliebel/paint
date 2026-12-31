@@ -79,6 +79,11 @@ import {
   getTextFont,
   type TextFont,
 } from '../helpers/text-metrics';
+import {
+  fillTabbedText,
+  getTabbedMeasure,
+  getTabStep,
+} from '../helpers/text-tabs';
 import { updateContext } from '../helpers/update-context';
 import { getVisiblePicture } from '../helpers/visible-picture';
 import type { Point } from '../models/point';
@@ -811,11 +816,8 @@ export class TextArea extends LitElement implements TextEditing {
     const caretPlace = this.getCaret();
     const line = getCaretLine(lines, caretPlace);
     const column = caretPlace.index - lines[line].start;
-    const { font, pitch } = this.getFont();
-    previewContext.font = font;
-    const { width } = previewContext.measureText(
-      lines[line].text.slice(0, column),
-    );
+    const { pitch } = this.getFont();
+    const width = this.getMeasure()(lines[line].text.slice(0, column));
     const { x = 0, y = 0, width: boxWidth = 0 } = this.drawingContext.text;
     const left = x + getCaretOffset(width, boxWidth);
     const place = `translate(${left}px, ${y + line * pitch}px)`;
@@ -887,18 +889,16 @@ export class TextArea extends LitElement implements TextEditing {
       return breakTextLines(value, Infinity, () => 0);
     }
 
-    previewContext.font = this.getFont().font;
-    return breakTextLines(
-      value,
-      (text.width ?? 0) - 2,
-      (part) => previewContext.measureText(part).width,
-    );
+    return breakTextLines(value, (text.width ?? 0) - 2, this.getMeasure());
   }
 
   getTextAreaStyle(): InlineStyle {
     const { width, height, x, y, font, bold, italic, underline } =
       this.drawingContext.text;
     const { pixels, pitch } = this.getFont();
+    // The field's tabs as near as the browser can to getTabbedRuns(): it
+    // may skip a stop that the text before ends just before.
+    const tabStep = getTabStep(this.getLetterMeasure());
     return {
       width: `${width}px`,
       height: `${height}px`,
@@ -909,6 +909,7 @@ export class TextArea extends LitElement implements TextEditing {
       'font-style': italic ? 'italic' : 'normal',
       'text-decoration': underline ? 'underline' : 'none',
       'line-height': `${pitch}px`,
+      'tab-size': `${tabStep}px`,
     };
   }
 
@@ -1080,9 +1081,10 @@ export class TextArea extends LitElement implements TextEditing {
     context.font = font;
     context.fillStyle = color;
     lines.forEach(({ text }, index) => {
-      const lineWidth = context.measureText(text).width;
       const lineBaseline = y + index * pitch + baseline;
-      context.fillText(text, x + 1, lineBaseline);
+      const lineWidth = fillTabbedText(context, text, x + 1, lineBaseline);
+      // Not measured: an underline under a tab, which reaches to the stop
+      // here as under a space.
       if (this.drawingContext.text.underline) {
         context.fillRect(x + 1, lineBaseline + 1, lineWidth, 1);
       }
@@ -1145,9 +1147,18 @@ export class TextArea extends LitElement implements TextEditing {
   }
 
   /**
-   * Returns how wide a part of a line is in the font of the text.
+   * Returns how wide a part of a line is in the font of the text, with its
+   * tabs, see getTabbedMeasure().
    */
   private getMeasure(): Measure {
+    return getTabbedMeasure(this.getLetterMeasure());
+  }
+
+  /**
+   * Returns how wide a part of a line without tabs is in the font of the
+   * text.
+   */
+  private getLetterMeasure(): Measure {
     const { previewContext } = this.drawingContext;
     if (!previewContext) {
       return () => 0;
@@ -1786,7 +1797,7 @@ export class TextArea extends LitElement implements TextEditing {
       context.fillRect(x + left, top, right - left, pitch);
       context.font = font;
       setSolidFillStyle(context, SELECTION_TEXT);
-      context.fillText(lines[line].text, x + 1, top + baseline);
+      fillTabbedText(context, lines[line].text, x + 1, top + baseline);
       context.restore();
     }
     context.restore();
