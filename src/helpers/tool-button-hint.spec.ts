@@ -1,6 +1,7 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { MAGNIFIER, PENCIL } from '../tools/all';
-import { TOOL_BUTTON_HINT_DELAY, ToolButtonHint } from './tool-button-hint';
+import { ToolButtonHint } from './tool-button-hint';
+import { TOOL_TIP_DELAY, ToolTipTimer } from './tool-tip';
 
 const HINT = 'Changes the magnification.';
 const IDLE = 'idle';
@@ -19,31 +20,19 @@ function createHint(): { hint: ToolButtonHint; shown: string[] } {
   return { hint, shown };
 }
 
-/** The pointer enters the button and rests there until its hint shows. */
-function rest(hint: ToolButtonHint, text = HINT, context = createContext()) {
-  hint.enter(text, context);
-  jest.advanceTimersByTime(TOOL_BUTTON_HINT_DELAY);
+/** The pointer enters the button and rests there until its tip shows. */
+function rest(hint: ToolButtonHint, context = createContext()): void {
+  hint.enter(context);
+  hint.tipShown(HINT);
 }
 
 describe('ToolButtonHint', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
-
-  // Measured in Windows 95 Paint: the idle text came after a wait of 0.5
-  // seconds on another button, not after one of 0.2 seconds; 0.3 seconds
-  // here.
-  test('waits between 0.2 and 0.5 seconds before the hint shows', () => {
-    expect(TOOL_BUTTON_HINT_DELAY).toBeGreaterThan(200);
-    expect(TOOL_BUTTON_HINT_DELAY).toBeLessThan(500);
-  });
-
-  test('shows the hint once the pointer has rested on the button', () => {
+  test('shows the text as the tool tip shows', () => {
     const { hint, shown } = createHint();
-    hint.enter(HINT, createContext());
-    jest.advanceTimersByTime(TOOL_BUTTON_HINT_DELAY - 1);
+    hint.enter(createContext());
 
     expect(shown).toEqual([]);
-    jest.advanceTimersByTime(1);
+    hint.tipShown(HINT);
     expect(shown).toEqual([HINT]);
   });
 
@@ -59,15 +48,30 @@ describe('ToolButtonHint', () => {
   });
 
   // Measured in Windows 95 Paint (2 of 2): a pass over other buttons
-  // without a rest, and a wait of 0.2 seconds on one, keep the kept hint.
-  test('changes nothing for a pass of the pointer without a rest', () => {
+  // without a rest keeps the kept hint.
+  test('changes nothing for a pass of the pointer without its tip', () => {
     const { hint, shown } = createHint();
-    hint.enter(HINT, createContext());
-    jest.advanceTimersByTime(TOOL_BUTTON_HINT_DELAY - 1);
+    hint.enter(createContext());
     hint.leave();
-    jest.advanceTimersByTime(TOOL_BUTTON_HINT_DELAY);
 
     expect(shown).toEqual([]);
+  });
+
+  test('shows nothing for a tip after the pointer has left', () => {
+    const { hint, shown } = createHint();
+    hint.enter(createContext());
+    hint.leave();
+    hint.tipShown(HINT);
+
+    expect(shown).toEqual([]);
+  });
+
+  test('shows the text once while the tip shows again', () => {
+    const { hint, shown } = createHint();
+    rest(hint);
+    hint.tipShown(HINT);
+
+    expect(shown).toEqual([HINT]);
   });
 
   // Measured in Windows 95 Paint: the hint of every tool's button stays
@@ -81,14 +85,12 @@ describe('ToolButtonHint', () => {
     expect(shown).toEqual([HINT]);
   });
 
-  test('shows the hint at once for a click before it has shown', () => {
+  test('shows the hint at once for a click before the tip', () => {
     const { hint, shown } = createHint();
-    hint.enter(HINT, createContext());
+    hint.enter(createContext());
     hint.click(HINT);
-
-    expect(shown).toEqual([HINT]);
-    jest.advanceTimersByTime(TOOL_BUTTON_HINT_DELAY);
     hint.leave();
+
     expect(shown).toEqual([HINT]);
   });
 
@@ -96,7 +98,7 @@ describe('ToolButtonHint', () => {
   // Magnifier's button keeps the Magnifier's hint.
   test('keeps the hint after a second click on the same button', () => {
     const { hint, shown } = createHint();
-    rest(hint, HINT, createContext(MAGNIFIER));
+    rest(hint, createContext(MAGNIFIER));
     hint.click(HINT);
     hint.click(HINT);
     hint.leave();
@@ -120,7 +122,7 @@ describe('ToolButtonHint', () => {
   // tool box, and after the release there and back over the picture.
   test('changes nothing while a press of the Magnifier is held', () => {
     const { hint, shown } = createHint();
-    rest(hint, 'The Brush', createContext(MAGNIFIER, true));
+    rest(hint, createContext(MAGNIFIER, true));
     hint.leave();
 
     expect(shown).toEqual([]);
@@ -128,14 +130,14 @@ describe('ToolButtonHint', () => {
 
   test('shows the hint while another tool is held', () => {
     const { hint, shown } = createHint();
-    rest(hint, HINT, createContext(PENCIL, true));
+    rest(hint, createContext(PENCIL, true));
 
     expect(shown).toEqual([HINT]);
   });
 
   test('shows the hint while the Magnifier is chosen but not held', () => {
     const { hint, shown } = createHint();
-    rest(hint, HINT, createContext(MAGNIFIER, false));
+    rest(hint, createContext(MAGNIFIER, false));
     hint.leave();
 
     expect(shown).toEqual([HINT, IDLE]);
@@ -143,8 +145,8 @@ describe('ToolButtonHint', () => {
 
   test('shows the hint without a drawing context', () => {
     const { hint, shown } = createHint();
-    hint.enter(HINT);
-    jest.advanceTimersByTime(TOOL_BUTTON_HINT_DELAY);
+    hint.enter();
+    hint.tipShown(HINT);
 
     expect(shown).toEqual([HINT]);
   });
@@ -157,22 +159,101 @@ describe('ToolButtonHint', () => {
 
     expect(shown).toEqual([HINT, IDLE]);
   });
+});
 
-  test('begins the wait again for a second entry without a leave', () => {
-    const { hint, shown } = createHint();
-    hint.enter('first', createContext());
-    hint.enter(HINT, createContext());
-    jest.advanceTimersByTime(TOOL_BUTTON_HINT_DELAY);
+/**
+ * The tool box's tips and the buttons' texts together, as the tool box
+ * joins them: a shown tip brings its button's text.
+ */
+describe('ToolButtonHint with the tool tips', () => {
+  let shown: string[];
+  let hints: Record<string, ToolButtonHint>;
+  let timer: ToolTipTimer<string>;
+  const at = (x: number, y: number) => ({ x, y });
 
-    expect(shown).toEqual([HINT]);
+  beforeEach(() => {
+    jest.useFakeTimers();
+    shown = [];
+    hints = {};
+    for (const button of ['Line', 'Curve', 'Brush']) {
+      hints[button] = new ToolButtonHint((text) => shown.push(text ?? IDLE));
+    }
+    timer = new ToolTipTimer<string>({
+      show: (button) => hints[button].tipShown(button),
+      hide: () => undefined,
+      hearPage: () => undefined,
+    });
   });
 
-  test('shows nothing once the wait is stopped', () => {
-    const { hint, shown } = createHint();
-    hint.enter(HINT, createContext());
-    hint.cancel();
-    jest.advanceTimersByTime(TOOL_BUTTON_HINT_DELAY);
+  afterEach(() => {
+    timer.reset();
+    jest.useRealTimers();
+  });
+
+  /** The pointer goes from the picture onto the button at the given place. */
+  function onto(button: string, x: number, y: number): void {
+    hints[button].enter(createContext());
+    timer.move(button, at(x, y));
+  }
+
+  /** The pointer goes from the button onto the picture. */
+  function off(button: string): void {
+    hints[button].leave();
+    timer.move(undefined, at(300, 300));
+  }
+
+  // Measured in Windows 95 Paint: no text 0.50 seconds after the move had
+  // ended, the text with the tip 0.55 seconds after it (2 of 2 each).
+  test('shows the text with the tip after the delay', () => {
+    onto('Line', 20, 150);
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
 
     expect(shown).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(shown).toEqual(['Line']);
+  });
+
+  // Measured in Windows 95 Paint: the text never came while the pointer
+  // moved; every move within the button, also of 2 pixels, began the wait
+  // again (3 of 3).
+  test('begins the wait again at every move within the button', () => {
+    onto('Line', 20, 150);
+    for (let x = 22; x <= 30; x += 2) {
+      jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+      timer.move('Line', at(x, 150));
+    }
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+
+    expect(shown).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(shown).toEqual(['Line']);
+  });
+
+  // Measured in Windows 95 Paint: with Line's hint kept, Brush's own text
+  // after the delay, the idle text as the pointer leaves it.
+  test('replaces a kept hint with the own text after the delay', () => {
+    onto('Line', 20, 150);
+    hints.Line.click('Line');
+    timer.press();
+    off('Line');
+    onto('Brush', 44, 132);
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);
+
+    expect(shown).toEqual(['Line']);
+    jest.advanceTimersByTime(1);
+    expect(shown).toEqual(['Line', 'Brush']);
+    off('Brush');
+    expect(shown).toEqual(['Line', 'Brush', IDLE]);
+  });
+
+  // Measured in Windows 95 Paint (8 of 8): once Line's text and tip show,
+  // Curve's text and tip come at once after a move onto it.
+  test("shows the next button's text at once while a tip shows", () => {
+    onto('Line', 20, 150);
+    jest.advanceTimersByTime(TOOL_TIP_DELAY);
+    hints.Line.leave();
+    onto('Curve', 44, 150);
+
+    expect(shown).toEqual(['Line', IDLE, 'Curve']);
   });
 });

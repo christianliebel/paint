@@ -88,7 +88,7 @@ export class Tool extends LitElement {
   constructor() {
     super();
     this.addEventListener('pointerenter', () =>
-      this.hint.enter(this.tool?.helpText ?? '', this.drawingContext),
+      this.hint.enter(this.drawingContext),
     );
     this.addEventListener('click', () =>
       this.hint.click(this.tool?.helpText ?? ''),
@@ -96,9 +96,12 @@ export class Tool extends LitElement {
     this.addEventListener('pointerleave', () => this.hint.leave());
   }
 
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.hint.cancel();
+  /**
+   * The tool box shows the tool tip of this button: its text goes into the
+   * status bar, see ToolButtonHint.
+   */
+  tipShown(): void {
+    this.hint.tipShown(this.tool?.helpText ?? '');
   }
 
   private dispatchHelpText(detail?: string): void {
