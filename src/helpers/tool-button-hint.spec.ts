@@ -34,6 +34,8 @@ describe('showsAtOnce', () => {
     ['mouse', 0, false],
     ['pen', 0, false],
     ['mouse', 1, true],
+    ['mouse', 2, true],
+    ['mouse', 4, true],
     ['pen', 1, true],
     ['touch', 0, true],
     ['touch', 1, true],
