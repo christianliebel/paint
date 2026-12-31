@@ -1201,8 +1201,10 @@ describe('Menus', () => {
   });
 
   describe('tool tips', () => {
-    // How long the pointer rests on a tool button before its tip shows.
-    const delay = 1100;
+    // How long the pointer rests on a tool button before its tip shows, see
+    // TOOL_TIP_DELAY.
+    const delay = 600;
+    const half = delay / 2;
 
     beforeEach(() => {
       // The tips wait by timers: these tests move them on by the clock.
@@ -1337,9 +1339,9 @@ describe('Menus', () => {
     // within the button brings it again after the full delay.
     it('lets a key remove only a shown tip', () => {
       button('Fill With Color').hover();
-      cy.tick(600);
+      cy.tick(half);
       cy.pressKeys('Ctrl');
-      cy.tick(delay - 600);
+      cy.tick(delay - half);
       shows('Fill With Color');
       cy.pressKeys('Shift');
       hidden();
@@ -1445,11 +1447,11 @@ describe('Menus', () => {
     // left before it ends, the tip shows when it ends.
     it('lets the wait run on back at the same pixel', () => {
       button('Fill With Color').hover();
-      cy.tick(550);
+      cy.tick(half);
       leaveToPicture();
       cy.tick(100);
       sendTo('Fill With Color', 'pointermove', { button: -1, buttons: 0 });
-      cy.tick(delay - 651);
+      cy.tick(delay - half - 101);
       hidden();
       cy.tick(1);
       shows('Fill With Color');
@@ -1459,7 +1461,7 @@ describe('Menus', () => {
     // return.
     it('begins a full wait back 5 pixels away', () => {
       button('Fill With Color').hover();
-      cy.tick(550);
+      cy.tick(half);
       leaveToPicture();
       cy.tick(100);
       sendTo('Fill With Color', 'pointermove', { button: -1, buttons: 0 }, 5);
@@ -1485,7 +1487,7 @@ describe('Menus', () => {
     // shows: no tip; then onto the next button: its tip at once.
     it("shows the neighbour's tip at once after a click before the tip", () => {
       button('Pencil').hover();
-      cy.tick(550);
+      cy.tick(half);
       sendTo('Pencil', 'pointerdown', { button: 0, buttons: 1 });
       sendTo('Pencil', 'pointerup', { button: 0, buttons: 0 });
       cy.tick(3000);

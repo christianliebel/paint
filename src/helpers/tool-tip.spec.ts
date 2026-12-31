@@ -43,16 +43,16 @@ describe('ToolTipTimer', () => {
     jest.advanceTimersByTime(TOOL_TIP_DELAY);
   }
 
-  // Measured in Windows 95 Paint: the tip showed between 1.05 and 1.21
-  // seconds after the pointer's last move.
+  // Measured in Windows 95 Paint: no tip about 0.58 seconds after the
+  // pointer's last message, the tip by about 0.63 seconds.
   test('shows the tip once the pointer has rested for the delay', () => {
     timer.move('Fill', at(40, 57));
-    jest.advanceTimersByTime(1050);
+    jest.advanceTimersByTime(580);
     expect(events).toEqual(['page on']);
-    jest.advanceTimersByTime(TOOL_TIP_DELAY - 1050);
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - 580);
     expect(events).toEqual(['page on', 'show Fill 40,57']);
-    expect(TOOL_TIP_DELAY).toBeGreaterThanOrEqual(1050);
-    expect(TOOL_TIP_DELAY).toBeLessThanOrEqual(1210);
+    expect(TOOL_TIP_DELAY).toBeGreaterThan(580);
+    expect(TOOL_TIP_DELAY).toBeLessThanOrEqual(630);
   });
 
   // Measured in Windows 95 Paint: every move within the button, even of 1
@@ -138,12 +138,13 @@ describe('ToolTipTimer', () => {
 
   // Measured in Windows 95 Paint: another button always begins a full wait.
   test("does not show the neighbour's tip at once while one waits", () => {
+    const most = TOOL_TIP_DELAY - 100;
     timer.move('Fill', at(45, 79));
-    jest.advanceTimersByTime(1000);
+    jest.advanceTimersByTime(most);
     timer.move('Select', at(45, 54));
-    jest.advanceTimersByTime(1000);
+    jest.advanceTimersByTime(most);
     expect(events).toEqual(['page on']);
-    jest.advanceTimersByTime(TOOL_TIP_DELAY - 1000);
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - most);
     expect(events.at(-1)).toBe('show Select 45,54');
   });
 
@@ -370,19 +371,19 @@ describe('ToolTipTimer', () => {
 
   // Measured in Windows 95 Paint: Ctrl pressed 0.57, 0.77 or 0.89 seconds
   // after the pointer came to rest: the tip came at its time, as without a
-  // key.
-  test.each([570, 770, 890])(
-    'lets a waiting tip come at its time after a key at %i ms',
-    (time) => {
-      timer.move('Fill', at(45, 79));
-      jest.advanceTimersByTime(time);
-      timer.key();
-      jest.advanceTimersByTime(TOOL_TIP_DELAY - time - 1);
-      expect(events).toEqual(['page on']);
-      jest.advanceTimersByTime(1);
-      expect(events).toEqual(['page on', 'show Fill 45,79']);
-    },
-  );
+  // key. Those times were read with pictures that slow the guest down, a
+  // delay of about 1.1 seconds; here they are the same parts of the delay.
+  test.each(
+    [570, 770, 890].map((time) => Math.round((time * TOOL_TIP_DELAY) / 1100)),
+  )('lets a waiting tip come at its time after a key at %i ms', (time) => {
+    timer.move('Fill', at(45, 79));
+    jest.advanceTimersByTime(time);
+    timer.key();
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - time - 1);
+    expect(events).toEqual(['page on']);
+    jest.advanceTimersByTime(1);
+    expect(events).toEqual(['page on', 'show Fill 45,79']);
+  });
 
   // Measured in Windows 95 Paint: Shift, Ctrl and x remove a shown tip, and
   // it stays away while the pointer rests.

@@ -4,10 +4,18 @@ import type { Point } from '../models/point';
  * How long the pointer rests on a tool button before its tool tip shows, in
  * milliseconds.
  *
- * Measured in Windows 95 Paint: the tip showed between 1.05 and 1.21 seconds
- * after the pointer's last move, about 1.1 seconds.
+ * Measured in Windows 95 Paint, one picture per run at a set time: no tip
+ * 0.50 s after the pointer's move had ended (2 of 2), the tip and the
+ * button's text in the status bar 0.55 s after it (2 of 2) and later (6 of
+ * 6); counted from the last pointer message that is about 0.58 and 0.63
+ * seconds. Moves within the button gave the same (no tip about 0.63
+ * seconds after the last message, the tip about 0.63 to 0.67 seconds
+ * after it). An older reading of about 1.1 seconds came from pictures
+ * taken every 40 to 50 ms, which slow the guest down (back to back, the
+ * same scenes gave 1.2 to 1.5 seconds). Not measured: the exact time
+ * between those bounds; 0.6 seconds here.
  */
-export const TOOL_TIP_DELAY = 1100;
+export const TOOL_TIP_DELAY = 600;
 
 /**
  * How far below the pointer's hot spot the tool tip's frame begins, in
