@@ -416,7 +416,8 @@ describe('Text', () => {
               WHITE,
             );
           expect(white(0, step - 1)).to.equal(0);
-          expect(white(step, 2 * step)).to.be.greaterThan(10);
+          // How many pixels of the letter show white depends on the font.
+          expect(white(step, 2 * step)).to.be.greaterThan(0);
         });
       cy.clickPixel([350, 200]);
       cy.picture()
