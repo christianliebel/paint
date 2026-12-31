@@ -439,6 +439,52 @@ describe('Text', () => {
     });
   });
 
+  // Measured in Windows 95 Paint (2 of 2): with Courier New 10, the letter
+  // after one tab begins 64 pixels after the start of its line, and the
+  // browser's letters give the same stops.
+  it('puts the letter after a tab 64 pixels further with Courier New 10', () => {
+    cy.paintApp().then(($app) => {
+      const app = $app[0] as unknown as HTMLElement & {
+        drawingContext: { text: { font: string; size: number } };
+      };
+      app.drawingContext.text.font = 'Courier New';
+      app.drawingContext.text.size = 10;
+      app.dispatchEvent(
+        new CustomEvent('drawing-context-changed', {
+          detail: { ...app.drawingContext },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    });
+    cy.selectTool('Text');
+    cy.drag([
+      [20, 20],
+      [300, 90],
+    ]);
+    const field = () => cy.paintApp().find('paint-text-area').find('textarea');
+    field().type('H');
+    cy.pressKeys('Enter');
+    cy.pressKeys('Tab');
+    field().type('H');
+    field().should('have.value', 'H\n\tH');
+    cy.clickPixel([350, 200]);
+    // The lines are 16 pixels apart.
+    cy.picture()
+      .pixels(20, 20, 300, 32)
+      .should((area) => {
+        const line = (index: number) =>
+          boundingBox({
+            ...area,
+            top: area.top + 16 * index,
+            rows: area.rows.slice(16 * index, 16 * (index + 1)),
+          })?.left;
+        const first = line(0) ?? 0;
+        expect(first).to.be.greaterThan(20);
+        expect(line(1)).to.equal(first + 64);
+      });
+  });
+
   it('takes back a drag of the frame of a box by Esc from its field', () => {
     typeIntoBox();
     // The frame line above the box lies two rows above it. The frame lies
