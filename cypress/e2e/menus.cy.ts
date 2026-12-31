@@ -1169,6 +1169,13 @@ describe('Menus', () => {
       );
       leave($button);
     });
+    // The text the status bar is given: its rendering may not have caught
+    // up with a change yet.
+    cy.paintApp().should(($app) => {
+      expect(($app[0] as unknown as { helpText: string }).helpText).to.equal(
+        brushHint,
+      );
+    });
     helpText().should('have.text', brushHint);
     button('Curve').hover();
     helpText().should('contain.text', 'Draws a curved line');
