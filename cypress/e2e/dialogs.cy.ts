@@ -821,12 +821,13 @@ describe('Dialogs', () => {
   });
 
   /**
-   * Opens Edit Colors expanded and presses the left button on its matrix
-   * or its luminosity bar, 60 and 40 pixels into it; yields the area's
-   * colors and the point pressed.
+   * Opens Edit Colors expanded and presses the left button of the mouse,
+   * or another pointer, on its matrix or its luminosity bar, 60 and 40
+   * pixels into it; yields the area's colors and the point pressed.
    */
   function pressOnColors(
     area: 'matrix' | 'bar',
+    pointerType = 'mouse',
   ): Cypress.Chainable<[HTMLElement, number, number]> {
     cy.menu('Options', 'Edit Colors...');
     cy.dialog('Edit Colors').clickButton('Define Custom Colors >>');
@@ -837,7 +838,15 @@ describe('Dialogs', () => {
         const colors = $colors[0];
         const { left, top, width } = colors.getBoundingClientRect();
         const [x, y] = [left + Math.min(60, width - 2), top + 40];
-        sendPointer(colors, 'pointerdown', x, y);
+        if (pointerType !== 'mouse') {
+          // The browser knows no finger or pen that a script sends, and
+          // refuses to capture it.
+          colors.setPointerCapture = () => undefined;
+        }
+        sendPointer(colors, 'pointerdown', x, y, {
+          pointerType,
+          pointerId: pointerType === 'mouse' ? 1 : 2,
+        });
         return [colors, x, y];
       });
   }
@@ -974,6 +983,20 @@ describe('Dialogs', () => {
     whatsThisOpen().should('be.false');
     colorsDrag().should('be.undefined');
   });
+
+  // Only the pointer that pressed moves the fields: a mouse moved with no
+  // button while a finger or a pen drags on the matrix does not.
+  for (const pointerType of ['touch', 'pen']) {
+    it(`follows only the ${pointerType} that drags on the matrix`, () => {
+      pressOnColors('matrix', pointerType).then(([colors, x, y]) => {
+        expectHls('82/188/0');
+        cy.then(() => sendMove(colors, x + 20, y + 30, -1, 0));
+        expectHls('82/188/0');
+        cy.then(() => sendMove(colors, x + 20, y + 30, -1, 1, pointerType));
+        expectHls('110/150/0');
+      });
+    });
+  }
 
   // Not measured: the right button released during the drag while Shift+F1
   // shows a help window; no menu opens then and the drag goes on.
