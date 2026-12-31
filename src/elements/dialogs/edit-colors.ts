@@ -24,6 +24,11 @@ import {
   type ColorsArea,
   type CrossEvent,
 } from '../../helpers/color-matrix';
+import {
+  getColorsDragStep,
+  type ColorsDrag,
+  type ColorsDragInput,
+} from '../../helpers/colors-drag';
 import { colorToRgb, type Rgb } from '../../helpers/color-to-rgb';
 import { keepFocus } from '../../helpers/dialog-focus';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
@@ -67,6 +72,7 @@ import {
   sunkenRingLayers,
 } from '../edit-control';
 import { Window } from '../window/window';
+import { openWhatsThisOf } from '../window/window-help';
 
 export interface EditColorsResult {
   color: string;
@@ -220,6 +226,11 @@ export class EditColors extends LitElement {
    * The pointer that holds the button on the matrix or the bar, if any.
    */
   private dragPointer: number | undefined;
+
+  /**
+   * How the drag on the matrix or the bar goes on, see getColorsDragStep().
+   */
+  private colorsDrag: ColorsDrag | undefined;
 
   /**
    * Where the cross lies, in pixels from the upper left corner of the
@@ -1061,6 +1072,7 @@ export class EditColors extends LitElement {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.drag = area;
     this.dragPointer = event.pointerId;
+    this.colorsDrag = { phase: 'held' };
     this.takeColorsPoint(area, point);
   }
 
@@ -1072,27 +1084,79 @@ export class EditColors extends LitElement {
    * at the nearest edge beside the area; the release keeps the last color.
    * Only the pointer that pressed counts (the application's own: a page can
    * have more than one; a press of another one meanwhile does nothing).
+   * The right button of the mouse released meanwhile opens the menu
+   * "What's This?" of the area at the pointer, see getColorsDragStep().
    */
   private onColorsMove(event: PointerEvent, area: ColorsArea): void {
     if (this.drag === area && event.pointerId === this.dragPointer) {
-      this.takeColorsPoint(area, this.getColorsPoint(event));
+      const { button, buttons, pointerType } = event;
+      this.followDrag({ type: 'move', button, buttons, pointerType }, event);
     }
   }
 
   /**
-   * Ends the hold of the pointer that pressed, at the point of its release.
+   * Ends the hold of the pointer that pressed, at the point of its release,
+   * see getColorsDragStep().
    */
   private onColorsRelease(event: PointerEvent, area: ColorsArea): void {
-    this.onColorsMove(event, area);
-    this.onColorsEnd(event);
+    if (this.drag === area && event.pointerId === this.dragPointer) {
+      this.followDrag({ type: 'release' }, event);
+    }
   }
 
   private readonly onColorsEnd = (event: PointerEvent): void => {
     if (event.pointerId === this.dragPointer) {
-      this.drag = undefined;
-      this.dragPointer = undefined;
+      this.followDrag({ type: 'lost' });
     }
   };
+
+  /**
+   * Does what the drag on the matrix or the bar does after an input, see
+   * getColorsDragStep(); `event` is the pointer's, if the input has one. If
+   * the menu "What's This?" cannot open, the fields take the point instead.
+   * Not measured: the right button released during the drag while a help
+   * window shows (Shift+F1 meanwhile); here no menu opens then and the drag
+   * goes on.
+   */
+  private followDrag(input: ColorsDragInput, event?: PointerEvent): void {
+    const area = this.drag;
+    const drag = this.colorsDrag;
+    if (!area || !drag) {
+      return;
+    }
+    let step = getColorsDragStep(drag, input);
+    if (step.opensMenu && !(event && this.openDragMenu(event))) {
+      step = { drag, takesPoint: true, opensMenu: false };
+    }
+    if (step.takesPoint && event) {
+      this.takeColorsPoint(area, this.getColorsPoint(event));
+    }
+    if (step.drag) {
+      this.colorsDrag = step.drag;
+    } else {
+      this.drag = undefined;
+      this.dragPointer = undefined;
+      this.colorsDrag = undefined;
+    }
+  }
+
+  /**
+   * Opens the menu "What's This?" of the area that a pointer event is on
+   * at the pointer, see openWhatsThisOf(). Returns whether it opened.
+   */
+  private openDragMenu(event: PointerEvent): boolean {
+    const colors = event.currentTarget;
+    return (
+      !!this.window &&
+      colors instanceof Element &&
+      openWhatsThisOf(
+        this.window,
+        colors,
+        { x: event.clientX, y: event.clientY },
+        () => this.followDrag({ type: 'menu-closed' }),
+      )
+    );
+  }
 
   private getGroup(group: CellGroup): HTMLElement | null | undefined {
     return this.shadowRoot?.querySelector<HTMLElement>(`.cells.${group}`);

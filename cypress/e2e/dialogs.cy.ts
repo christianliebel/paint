@@ -820,6 +820,156 @@ describe('Dialogs', () => {
       .should('equal', true);
   });
 
+  /**
+   * Opens Edit Colors expanded and presses the left button on its matrix
+   * or its luminosity bar, 60 and 40 pixels into it; yields the area's
+   * colors and the point pressed.
+   */
+  function pressOnColors(
+    area: 'matrix' | 'bar',
+  ): Cypress.Chainable<[HTMLElement, number, number]> {
+    cy.menu('Options', 'Edit Colors...');
+    cy.dialog('Edit Colors').clickButton('Define Custom Colors >>');
+    return cy
+      .dialog('Edit Colors')
+      .find(`.${area}-frame .colors`)
+      .then(($colors): [HTMLElement, number, number] => {
+        const colors = $colors[0];
+        const { left, top, width } = colors.getBoundingClientRect();
+        const [x, y] = [left + Math.min(60, width - 2), top + 40];
+        sendPointer(colors, 'pointerdown', x, y);
+        return [colors, x, y];
+      });
+  }
+
+  /**
+   * Sends a move of the mouse to an element; `button` is the one that
+   * changed (-1 for none), `buttons` those held.
+   */
+  function sendMove(
+    target: Element,
+    clientX: number,
+    clientY: number,
+    button = -1,
+    buttons = 1,
+  ): void {
+    target.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        button,
+        buttons,
+        clientX,
+        clientY,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+  }
+
+  /**
+   * Yields the numbers of Hue, Sat and Lum of Edit Colors, as "h/s/l", as
+   * the dialog holds them: they change at once with the pointer's event,
+   * before the fields show them.
+   */
+  function hlsFields(): Cypress.Chainable<string> {
+    return cy
+      .paintApp()
+      .find('paint-dialog-edit-colors')
+      .invoke('prop', 'fields')
+      .then(({ hls: { h, s, l } }) => `${h}/${s}/${l}`);
+  }
+
+  function expectHls(expected: string): void {
+    cy.paintApp()
+      .find('paint-dialog-edit-colors')
+      .should(($dialog) => {
+        const { h, s, l } = $dialog.prop('fields').hls;
+        expect(`${h}/${s}/${l}`).to.equal(expected);
+      });
+  }
+
+  function colorsDrag(): Cypress.Chainable<string | undefined> {
+    return cy
+      .paintApp()
+      .find('paint-dialog-edit-colors')
+      .invoke('prop', 'drag');
+  }
+
+  // Measured in Windows 95 Paint, on the matrix and on the luminosity bar:
+  // the right button pressed and released while the left one is held there
+  // opens "What's This?" at the pointer; while it is open, moves leave the
+  // fields as they are and the release of the left button does not end the
+  // drag.
+  for (const area of ['matrix', 'bar'] as const) {
+    it(`opens What's This? at the right release during a drag on the ${area}`, () => {
+      pressOnColors(area).then(([colors, x, y]) => {
+        sendMove(colors, x + 10, y + 10);
+        sendMove(colors, x + 10, y + 10, 2, 3);
+        whatsThisOpen().should('be.false');
+        cy.then(() => sendMove(colors, x + 10, y + 10, 2, 1));
+        whatsThisOpen().should('be.true');
+        cy.paintApp()
+          .find('paint-window-help')
+          .find('paint-context-menu')
+          .its('0.position')
+          .should('deep.equal', { x: x + 10, y: y + 10 });
+        hlsFields().then((before) => {
+          cy.then(() => sendMove(colors, x + 20, y + 30));
+          expectHls(before);
+          cy.then(() => sendPointer(colors, 'pointerup', x + 20, y + 30));
+          expectHls(before);
+        });
+        colorsDrag().should('equal', area);
+        whatsThisOpen().should('be.true');
+      });
+    });
+  }
+
+  // Not measured: the right button released during the drag while Shift+F1
+  // shows a help window; no menu opens then and the drag goes on.
+  it('goes on with the drag when the menu cannot open', () => {
+    pressOnColors('matrix').then(([colors, x, y]) => {
+      cy.pressKeys('Shift+F1');
+      helpState().should('equal', 'shown');
+      cy.then(() => {
+        sendMove(colors, x, y, 2, 3);
+        sendMove(colors, x, y, 2, 1);
+      });
+      whatsThisOpen().should('be.false');
+      colorsDrag().should('equal', 'matrix');
+      cy.then(() => sendMove(colors, x + 20, y + 30));
+      expectHls('110/150/0');
+    });
+  });
+
+  // The application's own: the menu's entry, chosen by its letter, ends the
+  // drag and shows the help window of the area, as the menu of a right
+  // click alone does.
+  it("ends the drag on the matrix at the entry of What's This?", () => {
+    pressOnColors('matrix').then(([colors, x, y]) => {
+      sendMove(colors, x, y, 2, 3);
+      sendMove(colors, x, y, 2, 1);
+      whatsThisOpen().should('be.true');
+      cy.then(() => sendPointer(colors, 'pointerup', x, y));
+    });
+    cy.paintApp()
+      .find('paint-window-help')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('exist');
+    cy.pressKeys('w');
+    whatsThisOpen().should('be.false');
+    helpState().should('equal', 'shown');
+    colorsDrag().should('be.undefined');
+    cy.paintApp()
+      .find('paint-help-window')
+      .its('0.text')
+      .should('contain', 'hue');
+  });
+
   // Measured in Windows 95 Paint: with the question mark, the right button
   // pressed on the dialog's face and released on its title bar ends the
   // question mark and opens the title bar's menu.

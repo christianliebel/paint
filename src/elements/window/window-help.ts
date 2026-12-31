@@ -108,6 +108,11 @@ export class WindowHelp extends LitElement {
    */
   private menuByPointer = false;
   /**
+   * Is told once the menu "What's This?" that openMenuOf() opened closes;
+   * nothing for a menu opened otherwise.
+   */
+  private onMenuClose?: () => void;
+  /**
    * Whether the title bar was shown inactive before a help window made it
    * so.
    */
@@ -480,10 +485,35 @@ export class WindowHelp extends LitElement {
       of === 'focused' ? this.getFocused() : point && this.getHit(point),
     );
     const at = point ?? (part && middleOf(part.box));
-    this.menuPart = at ? part : undefined;
-    this.menuPosition = this.menuPart && at ? { ...at } : undefined;
-    this.menuByPointer = of === true;
+    this.setMenu(at ? part : undefined, at, of === true, undefined);
+  }
+
+  /**
+   * Opens the menu "What's This?" of the part an element belongs to at a
+   * point, whatever lies under it, as the right button released there
+   * does; `onClose` is told once it closes. Nothing opens while the
+   * pointer has the question mark or a help window shows, nor for an
+   * element of no part. Returns whether the menu opened.
+   */
+  openMenuOf(element: Element, point: Point, onClose: () => void): boolean {
+    if (this.helpState !== 'idle') {
+      return false;
+    }
+    this.setMenu(this.getPartOf(element), point, true, onClose);
+    return this.isMenuOpen;
+  }
+
+  private setMenu(
+    part: ShownPart | undefined,
+    at: Point | undefined,
+    byPointer: boolean,
+    onClose: (() => void) | undefined,
+  ): void {
+    this.menuPart = part;
+    this.menuPosition = part && at ? { ...at } : undefined;
+    this.menuByPointer = byPointer;
     this.focusBeforeMenu = this.getFocused();
+    this.onMenuClose = onClose;
   }
 
   /**
@@ -764,6 +794,7 @@ export class WindowHelp extends LitElement {
     ) {
       previous.focus({ preventScroll: true });
     }
+    this.onMenuClose?.();
   }
 }
 
@@ -1132,6 +1163,21 @@ function isHelpBusy(window: Window): boolean {
 }
 
 setHelpBusyCheck(isHelpBusy);
+
+/**
+ * Opens the menu "What's This?" of the part of a window's dialog that an
+ * element belongs to at a point, see WindowHelp.openMenuOf(). Returns
+ * whether the menu opened.
+ */
+export function openWhatsThisOf(
+  window: Window,
+  element: Element,
+  point: Point,
+  onClose: () => void,
+): boolean {
+  const layer = layers.find((candidate) => candidate.window === window);
+  return !!layer?.openMenuOf(element, point, onClose);
+}
 
 /**
  * Takes the help of a window away again.
