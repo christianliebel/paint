@@ -176,7 +176,10 @@ describe('openDocument', () => {
   test('handles unsaved changes of the previous document first', async () => {
     await openDocument(createFile('image.png'), undefined, drawingContext);
 
-    expect(handleUnsavedChangesMock).toHaveBeenCalledWith(drawingContext);
+    expect(handleUnsavedChangesMock).toHaveBeenCalledWith(
+      drawingContext,
+      undefined,
+    );
     expect(calls.indexOf('unsaved changes')).toBeLessThan(
       calls.indexOf('load'),
     );
@@ -224,8 +227,8 @@ describe('openDocument', () => {
           calls.push('unreadable');
           return changesPicture;
         },
-        onDropCancel: () => {
-          calls.push('drop cancel');
+        onDropAnswer: () => {
+          calls.push('drop answer');
         },
         onFinish: () => {
           calls.push('finish');
@@ -282,7 +285,7 @@ describe('openDocument', () => {
         true,
       );
 
-      expect(calls).toEqual(['drop cancel']);
+      expect(calls).toEqual(['drop answer']);
       expect(loadFileAndAdjustCanvasMock).not.toHaveBeenCalled();
     });
 
@@ -294,6 +297,26 @@ describe('openDocument', () => {
       await openDocument(createFile('image.png'), undefined, drawingContext);
 
       expect(calls).toEqual(['finish', 'commit']);
+    });
+
+    // Measured in Windows 95 Paint: after Yes and Esc in the Save As dialog
+    // the sides of an open polygon show, not closed, as after Cancel.
+    test('lets the tool end its shape before the save for Yes to the question for a dropped file', async () => {
+      handleUnsavedChangesMock.mockImplementation(
+        async (_context, beforeSave) => {
+          beforeSave?.();
+          calls.push('save');
+        },
+      );
+
+      await openDocument(
+        createFile('image.png'),
+        undefined,
+        drawingContext,
+        true,
+      );
+
+      expect(calls.slice(0, 3)).toEqual(['drop answer', 'save', 'cancel']);
     });
 
     function refuseFile(): void {

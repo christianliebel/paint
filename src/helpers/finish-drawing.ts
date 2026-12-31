@@ -49,13 +49,12 @@ export function endDrawingOnUnreadableDrop(
 
 /**
  * Lets the selected tool end what it has kept over a dropped file whose
- * question to save has been cancelled, see Tool.onDropCancel().
+ * question to save has been cancelled or answered Yes, see
+ * Tool.onDropAnswer().
  */
-export function endDrawingOnCancelledDrop(
-  drawingContext: DrawingContext,
-): void {
+export function endDrawingOnDropAnswer(drawingContext: DrawingContext): void {
   const current = getCurrentContext(drawingContext);
-  current.tool.instance?.onDropCancel?.(current);
+  current.tool.instance?.onDropAnswer?.(current);
 }
 
 /**
