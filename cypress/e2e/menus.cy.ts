@@ -1127,6 +1127,62 @@ describe('Menus', () => {
       .should('contain.text', 'Fills an area with the current drawing color.');
   });
 
+  // Measured in Windows 95 Paint (2 of 2): the hint of a clicked tool
+  // button stays through a stroke and a key, and ends when another button
+  // is hovered and left, or when a menu is opened and closed. A second
+  // click on the Magnifier keeps the Magnifier's hint.
+  it('keeps the hint of a clicked tool button until something ends it', () => {
+    const button = (name: string): Cypress.Chainable<JQuery> =>
+      cy
+        .paintApp()
+        .find('paint-tool-box')
+        .find(`paint-tool[aria-label="${name}"]`);
+    const helpText = (): Cypress.Chainable<JQuery> =>
+      cy
+        .paintApp()
+        .find('paint-status-bar')
+        .find('paint-inset-container')
+        .first();
+    const brushHint = 'Draws using a brush with the selected shape and size.';
+    const idle = 'For Help, click Help Topics on the Help Menu.';
+    const clickButton = (name: string, clicks = 1): void => {
+      button(name).hover();
+      for (let i = 0; i < clicks; i++) {
+        button(name).click({ scrollBehavior: false });
+      }
+      button(name).then(($button) => leave($button));
+    };
+
+    clickButton('Brush');
+    cy.drag([
+      [10, 10],
+      [31, 10],
+    ]);
+    cy.pressKeys('a');
+    helpText().should('have.text', brushHint);
+    button('Curve').hover();
+    helpText().should('contain.text', 'Draws a curved line');
+    button('Curve').then(($button) => leave($button));
+    helpText().should('have.text', idle);
+
+    clickButton('Brush');
+    helpText().should('have.text', brushHint);
+    cy.pressKeys('Alt+v');
+    helpText().should('have.text', 'Shows or hides the tool box.');
+    cy.pressKeys('Escape');
+    cy.pressKeys('Escape');
+    helpText().should('have.text', idle);
+
+    clickButton('Brush');
+    clickButton('Magnifier', 2);
+    helpText().should('have.text', 'Changes the magnification.');
+    cy.paintApp().should(($app) => {
+      expect(($app[0] as PaintAppElement).drawingContext.tool.tooltip).to.equal(
+        'Brush',
+      );
+    });
+  });
+
   describe('tool tips', () => {
     // How long the pointer rests on a tool button before its tip shows.
     const delay = 1100;
