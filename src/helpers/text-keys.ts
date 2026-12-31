@@ -71,8 +71,8 @@ const COMMANDS: Record<string, TextKeyCommand['type']> = {
  *   Ctrl+T the tool box, Ctrl+I inverts the picture, and so on.
  *
  * - Ctrl+H acts as Backspace in every font (9 of 9) and never inserts a
- *   character. Not measured: Ctrl+Shift+H, which deletes as well here;
- *   Command+H of a Mac is left to the system.
+ *   character, and so does Ctrl+Shift+H (2 of 2, Abadi MT Condensed Light
+ *   8). Command+H of a Mac is left to the system.
  *
  * Ctrl+Backspace inserts a character that shows as an empty rectangle in
  * Windows 95 Paint, which is not done here: it does nothing.
