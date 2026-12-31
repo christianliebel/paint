@@ -108,8 +108,8 @@ describe('getTextKeyCommand with keys that were not measured', () => {
     expect(getTextKeyCommand(keyOf('Ctrl+Z'))).toEqual({ type: 'undo' });
   });
 
-  // Ctrl+H with Caps Lock and Ctrl+Shift+H delete as Ctrl+H does;
-  // Command+H hides the browser's
+  // Ctrl+H with Caps Lock deletes as Ctrl+H does, and so does Ctrl+Shift+H,
+  // measured in Windows 95 Paint (2 of 2); Command+H hides the browser's
   // window on a Mac and is not the box's.
   test.each([
     ['Ctrl+H', { type: 'deleteBack' }],
