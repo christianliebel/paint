@@ -380,10 +380,20 @@ export class PolygonTool implements Tool {
    * nothing. Yes, then Esc in the Save As dialog, does the same: no second
    * question, the file is not opened, the dot and the sides show, not
    * closed, the click takes the sides away and adds no side, and Ctrl+Z
-   * afterwards changes nothing, the dot staying (2 of 2). Not measured:
-   * what the other tools, Undo, Repeat and saving do with the sides then,
-   * which is here what they do with the sides that Undo leaves; Yes and a
-   * Save As that saves, which saves the sides with the picture here.
+   * afterwards changes nothing, the dot staying (2 of 2).
+   *
+   * Measured in Windows 95 Paint after Cancel as well: the sides are in
+   * the picture, View Bitmap shows the dot and both sides (seen in every
+   * such scene), as here, where they are drawn into the picture until the
+   * click. Ctrl+Z then takes the dot and leaves the sides, a second Ctrl+Z
+   * changes nothing, and File > New asks to save (2 of 2); F4 changes
+   * nothing (1 of 1); choosing the Line tool leaves the sides, and a line
+   * drawn then takes them away, from the screen and the picture (2 of 2);
+   * a polygon of one side shows its side after Cancel, and the click takes
+   * it away, the dot staying (2 of 2). Not measured: the tools other than
+   * the Line tool and saving after Cancel, which do here with the sides
+   * what they do with the sides that Undo leaves; Yes and a Save As that
+   * saves, which saves the sides with the picture here.
    */
   onDropAnswer(drawingContext: DrawingContext): void {
     this.leaveOnScreen(drawingContext);
@@ -747,9 +757,14 @@ export class PolygonTool implements Tool {
       return;
     }
 
-    // Not measured: the colour of the sides left in fill style 3 after a
-    // press of the right button; here they keep the colour they showed in
-    // while open, see getSideStyle().
+    // Measured in Windows 95 Paint after Cancel to the question for a
+    // dropped file, the polygon drawn with the right button: the sides stay
+    // in the secondary colour in fill styles 1 and 2 (1 of 1 each), and in
+    // black, the colour they showed in while open, in fill style 3 (2 of
+    // 2), see getSideStyle(); there two pixels wide, see onPointerDown().
+    // Not measured: the colour of the sides that Undo and Repeat leave in
+    // fill style 3 after a press of the right button, which here is the
+    // colour they showed in while open as well.
     const sides = getOpenSides(corners, lineWidth);
     history.leavePixels(sides, getSideStyle(color, drawingContext));
   }

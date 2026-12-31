@@ -587,8 +587,8 @@ describe('PolygonTool', () => {
       },
     );
 
-    // Not measured: the colour of the sides that are left; here it is the
-    // one they showed in while open.
+    // Measured in Windows 95 Paint after Cancel for a dropped file (2 of
+    // 2): the colour they showed in while open. Not measured for Undo.
     test.each([
       ['Cancel to the question for a dropped file', 'onDropAnswer'],
       ['Undo with the pointer over the picture', 'onUndo'],
