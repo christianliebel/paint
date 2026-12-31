@@ -368,6 +368,37 @@ export class PolygonTool implements Tool {
   }
 
   /**
+   * Ends a polygon kept over a dropped file that cannot be read: its open
+   * sides go into the picture as they show, not closed. Returns whether the
+   * picture has changed.
+   *
+   * Measured in Windows 95 Paint (2 of 2): with an open polygon of two
+   * sides on an untouched new picture, a dropped text file brings the
+   * message that it cannot be read, without the question to save; after
+   * the message the two sides still show, not closed, a click adds no side
+   * to them, and File > New afterwards asks to save. Here the sides become
+   * a step, which the picture counts as changed for. Not measured: Undo
+   * afterwards, which takes the sides back here; the same drop on a
+   * changed picture, after No to the question; a polygon started on sides
+   * that Undo or Repeat left, which leaves those off the screen as when it
+   * is closed, see close(); a dropped picture too large to open, after
+   * which the polygon stays open here.
+   */
+  onDropUnreadable(drawingContext: DrawingContext): boolean {
+    const { color } = this;
+    this.wipeHiddenSides(drawingContext);
+    const corners = this.end(drawingContext);
+    const { context, lineWidth } = drawingContext;
+    if (!context || !color || corners.length < 2) {
+      return false;
+    }
+
+    context.fillStyle = getSideStyle(color, drawingContext);
+    fillBlocks(context, getOpenSides(corners, lineWidth));
+    return true;
+  }
+
+  /**
    * What Undo does first with a polygon that is still open, see
    * getOpenPolygonCommand(). Returns false if Undo goes on to take back the
    * last step.
@@ -630,16 +661,7 @@ export class PolygonTool implements Tool {
     );
 
     clearContext(previewContext);
-    // Fill style 3 shows the open sides in the primary colour, see
-    // onPointerDown().
-    const sideColor = drawingContext.fillStyle.stroke
-      ? this.color.stroke.value
-      : drawingContext.colors.primary;
-    previewContext.fillStyle = getLineColor(
-      sideColor,
-      lineWidth,
-      drawingContext,
-    );
+    previewContext.fillStyle = getSideStyle(this.color, drawingContext);
     // While a side is set, it leads to the pointer, without its end pixel
     // at width 1 as after the release, see getOpenSides().
     fillBlocks(previewContext, getOpenSides(corners, lineWidth));
@@ -854,6 +876,20 @@ function getOpenSides(corners: Point[], lineWidth: number): PixelBlock[] {
     ({ x, y }) => x !== last.x || y !== last.y,
   );
   return [...getPolygonSides(corners.slice(0, -1), lineWidth), ...lastSide];
+}
+
+/**
+ * Returns the colour of the open sides. Fill style 3 shows them in the
+ * primary colour, see PolygonTool.onPointerDown().
+ */
+function getSideStyle(
+  color: ToolColor,
+  drawingContext: DrawingContext,
+): string {
+  const sideColor = drawingContext.fillStyle.stroke
+    ? color.stroke.value
+    : drawingContext.colors.primary;
+  return getLineColor(sideColor, drawingContext.lineWidth, drawingContext);
 }
 
 function fillBlocks(

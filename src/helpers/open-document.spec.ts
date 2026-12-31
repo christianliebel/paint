@@ -213,11 +213,17 @@ describe('openDocument', () => {
 
   describe('with a tool that keeps its shape over a drop', () => {
     let keepsDrawing: boolean;
+    let changesPicture: boolean;
 
     beforeEach(() => {
       keepsDrawing = true;
+      changesPicture = true;
       drawingContext.tool.instance = {
         keepsDrawingOnDrop: () => keepsDrawing,
+        onDropUnreadable: () => {
+          calls.push('unreadable');
+          return changesPicture;
+        },
         onFinish: () => {
           calls.push('finish');
           return true;
@@ -256,6 +262,70 @@ describe('openDocument', () => {
         'commit',
         'unsaved changes',
       ]);
+    });
+
+    function refuseFile(): void {
+      loadFileAndAdjustCanvasMock.mockImplementation(
+        async (file, _context, _onBeforeAdjust, onUnreadable) => {
+          onUnreadable?.();
+          calls.push(`message: ${drawingContext.document.title}`);
+          throw new UnreadableFileError(file.name);
+        },
+      );
+    }
+
+    // Measured in Windows 95 Paint: with an open polygon on an untouched
+    // picture, a dropped text file brings the message; the sides stay in
+    // the picture, not closed, and File > New asks to save afterwards.
+    test('lets the tool end its shape into the given up picture for a dropped file that cannot be read', async () => {
+      refuseFile();
+
+      await openDocument(
+        createFile('notes.txt'),
+        undefined,
+        drawingContext,
+        true,
+      );
+
+      expect(calls).toEqual([
+        'unsaved changes',
+        'clear',
+        'commit',
+        'unreadable',
+        'commit',
+        'message: untitled',
+      ]);
+      expect(drawingContext.document.title).toBe('untitled');
+      expect(drawingContext.document.dirty).toBe(true);
+    });
+
+    test('records no step when the shape changes nothing', async () => {
+      refuseFile();
+      changesPicture = false;
+
+      await openDocument(
+        createFile('notes.txt'),
+        undefined,
+        drawingContext,
+        true,
+      );
+
+      expect(calls).toEqual([
+        'unsaved changes',
+        'clear',
+        'commit',
+        'unreadable',
+        'message: untitled',
+      ]);
+      expect(drawingContext.document.dirty).toBe(false);
+    });
+
+    test('does not end a shape it has not kept when the file cannot be read', async () => {
+      refuseFile();
+
+      await openDocument(createFile('notes.txt'), undefined, drawingContext);
+
+      expect(calls).not.toContain('unreadable');
     });
 
     test('lets the tool finish a shape it does not keep over a drop', async () => {

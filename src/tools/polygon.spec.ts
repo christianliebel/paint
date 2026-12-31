@@ -658,6 +658,38 @@ describe('PolygonTool', () => {
     expect(polygon().keepsDrawingOnDrop()).toBe(false);
   });
 
+  // Measured in Windows 95 Paint: with a dropped file that cannot be read,
+  // the open sides stay in the picture, not closed, and a click afterwards
+  // adds no side to them.
+  test('puts the open sides into the picture for a dropped file that cannot be read', () => {
+    stage.drag(triangle[0], triangle[1]);
+    click(triangle[2]);
+
+    expect(polygon().onDropUnreadable(stage.drawingContext)).toBe(true);
+
+    expect(stage.context.draw(10, 5, 9, 5)).toEqual(leftTriangle);
+    expect(stage.previewContext.pixels.size).toBe(0);
+    expect(polygon().isOpen()).toBe(false);
+    click([14, 12]);
+    expect(stage.previewContext.pixels.size).toBe(0);
+    expect(polygon().isOpen()).toBe(false);
+  });
+
+  test('has nothing to put into the picture without an open polygon', () => {
+    expect(polygon().onDropUnreadable(stage.drawingContext)).toBe(false);
+
+    expect(stage.context.pixels.size).toBe(0);
+  });
+
+  test('has nothing to put into the picture before the first side', () => {
+    stage.press(triangle[0]);
+
+    expect(polygon().onDropUnreadable(stage.drawingContext)).toBe(false);
+
+    expect(stage.context.pixels.size).toBe(0);
+    expect(polygon().isOpen()).toBe(false);
+  });
+
   // Measured in Windows 95 Paint: an open polygon does not make Undo
   // available, see UndoAction.
   test('does not tell the menus that something is being drawn', () => {
