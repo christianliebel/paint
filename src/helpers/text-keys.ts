@@ -59,9 +59,9 @@ const COMMANDS: Record<string, TextKeyCommand['type']> = {
  * - The caret keys, see moveCaret(); with Shift they select. PgUp and PgDn
  *   do nothing, also with Shift.
  * - Enter, Ctrl+Enter and Shift+Enter begin a new line; Alt+Enter does
- *   nothing. Tab, Shift+Tab and Ctrl+Tab insert a tab (3 of 3, also with the
- *   Fonts window showing, which none of them makes active). Ctrl+Del
- *   deletes to the end of the line. Ctrl+Up and Ctrl+Down do nothing.
+ *   nothing. Tab, Shift+Tab and Ctrl+Tab insert a tab (3 of 3; with the
+ *   Fonts window showing 2 of 2, and none of them makes it active).
+ *   Ctrl+Del deletes to the end of the line. Ctrl+Up and Ctrl+Down do nothing.
  *   Insert does nothing (there is no overwrite mode).
  * - Ctrl+Z and Alt+Backspace are Undo; Ctrl+X and Shift+Del cut, Ctrl+C and
  *   Ctrl+Insert copy, Ctrl+V and Shift+Insert paste; Ctrl+L selects all of
