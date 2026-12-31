@@ -9,7 +9,10 @@ import {
   finishDrawing,
   keepsDrawingOnDrop,
 } from './finish-drawing';
-import { handleUnsavedChanges } from './handle-unsaved-changes';
+import {
+  handleUnsavedChanges,
+  hasUnsavedChanges,
+} from './handle-unsaved-changes';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { resetView } from './magnifier';
 import { isBitmapFileName } from './bitmap-file';
@@ -67,8 +70,7 @@ import { replaceDocument } from './update-document-context';
  * cursor file is then refused as a file that cannot be read, and an open
  * polygon is left open over the question, see registerDragDrop() and
  * Tool.keepsDrawingOnDrop(); if the file cannot be read, the polygon is
- * ended into the given up picture, which then counts as changed, see
- * Tool.onDropUnreadable(), and if the question is cancelled or answered
+ * ended into the given up picture, see giveUpDocument(), and if the question is cancelled or answered
  * Yes, it ends as well, before the picture is saved, see
  * Tool.onDropAnswer().
  */
@@ -111,13 +113,7 @@ export async function openDocument(
       currentFile,
       drawingContext,
       () => cancelDrawing(drawingContext),
-      () => {
-        giveUpDocument(drawingContext);
-        // What the tool kept goes into the picture of the given up document.
-        if (keepsDrawing) {
-          endDrawingOnUnreadableDrop(drawingContext);
-        }
-      },
+      () => giveUpDocument(drawingContext, keepsDrawing),
       isDrop,
     );
   } catch (error) {
@@ -157,10 +153,25 @@ export async function openDocument(
  * Makes the picture an untitled one without steps to undo or repeat, that
  * counts as unchanged, keeping its pixels: what is left of the document when
  * the file that was to replace it cannot be read, see openDocument().
+ *
+ * The last argument tells whether the tool has kept what it draws over a
+ * dropped file: that goes into the picture first, see
+ * Tool.onDropUnreadable(). Measured in Windows 95 Paint (2 of 2 each): the
+ * sides of an open polygon then count as a change if the question to save
+ * did not come, so that File > New asks afterwards, but not after No to
+ * the question, when File > New asks nothing.
  */
-function giveUpDocument(drawingContext: DrawingContext): void {
+function giveUpDocument(
+  drawingContext: DrawingContext,
+  keepsDrawing: boolean,
+): void {
+  const hasAsked = hasUnsavedChanges(drawingContext);
+  const hasDrawn = keepsDrawing && endDrawingOnUnreadableDrop(drawingContext);
   const current = getCurrentContext(drawingContext);
   current.history?.clear();
   current.history?.commit();
   replaceDocument(undefined, UNTITLED, current);
+  if (hasDrawn && !hasAsked) {
+    current.history?.markChanged();
+  }
 }

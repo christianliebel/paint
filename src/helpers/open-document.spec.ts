@@ -9,6 +9,7 @@ import { UnreadableFileError } from './unreadable-file';
 
 jest.mock('./handle-unsaved-changes', () => ({
   handleUnsavedChanges: jest.fn(),
+  hasUnsavedChanges: ({ document }: DrawingContext) => document.dirty,
 }));
 jest.mock('./load-file-and-adjust-canvas');
 
@@ -28,7 +29,7 @@ function createHandle(
 
 describe('openDocument', () => {
   let calls: string[];
-  let history: { clear: jest.Mock; commit: jest.Mock };
+  let history: { clear: jest.Mock; commit: jest.Mock; markChanged: jest.Mock };
   let previousHandle: FileSystemFileHandle;
   let drawingContext: DrawingContext;
 
@@ -38,6 +39,10 @@ describe('openDocument', () => {
       clear: jest.fn(() => calls.push('clear')),
       commit: jest.fn(() => {
         calls.push('commit');
+        drawingContext.document.dirty = true;
+      }),
+      markChanged: jest.fn(() => {
+        calls.push('changed');
         drawingContext.document.dirty = true;
       }),
     };
@@ -333,6 +338,32 @@ describe('openDocument', () => {
     // picture, a dropped text file brings the message; the sides stay in
     // the picture, not closed, and File > New asks to save afterwards.
     test('lets the tool end its shape into the given up picture for a dropped file that cannot be read', async () => {
+      drawingContext.document.dirty = false;
+      refuseFile();
+
+      await openDocument(
+        createFile('notes.txt'),
+        undefined,
+        drawingContext,
+        true,
+      );
+
+      // The shape is no step of its own: Undo has nothing to take back.
+      expect(calls).toEqual([
+        'unsaved changes',
+        'unreadable',
+        'clear',
+        'commit',
+        'changed',
+        'message: untitled',
+      ]);
+      expect(drawingContext.document.title).toBe('untitled');
+      expect(drawingContext.document.dirty).toBe(true);
+    });
+
+    // Measured in Windows 95 Paint: after No to the question, the message,
+    // and File > New afterwards asks nothing.
+    test('does not count the shape as a change after the question to save', async () => {
       refuseFile();
 
       await openDocument(
@@ -344,17 +375,16 @@ describe('openDocument', () => {
 
       expect(calls).toEqual([
         'unsaved changes',
-        'clear',
-        'commit',
         'unreadable',
+        'clear',
         'commit',
         'message: untitled',
       ]);
-      expect(drawingContext.document.title).toBe('untitled');
-      expect(drawingContext.document.dirty).toBe(true);
+      expect(drawingContext.document.dirty).toBe(false);
     });
 
-    test('records no step when the shape changes nothing', async () => {
+    test('does not count a shape that changes nothing', async () => {
+      drawingContext.document.dirty = false;
       refuseFile();
       changesPicture = false;
 
@@ -365,13 +395,7 @@ describe('openDocument', () => {
         true,
       );
 
-      expect(calls).toEqual([
-        'unsaved changes',
-        'clear',
-        'commit',
-        'unreadable',
-        'message: untitled',
-      ]);
+      expect(calls).not.toContain('changed');
       expect(drawingContext.document.dirty).toBe(false);
     });
 
