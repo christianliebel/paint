@@ -823,6 +823,26 @@ describe('PolygonTool', () => {
       },
     );
 
+    // Measured in Windows 95 Paint: after Cancel to the question to save
+    // for a dropped file, the sides still show, not closed; a click then
+    // takes them off the screen and draws nothing, and a second click
+    // changes nothing.
+    test('leaves the sides on the screen when the question for a dropped file is cancelled', () => {
+      polygon().onDropCancel(stage.drawingContext);
+
+      expect(stage.context.draw(10, 5, 9, 5)).toEqual(leftTriangle);
+      expect(stage.previewContext.pixels.size).toBe(0);
+      expect(isLeft).toBe(true);
+      expect(commit).not.toHaveBeenCalled();
+      expect(polygon().isOpen()).toBe(false);
+
+      click(triangle[2]);
+      expect(isLeft).toBe(false);
+      click(triangle[2]);
+      expect(stage.previewContext.pixels.size).toBe(0);
+      expect(polygon().isOpen()).toBe(false);
+    });
+
     // Measured in Windows 95 Paint: a double click wipes them as one click,
     // and its second click starts no polygon.
     test('wipes the sides with a double click and draws nothing', () => {
