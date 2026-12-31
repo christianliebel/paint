@@ -70,9 +70,9 @@ import { replaceDocument } from './update-document-context';
  * cursor file is then refused as a file that cannot be read, and an open
  * polygon is left open over the question, see registerDragDrop() and
  * Tool.keepsDrawingOnDrop(); if the file cannot be read, the polygon is
- * ended into the given up picture, see giveUpDocument(), and if the question is cancelled or answered
- * Yes, it ends as well, before the picture is saved, see
- * Tool.onDropAnswer().
+ * ended into the given up picture, see giveUpDocument(), and if the
+ * question is cancelled or answered Yes, it ends as well, before the
+ * picture is saved, see Tool.onDropAnswer().
  */
 export async function openDocument(
   file: File,
