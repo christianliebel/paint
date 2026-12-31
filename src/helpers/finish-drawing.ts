@@ -34,17 +34,14 @@ export function keepsDrawingOnDrop(drawingContext: DrawingContext): boolean {
 
 /**
  * Lets the selected tool end what it has kept over a dropped file that
- * cannot be read, see Tool.onDropUnreadable(), and records the result as a
- * step that can be undone.
+ * cannot be read, see Tool.onDropUnreadable(). Returns whether the tool has
+ * changed the picture; no step is recorded for it.
  */
 export function endDrawingOnUnreadableDrop(
   drawingContext: DrawingContext,
-): void {
+): boolean {
   const current = getCurrentContext(drawingContext);
-  const tool = current.tool.instance;
-  if (tool?.onDropUnreadable?.(current)) {
-    current.history?.commit(tool.getStepBox?.());
-  }
+  return !!current.tool.instance?.onDropUnreadable?.(current);
 }
 
 /**

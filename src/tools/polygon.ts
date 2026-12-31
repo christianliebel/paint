@@ -391,20 +391,25 @@ export class PolygonTool implements Tool {
 
   /**
    * Ends a polygon kept over a dropped file that cannot be read: its open
-   * sides go into the picture as they show, not closed. Returns whether the
-   * picture has changed.
+   * sides go into the picture as they show, not closed, as no step of
+   * their own. Returns whether the picture has changed.
    *
-   * Measured in Windows 95 Paint (2 of 2): with an open polygon of two
+   * Measured in Windows 95 Paint (2 of 2 each): with an open polygon of two
    * sides on an untouched new picture, a dropped text file brings the
    * message that it cannot be read, without the question to save; after
-   * the message the two sides still show, not closed, a click adds no side
-   * to them, and File > New afterwards asks to save. Here the sides become
-   * a step, which the picture counts as changed for. Not measured: Undo
-   * afterwards, which takes the sides back here; the same drop on a
-   * changed picture, after No to the question; a polygon started on sides
-   * that Undo or Repeat left, which leaves those off the screen as when it
-   * is closed, see close(); a dropped picture too large to open, after
-   * which the polygon stays open here.
+   * the message the two sides still show, not closed, and are in the
+   * picture, a click adds no side to them, and File > New afterwards asks
+   * to save; Ctrl+Z changes nothing, the sides staying. So does a polygon
+   * of one side. With a Pencil dot before the polygon, the question comes
+   * first; after No the message, and then the picture is untitled with the
+   * dot and the sides, and File > New asks nothing, see giveUpDocument().
+   * Known difference: Ctrl+Z after the message on the untouched picture
+   * makes it count as unchanged there, so that File > New then asks
+   * nothing (2 of 2); here Undo has no step to take back and File > New
+   * still asks. Not measured: a polygon started on sides that Undo or
+   * Repeat left, which leaves those off the screen as when it is closed,
+   * see close(); a dropped picture too large to open, after which the
+   * polygon stays open here.
    */
   onDropUnreadable(drawingContext: DrawingContext): boolean {
     const { color } = this;
