@@ -100,6 +100,12 @@ export interface Tool {
    */
   keepsDrawingOnDrop?(): boolean;
   /**
+   * Ends what the tool has kept over a dropped file
+   * {@see keepsDrawingOnDrop} when the file cannot be read. Returns whether
+   * the tool has changed the picture.
+   */
+  onDropUnreadable?(drawingContext: DrawingContext): boolean;
+  /**
    * Discards what the tool is still drawing. Returns true if that is all Undo
    * has to do; if it returns false, Undo takes back the last step as well.
    */

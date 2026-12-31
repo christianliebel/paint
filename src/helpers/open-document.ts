@@ -4,6 +4,7 @@ import { enterBlackAndWhite, leaveBlackAndWhite } from './black-and-white-mode';
 import { getCurrentContext } from './current-context';
 import {
   cancelDrawing,
+  endDrawingOnUnreadableDrop,
   finishDrawing,
   keepsDrawingOnDrop,
 } from './finish-drawing';
@@ -64,7 +65,9 @@ import { replaceDocument } from './update-document-context';
  * after Cancel. The last argument tells whether the file was dropped: a
  * cursor file is then refused as a file that cannot be read, and an open
  * polygon is left open over the question, see registerDragDrop() and
- * Tool.keepsDrawingOnDrop().
+ * Tool.keepsDrawingOnDrop(); if the file cannot be read, the polygon is
+ * ended into the given up picture, which then counts as changed, see
+ * Tool.onDropUnreadable().
  */
 export async function openDocument(
   file: File,
@@ -72,7 +75,8 @@ export async function openDocument(
   drawingContext: DrawingContext,
   isDrop = false,
 ): Promise<void> {
-  if (!isDrop || !keepsDrawingOnDrop(drawingContext)) {
+  const keepsDrawing = isDrop && keepsDrawingOnDrop(drawingContext);
+  if (!keepsDrawing) {
     finishDrawing(drawingContext);
   }
 
@@ -98,7 +102,13 @@ export async function openDocument(
       currentFile,
       drawingContext,
       () => cancelDrawing(drawingContext),
-      () => giveUpDocument(drawingContext),
+      () => {
+        giveUpDocument(drawingContext);
+        // What the tool kept goes into the picture of the given up document.
+        if (keepsDrawing) {
+          endDrawingOnUnreadableDrop(drawingContext);
+        }
+      },
       isDrop,
     );
   } catch (error) {
