@@ -5,6 +5,7 @@ import {
   getTextAfterInput,
   type TextLine,
 } from './text-lines';
+import { getTabbedRuns } from './text-tabs';
 
 /**
  * Measures a part of a line: every letter is five pixels wide, a space two
@@ -157,6 +158,40 @@ describe('breakTextLines', () => {
     ['', ['']],
   ])('begins a line after every line break in %j', (text, lines) => {
     expect(linesOf(text, 60)).toEqual(lines);
+  });
+
+  describe('with tabs', () => {
+    // Arial 12 as Windows 95 Paint draws it, roughly: letters seven pixels
+    // wide, a space four, and the tab stops 72 pixels apart.
+    const plain = (part: string): number =>
+      Array.from(part).reduce(
+        (width, character) => width + (character === ' ' ? 4 : 7),
+        0,
+      );
+    const tabbed = (part: string): number =>
+      getTabbedRuns(part, plain, 72).width;
+    const tabbedLinesOf = (text: string, boxWidth: number): string[] =>
+      breakTextLines(text, boxWidth - 2, tabbed).map(({ text }) => text);
+
+    // Measured in Windows 95 Paint with Arial 12 in a box of 120 pixels.
+    test('begins a line with a tab that no longer fits after a tab', () => {
+      expect(tabbedLinesOf('aaa bbb\t\t\tc', 120)).toEqual([
+        'aaa bbb\t',
+        '\t',
+        '\tc',
+      ]);
+    });
+
+    test('keeps a tab that no longer fits with the word before it', () => {
+      expect(tabbedLinesOf('aaaaaaaaaaa\tb', 80)).toEqual([
+        'aaaaaaaaaaa\t',
+        'b',
+      ]);
+    });
+
+    test('breaks before a word after a tab', () => {
+      expect(tabbedLinesOf('a\tbbbbbb', 100)).toEqual(['a\t', 'bbbbbb']);
+    });
   });
 
   test('tells where each line begins in the text', () => {

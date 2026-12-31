@@ -27,7 +27,11 @@ export interface TextLine {
  * new line, and the word after it began the next line. A further space that
  * no longer fits begins the next line ("aaa bbb ccc" and four spaces filled
  * a line, the fifth space began the next one). Every Enter begins a line,
- * also an empty one.
+ * also an empty one. A tab breaks lines like a space: with Arial 12 in a
+ * box of 120 pixels, "aaa bbb" and three tabs and "c" showed "aaa bbb" and
+ * a tab, a line with the second tab alone, and the third tab and "c"
+ * (1 of 1). Not measured: a tab right after a word that no longer fits,
+ * which stays with the word here as a space does.
  */
 export function breakTextLines(
   text: string,
@@ -95,16 +99,28 @@ function getFittingEnd(
 /**
  * Returns where a line that begins at the given start breaks if the
  * character at the given end no longer fits: after it, if it is the first
- * space after a word, before it, if it is a further space, and else before
- * the word it belongs to, unless that word begins the line.
+ * space or tab after a word, before it, if it is a further one, and else
+ * before the word it belongs to, unless that word begins the line.
  */
 function getBreak(paragraph: string, start: number, end: number): number {
-  if (paragraph[end] === ' ') {
-    return paragraph[end - 1] === ' ' ? end : end + 1;
+  if (isBlank(paragraph[end])) {
+    return isBlank(paragraph[end - 1]) ? end : end + 1;
   }
 
-  const wordStart = paragraph.lastIndexOf(' ', end - 1) + 1;
+  const wordStart =
+    Math.max(
+      paragraph.lastIndexOf(' ', end - 1),
+      paragraph.lastIndexOf('\t', end - 1),
+    ) + 1;
   return wordStart > start ? wordStart : end;
+}
+
+/**
+ * Returns whether a character separates words in a line: a space or a
+ * tab.
+ */
+function isBlank(character: string | undefined): boolean {
+  return character === ' ' || character === '\t';
 }
 
 /**
