@@ -1205,8 +1205,9 @@ export function getMenuBarHelpText(
  * grey entry's letter on a separator of Edit's menu, which close all and
  * choose nothing, give the tool's tip and text at once (two runs of each).
  * This application differs, not built here: a tool gives its text only
- * when the pointer enters it, so that the Esc or Alt that ends the bar
- * after the pointer came onto a tool gives the idle text (the tool's text
+ * after the pointer enters it and rests there (see ToolButtonHint), so
+ * that the Esc or Alt that ends the bar after the pointer came onto a tool
+ * gives the idle text (the tool's text
  * only where a menu that lay over the tool closed), and a move within the
  * tool brings its tip after the tip's delay but no text; and a tool's tip
  * shows while the bar is active. Not measured: the thumbnail under the

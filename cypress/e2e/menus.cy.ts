@@ -1128,9 +1128,10 @@ describe('Menus', () => {
   });
 
   // Measured in Windows 95 Paint (2 of 2): the hint of a clicked tool
-  // button stays through a stroke and a key, and ends when another button
-  // is hovered and left, or when a menu is opened and closed. A second
-  // click on the Magnifier keeps the Magnifier's hint.
+  // button stays through a stroke, a key and a pass over other buttons
+  // without a rest, and ends when the pointer rests on another button and
+  // leaves it, or when a menu is opened and closed. A second click on the
+  // Magnifier keeps the Magnifier's hint.
   it('keeps the hint of a clicked tool button until something ends it', () => {
     const button = (name: string): Cypress.Chainable<JQuery> =>
       cy
@@ -1159,6 +1160,15 @@ describe('Menus', () => {
       [31, 10],
     ]);
     cy.pressKeys('a');
+    helpText().should('have.text', brushHint);
+    button('Pencil').then(($button) => {
+      const view = $button[0].ownerDocument.defaultView as Window &
+        typeof globalThis;
+      $button[0].dispatchEvent(
+        new view.PointerEvent('pointerenter', { pointerType: 'mouse' }),
+      );
+      leave($button);
+    });
     helpText().should('have.text', brushHint);
     button('Curve').hover();
     helpText().should('contain.text', 'Draws a curved line');
