@@ -586,6 +586,41 @@ describe('PolygonTool', () => {
         );
       },
     );
+
+    // Not measured: the colour of the sides that are left; here it is the
+    // one they showed in while open.
+    test.each([
+      ['Cancel to the question for a dropped file', 'onDropCancel'],
+      ['Undo with the pointer over the picture', 'onUndo'],
+    ] as const)(
+      'leaves the open sides in the primary colour after a right press for %s',
+      (_, command) => {
+        stage.drawingContext.history = {
+          canUndo: () => true,
+          leavePixels: (blocks: PixelBlock[], fillStyle: string) => {
+            stage.context.fillStyle = fillStyle;
+            blocks.forEach(({ x, y, width, height }) =>
+              stage.context.fillRect(x, y, width, height),
+            );
+          },
+          hideHeldPixels: () => false,
+          hideLeftPixels: () => false,
+        } as unknown as typeof stage.drawingContext.history;
+        Object.assign(stage.drawingContext.element as object, {
+          isPointerOverPicture: true,
+        });
+        stage.press(triangle[0], rightButtonColor);
+        stage.release(triangle[1]);
+        clock.time += 1000;
+        stage.press(triangle[2], rightButtonColor);
+        stage.release(triangle[2]);
+
+        polygon()[command](stage.drawingContext);
+
+        expect(stage.context.draw(10, 5, 9, 5)).toEqual(leftTriangle);
+        expect(stage.previewContext.pixels.size).toBe(0);
+      },
+    );
   });
 
   test('does not add a corner with the second click of a double click', () => {

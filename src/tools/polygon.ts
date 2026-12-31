@@ -740,13 +740,11 @@ export class PolygonTool implements Tool {
       return;
     }
 
-    const fillStyle = getLineColor(
-      color.stroke.value,
-      lineWidth,
-      drawingContext,
-    );
+    // Not measured: the colour of the sides left in fill style 3 after a
+    // press of the right button; here they keep the colour they showed in
+    // while open, see getSideStyle().
     const sides = getOpenSides(corners, lineWidth);
-    history.leavePixels(sides, fillStyle);
+    history.leavePixels(sides, getSideStyle(color, drawingContext));
   }
 
   /**
