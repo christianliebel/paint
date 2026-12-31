@@ -965,10 +965,13 @@ describe('Dialogs', () => {
     });
   }
 
-  // Not measured: F10 closing the menu; it ends the drag, as the menu
-  // closed otherwise than by Esc does.
-  it("ends the drag on the bar when F10 closes What's This?", () => {
-    pressOnColors('bar').then(([colors, x, y]) => {
+  /**
+   * Presses the left button on an area of Edit Colors, opens the menu
+   * "What's This?" with the right button and lets go of the left button
+   * over it.
+   */
+  function openWhatsThisInDrag(area: 'matrix' | 'bar'): void {
+    pressOnColors(area).then(([colors, x, y]) => {
       sendMove(colors, x, y, 2, 3);
       sendMove(colors, x, y, 2, 1);
       whatsThisOpen().should('be.true');
@@ -979,6 +982,12 @@ describe('Dialogs', () => {
       .find('paint-context-menu')
       .find('paint-menu')
       .should('exist');
+  }
+
+  // Not measured: F10 closing the menu; it ends the drag, as the menu
+  // closed otherwise than by Esc does.
+  it("ends the drag on the bar when F10 closes What's This?", () => {
+    openWhatsThisInDrag('bar');
     cy.pressKeys('F10');
     whatsThisOpen().should('be.false');
     colorsDrag().should('be.undefined');
@@ -1019,17 +1028,7 @@ describe('Dialogs', () => {
   // drag and shows the help window of the area, as the menu of a right
   // click alone does.
   it("ends the drag on the matrix at the entry of What's This?", () => {
-    pressOnColors('matrix').then(([colors, x, y]) => {
-      sendMove(colors, x, y, 2, 3);
-      sendMove(colors, x, y, 2, 1);
-      whatsThisOpen().should('be.true');
-      cy.then(() => sendPointer(colors, 'pointerup', x, y));
-    });
-    cy.paintApp()
-      .find('paint-window-help')
-      .find('paint-context-menu')
-      .find('paint-menu')
-      .should('exist');
+    openWhatsThisInDrag('matrix');
     cy.pressKeys('w');
     whatsThisOpen().should('be.false');
     helpState().should('equal', 'shown');
