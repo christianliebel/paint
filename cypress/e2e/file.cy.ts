@@ -415,4 +415,18 @@ describe('File', () => {
     expectFirstSide(WHITE);
     expectDot(BLACK);
   });
+
+  // Measured in Windows 95 Paint: Yes and Esc in the Save As dialog leave
+  // the sides showing, not closed, and the next click takes them away.
+  it('leaves the open sides on the screen when Yes for a dropped file saves nothing', () => {
+    files.cancelSave = true;
+    drawOpenPolygon();
+    makePng('dropped.png').then(dropFile);
+    answerSaveChanges('Yes');
+    cy.wrap(files).its('savePickers').should('equal', 1);
+    expectFirstSide(BLACK);
+    cy.clickPixel([150, 120]);
+    expectFirstSide(WHITE);
+    expectDot(BLACK);
+  });
 });
