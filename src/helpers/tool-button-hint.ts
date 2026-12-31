@@ -3,8 +3,21 @@ import { MAGNIFIER } from '../tools/all';
 import { isPointerHeld } from './is-pointer-held';
 
 /**
+ * How long the pointer rests on a tool button before its hint shows in the
+ * status bar, in milliseconds.
+ *
+ * Measured in Windows 95 Paint (2 of 2 each): with the hint of a clicked
+ * button kept, a pass of the pointer over two other buttons without a rest
+ * keeps it, and so does a rest of 0.2 seconds on another button; a rest of
+ * 0.5 seconds there shows that button's hint, and the idle text follows
+ * as the pointer leaves it. Not measured: the exact delay between the two;
+ * 0.3 seconds here.
+ */
+export const TOOL_BUTTON_HINT_DELAY = 300;
+
+/**
  * What a button of the tool box puts into the left part of the status bar:
- * its hint while the pointer is over it.
+ * its hint once the pointer has rested on it, see TOOL_BUTTON_HINT_DELAY.
  *
  * Measured in Windows 95 Paint: the hint of a button that was clicked stays
  * when the pointer leaves the button, also over the picture (the Magnifier
@@ -44,29 +57,65 @@ import { isPointerHeld } from './is-pointer-held';
 export class ToolButtonHint {
   private shown = false;
   private clicked = false;
+  private wait?: ReturnType<typeof setTimeout>;
 
   /**
-   * Returns the hint to show as the pointer enters the button, or undefined
-   * if the status bar keeps what it shows.
+   * @param show Puts the given hint into the status bar, or the idle text
+   * for undefined.
+   * @param delay How long the pointer rests on the button before its hint
+   * shows, see TOOL_BUTTON_HINT_DELAY.
    */
-  enter(hint: string, drawingContext?: DrawingContext): string | undefined {
+  constructor(
+    private readonly show: (hint?: string) => void,
+    private readonly delay = TOOL_BUTTON_HINT_DELAY,
+  ) {}
+
+  /**
+   * Begins the wait for the hint as the pointer enters the button; nothing
+   * while a press of the Magnifier is held.
+   */
+  enter(hint: string, drawingContext?: DrawingContext): void {
     this.clicked = false;
-    this.shown = !drawingContext || !isMagnifierHeld(drawingContext);
-    return this.shown ? hint : undefined;
-  }
-
-  click(): void {
-    this.clicked = true;
+    this.cancel();
+    if (drawingContext && isMagnifierHeld(drawingContext)) {
+      return;
+    }
+    this.wait = setTimeout(() => {
+      this.wait = undefined;
+      this.shown = true;
+      this.show(hint);
+    }, this.delay);
   }
 
   /**
-   * Returns whether the status bar's text is put back as the pointer
-   * leaves the button.
+   * A click on the button keeps its hint, and shows it at once if it has
+   * not shown yet.
    */
-  leave(): boolean {
-    const resets = this.shown && !this.clicked;
+  click(hint: string): void {
+    this.clicked = true;
+    if (this.wait !== undefined) {
+      this.cancel();
+      this.shown = true;
+      this.show(hint);
+    }
+  }
+
+  /**
+   * Puts the status bar's idle text back as the pointer leaves the button,
+   * if its hint showed and it was not clicked.
+   */
+  leave(): void {
+    this.cancel();
+    if (this.shown && !this.clicked) {
+      this.show();
+    }
     this.shown = false;
-    return resets;
+  }
+
+  /** Stops the wait for the hint, as when the button goes away. */
+  cancel(): void {
+    clearTimeout(this.wait);
+    this.wait = undefined;
   }
 }
 

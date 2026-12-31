@@ -81,25 +81,24 @@ export class Tool extends LitElement {
    */
   @property({ attribute: false }) drawingContext?: DrawingContext;
 
-  private readonly hint = new ToolButtonHint();
+  private readonly hint = new ToolButtonHint((hint) =>
+    this.dispatchHelpText(hint),
+  );
 
   constructor() {
     super();
-    this.addEventListener('pointerenter', () => {
-      const hint = this.hint.enter(
-        this.tool?.helpText ?? '',
-        this.drawingContext,
-      );
-      if (hint !== undefined) {
-        this.dispatchHelpText(hint);
-      }
-    });
-    this.addEventListener('click', () => this.hint.click());
-    this.addEventListener('pointerleave', () => {
-      if (this.hint.leave()) {
-        this.dispatchHelpText();
-      }
-    });
+    this.addEventListener('pointerenter', () =>
+      this.hint.enter(this.tool?.helpText ?? '', this.drawingContext),
+    );
+    this.addEventListener('click', () =>
+      this.hint.click(this.tool?.helpText ?? ''),
+    );
+    this.addEventListener('pointerleave', () => this.hint.leave());
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.hint.cancel();
   }
 
   private dispatchHelpText(detail?: string): void {
