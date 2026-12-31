@@ -1203,7 +1203,7 @@ describe('Menus', () => {
   describe('tool tips', () => {
     // How long the pointer rests on a tool button before its tip shows, see
     // TOOL_TIP_DELAY.
-    const delay = 600;
+    const delay = 640;
     const half = delay / 2;
 
     beforeEach(() => {
