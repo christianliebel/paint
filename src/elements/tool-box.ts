@@ -232,6 +232,10 @@ export class ToolBox extends LitElement {
    * held (two runs each, on the docked and on the floating tool box); here
    * a middle press chooses nothing either, but stops the tip as a left
    * press does.
+   *
+   * The button's text in the status bar shows at once at a press of any
+   * button on a tool button, also where the press stops the tip, see
+   * ToolButtonHint.press() (not measured, as before).
    */
   private onPointerDown(event: PointerEvent): void {
     if (event.button !== 2) {

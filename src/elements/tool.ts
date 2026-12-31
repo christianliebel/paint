@@ -90,6 +90,9 @@ export class Tool extends LitElement {
     this.addEventListener('pointerenter', (event) =>
       this.hint.enter(this.tool?.helpText ?? '', this.drawingContext, event),
     );
+    this.addEventListener('pointerdown', () =>
+      this.hint.press(this.tool?.helpText ?? ''),
+    );
     this.addEventListener('click', () =>
       this.hint.click(this.tool?.helpText ?? ''),
     );

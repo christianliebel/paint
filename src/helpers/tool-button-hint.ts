@@ -114,6 +114,18 @@ export class ToolButtonHint {
   }
 
   /**
+   * A button of the pointer is pressed on the button: its text shows at
+   * once if it has not shown yet.
+   *
+   * Not measured: a press of any button before the text has shown, which
+   * shows the text at once here, as before; a middle or right press then
+   * puts the idle text back as the pointer leaves, as before.
+   */
+  press(hint: string): void {
+    this.tipShown(hint);
+  }
+
+  /**
    * A click on the button keeps its text, and shows it at once if it has
    * not shown yet.
    */

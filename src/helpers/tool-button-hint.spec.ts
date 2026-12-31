@@ -101,6 +101,26 @@ describe('ToolButtonHint', () => {
     expect(shown).toEqual([HINT]);
   });
 
+  // Not measured: a press before the text has shown shows it at once, and
+  // without a click the idle text comes back as the pointer leaves.
+  test('shows the text at once for a press before the tip', () => {
+    const { hint, shown } = createHint();
+    hint.enter(HINT, createContext(), MOUSE);
+    hint.press(HINT);
+
+    expect(shown).toEqual([HINT]);
+    hint.leave();
+    expect(shown).toEqual([HINT, IDLE]);
+  });
+
+  test('shows nothing at a press while a press of the Magnifier is held', () => {
+    const { hint, shown } = createHint();
+    hint.enter(HINT, createContext(MAGNIFIER, true));
+    hint.press(HINT);
+
+    expect(shown).toEqual([]);
+  });
+
   test('shows the hint at once for a click before the tip', () => {
     const { hint, shown } = createHint();
     hint.enter(HINT, createContext());
