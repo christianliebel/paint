@@ -24,7 +24,17 @@ import { isPointerHeld } from './is-pointer-held';
  * (1 reading, then 2 of 2). While a button of the Magnifier is held
  * in the picture, the buttons of the tool box under the pointer change
  * nothing, also after the release over them (3 of 3). Not measured: the
- * buttons under the pointer while another tool is dragged.
+ * buttons under the pointer while another tool is dragged. Not measured: a
+ * tool chosen without a click on its button (Esc with the Magnifier, or a
+ * click with it on the picture), which keeps the status bar's text here.
+ * Not measured: a dialog opened by its key and closed, which keeps the hint
+ * here. Not measured: a context menu, which puts the idle text back here as
+ * it closes. Not measured: a right click on a button, after which the idle
+ * text comes back here as the pointer leaves it. Not measured: a menu
+ * opened by the mouse, which ends the hint here as one opened by its key
+ * does. Not measured: keys other than A, which keep the hint here unless
+ * they work the menu bar. Not measured: the pointer passing over another
+ * button on its way, which ends the hint here as a hover does.
  */
 export class ToolButtonHint {
   private shown = false;
