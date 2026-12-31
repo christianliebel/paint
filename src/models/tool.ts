@@ -92,6 +92,14 @@ export interface Tool {
    */
   onFinish?(drawingContext: DrawingContext): boolean;
   /**
+   * Returns whether a file dropped on the application leaves what the tool
+   * is still drawing as it is until the question to save has been answered,
+   * instead of finishing it first {@see onFinish}. What is left is
+   * discarded when the file takes the place of the picture
+   * {@see onCancel}.
+   */
+  keepsDrawingOnDrop?(): boolean;
+  /**
    * Discards what the tool is still drawing. Returns true if that is all Undo
    * has to do; if it returns false, Undo takes back the last step as well.
    */

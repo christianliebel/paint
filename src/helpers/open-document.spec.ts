@@ -211,6 +211,71 @@ describe('openDocument', () => {
     ]);
   });
 
+  describe('with a tool that keeps its shape over a drop', () => {
+    let keepsDrawing: boolean;
+
+    beforeEach(() => {
+      keepsDrawing = true;
+      drawingContext.tool.instance = {
+        keepsDrawingOnDrop: () => keepsDrawing,
+        onFinish: () => {
+          calls.push('finish');
+          return true;
+        },
+        onCancel: () => {
+          calls.push('cancel');
+          return true;
+        },
+      };
+    });
+
+    // Measured in Windows 95 Paint: a bitmap dropped on an untouched
+    // picture with an open polygon opens without the question to save.
+    test('asks about the picture without the shape for a dropped file', async () => {
+      await openDocument(
+        createFile('image.png'),
+        undefined,
+        drawingContext,
+        true,
+      );
+
+      expect(calls).toEqual([
+        'unsaved changes',
+        'cancel',
+        'load',
+        'clear',
+        'commit',
+      ]);
+    });
+
+    test('lets the tool finish its shape first for File > Open', async () => {
+      await openDocument(createFile('image.png'), undefined, drawingContext);
+
+      expect(calls.slice(0, 3)).toEqual([
+        'finish',
+        'commit',
+        'unsaved changes',
+      ]);
+    });
+
+    test('lets the tool finish a shape it does not keep over a drop', async () => {
+      keepsDrawing = false;
+
+      await openDocument(
+        createFile('image.png'),
+        undefined,
+        drawingContext,
+        true,
+      );
+
+      expect(calls.slice(0, 3)).toEqual([
+        'finish',
+        'commit',
+        'unsaved changes',
+      ]);
+    });
+  });
+
   test('keeps the previous document when the user cancels', async () => {
     handleUnsavedChangesMock.mockRejectedValue(
       new Error('User cancelled operation.'),

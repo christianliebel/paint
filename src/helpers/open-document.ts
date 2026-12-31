@@ -2,7 +2,11 @@ import { UNTITLED } from '../data/untitled';
 import type { DrawingContext } from '../models/drawing-context';
 import { enterBlackAndWhite, leaveBlackAndWhite } from './black-and-white-mode';
 import { getCurrentContext } from './current-context';
-import { cancelDrawing, finishDrawing } from './finish-drawing';
+import {
+  cancelDrawing,
+  finishDrawing,
+  keepsDrawingOnDrop,
+} from './finish-drawing';
 import { handleUnsavedChanges } from './handle-unsaved-changes';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { resetView } from './magnifier';
@@ -57,16 +61,20 @@ import { replaceDocument } from './update-document-context';
  * registerDragDrop(); measured in Windows 95 Paint for a drop as well: the
  * question and the message as for File > Open, a text box with text or a
  * floating box is put into the picture before the question and stays there
- * after Cancel. The last argument tells whether a cursor file is refused as
- * a file that cannot be read, see registerDragDrop().
+ * after Cancel. The last argument tells whether the file was dropped: a
+ * cursor file is then refused as a file that cannot be read, and an open
+ * polygon is left open over the question, see registerDragDrop() and
+ * Tool.keepsDrawingOnDrop().
  */
 export async function openDocument(
   file: File,
   handle: FileSystemFileHandle | undefined,
   drawingContext: DrawingContext,
-  refusesCursor = false,
+  isDrop = false,
 ): Promise<void> {
-  finishDrawing(drawingContext);
+  if (!isDrop || !keepsDrawingOnDrop(drawingContext)) {
+    finishDrawing(drawingContext);
+  }
 
   try {
     await handleUnsavedChanges(drawingContext);
@@ -91,7 +99,7 @@ export async function openDocument(
       drawingContext,
       () => cancelDrawing(drawingContext),
       () => giveUpDocument(drawingContext),
-      refusesCursor,
+      isDrop,
     );
   } catch (error) {
     if (error instanceof UnreadableFileError) {

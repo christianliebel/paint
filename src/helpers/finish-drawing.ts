@@ -24,6 +24,15 @@ export function finishDrawing(drawingContext: DrawingContext): void {
 }
 
 /**
+ * Returns whether the selected tool keeps what it is still drawing over a
+ * file dropped on the application, see Tool.keepsDrawingOnDrop().
+ */
+export function keepsDrawingOnDrop(drawingContext: DrawingContext): boolean {
+  const current = getCurrentContext(drawingContext);
+  return current.tool.instance?.keepsDrawingOnDrop?.() ?? false;
+}
+
+/**
  * Discards what the selected tool is still drawing.
  */
 export function cancelDrawing(drawingContext: DrawingContext): void {
