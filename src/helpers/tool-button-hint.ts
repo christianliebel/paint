@@ -9,16 +9,22 @@ import { isPointerHeld } from './is-pointer-held';
  * Measured in Windows 95 Paint: the hint of a button that was clicked stays
  * when the pointer leaves the button, also over the picture (the Magnifier
  * and the Pencil one reading each; the Magnifier resting, held, moved and
- * released on the picture 3 of 3). A button the pointer rested on without a
- * click puts back the status bar's idle text when the pointer leaves it (1
- * reading). While a button of the Magnifier is held
+ * released on the picture 3 of 3). The same holds for the buttons of the
+ * other 14 tools, at the tool box's margin, over the picture, over the grey
+ * area beside it, over the menu bar with no menu open and over a colour
+ * well (2 of 2). A stroke on the picture, the key A and a colour well under
+ * the pointer keep the hint as well (2 of 2). It ends, and the idle text
+ * shows afterwards, when a menu is opened by its key and closed by Esc
+ * (the menu bar puts the idle text back as it closes), and when the pointer
+ * enters another button and leaves it (that button puts the idle text back
+ * as it is left), 2 of 2. A second click on the Magnifier's button, which
+ * goes back to the tool before, keeps the Magnifier's hint at the margin
+ * and over the picture (2 of 2). A button the pointer rested on without a
+ * click puts back the status bar's idle text when the pointer leaves it
+ * (1 reading, then 2 of 2). While a button of the Magnifier is held
  * in the picture, the buttons of the tool box under the pointer change
  * nothing, also after the release over them (3 of 3). Not measured: the
- * buttons under the pointer while another tool is dragged. Not measured:
- * the buttons of the other tools, which keep their hint the same way here.
- * Not measured: a second click on the Magnifier's button, which goes back
- * to the tool before, after which the Magnifier's button keeps its hint
- * the same way here.
+ * buttons under the pointer while another tool is dragged.
  */
 export class ToolButtonHint {
   private shown = false;
