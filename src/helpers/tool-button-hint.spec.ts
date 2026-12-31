@@ -248,8 +248,9 @@ describe('ToolButtonHint with the tool tips', () => {
     timer.move(undefined, at(300, 300));
   }
 
-  // Measured in Windows 95 Paint: no text 0.50 seconds after the move had
-  // ended, the text with the tip 0.55 seconds after it (2 of 2 each).
+  // Measured in Windows 95 Paint: no text 0.50 seconds after the move
+  // command had returned, the text with the tip 0.55 seconds after it (2 of
+  // 2 each).
   test('shows the text with the tip after the delay', () => {
     onto('Line', 20, 150);
     jest.advanceTimersByTime(TOOL_TIP_DELAY - 1);

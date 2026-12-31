@@ -268,7 +268,8 @@ export class ToolTipTimer<T> {
    * the bar and brought the tip. With the pointer resting on Line and its
    * tip shown, Alt and Right twice took the tip away; Alt or Esc then
    * ended the bar without a tip, also after 1 second (1 of 1 each); a move
-   * of 1 or 2 pixels brought the tip about 1 second later (2 of 2 each).
+   * of 1 or 2 pixels brought the tip about 1 second later (2 of 2 each;
+   * read with pictures that slow the guest down, see TOOL_TIP_DELAY).
    * Not measured: a move within the button while the bar is active, which
    * here brings no tip at its end either; a pointer that rested on a
    * button, left it and came back while the bar was active, whose tip
