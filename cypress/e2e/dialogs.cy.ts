@@ -843,8 +843,8 @@ describe('Dialogs', () => {
   }
 
   /**
-   * Sends a move of the mouse to an element; `button` is the one that
-   * changed (-1 for none), `buttons` those held.
+   * Sends a move of the mouse, or of another pointer, to an element;
+   * `button` is the one that changed (-1 for none), `buttons` those held.
    */
   function sendMove(
     target: Element,
@@ -852,11 +852,12 @@ describe('Dialogs', () => {
     clientY: number,
     button = -1,
     buttons = 1,
+    pointerType = 'mouse',
   ): void {
     target.dispatchEvent(
       new PointerEvent('pointermove', {
-        pointerId: 1,
-        pointerType: 'mouse',
+        pointerId: pointerType === 'mouse' ? 1 : 2,
+        pointerType,
         isPrimary: true,
         button,
         buttons,
@@ -902,7 +903,12 @@ describe('Dialogs', () => {
   // the right button pressed and released while the left one is held there
   // opens "What's This?" at the pointer; while it is open, moves leave the
   // fields as they are and the release of the left button does not end the
-  // drag.
+  // drag. Esc closes the menu, the fields take the pointer's place and
+  // follow it with the button up, and the next left click ends the drag.
+  const fieldsAfterEsc = {
+    matrix: ['110/150/0', '89/124/0'],
+    bar: ['160/0/150', '160/0/124'],
+  };
   for (const area of ['matrix', 'bar'] as const) {
     it(`opens What's This? at the right release during a drag on the ${area}`, () => {
       pressOnColors(area).then(([colors, x, y]) => {
@@ -924,9 +930,50 @@ describe('Dialogs', () => {
         });
         colorsDrag().should('equal', area);
         whatsThisOpen().should('be.true');
+        // A pen moved meanwhile is not the mouse.
+        cy.then(() => sendMove(colors, x + 5, y + 50, -1, 0, 'pen'));
+        cy.pressKeys('Escape');
+        whatsThisOpen().should('be.false');
+        expectHls(fieldsAfterEsc[area][0]);
+        colorsDrag().should('equal', area);
+        cy.then(() => sendMove(colors, x + 5, y + 50, -1, 0));
+        expectHls(fieldsAfterEsc[area][1]);
+        // The middle button does not end it.
+        cy.then(() => {
+          sendPointer(colors, 'pointerdown', x + 5, y + 50, { button: 1 });
+          sendPointer(colors, 'pointerup', x + 5, y + 50, { button: 1 });
+        });
+        colorsDrag().should('equal', area);
+        cy.then(() => {
+          sendPointer(colors, 'pointerdown', x + 5, y + 50);
+          sendPointer(colors, 'pointerup', x + 5, y + 50);
+        });
+        colorsDrag().should('be.undefined');
+        cy.then(() => sendMove(colors, x + 30, y + 5, -1, 0));
+        expectHls(fieldsAfterEsc[area][1]);
+        cy.dialog('Edit Colors').should('exist');
       });
     });
   }
+
+  // Not measured: F10 closing the menu; it ends the drag, as the menu
+  // closed otherwise than by Esc does.
+  it("ends the drag on the bar when F10 closes What's This?", () => {
+    pressOnColors('bar').then(([colors, x, y]) => {
+      sendMove(colors, x, y, 2, 3);
+      sendMove(colors, x, y, 2, 1);
+      whatsThisOpen().should('be.true');
+      cy.then(() => sendPointer(colors, 'pointerup', x, y));
+    });
+    cy.paintApp()
+      .find('paint-window-help')
+      .find('paint-context-menu')
+      .find('paint-menu')
+      .should('exist');
+    cy.pressKeys('F10');
+    whatsThisOpen().should('be.false');
+    colorsDrag().should('be.undefined');
+  });
 
   // Not measured: the right button released during the drag while Shift+F1
   // shows a help window; no menu opens then and the drag goes on.

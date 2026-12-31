@@ -1,26 +1,31 @@
 /**
  * A drag of the left button on the matrix or the luminosity bar of
- * Options > Edit Colors: `held` while the fields follow the pointer, `menu`
- * while the menu "What's This?" that the right button opened during the
- * drag is open.
+ * Options > Edit Colors: `held` while the fields follow the pointer with
+ * the button held, `menu` while the menu "What's This?" that the right
+ * button opened during the drag is open, `loose` once Esc has closed that
+ * menu after the left button went up, while the fields follow the pointer
+ * with no button held; `leftHeld` tells whether the left button is still
+ * down.
  */
 export interface ColorsDrag {
-  phase: 'held' | 'menu';
+  phase: 'held' | 'menu' | 'loose';
+  leftHeld: boolean;
 }
 
 /**
- * What happens during such a drag: a move of the pointer that pressed,
- * with the buttons its event tells of (`button` is the one that changed,
- * -1 for none), the release of the last button held (the left one, or the
- * right one released after it: not measured, it ends the drag as before),
- * the loss of the pointer (its capture lost or the pointer cancelled), and
- * the menu "What's This?" closed.
+ * What happens during such a drag: a move of the mouse, with the buttons
+ * its event tells of (`button` is the one that changed, -1 for none), the
+ * release of the last button held (the left one, or the right one released
+ * after it: not measured, it ends the drag as before), the loss of the
+ * pointer (its capture lost or the pointer cancelled), the menu "What's
+ * This?" closed, by Esc or else, and a press of the left button anywhere.
  */
 export type ColorsDragInput =
   | { type: 'move'; button: number; buttons: number; pointerType: string }
   | { type: 'release' }
   | { type: 'lost' }
-  | { type: 'menu-closed' };
+  | { type: 'menu-closed'; byEscape: boolean }
+  | { type: 'press' };
 
 /**
  * What a drag does after an input: how it goes on (`drag`, nothing once it
@@ -63,22 +68,41 @@ export function isRightReleaseOfMouse(
  * pointer; the right button pressed then does nothing, and its release
  * opens the menu "What's This?" at the pointer. While the menu is open,
  * further moves leave the fields as they are, and the release of the left
- * button does not end the drag: the menu takes it.
+ * button does not end the drag: the menu takes it. Esc then closes the
+ * menu and the drag goes on with the button up: the fields take the
+ * pointer's place at once (matrix 0/0/90 and Lum 0 with the pointer at the
+ * area's lower edge) and follow its moves (1 of 1), until the next left
+ * click ends it (1 of 1). Windows 95 Paint keeps the pointer inside the
+ * area all the while, which a page cannot do: here the fields follow it
+ * beside the area as during the drag, and a press of the left button
+ * anywhere ends the drag and does what it does anyway.
  *
- * Here the menu closed ends the drag. Not measured: the right button
- * pressed and released again while the menu is open; here it does nothing
+ * Not measured: Esc with the left button still held; here the drag goes on
+ * as before the menu, until the release. The menu closed otherwise (its
+ * entry chosen, a press outside of it, Shift+F10); here that ends the drag,
+ * as the left release did before. The right button pressed and released
+ * again while the menu is open, or once it has closed; here it does nothing
  * to the drag.
  */
 export function getColorsDragStep(
   drag: ColorsDrag,
   input: ColorsDragInput,
 ): ColorsDragStep {
-  const stays = { drag, takesPoint: false, opensMenu: false };
+  switch (drag.phase) {
+    case 'held':
+      return getHeldStep(drag, input);
+    case 'menu':
+      return getMenuStep(drag, input);
+    case 'loose':
+      return getLooseStep(drag, input);
+  }
+}
+
+const ENDS: ColorsDragStep = { takesPoint: false, opensMenu: false };
+
+function getHeldStep(drag: ColorsDrag, input: ColorsDragInput): ColorsDragStep {
   switch (input.type) {
     case 'move':
-      if (drag.phase !== 'held') {
-        return stays;
-      }
       return isRightReleaseOfMouse(input)
         ? {
             drag: { ...drag, phase: 'menu' },
@@ -87,16 +111,46 @@ export function getColorsDragStep(
           }
         : { drag, takesPoint: true, opensMenu: false };
     case 'release':
-      return drag.phase === 'held'
-        ? { takesPoint: true, opensMenu: false }
-        : stays;
+      return { takesPoint: true, opensMenu: false };
     case 'lost':
-      return drag.phase === 'held'
-        ? { takesPoint: false, opensMenu: false }
-        : stays;
-    case 'menu-closed':
-      return drag.phase === 'menu'
-        ? { takesPoint: false, opensMenu: false }
-        : stays;
+      return ENDS;
+    default:
+      return { drag, takesPoint: false, opensMenu: false };
   }
+}
+
+function getMenuStep(drag: ColorsDrag, input: ColorsDragInput): ColorsDragStep {
+  switch (input.type) {
+    case 'release':
+    case 'lost':
+      return {
+        drag: { ...drag, leftHeld: false },
+        takesPoint: false,
+        opensMenu: false,
+      };
+    case 'menu-closed':
+      return input.byEscape
+        ? {
+            drag: { ...drag, phase: drag.leftHeld ? 'held' : 'loose' },
+            takesPoint: true,
+            opensMenu: false,
+          }
+        : ENDS;
+    default:
+      return { drag, takesPoint: false, opensMenu: false };
+  }
+}
+
+function getLooseStep(
+  drag: ColorsDrag,
+  input: ColorsDragInput,
+): ColorsDragStep {
+  if (input.type === 'press') {
+    return ENDS;
+  }
+  return {
+    drag,
+    takesPoint: input.type === 'move' && input.pointerType === 'mouse',
+    opensMenu: false,
+  };
 }

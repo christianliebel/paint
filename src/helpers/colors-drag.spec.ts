@@ -4,8 +4,10 @@ import {
   type ColorsDrag,
 } from './colors-drag';
 
-const held: ColorsDrag = { phase: 'held' };
-const menu: ColorsDrag = { phase: 'menu' };
+const held: ColorsDrag = { phase: 'held', leftHeld: true };
+const menu: ColorsDrag = { phase: 'menu', leftHeld: true };
+const menuUp: ColorsDrag = { phase: 'menu', leftHeld: false };
+const loose: ColorsDrag = { phase: 'loose', leftHeld: false };
 
 /**
  * A move of the mouse: `button` changed (-1 for none), `buttons` held.
@@ -96,23 +98,94 @@ describe('getColorsDragStep', () => {
     'goes on after $type while the menu is open',
     (input) => {
       expect(getColorsDragStep(menu, input)).toEqual({
-        drag: menu,
+        drag: menuUp,
         takesPoint: false,
         opensMenu: false,
       });
     },
   );
 
-  test('ends when the menu closes', () => {
-    expect(getColorsDragStep(menu, { type: 'menu-closed' })).toEqual({
+  // Measured: Esc closes the menu, and the drag goes on with the button up;
+  // the fields take the pointer's place at once.
+  test('goes on with the button up after Esc closed the menu', () => {
+    expect(
+      getColorsDragStep(menuUp, { type: 'menu-closed', byEscape: true }),
+    ).toEqual({ drag: loose, takesPoint: true, opensMenu: false });
+  });
+
+  test('goes on held after Esc with the left button still down', () => {
+    expect(
+      getColorsDragStep(menu, { type: 'menu-closed', byEscape: true }),
+    ).toEqual({ drag: held, takesPoint: true, opensMenu: false });
+  });
+
+  test.each([menu, menuUp])('ends when the menu closes otherwise', (drag) => {
+    expect(
+      getColorsDragStep(drag, { type: 'menu-closed', byEscape: false }),
+    ).toEqual({ takesPoint: false, opensMenu: false });
+  });
+
+  test.each([true, false])(
+    'takes no notice of a menu closed while held (by Esc: %s)',
+    (byEscape) => {
+      expect(
+        getColorsDragStep(held, { type: 'menu-closed', byEscape }),
+      ).toEqual({ drag: held, takesPoint: false, opensMenu: false });
+    },
+  );
+
+  test.each([held, menu, menuUp])(
+    'takes no notice of a press before the drag goes on loose',
+    (drag) => {
+      expect(getColorsDragStep(drag, { type: 'press' })).toEqual({
+        drag,
+        takesPoint: false,
+        opensMenu: false,
+      });
+    },
+  );
+
+  // Measured: after Esc the fields follow the pointer with the button up.
+  test('follows the mouse with the button up', () => {
+    expect(getColorsDragStep(loose, move(-1, 0))).toEqual({
+      drag: loose,
+      takesPoint: true,
+      opensMenu: false,
+    });
+  });
+
+  test.each(['pen', 'touch'])('takes no notice of a %s then', (type) => {
+    expect(getColorsDragStep(loose, move(-1, 0, type))).toEqual({
+      drag: loose,
       takesPoint: false,
       opensMenu: false,
     });
   });
 
-  test('takes no notice of a menu closed while held', () => {
-    expect(getColorsDragStep(held, { type: 'menu-closed' })).toEqual({
-      drag: held,
+  // Not measured: the right button released then.
+  test('opens no menu with the button up', () => {
+    expect(getColorsDragStep(loose, move(2, 0))).toEqual({
+      drag: loose,
+      takesPoint: true,
+      opensMenu: false,
+    });
+  });
+
+  // Measured: the next left click ends it.
+  test('ends at a press of the left button with the button up', () => {
+    expect(getColorsDragStep(loose, { type: 'press' })).toEqual({
+      takesPoint: false,
+      opensMenu: false,
+    });
+  });
+
+  test.each([
+    { type: 'release' },
+    { type: 'lost' },
+    { type: 'menu-closed', byEscape: true },
+  ] as const)('goes on after $type with the button up', (input) => {
+    expect(getColorsDragStep(loose, input)).toEqual({
+      drag: loose,
       takesPoint: false,
       opensMenu: false,
     });
