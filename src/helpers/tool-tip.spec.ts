@@ -371,8 +371,9 @@ describe('ToolTipTimer', () => {
 
   // Measured in Windows 95 Paint: Ctrl pressed 0.57, 0.77 or 0.89 seconds
   // after the pointer came to rest: the tip came at its time, as without a
-  // key. Those times were read with pictures that slow the guest down, a
-  // delay of about 1.1 seconds; here they are the same parts of the delay.
+  // key. Those times were read with pictures that slow the guest down,
+  // with a delay of about 1.1 seconds. The times below are not readings:
+  // they are those times scaled by TOOL_TIP_DELAY / 1100.
   test.each(
     [570, 770, 890].map((time) => Math.round((time * TOOL_TIP_DELAY) / 1100)),
   )('lets a waiting tip come at its time after a key at %i ms', (time) => {
@@ -554,7 +555,8 @@ describe('ToolTipTimer', () => {
   // Measured in Windows 95 Paint: with the pointer resting on Line and its
   // tip shown, Alt and Right twice, then Alt or Esc ended the bar without
   // a tip, also after 1 second (1 of 1 each); a move of 1 pixel brought it
-  // about 1 second later (2 of 2 each).
+  // about 1 second later (2 of 2 each; read with pictures that slow the
+  // guest down, see TOOL_TIP_DELAY).
   test('shows no tip at the end of the bar over the button the pointer rested on', () => {
     rest('Line');
     timer.holdBack(true);

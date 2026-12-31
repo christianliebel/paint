@@ -9,7 +9,8 @@ import { isPointerHeld } from './is-pointer-held';
  * Measured in Windows 95 Paint, one picture per run at a set time: the
  * button's text and its tool tip come together, not before the tip's delay
  * after the pointer's last move (TOOL_TIP_DELAY; no text 0.50 seconds
- * after the move had ended, the text 0.55 seconds after it, 2 of 2 each),
+ * after the move command had returned, the text 0.55 seconds after it, 2
+ * of 2 each),
  * never while the pointer moves, and every move within the button, also
  * one of 2 pixels, begins the wait again (3 of 3, and probes 8). With the
  * hint of another button kept, the field changes to the hovered button's
