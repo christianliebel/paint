@@ -108,10 +108,10 @@ export class WindowHelp extends LitElement {
    */
   private menuByPointer = false;
   /**
-   * Is told once the menu "What's This?" that openMenuOf() opened closes;
-   * nothing for a menu opened otherwise.
+   * Is told once the menu "What's This?" that openMenuOf() opened closes,
+   * and whether Esc closed it; nothing for a menu opened otherwise.
    */
-  private onMenuClose?: () => void;
+  private onMenuClose?: (byEscape: boolean) => void;
   /**
    * Whether the title bar was shown inactive before a help window made it
    * so.
@@ -258,7 +258,7 @@ export class WindowHelp extends LitElement {
         label="What's This?"
         .entries="${this.menuEntries}"
         .position="${this.menuPosition}"
-        @close-context-menu="${this.onMenuClosed}"
+        @close-context-menu="${() => this.onMenuClosed()}"
       ></paint-context-menu>`;
   }
 
@@ -495,7 +495,11 @@ export class WindowHelp extends LitElement {
    * pointer has the question mark or a help window shows, nor for an
    * element of no part. Returns whether the menu opened.
    */
-  openMenuOf(element: Element, point: Point, onClose: () => void): boolean {
+  openMenuOf(
+    element: Element,
+    point: Point,
+    onClose: (byEscape: boolean) => void,
+  ): boolean {
     if (this.helpState !== 'idle') {
       return false;
     }
@@ -507,7 +511,7 @@ export class WindowHelp extends LitElement {
     part: ShownPart | undefined,
     at: Point | undefined,
     byPointer: boolean,
-    onClose: (() => void) | undefined,
+    onClose: ((byEscape: boolean) => void) | undefined,
   ): void {
     this.menuPart = part;
     this.menuPosition = part && at ? { ...at } : undefined;
@@ -768,7 +772,7 @@ export class WindowHelp extends LitElement {
     if (step === 'waits') {
       waitAsAfterAlt(this.getDialogRoot()?.host);
     } else if (step === 'menu' && menu?.handleKey(event)) {
-      this.onMenuClosed();
+      this.onMenuClosed(event.key === 'Escape');
     }
     return { state: this.helpState, swallow: true };
   }
@@ -777,7 +781,7 @@ export class WindowHelp extends LitElement {
    * Measured in Windows 95 Paint: Esc on the menu ends the question mark,
    * and choosing its entry shows the help window, which ends it too.
    */
-  private onMenuClosed(): void {
+  private onMenuClosed(byEscape = false): void {
     if (!this.menuPosition) {
       return;
     }
@@ -794,7 +798,7 @@ export class WindowHelp extends LitElement {
     ) {
       previous.focus({ preventScroll: true });
     }
-    this.onMenuClose?.();
+    this.onMenuClose?.(byEscape);
   }
 }
 
@@ -1173,7 +1177,7 @@ export function openWhatsThisOf(
   window: Window,
   element: Element,
   point: Point,
-  onClose: () => void,
+  onClose: (byEscape: boolean) => void,
 ): boolean {
   const layer = layers.find((candidate) => candidate.window === window);
   return !!layer?.openMenuOf(element, point, onClose);

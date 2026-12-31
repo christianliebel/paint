@@ -149,6 +149,20 @@ function preventMenu(event: Event): void {
 }
 
 /**
+ * How the dialog listens on the page during a drag on the matrix or the
+ * bar: before anything else of the page.
+ */
+const PAGE_LISTENER = { capture: true, passive: true } as const;
+
+/**
+ * Returns the place of a pointer event on the page.
+ */
+const pointOf = ({ clientX, clientY }: MouseEvent): Point => ({
+  x: clientX,
+  y: clientY,
+});
+
+/**
  * Returns a color as the canvas takes it.
  */
 function toCanvasColor({ r, g, b }: Rgb): string {
@@ -562,6 +576,7 @@ export class EditColors extends LitElement {
    */
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.endDrag();
     const previous = this.previousFocus;
     this.previousFocus = null;
     if (previous instanceof HTMLElement && previous.isConnected) {
@@ -999,17 +1014,19 @@ export class EditColors extends LitElement {
   }
 
   /**
-   * Returns the point of a pointer event in pixels from the upper left
-   * corner of the colors that it is on.
+   * Returns a point of the page in pixels from the upper left corner of the
+   * colors of the matrix or the bar.
    */
-  private getColorsPoint(event: PointerEvent): { x: number; y: number } {
-    const { left, top } = (
-      event.currentTarget as HTMLElement
-    ).getBoundingClientRect();
-    return {
-      x: Math.floor(event.clientX - left),
-      y: Math.floor(event.clientY - top),
-    };
+  private getColorsPoint(colors: Element, { x, y }: Point): Point {
+    const { left, top } = colors.getBoundingClientRect();
+    return { x: Math.floor(x - left), y: Math.floor(y - top) };
+  }
+
+  /**
+   * Returns the element that holds the colors of the matrix or the bar.
+   */
+  private getColors(area: ColorsArea): Element | null | undefined {
+    return (area === 'matrix' ? this.matrix : this.bar)?.parentElement;
   }
 
   /**
@@ -1064,7 +1081,10 @@ export class EditColors extends LitElement {
     if (event.button !== 0 || this.dragPointer !== undefined) {
       return;
     }
-    const point = this.getColorsPoint(event);
+    const point = this.getColorsPoint(
+      event.currentTarget as Element,
+      pointOf(event),
+    );
     const size = area === 'matrix' ? MATRIX_SIZE : LUM_BAR_SIZE;
     if (!isOnColors(point, size)) {
       return;
@@ -1072,7 +1092,9 @@ export class EditColors extends LitElement {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.drag = area;
     this.dragPointer = event.pointerId;
-    this.colorsDrag = { phase: 'held' };
+    this.colorsDrag = { phase: 'held', leftHeld: true };
+    addEventListener('pointermove', this.onPageMove, PAGE_LISTENER);
+    addEventListener('pointerdown', this.onPagePress, PAGE_LISTENER);
     this.takeColorsPoint(area, point);
   }
 
@@ -1090,9 +1112,43 @@ export class EditColors extends LitElement {
   private onColorsMove(event: PointerEvent, area: ColorsArea): void {
     if (this.drag === area && event.pointerId === this.dragPointer) {
       const { button, buttons, pointerType } = event;
-      this.followDrag({ type: 'move', button, buttons, pointerType }, event);
+      this.followDrag(
+        { type: 'move', button, buttons, pointerType },
+        pointOf(event),
+      );
     }
   }
+
+  /**
+   * Where the mouse was last seen on the page during the drag on the matrix
+   * or the bar.
+   */
+  private lastPointer?: Point;
+
+  /**
+   * Follows the mouse on the whole page during the drag on the matrix or
+   * the bar, also once the area has lost the pointer's events with the
+   * release of the left button while the menu "What's This?" is open, and
+   * after Esc has closed it. See getColorsDragStep(). Pens and fingers are
+   * followed by the area only, see onColorsMove().
+   */
+  private readonly onPageMove = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse') {
+      return;
+    }
+    this.lastPointer = pointOf(event);
+    const { button, buttons, pointerType } = event;
+    this.followDrag(
+      { type: 'move', button, buttons, pointerType },
+      this.lastPointer,
+    );
+  };
+
+  private readonly onPagePress = (event: PointerEvent): void => {
+    if (event.button === 0) {
+      this.followDrag({ type: 'press' });
+    }
+  };
 
   /**
    * Ends the hold of the pointer that pressed, at the point of its release,
@@ -1100,7 +1156,7 @@ export class EditColors extends LitElement {
    */
   private onColorsRelease(event: PointerEvent, area: ColorsArea): void {
     if (this.drag === area && event.pointerId === this.dragPointer) {
-      this.followDrag({ type: 'release' }, event);
+      this.followDrag({ type: 'release' }, pointOf(event));
     }
   }
 
@@ -1112,48 +1168,50 @@ export class EditColors extends LitElement {
 
   /**
    * Does what the drag on the matrix or the bar does after an input, see
-   * getColorsDragStep(); `event` is the pointer's, if the input has one. If
-   * the menu "What's This?" cannot open, the fields take the point instead.
-   * Not measured: the right button released during the drag while a help
-   * window shows (Shift+F1 meanwhile); here no menu opens then and the drag
-   * goes on.
+   * getColorsDragStep(); `point` is the pointer's place on the page, if the
+   * input has one. If the menu "What's This?" cannot open, the fields take
+   * the point instead. Not measured: the right button released during the
+   * drag while a help window shows (Shift+F1 meanwhile); here no menu opens
+   * then and the drag goes on.
    */
-  private followDrag(input: ColorsDragInput, event?: PointerEvent): void {
+  private followDrag(input: ColorsDragInput, point?: Point): void {
     const area = this.drag;
     const drag = this.colorsDrag;
-    if (!area || !drag) {
+    const colors = area && this.getColors(area);
+    if (!area || !drag || !colors) {
       return;
     }
     let step = getColorsDragStep(drag, input);
-    if (step.opensMenu && !(event && this.openDragMenu(event))) {
+    if (step.opensMenu && !(point && this.openDragMenu(colors, point))) {
       step = { drag, takesPoint: true, opensMenu: false };
     }
-    if (step.takesPoint && event) {
-      this.takeColorsPoint(area, this.getColorsPoint(event));
+    if (step.takesPoint && point) {
+      this.takeColorsPoint(area, this.getColorsPoint(colors, point));
     }
     if (step.drag) {
       this.colorsDrag = step.drag;
     } else {
-      this.drag = undefined;
-      this.dragPointer = undefined;
-      this.colorsDrag = undefined;
+      this.endDrag();
     }
   }
 
+  private endDrag(): void {
+    this.drag = undefined;
+    this.dragPointer = undefined;
+    this.colorsDrag = undefined;
+    removeEventListener('pointermove', this.onPageMove, PAGE_LISTENER);
+    removeEventListener('pointerdown', this.onPagePress, PAGE_LISTENER);
+  }
+
   /**
-   * Opens the menu "What's This?" of the area that a pointer event is on
-   * at the pointer, see openWhatsThisOf(). Returns whether it opened.
+   * Opens the menu "What's This?" of the matrix or the bar at a point of
+   * the page, see openWhatsThisOf(). Returns whether it opened.
    */
-  private openDragMenu(event: PointerEvent): boolean {
-    const colors = event.currentTarget;
+  private openDragMenu(colors: Element, point: Point): boolean {
     return (
       !!this.window &&
-      colors instanceof Element &&
-      openWhatsThisOf(
-        this.window,
-        colors,
-        { x: event.clientX, y: event.clientY },
-        () => this.followDrag({ type: 'menu-closed' }),
+      openWhatsThisOf(this.window, colors, point, (byEscape) =>
+        this.followDrag({ type: 'menu-closed', byEscape }, this.lastPointer),
       )
     );
   }
