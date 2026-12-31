@@ -166,6 +166,65 @@ function expectDot(color: string): void {
     .should((area) => expect(pixelAt(area, 10, 10)).to.equal(color));
 }
 
+/**
+ * Drops the given file on the picture, as a real drag of a file over it
+ * does.
+ */
+function dropFile(file: File): void {
+  cy.picture().then(($canvas) => {
+    const canvas = $canvas[0];
+    const doc = canvas.ownerDocument;
+    const win = doc.defaultView as Window & typeof globalThis;
+    const rect = canvas.getBoundingClientRect();
+    // What a real drag of a file over the picture reaches.
+    const target = elementAt(doc, rect.left + 20, rect.top + 20);
+    expect(target).to.equal(canvas);
+    // The data of a drag of a file, built by the page: the browser gives
+    // no handle of the file system for it (Chrome and Electron resolve it
+    // to nothing), so the file itself is opened.
+    const dataTransfer = new win.DataTransfer();
+    dataTransfer.items.add(file);
+    const send = (type: 'dragover' | 'drop'): Event => {
+      const event = new win.Event(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      target?.dispatchEvent(event);
+      return event;
+    };
+    // The browser lets go of a file only where the drag over was accepted.
+    expect(send('dragover'), 'dragover accepted').to.have.property(
+      'defaultPrevented',
+      true,
+    );
+    send('drop');
+  });
+}
+
+/**
+ * Draws an open polygon of two sides, (40, 40) to (100, 40) to (100, 80).
+ */
+function drawOpenPolygon(): void {
+  cy.selectTool('Polygon');
+  cy.drag([
+    [40, 40],
+    [100, 40],
+  ]);
+  cy.clickPixel([100, 80]);
+}
+
+/**
+ * Expects the given colour in the middle of the first side of the polygon
+ * of drawOpenPolygon().
+ */
+function expectFirstSide(color: string): void {
+  cy.picture()
+    .pixels(70, 40, 1, 1)
+    .should((area) => expect(pixelAt(area, 70, 40)).to.equal(color));
+}
+
 describe('File', () => {
   let files: FakeFiles;
 
@@ -306,39 +365,54 @@ describe('File', () => {
   });
 
   it('opens a PNG that is dropped on the application', () => {
-    makePng('dropped.png').then((file) => {
-      cy.picture().then(($canvas) => {
-        const canvas = $canvas[0];
-        const doc = canvas.ownerDocument;
-        const win = doc.defaultView as Window & typeof globalThis;
-        const rect = canvas.getBoundingClientRect();
-        // What a real drag of a file over the picture reaches.
-        const target = elementAt(doc, rect.left + 20, rect.top + 20);
-        expect(target).to.equal(canvas);
-        // The data of a drag of a file, built by the page: the browser
-        // gives no handle of the file system for it (Chrome and Electron
-        // resolve it to nothing), so the file itself is opened.
-        const dataTransfer = new win.DataTransfer();
-        dataTransfer.items.add(file);
-        const send = (type: 'dragover' | 'drop'): Event => {
-          const event = new win.Event(type, {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-          });
-          Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
-          target?.dispatchEvent(event);
-          return event;
-        };
-        // The browser lets go of a file only where the drag over was
-        // accepted.
-        expect(send('dragover').defaultPrevented, 'dragover accepted').to.equal(
-          true,
-        );
-        send('drop');
-      });
-    });
+    makePng('dropped.png').then(dropFile);
     answerSaveChanges('No');
     expectOpenedPng('dropped.png');
+  });
+
+  // Measured in Windows 95 Paint: a bitmap dropped on an untouched picture
+  // with an open polygon opens without the question to save.
+  it('opens a dropped PNG over an open polygon of an untouched picture without asking', () => {
+    cy.menu('File', 'New');
+    answerSaveChanges('No');
+    drawOpenPolygon();
+    makePng('dropped.png').then(dropFile);
+    expectOpenedPng('dropped.png');
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+  });
+
+  // Measured in Windows 95 Paint: with an open polygon on an untouched
+  // picture, a dropped text file brings the message without the question;
+  // the sides stay in the picture, not closed, and File > New asks.
+  it('puts the open sides into the picture for a dropped file that cannot be read', () => {
+    cy.menu('File', 'New');
+    answerSaveChanges('No');
+    drawOpenPolygon();
+    cy.window().then((win) =>
+      dropFile(new win.File(['abc'], 'notes.txt', { type: 'text/plain' })),
+    );
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should('contain.text', 'Paint cannot read this file.');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    expectFirstSide(BLACK);
+    cy.menu('File', 'New');
+    answerSaveChanges('Cancel');
+    expectFirstSide(BLACK);
+  });
+
+  // Measured in Windows 95 Paint: after Cancel the sides still show, not
+  // closed, and the next click of the Polygon tool takes them away.
+  it('leaves the open sides on the screen when the question for a dropped file is cancelled', () => {
+    drawOpenPolygon();
+    makePng('dropped.png').then(dropFile);
+    answerSaveChanges('Cancel');
+    expectFirstSide(BLACK);
+    expectDot(BLACK);
+    cy.clickPixel([150, 120]);
+    expectFirstSide(WHITE);
+    expectDot(BLACK);
   });
 });
