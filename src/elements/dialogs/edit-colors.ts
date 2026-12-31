@@ -188,7 +188,9 @@ function toCanvasColor({ r, g, b }: Rgb): string {
  * that has the focus is the default one; else OK is. The letters without
  * Alt do nothing where the cells have the focus, see choosesLetterHere().
  *
- * Not built: the help windows of the parts of the dialog.
+ * The parts of the dialog have help windows and the menu "What's This?",
+ * see DIALOG_HELP_PARTS; its empty face has none, see
+ * leavesMenuToBrowser().
  */
 @customElement('paint-dialog-edit-colors')
 export class EditColors extends LitElement {
