@@ -29,8 +29,9 @@ describe('ToolButtonHint', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  // Measured in Windows 95 Paint: the hint shows after a rest of 0.5
-  // seconds, not after one of 0.2 seconds; 0.3 seconds here.
+  // Measured in Windows 95 Paint: the idle text came after a wait of 0.5
+  // seconds on another button, not after one of 0.2 seconds; 0.3 seconds
+  // here.
   test('waits between 0.2 and 0.5 seconds before the hint shows', () => {
     expect(TOOL_BUTTON_HINT_DELAY).toBeGreaterThan(200);
     expect(TOOL_BUTTON_HINT_DELAY).toBeLessThan(500);
@@ -58,7 +59,7 @@ describe('ToolButtonHint', () => {
   });
 
   // Measured in Windows 95 Paint (2 of 2): a pass over other buttons
-  // without a rest, and a rest of 0.2 seconds on one, keep the kept hint.
+  // without a rest, and a wait of 0.2 seconds on one, keep the kept hint.
   test('changes nothing for a pass of the pointer without a rest', () => {
     const { hint, shown } = createHint();
     hint.enter(HINT, createContext());
