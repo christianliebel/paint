@@ -9,7 +9,6 @@ export interface MenuEntry {
    */
   caption: string;
 
-  // TODO: Merge this into caption.
   /**
    * Contains the mnemonic of the entry in the menu.
    */

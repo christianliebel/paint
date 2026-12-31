@@ -67,7 +67,10 @@ export async function pasteImage(
 
   let enlarged: { width: number; height: number } | undefined;
   if (image.width > canvas.width || image.height > canvas.height) {
-    // TODO: Windows flag in title bar
+    // Measured in Windows 95 Paint, not built: the title bar of this question
+    // shows a small icon at its left end, which opens the window menu at a
+    // click and cancels at a double click. The other questions and messages
+    // have no icon.
     const result = await showMessageBox(
       drawingContext.element,
       'The image in the clipboard is larger than the bitmap.\nWould you like the bitmap enlarged?',

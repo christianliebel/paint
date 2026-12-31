@@ -10,7 +10,6 @@ import type { MenuAction } from '../../models/menu-action';
  */
 export class PasteAction implements MenuAction {
   canExecute(): boolean {
-    // TODO: Is there something we can paste?
     // Measured in Windows 95 Paint: with a box for a text open, Paste is grey
     // in the Edit menu and in the box's menu while the clipboard holds a
     // picture. Knowing that needs a read of the clipboard, which the browser

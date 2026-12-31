@@ -318,7 +318,8 @@ export class App extends LitElement {
     this.areaText = '';
     this.coordinateText = '';
     this.helpText = defaultHelpText;
-    // TODO: Overall architecture…
+    // The history keeps this first context. Later copies of it share the
+    // canvases, the element and the document, which is all the history uses.
     this.drawingContext.history = new History(this.drawingContext);
     this.addEventListener('set-help-text', ((event: CustomEvent) => {
       const bar = this.shadowRoot?.querySelector<MenuBar>('paint-menu-bar');
