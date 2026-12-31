@@ -43,16 +43,16 @@ describe('ToolTipTimer', () => {
     jest.advanceTimersByTime(TOOL_TIP_DELAY);
   }
 
-  // Measured in Windows 95 Paint: no tip about 0.58 seconds after the
-  // pointer's last message, the tip by about 0.63 seconds.
+  // Measured in Windows 95 Paint: no tip about 0.63 seconds after the
+  // pointer's last message, the tip by about 0.67 seconds.
   test('shows the tip once the pointer has rested for the delay', () => {
     timer.move('Fill', at(40, 57));
-    jest.advanceTimersByTime(580);
+    jest.advanceTimersByTime(627);
     expect(events).toEqual(['page on']);
-    jest.advanceTimersByTime(TOOL_TIP_DELAY - 580);
+    jest.advanceTimersByTime(TOOL_TIP_DELAY - 627);
     expect(events).toEqual(['page on', 'show Fill 40,57']);
-    expect(TOOL_TIP_DELAY).toBeGreaterThan(580);
-    expect(TOOL_TIP_DELAY).toBeLessThanOrEqual(630);
+    expect(TOOL_TIP_DELAY).toBeGreaterThan(627);
+    expect(TOOL_TIP_DELAY).toBeLessThanOrEqual(675);
   });
 
   // Measured in Windows 95 Paint: every move within the button, even of 1
