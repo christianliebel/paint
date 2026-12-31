@@ -225,6 +225,22 @@ function expectFirstSide(color: string): void {
     .should((area) => expect(pixelAt(area, 70, 40)).to.equal(color));
 }
 
+/**
+ * Expects the saved file of the given index to hold the dot and the sides
+ * of the polygon of drawOpenPolygon() as they showed, without a side that
+ * closes it.
+ */
+function expectSavedOpenPolygon(files: FakeFiles, index: number): void {
+  decodeSaved(files, index).then(({ saved }) => {
+    const color = (x: number, y: number): string =>
+      pixelAt(readArea(saved, x, y, 1, 1), x, y);
+    expect(color(10, 10), 'dot').to.equal(BLACK);
+    expect(color(70, 40), 'first side').to.equal(BLACK);
+    expect(color(100, 60), 'second side').to.equal(BLACK);
+    expect(color(70, 60), 'no closing side').to.equal(WHITE);
+  });
+}
+
 describe('File', () => {
   let files: FakeFiles;
 
@@ -428,5 +444,31 @@ describe('File', () => {
     cy.clickPixel([150, 120]);
     expectFirstSide(WHITE);
     expectDot(BLACK);
+  });
+
+  // Not measured: Yes and a save that succeeds; the sides are saved as
+  // they show, not closed.
+  it('saves the open sides unclosed into the file of the picture for Yes to a dropped file', () => {
+    cy.menu('File', 'Save');
+    cy.wrap(files).its('saved').should('have.length', 1);
+    // A change after the save, so that the question comes.
+    cy.clickPixel([20, 20]);
+    drawOpenPolygon();
+    makePng('dropped.png').then(dropFile);
+    answerSaveChanges('Yes', 'saved.png');
+    expectOpenedPng('dropped.png');
+    cy.wrap(files).its('savePickers').should('equal', 1);
+    cy.wrap(files).its('saved').should('have.length', 2);
+    expectSavedOpenPolygon(files, 1);
+  });
+
+  it('saves the open sides unclosed through Save As for Yes to a dropped file', () => {
+    drawOpenPolygon();
+    makePng('dropped.png').then(dropFile);
+    answerSaveChanges('Yes');
+    expectOpenedPng('dropped.png');
+    cy.wrap(files).its('savePickers').should('equal', 1);
+    cy.wrap(files).its('saved').should('have.length', 1);
+    expectSavedOpenPolygon(files, 0);
   });
 });
