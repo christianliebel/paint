@@ -87,8 +87,8 @@ export class Tool extends LitElement {
 
   constructor() {
     super();
-    this.addEventListener('pointerenter', () =>
-      this.hint.enter(this.drawingContext),
+    this.addEventListener('pointerenter', (event) =>
+      this.hint.enter(this.tool?.helpText ?? '', this.drawingContext, event),
     );
     this.addEventListener('click', () =>
       this.hint.click(this.tool?.helpText ?? ''),
