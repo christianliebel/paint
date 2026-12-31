@@ -889,7 +889,6 @@ export class History {
   }
 
   private updateElement(): void {
-    // TODO: An external component should do this.
     updateContext(this.drawingContext.element);
   }
 
