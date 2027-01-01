@@ -1,0 +1,105 @@
+/**
+ * A format of picture files that the application opens.
+ */
+export interface ImageFormat {
+  /** The name that the file dialogs show, with the file name patterns. */
+  readonly name: string;
+  /** The extensions of the format's file names, the usual one first. */
+  readonly extensions: readonly string[];
+  /** The media types that systems give files of the format, the usual one first. */
+  readonly mimeTypes: readonly string[];
+  /** Returns whether the first bytes of a file are those of the format. */
+  readonly matches: (header: Uint8Array) => boolean;
+}
+
+/**
+ * Returns whether the header holds the given bytes at the given place.
+ */
+function hasBytes(
+  header: Uint8Array,
+  offset: number,
+  bytes: number[],
+): boolean {
+  return (
+    header.length >= offset + bytes.length &&
+    bytes.every((byte, index) => header[offset + index] === byte)
+  );
+}
+
+/** "BM". */
+const BITMAP_SIGNATURE = [0x42, 0x4d];
+/** The start of the first marker of a JPEG file. */
+const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
+/** "GIF8", of "GIF87a" and "GIF89a". */
+const GIF_SIGNATURE = [0x47, 0x49, 0x46, 0x38];
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+/** "RIFF", then the size of the file in four bytes, then "WEBP". */
+const RIFF_SIGNATURE = [0x52, 0x49, 0x46, 0x46];
+const WEBP_SIGNATURE = [0x57, 0x45, 0x42, 0x50];
+
+export const BITMAP_FORMAT: ImageFormat = {
+  name: '24-bit Bitmap (*.bmp;*.dib)',
+  extensions: ['.bmp', '.dib'],
+  mimeTypes: ['image/bmp', 'image/x-bmp', 'image/x-ms-bmp'],
+  matches: (header) => hasBytes(header, 0, BITMAP_SIGNATURE),
+};
+
+export const JPEG_FORMAT: ImageFormat = {
+  name: 'JPEG (*.jpg;*.jpeg;*.jpe;*.jfif)',
+  extensions: ['.jpg', '.jpeg', '.jpe', '.jfif'],
+  mimeTypes: ['image/jpeg', 'image/jpg', 'image/pjpeg'],
+  matches: (header) => hasBytes(header, 0, JPEG_SIGNATURE),
+};
+
+export const GIF_FORMAT: ImageFormat = {
+  name: 'GIF (*.gif)',
+  extensions: ['.gif'],
+  mimeTypes: ['image/gif'],
+  matches: (header) => hasBytes(header, 0, GIF_SIGNATURE),
+};
+
+export const PNG_FORMAT: ImageFormat = {
+  name: 'PNG (*.png)',
+  extensions: ['.png'],
+  mimeTypes: ['image/png', 'image/x-png'],
+  matches: (header) => hasBytes(header, 0, PNG_SIGNATURE),
+};
+
+export const WEBP_FORMAT: ImageFormat = {
+  name: 'WebP (*.webp)',
+  extensions: ['.webp'],
+  mimeTypes: ['image/webp'],
+  matches: (header) =>
+    hasBytes(header, 0, RIFF_SIGNATURE) && hasBytes(header, 8, WEBP_SIGNATURE),
+};
+
+/**
+ * The formats that the application opens, in the order of the file dialogs:
+ * its own choice, the formats that browsers decode and that the owner of
+ * the application chose, named as a later Paint names them. Any other file,
+ * an icon, a cursor, an AVIF, an SVG or a text, cannot be read, whatever
+ * its name, even where the browser could decode it.
+
+ */
+export const IMAGE_FORMATS: readonly ImageFormat[] = [
+  BITMAP_FORMAT,
+  JPEG_FORMAT,
+  GIF_FORMAT,
+  PNG_FORMAT,
+  WEBP_FORMAT,
+];
+
+/**
+ * The number of bytes at the start of a file that getImageFormat() reads.
+ */
+export const IMAGE_HEADER_LENGTH = 12;
+
+/**
+ * Returns the format of a file by its first bytes, see IMAGE_FORMATS, or
+ * nothing for a file of another kind. The name and the media type of the
+ * file do not count: a PNG named .txt is a PNG, and a text named .png is
+ * no picture.
+ */
+export function getImageFormat(header: Uint8Array): ImageFormat | undefined {
+  return IMAGE_FORMATS.find((format) => format.matches(header));
+}

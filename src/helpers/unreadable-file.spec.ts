@@ -13,7 +13,7 @@ const getImageFromBlobMock = jest.mocked(getImageFromBlob);
 const showDialogMock = jest.mocked(showDialog) as unknown as jest.Mock;
 
 // Measured in Windows 95 Paint: File > Open and Edit > Paste From with a text
-// file, "C:\MEASURE\W3B1.REG" and "C:\MEASURE\R30T.BMP".
+// file and with a bitmap that is cut short.
 describe('getUnreadableFileMessage', () => {
   test('names the file, then says it cannot be read', () => {
     expect(getUnreadableFileMessage('notes.txt').split('\n')).toEqual([
@@ -26,7 +26,12 @@ describe('getUnreadableFileMessage', () => {
 
 describe('readImageFile', () => {
   const owner = { name: 'the application' } as unknown as Node;
-  const file = { name: 'notes.txt' } as File;
+  const file = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+  const png = new File(
+    [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+    'image.png',
+    { type: 'image/png' },
+  );
   let calls: string[];
 
   beforeEach(() => {
@@ -43,9 +48,9 @@ describe('readImageFile', () => {
     const image = { width: 2, height: 3 } as ImageBitmap;
     getImageFromBlobMock.mockResolvedValue(image);
 
-    await expect(readImageFile(file, owner)).resolves.toBe(image);
+    await expect(readImageFile(png, owner)).resolves.toBe(image);
 
-    expect(getImageFromBlobMock).toHaveBeenCalledWith(file);
+    expect(getImageFromBlobMock).toHaveBeenCalledWith(png);
     expect(showDialogMock).not.toHaveBeenCalled();
   });
 
@@ -90,8 +95,47 @@ describe('readImageFile', () => {
     getImageFromBlobMock.mockResolvedValue({} as ImageBitmap);
     const onUnreadable = jest.fn();
 
-    await readImageFile(file, owner, onUnreadable);
+    await readImageFile(png, owner, onUnreadable);
 
     expect(onUnreadable).not.toHaveBeenCalled();
+  });
+
+  // The application's own list: a file is read only if its first bytes are
+  // those of one of its formats.
+  test('does not decode a file of no format of the list', async () => {
+    getImageFromBlobMock.mockResolvedValue({} as ImageBitmap);
+
+    await expect(readImageFile(file, owner)).rejects.toBeInstanceOf(
+      UnreadableFileError,
+    );
+
+    expect(getImageFromBlobMock).not.toHaveBeenCalled();
+    expect(showDialogMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('tells about a file of the list that cannot be decoded', async () => {
+    getImageFromBlobMock.mockRejectedValue(new Error('decode failed'));
+
+    await expect(readImageFile(png, owner)).rejects.toBeInstanceOf(
+      UnreadableFileError,
+    );
+
+    expect(showDialogMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('tells about a file that cannot be read at all', async () => {
+    const gone = {
+      name: 'gone.png',
+      slice: () => ({
+        arrayBuffer: () =>
+          Promise.reject(new DOMException('Not found', 'NotFoundError')),
+      }),
+    } as unknown as File;
+
+    await expect(readImageFile(gone, owner)).rejects.toBeInstanceOf(
+      UnreadableFileError,
+    );
+
+    expect(getImageFromBlobMock).not.toHaveBeenCalled();
   });
 });

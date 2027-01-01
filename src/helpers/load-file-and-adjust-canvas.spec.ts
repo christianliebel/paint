@@ -37,6 +37,10 @@ describe('loadFileAndAdjustCanvas', () => {
 
   beforeEach(() => {
     header = new ArrayBuffer(BITMAP_HEADER_LENGTH);
+    // The start of a PNG file.
+    new Uint8Array(header).set([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
     slice = jest.fn(() => ({ arrayBuffer: async () => header }));
     file = { name: 'image.png', slice } as unknown as File;
     context = { fillStyle: '', fillRect: jest.fn(), drawImage: jest.fn() };
@@ -168,27 +172,22 @@ describe('loadFileAndAdjustCanvas', () => {
     expect(context.drawImage).not.toHaveBeenCalled();
   });
 
-  // Measured in Windows 95 Paint (2 of 2 each): a dropped cursor file and
-  // a dropped icon file bring the message that the file cannot be read.
+  // Measured in Windows 95 Paint (2 of 2 each): a cursor file and an icon
+  // file bring the message that the file cannot be read. Neither is on the
+  // application's list, although the browser decodes both.
   test.each([
     ['cursor', 2],
     ['icon', 1],
   ])(
-    'refuses an %s file that the browser could decode, where asked',
+    'refuses an %s file that the browser could decode',
     async (_kind, type) => {
       getImageFromBlobMock.mockResolvedValue(createImage(32, 32));
-      new Uint8Array(header).set([0, 0, type, 0]);
+      new Uint8Array(header).set([0, 0, type, 0, 1, 0, 0, 0]);
       const onUnreadable = jest.fn();
       file = { name: 'check.cur', slice } as unknown as File;
 
       await expect(
-        loadFileAndAdjustCanvas(
-          file,
-          drawingContext,
-          undefined,
-          onUnreadable,
-          true,
-        ),
+        loadFileAndAdjustCanvas(file, drawingContext, undefined, onUnreadable),
       ).rejects.toBeInstanceOf(UnreadableFileError);
 
       expect(onUnreadable).toHaveBeenCalledTimes(1);
@@ -205,16 +204,6 @@ describe('loadFileAndAdjustCanvas', () => {
       expect(drawingContext.canvas?.width).toBe(300);
     },
   );
-
-  test('opens a cursor file where it is not refused', async () => {
-    getImageFromBlobMock.mockResolvedValue(createImage(32, 32));
-    new Uint8Array(header).set([0, 0, 2, 0]);
-
-    await loadFileAndAdjustCanvas(file, drawingContext);
-
-    expect(showDialogMock).not.toHaveBeenCalled();
-    expect(drawingContext.canvas?.width).toBe(32);
-  });
 
   // Measured in Windows 95 Paint: a file of 0 bytes opens as a new white
   // picture of the remembered size, without a message.
