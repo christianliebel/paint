@@ -1,5 +1,7 @@
 import type { DrawingContext } from '../models/drawing-context';
+import { getCurrentContext } from './current-context';
 import { isDialogOpen } from './dialog';
+import { hasUnsavedChanges } from './handle-unsaved-changes';
 import { openDocument, refuseDroppedFolder } from './open-document';
 
 /**
@@ -123,8 +125,13 @@ function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {
  * close button; the folder MEASURE is named as the folder window showed it,
  * here the name is the one the browser gives. Afterwards the picture is
  * unchanged; on a changed picture the question to save comes first, see
- * refuseDroppedFolder(). Not measured: the window menu of that message, and
- * a folder dropped together with a file, of which the file is opened here.
+ * refuseDroppedFolder(). Not measured: the window menu of that message.
+ *
+ * Measured in Windows 95 Paint (2 of 2): a folder dropped together with a
+ * bitmap on an untouched picture, the bitmap opens, and the folder's
+ * message comes after it, over the opened picture, which stays. Not
+ * measured: such a drop on a changed picture, and with a file that cannot
+ * be read, which give no message about the folder here.
  */
 async function openFirstFile(
   files: DroppedFile[],
@@ -136,7 +143,19 @@ async function openFirstFile(
   const found = entries.find((entry) => entry && 'file' in entry);
   const folder = entries.find((entry) => entry && 'folder' in entry);
   if (found && 'file' in found) {
-    await openDocument(found.file, found.handle, drawingContext, true);
+    const wasChanged = hasUnsavedChanges(drawingContext);
+    const opened = await openDocument(
+      found.file,
+      found.handle,
+      drawingContext,
+      true,
+    );
+    if (opened && !wasChanged && folder && 'folder' in folder) {
+      await refuseDroppedFolder(
+        folder.folder,
+        getCurrentContext(drawingContext),
+      );
+    }
   } else if (folder && 'folder' in folder) {
     await refuseDroppedFolder(folder.folder, drawingContext);
   }

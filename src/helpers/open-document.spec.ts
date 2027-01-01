@@ -99,6 +99,22 @@ describe('openDocument', () => {
     expect(drawingContext.colors).toEqual(DEFAULT_COLORS);
   });
 
+  test('tells that the file was opened', async () => {
+    await expect(
+      openDocument(createFile('image.png'), undefined, drawingContext),
+    ).resolves.toBe(true);
+  });
+
+  test('tells that the file was not opened when the question is cancelled', async () => {
+    handleUnsavedChangesMock.mockRejectedValue(
+      new Error('User cancelled operation.'),
+    );
+
+    await expect(
+      openDocument(createFile('image.png'), undefined, drawingContext),
+    ).resolves.toBe(false);
+  });
+
   test('opens another file in colors', async () => {
     drawingContext.blackAndWhite = true;
     drawingContext.palette = [...BLACK_AND_WHITE_PALETTE];
@@ -562,7 +578,7 @@ describe('openDocument', () => {
         createHandle('notes.txt'),
         drawingContext,
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
 
     expect(calls).toEqual([
       'unsaved changes',

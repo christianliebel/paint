@@ -74,7 +74,7 @@ import { replaceDocument } from './update-document-context';
  * question is cancelled or answered Yes, it ends as well, before the
  * picture is saved, see Tool.onDropAnswer(). The last argument tells
  * whether an icon file or a cursor file is refused as a file that cannot be
- * read, by default for a dropped file.
+ * read, by default for a dropped file. Returns whether the file was opened.
  *
  * Measured in Windows 95 Paint (2 of 2 each): File > Open of a cursor file
  * or an icon file, and a dropped icon file, on an untouched picture, bring
@@ -90,10 +90,10 @@ export async function openDocument(
   drawingContext: DrawingContext,
   isDrop = false,
   refusesIconsAndCursors = isDrop,
-): Promise<void> {
+): Promise<boolean> {
   const asked = await askToSave(drawingContext, isDrop);
   if (!asked) {
-    return;
+    return false;
   }
   const { keepsDrawing } = asked;
 
@@ -118,7 +118,7 @@ export async function openDocument(
   } catch (error) {
     if (error instanceof UnreadableFileError) {
       // The user has been told, and the picture is an untitled one.
-      return;
+      return false;
     }
     throw error;
   }
@@ -146,6 +146,7 @@ export async function openDocument(
     currentFile.name,
     drawingContext,
   );
+  return true;
 }
 
 /**
