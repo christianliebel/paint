@@ -1,4 +1,9 @@
-import { hasTrustedInput, trustedClick } from '../support/trusted-input';
+import {
+  hasTrustedInput,
+  trustedClick,
+  trustedKey,
+  trustedType,
+} from '../support/trusted-input';
 
 /**
  * A page of its own that puts the application into the shadow root of one
@@ -107,6 +112,27 @@ const SMALL_PICTURE = (win: Window): void =>
     'paint.canvasSize',
     JSON.stringify({ width: 120, height: 80 }),
   );
+
+const sizeField = (): Cypress.Chainable<JQuery<HTMLElement>> =>
+  app().find('paint-combo-box.font-sizes');
+
+/**
+ * Opens a box of the Text tool and types the given size into the size
+ * field of the Fonts window, in place of the size there.
+ */
+function typeSize(size: string): void {
+  clickPictureWith('Text');
+  sizeField()
+    .find('.field')
+    .then(($field) => trustedClick($field));
+  // By keys: in a closed shadow root the runner blurs a field that has the
+  // focus at the next press on the field itself.
+  trustedKey('End', 'End', 35);
+  trustedKey('Backspace', 'Backspace', 8);
+  trustedKey('Backspace', 'Backspace', 8);
+  trustedType(size);
+  sizeField().find('.field').should('have.value', size);
+}
 
 /**
  * Yields what the application holds of the text tool and the colours.
@@ -233,6 +259,32 @@ const drawing = (): Cypress.Chainable<{
         expect(value).not.to.equal('Arial');
         drawing().its('text.font').should('equal', value);
       });
+    });
+
+    it('keeps a size typed into the Fonts window at a click on its title', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      typeSize('14');
+      app()
+        .find('paint-dialog-text-toolbar')
+        .find('div.title-bar')
+        .then(($face) => trustedClick($face));
+      drawing().its('text.size').should('equal', 12);
+      sizeField().find('.field').should('have.value', '14');
+    });
+
+    it('keeps the list of sizes at the right button on a colour', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      typeSize('14');
+      // By keys, see typeSize().
+      trustedKey('ArrowDown', 'ArrowDown', 40, ['alt']);
+      sizeField().should('have.attr', 'open');
+      app()
+        .find('paint-color-picker')
+        .eq(5)
+        .then(($color) => trustedClick($color, 'right'));
+      sizeField().should('have.attr', 'open');
+      drawing().its('text.size').should('equal', 12);
+      drawing().its('colors.secondary').should('equal', '#FFFFFF');
     });
   });
 });
