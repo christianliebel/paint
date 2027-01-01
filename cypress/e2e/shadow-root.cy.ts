@@ -137,6 +137,24 @@ function typeSize(size: string): void {
 }
 
 /**
+ * Gives the page the browser's own focus() and blur() back. The runner
+ * replaces them, and its focus() of the element that has the focus in a
+ * closed shadow root blurs it first, as the page names only the root's
+ * host: the field closes its list then and takes its text.
+ */
+function useBrowserFocus(): void {
+  hostWindow().then((win) => {
+    const page = win as unknown as Window & typeof globalThis;
+    const frame = page.document.createElement('iframe');
+    page.document.body.append(frame);
+    const own = frame.contentWindow as Window & typeof globalThis;
+    page.HTMLElement.prototype.focus = own.HTMLElement.prototype.focus;
+    page.HTMLElement.prototype.blur = own.HTMLElement.prototype.blur;
+    frame.remove();
+  });
+}
+
+/**
  * Yields what the application holds of the text tool and the colours.
  */
 const drawing = (): Cypress.Chainable<{
@@ -348,6 +366,56 @@ const drawing = (): Cypress.Chainable<{
       typeSize('14');
       trustedKey('f', 'KeyF', 70, ['alt']);
       menuBar().find('paint-menu').should('be.visible');
+    });
+
+    it('keeps OK held in a second application through Shift+F1', () => {
+      cy.openPaint({ path: `${path}${mode === 'closed' ? '&' : '?'}two` });
+      useBrowserFocus();
+      const apps = () =>
+        hostRoot().then((root) =>
+          Cypress.$([...root.querySelectorAll<HTMLElement>('paint-app')]),
+        );
+      apps().should('have.length', 2);
+      [0, 1].forEach((index) => {
+        apps()
+          .eq(index)
+          .find('paint-tool-box')
+          .then(($box) => trustedClick($box));
+        trustedKey('e', 'KeyE', 69, ['ctrl']);
+        apps().eq(index).find('paint-dialog-attributes').should('exist');
+      });
+      const ok = () =>
+        apps()
+          .eq(1)
+          .find('paint-dialog-attributes')
+          .find('paint-button')
+          .filter((_, button) => button.textContent?.trim() === 'OK');
+      // The dialog of the second application becomes active first. Its
+      // help window covers the middle of OK: the press and the release lie
+      // near its upper edge.
+      apps()
+        .eq(1)
+        .find('paint-dialog-attributes')
+        .find('paint-window')
+        .find('div.title-bar')
+        .then(($title) => trustedClick($title));
+      ok().then(($ok) => trustedButton($ok, 'press', true));
+      // A person's key comes long after the press: the timers that the
+      // press started run first, which the browser's input overtakes.
+      hostWindow().then(
+        (win) =>
+          new Promise((resolve) =>
+            (win as unknown as Window).setTimeout(resolve, 0),
+          ),
+      );
+      trustedKey('F1', 'F1', 112, ['shift']);
+      apps()
+        .eq(1)
+        .find('paint-help-window')
+        .should('not.have.prop', 'text', '');
+      ok().then(($ok) => trustedButton($ok, 'release', true));
+      apps().eq(1).find('paint-dialog-attributes').should('exist');
+      apps().eq(0).find('paint-dialog-attributes').should('exist');
     });
   });
 });

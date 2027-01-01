@@ -17,8 +17,10 @@
     <div id="host"></div>
     <script>
       // The shadow root is open or closed, as the address asks: "?closed".
+      // With "two" in the address, it holds a second application.
+      const asked = new URLSearchParams(location.search);
       const root = document.getElementById('host').attachShadow({
-        mode: location.search === '?closed' ? 'closed' : 'open',
+        mode: asked.has('closed') ? 'closed' : 'open',
       });
       root.innerHTML = `
         <style>
@@ -34,7 +36,14 @@
           }
         </style>
         <p id="beside">Beside the application</p>
-        <div class="box"><paint-app></paint-app></div>
+        ${
+          asked.has('two')
+            ? `<div style="display: flex">
+                <div class="box"><paint-app></paint-app></div>
+                <div class="box"><paint-app></paint-app></div>
+              </div>`
+            : '<div class="box"><paint-app></paint-app></div>'
+        }
       `;
       // The tests cannot look into a closed shadow root: the page names it.
       window.hostRoot = root;

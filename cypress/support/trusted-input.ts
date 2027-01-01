@@ -21,9 +21,10 @@ interface ScreenPoint {
 
 /**
  * Returns the middle of the given element in the runner's window, where
- * the browser's own input goes.
+ * the browser's own input goes, or the middle of its upper edge, two
+ * pixels below it.
  */
-function middleOf($element: JQuery<HTMLElement>): ScreenPoint {
+function middleOf($element: JQuery<HTMLElement>, nearTop = false): ScreenPoint {
   const frame =
     window.top?.document.querySelector<HTMLIFrameElement>('iframe.aut-iframe');
   const element = $element[0];
@@ -33,7 +34,9 @@ function middleOf($element: JQuery<HTMLElement>): ScreenPoint {
   const scale = frame && frameRect ? frameRect.width / frame.offsetWidth : 1;
   return {
     x: (frameRect?.left ?? 0) + (rect.left + rect.width / 2) * scale,
-    y: (frameRect?.top ?? 0) + (rect.top + rect.height / 2) * scale,
+    y:
+      (frameRect?.top ?? 0) +
+      (rect.top + (nearTop ? 2 : rect.height / 2)) * scale,
   };
 }
 
@@ -107,13 +110,15 @@ export function trustedDrag(
 
 /**
  * Presses the left button in the middle of the given element, or releases
- * it there, with input of the browser itself, see trustedClick().
+ * it there, with input of the browser itself, see trustedClick(); near its
+ * upper edge where asked, see middleOf().
  */
 export function trustedButton(
   $element: JQuery<HTMLElement>,
   type: 'press' | 'release',
+  nearTop = false,
 ): void {
-  const point = middleOf($element);
+  const point = middleOf($element, nearTop);
   if (type === 'press') {
     sendMouse('mouseMoved', point, 'none', 0);
     cy.tick(1000, { log: false });
