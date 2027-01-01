@@ -30,6 +30,32 @@ export function getPressPlace(
 }
 
 /**
+ * Returns the path of a key that the page hears, by the path that the page
+ * sees: where the application lies in a closed shadow root, the page sees
+ * the key only on that root's host, though it goes to the element that has
+ * the focus. Where the application has the focus then, given as the
+ * element that has it, the path is led from that element up to the host.
+ * Any other path is returned as it is.
+ */
+export function getKeyPath(
+  app: Node,
+  path: readonly EventTarget[],
+  focused: Node | null,
+): readonly EventTarget[] {
+  if (getPressPlace(app, path) !== 'around') {
+    return path;
+  }
+  const inner: EventTarget[] = [];
+  let current: Node | null = focused;
+  while (current && current !== path[0]) {
+    inner.push(current);
+    current =
+      current.parentNode ?? (current as Partial<ShadowRoot>).host ?? null;
+  }
+  return current ? [...inner, ...path] : path;
+}
+
+/**
  * Hears every press of a pointer: one in the application of the given node
  * with `inApp`, heard by the application itself before the parts that it
  * lands on, so that the event's path holds the parts that were pressed

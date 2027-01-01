@@ -1,4 +1,4 @@
-import { getPressPlace, listenToPagePointer } from './app-presses';
+import { getKeyPath, getPressPlace, listenToPagePointer } from './app-presses';
 
 /**
  * A node of a fake page: it lies in the shadow root of the given host, or
@@ -163,5 +163,67 @@ describe('the events of a pointer anywhere on the page', () => {
     stop();
     expect(page.listeners.size).toBe(0);
     expect(app.listeners.size).toBe(0);
+  });
+});
+
+/**
+ * A node of a fake page with a name: an element below the given parent in
+ * the given root, or a shadow root of the given host.
+ */
+function named(
+  name: string,
+  fields: { parentNode?: Node; root?: object; host?: Node },
+): Node {
+  return {
+    name,
+    parentNode: fields.parentNode ?? null,
+    host: fields.host,
+    getRootNode: () => fields.root ?? {},
+  } as unknown as Node;
+}
+
+const names = (path: readonly EventTarget[]): string[] =>
+  path.map((target) => (target as unknown as { name: string }).name);
+
+describe('the path of a key that the page hears', () => {
+  const body = named('body', {});
+  const closedHost = named('host', { parentNode: body });
+  const closedRoot = named('closed root', { host: closedHost });
+  const app = named('app', { parentNode: closedRoot, root: closedRoot });
+  const appRoot = named('app root', { host: app });
+  const field = named('field', { parentNode: appRoot, root: appRoot });
+  const page = [closedHost, body];
+
+  it('leads from the focused element up to the host of a closed root', () => {
+    expect(names(getKeyPath(app, page, field))).toEqual([
+      'field',
+      'app root',
+      'app',
+      'closed root',
+      'host',
+      'body',
+    ]);
+    expect(names(getKeyPath(app, page, app))).toEqual([
+      'app',
+      'closed root',
+      'host',
+      'body',
+    ]);
+  });
+
+  it('stays as it is where the application does not have the focus', () => {
+    expect(getKeyPath(app, page, null)).toBe(page);
+  });
+
+  it('stays as it is where the page sees where the key goes', () => {
+    const path = [field, appRoot, app, closedRoot, closedHost, body];
+    expect(getKeyPath(app, path, field)).toBe(path);
+    const bare = [body];
+    expect(getKeyPath(app, bare, field)).toBe(bare);
+  });
+
+  it('stays as it is where the focused element lies elsewhere', () => {
+    const other = named('other', { parentNode: named('page', {}) });
+    expect(getKeyPath(app, page, other)).toBe(page);
   });
 });

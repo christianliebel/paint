@@ -342,5 +342,12 @@ const drawing = (): Cypress.Chainable<{
       ok().then(($ok) => trustedButton($ok, 'release'));
       app().find('paint-dialog-attributes').should('exist');
     });
+
+    it('opens a menu by Alt and its letter from a field of the Fonts window', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      typeSize('14');
+      trustedKey('f', 'KeyF', 70, ['alt']);
+      menuBar().find('paint-menu').should('be.visible');
+    });
   });
 });
