@@ -160,10 +160,17 @@ export class ToolButtonHint {
 
   /**
    * The menu bar has become active or ended and shows its own text in the
-   * status bar: the button's text comes again with its next tip.
+   * status bar: the button's text comes again with its next tip, and a
+   * click before keeps it no longer.
+   *
+   * Measured in Windows 95 Paint (2 of 2 each): the menu mode ends the
+   * kept hint of the button clicked last, and a right click on a button
+   * gives only what the hover gives: its text on the button, the idle text
+   * at the margin and over the picture.
    */
   menuBarTookField(): void {
     this.shown = false;
+    this.clicked = false;
   }
 
   /**
