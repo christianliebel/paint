@@ -10,6 +10,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import { FONT_SIZES } from '../../data/font-sizes';
 import { setToolWindowActive } from '../../helpers/active-window';
+import { listenToPagePointer } from '../../helpers/app-presses';
 import { isDialogOpen } from '../../helpers/dialog';
 import { evaluateTextToolbarVisibility } from '../../helpers/evaluate-text-toolbar-visibility';
 import { blockNextContextMenu } from '../../helpers/block-context-menu';
@@ -153,6 +154,13 @@ export class TextToolbarDialog extends LitElement {
    * message and does nothing after it. A finger or a pen counts as the
    * left button, the application's own rule: on a colour, it chooses the
    * colour after the message.
+   *
+   * Heard before the rest of the page, also where the application lies in
+   * a closed shadow root, see listenToPagePointer(): there a press in the
+   * application is heard by the application itself, after the page, whose
+   * listeners it is no longer kept from, and a press beside the
+   * application only once it has gone through the page, too late to keep
+   * its default.
    */
   private readonly pressElsewhere = (event: PointerEvent): void => {
     const field = this.sizeField;
@@ -176,6 +184,10 @@ export class TextToolbarDialog extends LitElement {
       this.keysAfterColour(event, field);
     }
   };
+
+  /** Stops hearing the presses of the page, see pressElsewhere. */
+  private stopHearingPresses?: () => void;
+
   readonly fontSizes = FONT_SIZES.map(String);
 
   @query('paint-window') private readonly window?: Window;
@@ -298,9 +310,13 @@ export class TextToolbarDialog extends LitElement {
     super.firstUpdated(_changedProperties);
 
     this.placeWindow();
-    document.addEventListener('pointerdown', this.pressElsewhere, {
-      capture: true,
-    });
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = listenToPagePointer(
+      this,
+      'pointerdown',
+      this.pressElsewhere,
+      document,
+    );
     this.root = this.getRootNode();
     this.root.addEventListener('menu-bar-active', this.menuBarActive);
     this.addEventListener('close', () => {
@@ -337,9 +353,8 @@ export class TextToolbarDialog extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    document.removeEventListener('pointerdown', this.pressElsewhere, {
-      capture: true,
-    });
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = undefined;
     this.root?.removeEventListener('menu-bar-active', this.menuBarActive);
     if (this.window) {
       this.drawingContext.text.fontsWindow = { ...this.window.position };
