@@ -133,8 +133,36 @@ describe('IMAGE_FORMATS', () => {
 describe('getOpenFileTypes', () => {
   // The dialog shows the names as they are given; the application's own
   // choice. Not measured.
-  test('gives every format of the list to the file dialogs', () => {
+  // The dialogs start on the first type, which shows the files of every
+  // format of the list.
+  test('gives all formats first, then every format of the list', () => {
     expect(getOpenFileTypes()).toEqual([
+      {
+        description: 'All Picture Files',
+        mimeTypes: [
+          'image/bmp',
+          'image/x-bmp',
+          'image/x-ms-bmp',
+          'image/jpeg',
+          'image/jpg',
+          'image/pjpeg',
+          'image/gif',
+          'image/png',
+          'image/x-png',
+          'image/webp',
+        ],
+        extensions: [
+          '.bmp',
+          '.dib',
+          '.jpg',
+          '.jpeg',
+          '.jpe',
+          '.jfif',
+          '.gif',
+          '.png',
+          '.webp',
+        ],
+      },
       {
         description: '24-bit Bitmap (*.bmp;*.dib)',
         mimeTypes: ['image/bmp'],
