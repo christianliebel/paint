@@ -319,31 +319,47 @@ describe('RecentFileAction', () => {
     );
   });
 
+  // The application's own: nothing shows, the entry and the picture stay.
   test.each([
-    ['before', 'read'],
-    ['while opening', 'open'],
-  ])(
-    'passes on another failure %s and keeps the entry',
-    async (_when, step) => {
-      const failure = new DOMException('Not readable', 'NotReadableError');
-      const handle = createFileHandle('granted');
-      if (step === 'read') {
-        handle.getFile = async () => {
-          throw failure;
-        };
-      } else {
-        openDocumentMock.mockRejectedValue(failure);
-      }
+    ['querying', 'query'],
+    ['asking', 'request'],
+    ['reading', 'read'],
+  ])('does nothing when %s fails for another reason', async (_name, step) => {
+    const failure = new DOMException('Not readable', 'NotReadableError');
+    const handle = createFileHandle(step === 'query' ? 'granted' : 'prompt');
+    const fail = async (): Promise<never> => {
+      throw failure;
+    };
+    if (step === 'query') {
+      handle.queryPermission = fail;
+    } else if (step === 'request') {
+      handle.requestPermission = fail;
+    } else {
+      handle.requestPermission = async () => 'granted';
+      handle.getFile = fail;
+    }
 
-      await expect(
-        new RecentFileAction(handle).execute(drawingContext),
-      ).rejects.toBe(failure);
+    await expect(
+      new RecentFileAction(handle).execute(drawingContext),
+    ).resolves.toBeUndefined();
 
-      expect(forgetRecentFileMock).not.toHaveBeenCalled();
-      expect(showWarningMock).not.toHaveBeenCalled();
-      expect(warnAfterQuestionMock).not.toHaveBeenCalled();
-    },
-  );
+    expect(openDocumentMock).not.toHaveBeenCalled();
+    expect(forgetRecentFileMock).not.toHaveBeenCalled();
+    expect(showWarningMock).not.toHaveBeenCalled();
+    expect(warnAfterQuestionMock).not.toHaveBeenCalled();
+  });
+
+  test('passes on another failure while opening and keeps the entry', async () => {
+    const failure = new DOMException('Not readable', 'NotReadableError');
+    openDocumentMock.mockRejectedValue(failure);
+
+    await expect(
+      new RecentFileAction(createFileHandle('granted')).execute(drawingContext),
+    ).rejects.toBe(failure);
+
+    expect(forgetRecentFileMock).not.toHaveBeenCalled();
+    expect(showWarningMock).not.toHaveBeenCalled();
+  });
 
   // The application's own: the user does not allow the file to be read, or
   // closes the browser's prompt.

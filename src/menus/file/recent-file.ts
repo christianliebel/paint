@@ -47,9 +47,10 @@ const PLACEHOLDER: MenuEntry = {
  * chose the entry, and that moment has passed once the question to save is
  * answered: a file that may not be read yet is asked for first, before the
  * question to save; a file that may be read keeps Windows 95 Paint's order.
- * Where the user does not allow it, or closes the browser's prompt, nothing
- * shows: the entry stays on the list and the picture as it is. Windows 95
- * has no such prompt.
+ * Where the user does not allow it, or closes the browser's prompt, or
+ * asking or reading fails for another reason than a file that is gone,
+ * nothing shows: the entry stays on the list and the picture as it is.
+ * Windows 95 has no such prompt.
  */
 export class RecentFileAction implements MenuAction {
   constructor(readonly handle: FileSystemFileHandle) {}
@@ -63,7 +64,11 @@ export class RecentFileAction implements MenuAction {
       }
       file = await handle.getFile();
     } catch (error) {
-      await this.refuseVanishedFile(error, drawingContext, true);
+      // The application's own: any other failure of asking the browser or of
+      // reading the file shows nothing, as a refused permission does.
+      if (isGone(error)) {
+        await this.refuseVanishedFile(drawingContext, true);
+      }
       return;
     }
     let opened: boolean;
@@ -71,7 +76,11 @@ export class RecentFileAction implements MenuAction {
       opened = await openDocument(file, handle, drawingContext);
     } catch (error) {
       // The file was there before the question to save, and is gone now.
-      await this.refuseVanishedFile(error, drawingContext, false);
+      // Other failures are passed on, as for File > Open.
+      if (!isGone(error)) {
+        throw error;
+      }
+      await this.refuseVanishedFile(drawingContext, false);
       return;
     }
     if (!opened) {
@@ -81,8 +90,7 @@ export class RecentFileAction implements MenuAction {
 
   /**
    * Tells that the file is gone, after the question to save a changed
-   * picture unless that has been asked, and takes it off the list. Any
-   * other failure is passed on.
+   * picture unless that has been asked, and takes it off the list.
    *
    * Measured in Windows 95 Paint, with a file renamed after it entered the
    * list: a message box titled "Paint" with the warning icon, one OK button
@@ -96,13 +104,9 @@ export class RecentFileAction implements MenuAction {
    * still being drawn on an unchanged picture, which is left as it is here.
    */
   private async refuseVanishedFile(
-    error: unknown,
     drawingContext: DrawingContext,
     ask: boolean,
   ): Promise<void> {
-    if (!(error instanceof DOMException && error.name === 'NotFoundError')) {
-      throw error;
-    }
     const message = getVanishedFileMessage(this.handle.name);
     if (ask) {
       await warnAfterQuestion(message, drawingContext);
@@ -120,6 +124,13 @@ export class RecentFileAction implements MenuAction {
  */
 export function getVanishedFileMessage(name: string): string {
   return `${getNameWithoutExtension(name)}\nCannot find this file.\nPlease verify that the correct path and file name are given.`;
+}
+
+/**
+ * Whether a failure tells that the file is gone.
+ */
+function isGone(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'NotFoundError';
 }
 
 /**
