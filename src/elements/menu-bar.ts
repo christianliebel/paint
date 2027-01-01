@@ -131,8 +131,10 @@ export class MenuBar extends LitElement {
     this.onKey(event, 'down');
   private readonly keyUpListener = (event: KeyboardEvent): void =>
     this.onKey(event, 'up');
-  private readonly pointerDownListener = (event: PointerEvent): void =>
-    this.onPagePointerDown(event);
+  private readonly pointerDownListener = (
+    event: PointerEvent,
+    late: boolean,
+  ): void => this.onPagePointerDown(event, late);
   private readonly pointerUpListener = (event: PointerEvent): void =>
     this.onPagePointerUp(event);
   private readonly pointerMoveListener = (event: PointerEvent): void => {
@@ -601,7 +603,18 @@ export class MenuBar extends LitElement {
     return event.composedPath().some((target) => items.has(target));
   }
 
-  private onPagePointerDown(event: PointerEvent): void {
+  /**
+   * Takes a press anywhere on the page, see listenToPagePointer(). Where
+   * the application lies in a closed shadow root, a press in it is heard
+   * from the application itself, after the listeners of the page and of
+   * the application on the window and the document have heard it: a press
+   * that the bar keeps from the rest of the application reaches those, as
+   * it does not elsewhere. A press beside it in that root is heard only
+   * once it has gone through the page (late): the bar can no longer keep
+   * it from anything, and the request for the browser's menu that comes
+   * with it has passed as well. It changes the bar as any press outside.
+   */
+  private onPagePointerDown(event: PointerEvent, late: boolean): void {
     // A dialog that opened while the bar is active takes the presses, see
     // onKey(). Measured in Windows 95 Paint (3 of 3): after the message
     // answered with a click on OK the bar is active as after Enter.
@@ -614,6 +627,9 @@ export class MenuBar extends LitElement {
     }
     const inApp = event.composedPath().includes(this.getApp());
     if (isMenuBarHoldingRightButton(this.state, event.button, inApp)) {
+      if (late) {
+        return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
       this.keepsContextMenu = true;
