@@ -72,24 +72,22 @@ import { replaceDocument } from './update-document-context';
  * Tool.keepsDrawingOnDrop(); if the file cannot be read, the polygon is
  * ended into the given up picture, see giveUpDocument(), and if the
  * question is cancelled or answered Yes, it ends as well, before the
- * picture is saved, see Tool.onDropAnswer(). The last argument tells
- * whether an icon file or a cursor file is refused as a file that cannot be
- * read, by default for a dropped file. Returns whether the file was opened.
+ * picture is saved, see Tool.onDropAnswer(). Returns whether the file was
+ * opened.
  *
  * Measured in Windows 95 Paint (2 of 2 each): File > Open of a cursor file
- * or an icon file, and a dropped icon file, on an untouched picture, bring
- * the message that the file cannot be read, as a dropped cursor file does;
- * afterwards the picture is untitled and unchanged. Not measured: File >
- * Open of such a file on a changed picture, which asks first here as for a
- * text file, and a file opened with the application by the system and a
- * shared file, which open those files here as pictures.
+ * or an icon file, and a dropped cursor file or icon file, on an untouched
+ * picture, bring the message that the file cannot be read, as a text file
+ * does; afterwards the picture is untitled and unchanged. Here they are not
+ * of a format of the application's list, see readImageFile(), and take the
+ * way of a text file on every path. Not measured: File > Open of such a
+ * file on a changed picture, which asks first here as for a text file.
  */
 export async function openDocument(
   file: File,
   handle: FileSystemFileHandle | undefined,
   drawingContext: DrawingContext,
   isDrop = false,
-  refusesIconsAndCursors = isDrop,
 ): Promise<boolean> {
   const asked = await askToSave(drawingContext, isDrop);
   if (!asked) {
@@ -113,7 +111,6 @@ export async function openDocument(
       drawingContext,
       () => cancelDrawing(drawingContext),
       () => giveUpDocument(drawingContext, keepsDrawing),
-      refusesIconsAndCursors,
     );
   } catch (error) {
     if (error instanceof UnreadableFileError) {

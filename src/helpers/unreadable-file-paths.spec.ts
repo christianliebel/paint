@@ -37,6 +37,16 @@ const showDialogMock = jest.mocked(showDialog) as unknown as jest.Mock;
 const pasteImageMock = jest.mocked(pasteImage);
 const globals = globalThis as unknown as Record<string, unknown>;
 
+/** The bytes of the given text of ASCII characters. */
+function ascii(text: string): number[] {
+  return Array.from(text, (character) => character.charCodeAt(0));
+}
+
+/** The start of a PNG file. */
+const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+/** The start of a WebP file: "RIFF", its size, "WEBP". */
+const WEBP_BYTES = [...ascii('RIFF'), 4, 0, 0, 0, ...ascii('WEBP')];
+
 const UNREADABLE =
   'notes.txt\nPaint cannot read this file.\nThis is not a valid bitmap file.';
 
@@ -367,42 +377,53 @@ describe('a file that is no image', () => {
     expect(pasteImageMock).not.toHaveBeenCalled();
   });
 
-  test.each(ALL)('%s takes an image without the message', async (name) => {
-    const path = PATHS[name];
-    const image = { width: 10, height: 20 } as ImageBitmap;
-    getImageFromBlobMock.mockResolvedValue(image);
-    drawingContext.document.dirty = false;
+  // The application's own list of formats, told by their first bytes,
+  // whatever the name of the file.
+  describe.each([
+    ['a PNG file', 'image.png', PNG_BYTES],
+    ['a bitmap', 'image.bmp', [0x42, 0x4d]],
+    ['a JPEG file', 'image.jpg', [0xff, 0xd8, 0xff, 0xe0]],
+    ['a GIF file', 'image.gif', ascii('GIF89a')],
+    ['a WebP file', 'image.webp', WEBP_BYTES],
+    ['a PNG file named as a text', 'image.txt', PNG_BYTES],
+  ])('%s', (_kind, name, bytes) => {
+    test.each(ALL)('%s takes it without the message', async (path) => {
+      const { run, opens } = PATHS[path];
+      const image = { width: 10, height: 20 } as ImageBitmap;
+      getImageFromBlobMock.mockResolvedValue(image);
+      drawingContext.document.dirty = false;
 
-    await path.run(new File(['png'], 'image.png'), drawingContext);
+      await run(new File([new Uint8Array(bytes)], name), drawingContext);
 
-    expect(prompts).toEqual([]);
-    expect(drawingContext.canvas).toEqual(
-      path.opens ? { width: 10, height: 20 } : { width: 300, height: 200 },
-    );
-    expect(drawingContext.document.title).toBe(
-      path.opens ? 'image.png' : 'drawing.png',
-    );
-    expect(pasteImageMock.mock.calls).toEqual(
-      path.opens ? [] : [[image, drawingContext]],
-    );
+      expect(prompts).toEqual([]);
+      expect(drawingContext.canvas).toEqual(
+        opens ? { width: 10, height: 20 } : { width: 300, height: 200 },
+      );
+      expect(drawingContext.document.title).toBe(opens ? name : 'drawing.png');
+      expect(pasteImageMock.mock.calls).toEqual(
+        opens ? [] : [[image, drawingContext]],
+      );
+    });
   });
 
   // Measured in Windows 95 Paint (2 of 2 each): File > Open of a cursor
   // file or an icon file, and either file dropped, on an untouched picture:
-  // the message, then an untitled picture. The browser decodes both. Not
-  // measured: the other paths, which take them as pictures here.
+  // the message, then an untitled picture. The application's own list of
+  // formats holds neither, nor any other format that the browser decodes;
+  // the same holds on every path. Not measured: the other paths.
   describe.each([
-    ['pointer.cur', 2],
-    ['symbol.ico', 1],
-  ])('%s, of the type %d', (name, type) => {
-    const icon = new File([new Uint8Array([0, 0, type, 0, 1, 0])], name);
+    ['pointer.cur', [0, 0, 2, 0, 1, 0]],
+    ['symbol.ico', [0, 0, 1, 0, 1, 0]],
+    ['image.svg', ascii('<svg/>')],
+    ['image.avif', [0, 0, 0, 0x1c, ...ascii('ftypavif')]],
+    ['image.tif', [0x49, 0x49, 0x2a, 0]],
+    ['text.png', ascii('hello')],
+  ])('%s', (name, bytes) => {
+    const refused = new File([new Uint8Array(bytes)], name);
     const message = `${name}\nPaint cannot read this file.\nThis is not a valid bitmap file.`;
-    const refusing = new Set([
-      'File > Open',
-      'a file dropped on the application',
-    ]);
 
     beforeEach(() => {
+      // The browser would decode it.
       getImageFromBlobMock.mockResolvedValue({
         width: 16,
         height: 16,
@@ -410,8 +431,8 @@ describe('a file that is no image', () => {
       drawingContext.document.dirty = false;
     });
 
-    test.each([...refusing])('%s: the message', async (path) => {
-      await PATHS[path].run(icon, drawingContext);
+    test.each(OPENING)('%s: the message', async (path) => {
+      await PATHS[path].run(refused, drawingContext);
 
       expect(prompts).toEqual([message]);
       expect(getImageFromBlobMock).not.toHaveBeenCalled();
@@ -421,29 +442,27 @@ describe('a file that is no image', () => {
 
     // Measured in Windows 95 Paint for a dropped cursor file (2 of 2):
     // after No the message, then the picture counts as unchanged and Undo
-    // is empty. Not measured for the other cases.
-    test.each([...refusing])(
-      '%s: after No, an untitled picture',
-      async (path) => {
-        drawingContext.document.dirty = true;
+    // is empty, as for a text file. Not measured for the other cases.
+    test.each(OPENING)('%s: after No, an untitled picture', async (path) => {
+      drawingContext.document.dirty = true;
 
-        await PATHS[path].run(icon, drawingContext);
+      await PATHS[path].run(refused, drawingContext);
 
-        expect(prompts).toEqual([SAVE_QUESTION, message]);
-        expectSamePixels();
-        expectUntitledUnchangedPicture();
-      },
-    );
+      expect(prompts).toEqual([SAVE_QUESTION, message]);
+      expectSamePixels();
+      expectUntitledUnchangedPicture();
+    });
 
-    test.each(ALL.filter((path) => !refusing.has(path)))(
-      '%s: taken as a picture',
-      async (path) => {
-        await PATHS[path].run(icon, drawingContext);
+    test('Edit > Paste From: the message, nothing changes', async () => {
+      drawingContext.document.dirty = true;
 
-        expect(prompts).toEqual([]);
-        expect(getImageFromBlobMock).toHaveBeenCalledTimes(1);
-      },
-    );
+      await menu(new PasteFromAction())(refused, drawingContext);
+
+      expect(prompts).toEqual([message]);
+      expect(getImageFromBlobMock).not.toHaveBeenCalled();
+      expectSamePixels();
+      expectSameDocument();
+    });
   });
 
   test.each(Object.keys(MENUS))(

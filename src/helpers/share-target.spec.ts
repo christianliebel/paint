@@ -95,8 +95,15 @@ async function fetchFromServiceWorker(
   return response;
 }
 
+/** The start of a PNG file. */
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
 function png(name = 'shared.png', type = 'image/png'): File {
-  return new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], name, { type });
+  return new File([new Uint8Array(PNG_SIGNATURE)], name, { type });
+}
+
+function text(name = 'notes.txt', type = 'text/plain'): File {
+  return new File(['hello'], name, { type });
 }
 
 function form(...entries: (File | string)[]): FormData {
@@ -125,100 +132,66 @@ describe('the image formats', () => {
     ]);
   });
 
-  // A file's name, its type ("-": none given) and whether it is taken.
-  const CASES = `
-  a.png     image/png                yes
-  a.jpg     image/jpeg               yes
-  a.bmp     image/bmp                yes
-  a.gif     image/gif                yes
-  a.webp    image/webp               yes
-  a.avif    image/avif               yes
-  a.ico     image/x-icon             yes
-  a.ico     image/vnd.microsoft.icon yes
-  a.apng    image/apng               yes
-  a         image/x-png              yes
-  a         image/jpg                yes
-  a         image/pjpeg              yes
-  a         image/x-bmp              yes
-  a         image/x-ms-bmp           yes
-  a         image/ico                yes
-  a         image/icon               yes
-  a         IMAGE/PNG                yes
-  a.apng    -                        yes
-  a.tiff.png -                       yes
-  .png      -                        yes
-  a.png     text/plain               no
-  a.txt     image/png                yes
-  a         image/jpeg               yes
-  a.PNG     -                        yes
-  a.JPeG    -                        yes
-  a.jfif    -                        yes
-  a.dib     -                        yes
-  a.bmp     application/octet-stream yes
-  a.txt     application/octet-stream no
-  a.svg     image/svg+xml            no
-  a.tif     image/tiff               no
-  a.svg     -                        no
-  a.tiff    -                        no
-  a.png.txt -                        no
-  png       -                        no
-  a         -                        no
-  a.png     image/svg+xml            no
-`;
-
-  it.each(
-    CASES.trim()
-      .split('\n')
-      .map((line) => line.trim().split(/ +/)),
-  )('%s of type %s: %s', (name, type, taken) => {
-    expect(isSharedImage(png(name, type === '-' ? '' : type))).toBe(
-      taken === 'yes',
-    );
+  // A shared file counts by its first bytes, whatever its name and type.
+  it.each([
+    ['a PNG file', png('a.png')],
+    ['a PNG file named as a text', png('a.txt', 'text/plain')],
+    ['a PNG file without a name and a type', png('', '')],
+    ['a GIF file', new File(['GIF89a'], 'a.gif', { type: 'image/gif' })],
+  ])('take %s', async (_kind, file) => {
+    expect(await isSharedImage(file)).toBe(true);
   });
 
-  it.each(['image/jpeg; charset=x', ' Image/Jpeg ;q=1'])(
-    'are compared without parameters and case: %s',
-    (type) => {
-      expect(isSharedImage(png('a', type))).toBe(true);
-    },
-  );
-
   it.each([
-    ['a', 'IMAGE/PNG', true],
-    ['a.png', 'Application/Octet-Stream', true],
-    ['a.png', 'application/octet-stream; x=1', true],
-    ['a.txt', ' APPLICATION/OCTET-STREAM ', false],
-  ])(
-    'compare a type as it is written in a form: %s of type %s',
-    (name, type, taken) => {
-      // A File lowercases its type, a form read by the browser does not.
-      expect(isSharedImage({ name, type } as File)).toBe(taken);
-    },
-  );
+    ['a text', text()],
+    ['a text named as a PNG file', text('a.png', 'image/png')],
+    ['an empty file', new File([], 'a.png', { type: 'image/png' })],
+    [
+      'an icon file',
+      new File([new Uint8Array([0, 0, 1, 0, 1, 0])], 'a.ico', {
+        type: 'image/x-icon',
+      }),
+    ],
+    ['an SVG file', new File(['<svg/>'], 'a.svg', { type: 'image/svg+xml' })],
+  ])('do not take %s', async (_kind, file) => {
+    expect(await isSharedImage(file)).toBe(false);
+  });
 
-  it('do not count what an object inherits', () => {
-    expect(isSharedImage(png('a', 'constructor'))).toBe(false);
+  it('do not take a file that cannot be read', async () => {
+    const gone = {
+      slice: () => ({
+        arrayBuffer: () =>
+          Promise.reject(new DOMException('Not found', 'NotFoundError')),
+      }),
+    } as unknown as File;
+    expect(await isSharedImage(gone)).toBe(false);
   });
 });
 
 describe('pickSharedImage', () => {
-  it('takes the first image of several', () => {
+  it('takes the first image of several', async () => {
     const first = png('first.jpg', 'image/jpeg');
-    const data = form('text', png('a.svg', 'image/svg+xml'), first, png());
-    expect(pickSharedImage(data)).toBe(first);
+    const data = form('text', text('a.png', 'image/png'), first, png());
+    expect(await pickSharedImage(data)).toBe(first);
   });
 
-  it('takes nothing from a form without an image', () => {
-    expect(
-      pickSharedImage(form('text', png('a.txt', 'text/plain'))),
-    ).toBeUndefined();
-    expect(pickSharedImage(form())).toBeUndefined();
+  // The file brings the message that it cannot be read when it is opened.
+  it('takes the first file of a form without an image', async () => {
+    const first = text();
+    expect(await pickSharedImage(form('text', first, text('a.png')))).toBe(
+      first,
+    );
   });
 
-  it('only reads the field of the manifest', () => {
+  it('takes nothing from a form without a file', async () => {
+    expect(await pickSharedImage(form('text'))).toBeUndefined();
+    expect(await pickSharedImage(form())).toBeUndefined();
+  });
+
+  it('only reads the field of the manifest', async () => {
     const data = new FormData();
     data.append('file', png());
-    expect(pickSharedImage(data)).toBeUndefined();
+    expect(await pickSharedImage(data)).toBeUndefined();
   });
 });
 
@@ -241,7 +214,7 @@ describe('the service worker', () => {
     expect([file.name, file.type, file.size]).toEqual([
       'shared.png',
       'image/png',
-      4,
+      8,
     ]);
   });
 
@@ -387,14 +360,18 @@ describe('receiveSharedImage', () => {
     expect(actions).toHaveLength(1);
   });
 
-  it('opens nothing for a share without an image', async () => {
-    const { actions, page, cacheStorage, ready } = await start(
+  it('opens a shared file that is no image, which brings the message', async () => {
+    const { actions, open, page, cacheStorage, ready } = await start(
       SHARE_TARGET_HASH,
-      png('a.txt', 'text/plain'),
+      text(),
     );
     await ready();
+    await actions[0](drawingContext);
 
-    expect(actions).toHaveLength(0);
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'notes.txt' }),
+      drawingContext,
+    );
     expect(page.history.replaceState).toHaveBeenCalledTimes(1);
     expect(cacheStorage.caches.size).toBe(0);
   });
@@ -493,7 +470,7 @@ describe('a form written by hand', () => {
       `Content-Disposition: form-data; name="${SHARE_TARGET_FIELD}"; ${disposition}`,
       ...(type === undefined ? [] : [`Content-Type: ${type}`]),
       '',
-      'PNG',
+      'GIF89a',
       '--B--',
       '',
     ];
@@ -517,8 +494,8 @@ describe('a form written by hand', () => {
     },
   );
 
-  it('gives nothing for a part without a type, whatever its name', async () => {
-    expect(await taken(shareFile('filename="a.png"'))).toBeUndefined();
+  it('gives a part without a type by its content', async () => {
+    expect((await taken(shareFile('filename="a.txt"')))?.name).toBe('a.txt');
   });
 
   it('gives a file without a name the name of a new picture', async () => {
@@ -526,7 +503,7 @@ describe('a form written by hand', () => {
     expect([file?.name, file?.type, file?.size]).toEqual([
       'untitled',
       'image/png',
-      3,
+      6,
     ]);
   });
 });
@@ -537,7 +514,7 @@ describe('nameSharedImage', () => {
     expect([file.name, file.type, file.size]).toEqual([
       'untitled',
       'image/bmp',
-      4,
+      8,
     ]);
   });
 

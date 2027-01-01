@@ -1,4 +1,5 @@
 import { getImageFromBlob } from './get-image-from-blob';
+import { getImageFormat, IMAGE_HEADER_LENGTH } from './image-formats';
 import { showDialog } from './dialog';
 
 /**
@@ -33,7 +34,11 @@ export function getUnreadableFileMessage(fileName: string): string {
  * Reads the image of a file that the user picked or handed over. If it
  * cannot be read, the given function is called, then the user is told so in
  * the application of the given node, and an UnreadableFileError is thrown
- * once the message is closed.
+ * once the message is closed. A file is read only if its first bytes are
+ * those of a format of the application's list, see getImageFormat(),
+ * whatever its name and its type: any other file cannot be read, also one
+ * that the browser could decode, such as an icon, a cursor, an AVIF or an
+ * SVG file.
  *
  * Measured in Windows 95 Paint: after OK the dialog of File > Open or
  * Edit > Paste From does not show again, and the picture keeps its pixels.
@@ -46,8 +51,7 @@ export function getUnreadableFileMessage(fileName: string): string {
  * header's size, named after the file; pixels cut short as a partly drawn
  * picture). The browser does not decode them, so they get this message:
  * reading them as Windows 95 Paint does would need a bitmap reader of the
- * application's own. Not measured: images of kinds that the browser cannot
- * decode, which get this message as well, and the message's sound.
+ * application's own. Not measured: the message's sound.
  */
 export async function readImageFile(
   file: File,
@@ -55,10 +59,16 @@ export async function readImageFile(
   onUnreadable?: () => void,
 ): Promise<ImageBitmap | HTMLImageElement> {
   try {
-    return await getImageFromBlob(file);
+    const header = new Uint8Array(
+      await file.slice(0, IMAGE_HEADER_LENGTH).arrayBuffer(),
+    );
+    if (getImageFormat(header)) {
+      return await getImageFromBlob(file);
+    }
   } catch {
-    return refuseImageFile(file, owner, onUnreadable);
+    // A file that cannot be decoded, or read at all, is refused below.
   }
+  return refuseImageFile(file, owner, onUnreadable);
 }
 
 /**

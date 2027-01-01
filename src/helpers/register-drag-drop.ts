@@ -51,9 +51,9 @@ type DropEntry =
  *
  * Measured in Windows 95 Paint (2 of 2 each): a dropped cursor file (.cur)
  * or icon file (.ico), on an untouched picture, brings the message that the
- * file cannot be read, with its path, as a text file does; here it is
- * refused by its first bytes, which the browser would decode as a picture,
- * see openDocument(). Windows 95 Paint's own behaviour, copied here: a
+ * file cannot be read, with its path, as a text file does; here neither
+ * is of a format of the application's list, see readImageFile(), although
+ * the browser would decode them. Windows 95 Paint's own behaviour, copied here: a
  * cursor file dropped on a changed picture brings the question to save
  * first, and after No the message; the picture then keeps its marks, but
  * counts as unchanged, so that File > New asks nothing, and Undo takes

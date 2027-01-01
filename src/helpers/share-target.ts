@@ -1,5 +1,6 @@
 import { UNTITLED } from '../data/untitled';
 import type { DrawingContext } from '../models/drawing-context';
+import { getImageFormat, IMAGE_HEADER_LENGTH } from './image-formats';
 
 /*
  * The page's side of the Web Share Target API: an image shared with the
@@ -23,15 +24,10 @@ export const SHARE_TARGET_HASH = '#share-target';
 export const SHARE_TARGET_FIELD = 'image';
 
 /**
- * The image types a share may bring, with their file extensions: the types
- * that the browser can decode into a picture (the Web Share Target API
- * exists in Chromium-based browsers only) and whose extensions Save As turns
- * into a .png name (getPngFileName). Some types have further names that
- * systems give; these have no extensions of their own. Not taken: SVG,
- * which the browser does not decode into a bitmap here, and TIFF, which it
- * cannot decode. The manifest's share_target declares this same list, both
- * the types and the extensions, as systems describe a file by one or the
- * other.
+ * The image types a share may bring, with their file extensions, as the
+ * manifest's share_target declares them, both the types and the
+ * extensions, as systems describe a file by one or the other. Which shared
+ * file is opened is decided by its first bytes, see pickSharedImage().
  */
 export const SHARED_IMAGE_TYPES: Readonly<Record<string, readonly string[]>> = {
   'image/png': ['.png'],
@@ -60,32 +56,17 @@ export function getSharedImageAccept(): string[] {
 }
 
 /**
- * Types that say nothing about the file: a form sends a file without a type
- * as application/octet-stream. A file of such a type counts by the extension
- * of its name. Not among them is text/plain, which a part of a form without
- * a type of its own is read as: a text file named .png would pass by its
- * name, only to fail when it is decoded.
+ * Returns whether a shared file is of a format of the application's list,
+ * by its first bytes, see getImageFormat(): its name and its type do not
+ * count. A file that cannot be read is none.
  */
-const UNKNOWN_TYPES: ReadonlySet<string> = new Set([
-  '',
-  'application/octet-stream',
-]);
-
-/**
- * A shared file is taken by its type, compared without parameters and case;
- * a file whose type says nothing counts by the extension of its name.
- */
-export function isSharedImage(file: File): boolean {
-  const type = file.type.split(';')[0].trim().toLowerCase();
-  if (!UNKNOWN_TYPES.has(type)) {
-    return Object.keys(SHARED_IMAGE_TYPES).includes(type);
+export async function isSharedImage(file: File): Promise<boolean> {
+  try {
+    const header = await file.slice(0, IMAGE_HEADER_LENGTH).arrayBuffer();
+    return getImageFormat(new Uint8Array(header)) !== undefined;
+  } catch {
+    return false;
   }
-
-  const dot = file.name.lastIndexOf('.');
-  const extension = dot < 0 ? '' : file.name.slice(dot).toLowerCase();
-  return Object.values(SHARED_IMAGE_TYPES).some((extensions) =>
-    extensions.includes(extension),
-  );
 }
 
 /**
@@ -101,15 +82,19 @@ export function nameSharedImage(file: File): File {
 /**
  * Of several shared files, the first image is opened, as a picture holds
  * one image; the others are left. A file opened by the file handler is
- * likewise the first of the files.
+ * likewise the first of the files. If none of them is an image, see
+ * isSharedImage(), the first file is opened all the same: it brings the
+ * message that it cannot be read, as a file that is no image does on the
+ * other ways into the application.
  */
-export function pickSharedImage(form: FormData): File | undefined {
-  return form
+export async function pickSharedImage(
+  form: FormData,
+): Promise<File | undefined> {
+  const files = form
     .getAll(SHARE_TARGET_FIELD)
-    .find(
-      (entry): entry is File =>
-        typeof entry !== 'string' && isSharedImage(entry),
-    );
+    .filter((entry): entry is File => typeof entry !== 'string');
+  const images = await Promise.all(files.map((file) => isSharedImage(file)));
+  return files[images.indexOf(true)] ?? files[0];
 }
 
 /**
@@ -129,7 +114,7 @@ export async function takeSharedImage(
   }
 
   try {
-    const file = pickSharedImage(await response.formData());
+    const file = await pickSharedImage(await response.formData());
     return file && nameSharedImage(file);
   } catch {
     // A body that is not a form holds no image.

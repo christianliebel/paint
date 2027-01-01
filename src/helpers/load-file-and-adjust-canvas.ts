@@ -3,8 +3,7 @@ import { BITMAP_HEADER_LENGTH, isBlackAndWhiteBitmap } from './bitmap-file';
 import { isSupportedCanvasSize, showCanvasSizeError } from './canvas-size';
 import { PNG_SIZE_HEADER_LENGTH, readPngSize } from './png-size';
 import { getNewPictureSize } from './stored-canvas-size';
-import { ICON_HEADER_LENGTH, isIconOrCursorFile } from './icon-file';
-import { readImageFile, refuseImageFile } from './unreadable-file';
+import { readImageFile } from './unreadable-file';
 
 /**
  * Reads the image of the file and replaces the picture by it. The given
@@ -13,9 +12,8 @@ import { readImageFile, refuseImageFile } from './unreadable-file';
  * was has to be done then. Returns whether the file is a bitmap of one bit,
  * see isBlackAndWhiteBitmap(). A file that is not an image is reported to
  * the user and rejected; the last function is called right before the
- * message shows, see readImageFile(). The last argument tells whether an
- * icon file or a cursor file is rejected in the same way, see
- * isIconOrCursorFile(), although the browser could decode it.
+ * message shows, see readImageFile(), which also rejects every file that is
+ * not of a format of the application's list.
  *
  * A file of no bytes reads as a white picture of the size of a new one, see
  * getNewPictureSize(). Measured in Windows 95 Paint: File > Open of a file
@@ -33,7 +31,6 @@ export async function loadFileAndAdjustCanvas(
   { canvas, previewCanvas, context, element }: DrawingContext,
   onBeforeAdjust?: () => void,
   onUnreadable?: () => void,
-  refusesIconsAndCursors = false,
 ): Promise<boolean> {
   if (file.size === 0) {
     const { width, height } = getNewPictureSize();
@@ -51,19 +48,9 @@ export async function loadFileAndAdjustCanvas(
   // decode an image of that size.
   const header = new Uint8Array(
     await file
-      .slice(
-        0,
-        Math.max(
-          PNG_SIZE_HEADER_LENGTH,
-          BITMAP_HEADER_LENGTH,
-          ICON_HEADER_LENGTH,
-        ),
-      )
+      .slice(0, Math.max(PNG_SIZE_HEADER_LENGTH, BITMAP_HEADER_LENGTH))
       .arrayBuffer(),
   );
-  if (refusesIconsAndCursors && isIconOrCursorFile(header)) {
-    await refuseImageFile(file, element, onUnreadable);
-  }
   const declaredSize = readPngSize(header.subarray(0, PNG_SIZE_HEADER_LENGTH));
   if (
     declaredSize &&
