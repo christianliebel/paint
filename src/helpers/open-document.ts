@@ -15,6 +15,7 @@ import {
 } from './handle-unsaved-changes';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { resetView } from './magnifier';
+import { showWarning } from './message-box';
 import { isBitmapFileName } from './bitmap-file';
 import { isPngFileName } from './png-file-name';
 import { UnreadableFileError } from './unreadable-file';
@@ -90,23 +91,11 @@ export async function openDocument(
   isDrop = false,
   refusesIconsAndCursors = isDrop,
 ): Promise<void> {
-  const keepsDrawing = isDrop && keepsDrawingOnDrop(drawingContext);
-  if (!keepsDrawing) {
-    finishDrawing(drawingContext);
-  }
-
-  try {
-    await handleUnsavedChanges(
-      drawingContext,
-      keepsDrawing ? () => endDrawingOnDropAnswer(drawingContext) : undefined,
-    );
-  } catch {
-    // The current document stays as it is.
-    if (keepsDrawing) {
-      endDrawingOnDropAnswer(drawingContext);
-    }
+  const asked = await askToSave(drawingContext, isDrop);
+  if (!asked) {
     return;
   }
+  const { keepsDrawing } = asked;
 
   // Saving the previous document may have rewritten this very file. The given
   // file is a snapshot taken before that and can no longer be read then.
@@ -157,6 +146,67 @@ export async function openDocument(
     currentFile.name,
     drawingContext,
   );
+}
+
+/**
+ * Tells that a dropped folder cannot be read, with its name, after the
+ * question to save a changed picture, see registerDragDrop().
+ *
+ * Measured in Windows 95 Paint: a folder dropped on a changed picture
+ * brings the question to save first (4 of 4); after No the message, and
+ * afterwards the picture keeps its marks and still counts as changed, so
+ * that File > New asks (2 of 2); after Cancel no message, and the picture
+ * stays changed (2 of 2). The picture keeps its name and its steps here.
+ * Not measured: Yes, which saves the picture here, then shows the message;
+ * a shape still being drawn, which is finished before the question here as
+ * for a dropped file, and an open polygon, which is left open after No.
+ * On a picture without unsaved changes the message comes at once, and a
+ * shape still being drawn is left as it is.
+ */
+export async function refuseDroppedFolder(
+  name: string,
+  drawingContext: DrawingContext,
+): Promise<void> {
+  if (
+    hasUnsavedChanges(drawingContext) &&
+    !(await askToSave(drawingContext, true))
+  ) {
+    return;
+  }
+  await showWarning(
+    drawingContext.element,
+    `Unable to read from ${name}, it is opened by someone else.`,
+  );
+}
+
+/**
+ * Asks whether to save the unsaved changes before a file replaces the
+ * picture, see openDocument(). A shape that is still being drawn is finished
+ * first, unless the tool keeps drawing over the question of a drop. Returns
+ * whether it does, or nothing if the question was cancelled or the save
+ * failed: the current document then stays as it is.
+ */
+async function askToSave(
+  drawingContext: DrawingContext,
+  isDrop: boolean,
+): Promise<{ keepsDrawing: boolean } | undefined> {
+  const keepsDrawing = isDrop && keepsDrawingOnDrop(drawingContext);
+  if (!keepsDrawing) {
+    finishDrawing(drawingContext);
+  }
+
+  try {
+    await handleUnsavedChanges(
+      drawingContext,
+      keepsDrawing ? () => endDrawingOnDropAnswer(drawingContext) : undefined,
+    );
+  } catch {
+    if (keepsDrawing) {
+      endDrawingOnDropAnswer(drawingContext);
+    }
+    return undefined;
+  }
+  return { keepsDrawing };
 }
 
 /**
