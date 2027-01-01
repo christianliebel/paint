@@ -79,7 +79,13 @@ export const WEBP_FORMAT: ImageFormat = {
  * the application chose, named as a later Paint names them. Any other file,
  * an icon, a cursor, an AVIF, an SVG or a text, cannot be read, whatever
  * its name, even where the browser could decode it.
-
+ *
+ * Not on the list yet, the owner's decision is pending: TIFF, which a later
+ * Paint names "TIFF (*.tif;*.tiff)" and whose files start with "II*\0" or
+ * "MM\0*". Chrome and Firefox do not decode it (createImageBitmap rejects a
+ * TIFF file in Chrome), so it would take a decoder of the application's own
+ * or a library; Safari decodes it. Once it is decoded, it is one more entry
+ * here.
  */
 export const IMAGE_FORMATS: readonly ImageFormat[] = [
   BITMAP_FORMAT,
