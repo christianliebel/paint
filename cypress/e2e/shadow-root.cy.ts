@@ -1,6 +1,7 @@
 import {
   hasTrustedInput,
   trustedClick,
+  trustedDrag,
   trustedKey,
   trustedType,
 } from '../support/trusted-input';
@@ -309,6 +310,18 @@ const drawing = (): Cypress.Chainable<{
         .find('paint-menu')
         .should('not.exist');
       thumbnail().should('not.have.attr', 'inactive');
+    });
+
+    it('brings no tool tip after a drag from one tool button to another', () => {
+      // The tips wait by timers: the test moves them on by the clock.
+      cy.clock().then((clock) => clock.restore());
+      cy.clock(Date.now(), ['Date', 'setTimeout', 'clearTimeout']);
+      toolButton('Pencil').then(($from) =>
+        toolButton('Brush').then(($to) => trustedDrag($from, $to)),
+      );
+      // Twice the delay of a tip.
+      cy.tick(1280);
+      app().find('paint-tool-box').find('.tool-tip').should('not.be.visible');
     });
   });
 });

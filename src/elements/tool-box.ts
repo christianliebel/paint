@@ -1,6 +1,7 @@
 import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
+import { listenToPagePointer } from '../helpers/app-presses';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { getOwnApp } from '../helpers/own-app';
 import {
@@ -80,7 +81,12 @@ export class ToolBox extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     const options = { capture: true };
-    window.addEventListener('pointerdown', this.onPagePointerDown, options);
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = listenToPagePointer(
+      this,
+      'pointerdown',
+      this.onPagePointerDown,
+    );
     window.addEventListener('pointerup', this.onPagePointerUp, options);
     this.app = getOwnApp(this);
     this.app?.addEventListener('menu-bar-active', this.onMenuBarActive);
@@ -239,7 +245,8 @@ export class ToolBox extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     const options = { capture: true };
-    window.removeEventListener('pointerdown', this.onPagePointerDown, options);
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = undefined;
     window.removeEventListener('pointerup', this.onPagePointerUp, options);
     this.app?.removeEventListener('menu-bar-active', this.onMenuBarActive);
     this.app?.removeEventListener('held-press-cancel', this.onHeldPressCancel);
@@ -302,6 +309,15 @@ export class ToolBox extends LitElement {
   /** Set while a button of the pointer is held that was pressed here. */
   private pressedHere = false;
 
+  /** Stops hearing the presses of the page, see onPagePointerDown. */
+  private stopHearingPresses?: () => void;
+
+  /**
+   * A button of the pointer was pressed somewhere on the page: heard before
+   * the rest of the page, also where the application lies in a closed
+   * shadow root, see listenToPagePointer(): a press beside the application
+   * there is heard only once it has gone through the page.
+   */
   private readonly onPagePointerDown = (event: PointerEvent): void => {
     this.pressedHere = event.composedPath().includes(this);
   };
