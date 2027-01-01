@@ -14,6 +14,57 @@ type MouseButton = 'left' | 'right';
  */
 const HELD: Record<MouseButton, number> = { left: 1, right: 2 };
 
+interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Returns the middle of the given element in the runner's window, where
+ * the browser's own input goes.
+ */
+function middleOf($element: JQuery<HTMLElement>): ScreenPoint {
+  const frame =
+    window.top?.document.querySelector<HTMLIFrameElement>('iframe.aut-iframe');
+  const element = $element[0];
+  const rect = element.getBoundingClientRect();
+  const frameRect = frame?.getBoundingClientRect();
+  // The application's frame is scaled to fit the runner's window.
+  const scale = frame && frameRect ? frameRect.width / frame.offsetWidth : 1;
+  return {
+    x: (frameRect?.left ?? 0) + (rect.left + rect.width / 2) * scale,
+    y: (frameRect?.top ?? 0) + (rect.top + rect.height / 2) * scale,
+  };
+}
+
+/**
+ * Sends a command of the DevTools protocol.
+ */
+function send(command: string, params: object): void {
+  cy.then(() =>
+    Cypress.automation('remote:debugger:protocol', { command, params }),
+  );
+}
+
+/**
+ * Sends the browser's own event of the mouse at the given point.
+ */
+function sendMouse(
+  type: 'mouseMoved' | 'mousePressed' | 'mouseReleased',
+  { x, y }: ScreenPoint,
+  button: MouseButton | 'none',
+  buttons: number,
+): void {
+  send('Input.dispatchMouseEvent', {
+    type,
+    x,
+    y,
+    button,
+    buttons,
+    clickCount: type === 'mouseMoved' ? 0 : 1,
+  });
+}
+
 /**
  * Moves the mouse to the middle of the given element and clicks the given
  * button there with input of the browser itself: its events are trusted,
@@ -26,37 +77,82 @@ export function trustedClick(
   $element: JQuery<HTMLElement>,
   button: MouseButton = 'left',
 ): void {
-  const frame =
-    window.top?.document.querySelector<HTMLIFrameElement>('iframe.aut-iframe');
-  const element = $element[0];
-  const rect = element.getBoundingClientRect();
-  const frameRect = frame?.getBoundingClientRect();
-  // The application's frame is scaled to fit the runner's window.
-  const scale = frame && frameRect ? frameRect.width / frame.offsetWidth : 1;
-  const x = (frameRect?.left ?? 0) + (rect.left + rect.width / 2) * scale;
-  const y = (frameRect?.top ?? 0) + (rect.top + rect.height / 2) * scale;
-  const send = (
-    type: string,
-    buttons: number,
-    pressed: MouseButton | 'none' = button,
-  ): void => {
-    cy.then(() =>
-      Cypress.automation('remote:debugger:protocol', {
-        command: 'Input.dispatchMouseEvent',
-        params: {
-          type,
-          x,
-          y,
-          button: pressed,
-          buttons,
-          clickCount: type === 'mouseMoved' ? 0 : 1,
-        },
-      }),
-    );
-  };
-  send('mouseMoved', 0, 'none');
+  const point = middleOf($element);
+  sendMouse('mouseMoved', point, 'none', 0);
   cy.tick(1000, { log: false });
-  send('mousePressed', HELD[button]);
+  sendMouse('mousePressed', point, button, HELD[button]);
   cy.tick(20, { log: false });
-  send('mouseReleased', 0);
+  sendMouse('mouseReleased', point, button, 0);
+}
+
+/**
+ * Presses the left button in the middle of the first element, moves the
+ * mouse with the button held to the middle of the second one and releases
+ * it there, with input of the browser itself, see trustedClick().
+ */
+export function trustedDrag(
+  $from: JQuery<HTMLElement>,
+  $to: JQuery<HTMLElement>,
+): void {
+  const from = middleOf($from);
+  const to = middleOf($to);
+  sendMouse('mouseMoved', from, 'none', 0);
+  cy.tick(1000, { log: false });
+  sendMouse('mousePressed', from, 'left', 1);
+  cy.tick(20, { log: false });
+  sendMouse('mouseMoved', to, 'left', 1);
+  cy.tick(20, { log: false });
+  sendMouse('mouseReleased', to, 'left', 0);
+}
+
+/**
+ * Presses the left button in the middle of the given element, or releases
+ * it there, with input of the browser itself, see trustedClick().
+ */
+export function trustedButton(
+  $element: JQuery<HTMLElement>,
+  type: 'press' | 'release',
+): void {
+  const point = middleOf($element);
+  if (type === 'press') {
+    sendMouse('mouseMoved', point, 'none', 0);
+    cy.tick(1000, { log: false });
+    sendMouse('mousePressed', point, 'left', 1);
+  } else {
+    sendMouse('mouseReleased', point, 'left', 0);
+  }
+}
+
+/**
+ * The modifiers of the DevTools protocol.
+ */
+const MODIFIERS = { alt: 1, ctrl: 2, shift: 8 } as const;
+
+/**
+ * Presses and releases a key with input of the browser itself: it goes to
+ * the element that has the focus, also in a closed shadow root. Written as
+ * the key, its code and the code of older listeners.
+ */
+export function trustedKey(
+  key: string,
+  code: string,
+  keyCode: number,
+  modifiers: readonly (keyof typeof MODIFIERS)[] = [],
+): void {
+  const held = modifiers.reduce((sum, name) => sum + MODIFIERS[name], 0);
+  const params = { key, code, windowsVirtualKeyCode: keyCode };
+  send('Input.dispatchKeyEvent', {
+    ...params,
+    type: 'keyDown',
+    modifiers: held,
+  });
+  send('Input.dispatchKeyEvent', { ...params, type: 'keyUp', modifiers: held });
+}
+
+/**
+ * Types the given text with input of the browser itself into the field
+ * that has the focus.
+ */
+export function trustedType(text: string): void {
+  send('Input.insertText', { text });
 }
