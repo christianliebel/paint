@@ -1344,6 +1344,46 @@ describe('Drawing', () => {
       .should('have.text', 'Changes the magnification.');
   });
 
+  // Measured in Windows 95 Paint: Esc or the other button while the
+  // Magnifier's button is held keeps the position of the press in the
+  // status bar through a move and the release, and the first move after
+  // the release shows the pixel under the pointer in the new size (2 of 2
+  // each).
+  for (const cancel of ['Esc', 'the other button']) {
+    it(`keeps the position of the press after ${cancel} while the Magnifier is held`, () => {
+      const position = (expected: string): void => {
+        cy.paintApp().should(($app) =>
+          expect(
+            ($app[0] as unknown as { coordinateText: string }).coordinateText,
+          ).to.equal(expected),
+        );
+      };
+      cy.selectTool('Brush');
+      cy.selectTool('Magnifier');
+      cy.picture().hover();
+      cy.pointer('move', [40, 30]);
+      cy.pointer('down', [40, 30]);
+      cy.paintApp().should(($app) => {
+        expect(
+          ($app[0] as PaintAppElement).drawingContext.magnifierSize,
+        ).to.equal(4);
+      });
+      position('40,30');
+      if (cancel === 'Esc') {
+        cy.pressKeys('Escape');
+      } else {
+        cy.pointer('down', [40, 30], { button: 'right', delay: 20 });
+      }
+      position('40,30');
+      cy.pointer('move', [45, 33]);
+      position('40,30');
+      cy.pointer('up', [45, 33]);
+      position('40,30');
+      cy.pointer('move', [46, 34]);
+      position('46,34');
+    });
+  }
+
   // Not measured: Esc with the pointer off the picture, where no frame
   // shows, see MagnifierTool.onEscape().
   it('keeps the Magnifier chosen with Esc while no frame shows', () => {

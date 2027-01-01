@@ -53,10 +53,7 @@ export class MagnifierTool implements Tool {
    * position field keeps the pixel of the press through the Esc, a move and
    * the release, and shows the pixel under the pointer in the new size from
    * the first move after the release (2 of 2). The other button does the
-   * same (2 of 2 each way round). Known difference, not built: at that Esc
-   * the application shows the pixel under the pointer in the picture's new
-   * size instead of the pixel of the press, see PaintCanvas.cancel(), and
-   * keeps it until the first move after the release.
+   * same (2 of 2 each way round), see PaintCanvas.cancel().
    */
   keepsPressPosition(): boolean {
     return true;
