@@ -124,14 +124,9 @@ const sizeField = (): Cypress.Chainable<JQuery<HTMLElement>> =>
  */
 function typeSize(size: string): void {
   clickPictureWith('Text');
-  sizeField()
-    .find('.field')
-    .then(($field) => trustedClick($field));
   // By keys: in a closed shadow root the runner blurs a field that has the
   // focus at the next press on the field itself.
-  trustedKey('End', 'End', 35);
-  trustedKey('Backspace', 'Backspace', 8);
-  trustedKey('Backspace', 'Backspace', 8);
+  emptySize();
   trustedType(size);
   sizeField().find('.field').should('have.value', size);
 }
@@ -156,6 +151,19 @@ function useBrowserFocus(): void {
 
 const fontsWindow = (): Cypress.Chainable<JQuery<HTMLElement>> =>
   app().find('paint-dialog-text-toolbar').find('paint-window');
+
+/**
+ * Empties the size field of the Fonts window by keys, see typeSize().
+ */
+function emptySize(): void {
+  sizeField()
+    .find('.field')
+    .then(($field) => trustedClick($field));
+  trustedKey('End', 'End', 35);
+  trustedKey('Backspace', 'Backspace', 8);
+  trustedKey('Backspace', 'Backspace', 8);
+  sizeField().find('.field').should('have.value', '');
+}
 
 /**
  * Yields what the application holds of the text tool and the colours.
@@ -409,6 +417,39 @@ const drawing = (): Cypress.Chainable<{
       drawing().its('text.size').should('equal', 14);
       fontsWindow().should('not.have.attr', 'inactive');
       app().find('paint-text-area').find('textarea').should('have.value', '');
+    });
+
+    it('keeps a size typed into the Fonts window at a press on its arrow', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      useBrowserFocus();
+      typeSize('14');
+      sizeField()
+        .find('.arrow')
+        .then(($arrow) => trustedClick($arrow));
+      sizeField().should('have.attr', 'open');
+      drawing().its('text.size').should('equal', 12);
+    });
+
+    it('leaves Alt and a letter to the emptied size field', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      clickPictureWith('Text');
+      emptySize();
+      trustedKey('f', 'KeyF', 70, ['alt']);
+      trustedType('9');
+      sizeField().find('.field').should('have.value', '9');
+      menuBar().find('paint-menu').should('not.exist');
+    });
+
+    it('leaves Alt and a letter to a field beside the application', () => {
+      hostRoot().then((root) =>
+        trustedClick(
+          Cypress.$(root.getElementById('field-beside') as HTMLElement),
+        ),
+      );
+      trustedKey('f', 'KeyF', 70, ['alt']);
+      trustedType('x');
+      hostRoot().its('activeElement.value').should('equal', 'x');
+      menuBar().find('paint-menu').should('not.exist');
     });
 
     it('keeps OK held in a second application through Shift+F1', () => {
