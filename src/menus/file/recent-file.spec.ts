@@ -1,20 +1,31 @@
-import { openDocument } from '../../helpers/open-document';
+import { showWarning } from '../../helpers/message-box';
+import { openDocument, warnAfterQuestion } from '../../helpers/open-document';
 import { forgetRecentFile, getRecentFiles } from '../../helpers/recent-files';
 import type { DrawingContext } from '../../models/drawing-context';
 import type { MenuEntry, MenuSeparator } from '../../models/menu';
 import { fileMenu } from './index';
-import { getRecentFileEntries, RecentFileAction } from './recent-file';
+import {
+  getRecentFileEntries,
+  getVanishedFileMessage,
+  RecentFileAction,
+} from './recent-file';
 
 jest.mock('../../helpers/recent-files', () => ({
   ...jest.requireActual('../../helpers/recent-files'),
   forgetRecentFile: jest.fn(),
   getRecentFiles: jest.fn(),
 }));
-jest.mock('../../helpers/open-document', () => ({ openDocument: jest.fn() }));
+jest.mock('../../helpers/open-document', () => ({
+  openDocument: jest.fn(),
+  warnAfterQuestion: jest.fn(),
+}));
+jest.mock('../../helpers/message-box', () => ({ showWarning: jest.fn() }));
 
 const getRecentFilesMock = jest.mocked(getRecentFiles);
 const forgetRecentFileMock = jest.mocked(forgetRecentFile);
 const openDocumentMock = jest.mocked(openDocument);
+const warnAfterQuestionMock = jest.mocked(warnAfterQuestion);
+const showWarningMock = jest.mocked(showWarning);
 
 function createHandle(name: string): FileSystemFileHandle {
   return { kind: 'file', name } as FileSystemFileHandle;
@@ -136,7 +147,12 @@ describe('the entries of the recent files', () => {
 });
 
 describe('RecentFileAction', () => {
-  const drawingContext = {} as DrawingContext;
+  const drawingContext = { element: {} } as DrawingContext;
+  const GONE = new DOMException(
+    'A requested file could not be found.',
+    'NotFoundError',
+  );
+  const MESSAGE = getVanishedFileMessage('a.png');
   let calls: string[];
 
   /**
@@ -176,6 +192,16 @@ describe('RecentFileAction', () => {
     openDocumentMock.mockImplementation(async () => {
       calls.push('open');
       return true;
+    });
+    warnAfterQuestionMock.mockReset();
+    warnAfterQuestionMock.mockImplementation(async () => {
+      calls.push('question, message');
+      return true;
+    });
+    showWarningMock.mockReset();
+    showWarningMock.mockImplementation(async () => {
+      calls.push('message');
+      return undefined;
     });
   });
 
@@ -217,5 +243,132 @@ describe('RecentFileAction', () => {
 
     expect(calls).toEqual(['query read', 'read', 'not opened', 'forget']);
     expect(forgetRecentFileMock).toHaveBeenCalledWith(handle);
+  });
+
+  // Measured in Windows 95 Paint: the question to save first, then the
+  // message; after OK the entry is removed (2), the picture stays.
+  test('tells that the file is gone and takes it off the list', async () => {
+    const handle = createFileHandle('granted');
+    handle.getFile = async () => {
+      calls.push('read');
+      throw GONE;
+    };
+
+    await new RecentFileAction(handle).execute(drawingContext);
+
+    expect(calls).toEqual([
+      'query read',
+      'read',
+      'question, message',
+      'forget',
+    ]);
+    expect(warnAfterQuestionMock).toHaveBeenCalledWith(MESSAGE, drawingContext);
+    expect(forgetRecentFileMock).toHaveBeenCalledWith(handle);
+    expect(openDocumentMock).not.toHaveBeenCalled();
+  });
+
+  test('takes the file off the list after Cancel at the question for a file that is gone', async () => {
+    const handle = createFileHandle('granted');
+    handle.getFile = async () => {
+      throw GONE;
+    };
+    warnAfterQuestionMock.mockResolvedValue(false);
+
+    await new RecentFileAction(handle).execute(drawingContext);
+
+    expect(forgetRecentFileMock).toHaveBeenCalledWith(handle);
+  });
+
+  test('tells that a file is gone for which the browser cannot ask', async () => {
+    const handle = createFileHandle('prompt');
+    handle.requestPermission = async () => {
+      calls.push('request');
+      throw GONE;
+    };
+
+    await new RecentFileAction(handle).execute(drawingContext);
+
+    expect(calls).toEqual([
+      'query read',
+      'request',
+      'question, message',
+      'forget',
+    ]);
+  });
+
+  test('tells without a second question that the file went while it was asked', async () => {
+    const handle = createFileHandle('granted');
+    openDocumentMock.mockImplementation(async () => {
+      calls.push('question');
+      throw GONE;
+    });
+
+    await new RecentFileAction(handle).execute(drawingContext);
+
+    expect(calls).toEqual([
+      'query read',
+      'read',
+      'question',
+      'message',
+      'forget',
+    ]);
+    expect(showWarningMock).toHaveBeenCalledWith(
+      drawingContext.element,
+      MESSAGE,
+    );
+  });
+
+  test.each([
+    ['before', 'read'],
+    ['while opening', 'open'],
+  ])(
+    'passes on another failure %s and keeps the entry',
+    async (_when, step) => {
+      const failure = new DOMException('Not readable', 'NotReadableError');
+      const handle = createFileHandle('granted');
+      if (step === 'read') {
+        handle.getFile = async () => {
+          throw failure;
+        };
+      } else {
+        openDocumentMock.mockRejectedValue(failure);
+      }
+
+      await expect(
+        new RecentFileAction(handle).execute(drawingContext),
+      ).rejects.toBe(failure);
+
+      expect(forgetRecentFileMock).not.toHaveBeenCalled();
+      expect(showWarningMock).not.toHaveBeenCalled();
+      expect(warnAfterQuestionMock).not.toHaveBeenCalled();
+    },
+  );
+
+  // The application's own: the user does not allow the file to be read, or
+  // closes the browser's prompt.
+  test.each<PermissionState>(['denied', 'prompt'])(
+    'does nothing when the answer to the browser is %s',
+    async (answer) => {
+      const handle = createFileHandle('prompt', answer);
+
+      await new RecentFileAction(handle).execute(drawingContext);
+
+      expect(calls).toEqual(['query read', 'request read']);
+    },
+  );
+});
+
+describe('getVanishedFileMessage', () => {
+  // Measured in Windows 95 Paint: "Rcgone" / "Cannot find this file." /
+  // "Please verify that the correct path and file name are given."
+  test.each([
+    ['RCGONE.BMP', 'RCGONE'],
+    ['gone.png', 'gone'],
+  ])("names %s by the entry's text", (name, first) => {
+    expect(getVanishedFileMessage(name).split('\n')).toEqual([
+      first,
+      'Cannot find this file.',
+      'Please verify that the correct path and file name are given.',
+    ]);
   });
 });

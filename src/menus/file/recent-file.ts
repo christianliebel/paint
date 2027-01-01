@@ -1,6 +1,8 @@
-import { openDocument } from '../../helpers/open-document';
+import { showWarning } from '../../helpers/message-box';
+import { openDocument, warnAfterQuestion } from '../../helpers/open-document';
 import {
   forgetRecentFile,
+  getNameWithoutExtension,
   getRecentFileCaption,
   getRecentFiles,
 } from '../../helpers/recent-files';
@@ -45,24 +47,79 @@ const PLACEHOLDER: MenuEntry = {
  * chose the entry, and that moment has passed once the question to save is
  * answered: a file that may not be read yet is asked for first, before the
  * question to save; a file that may be read keeps Windows 95 Paint's order.
+ * Where the user does not allow it, or closes the browser's prompt, nothing
+ * shows: the entry stays on the list and the picture as it is. Windows 95
+ * has no such prompt.
  */
 export class RecentFileAction implements MenuAction {
   constructor(readonly handle: FileSystemFileHandle) {}
 
   async execute(drawingContext: DrawingContext): Promise<void> {
     const { handle } = this;
-    if (!(await mayRead(handle))) {
+    let file: File;
+    try {
+      if (!(await mayRead(handle))) {
+        return;
+      }
+      file = await handle.getFile();
+    } catch (error) {
+      await this.refuseVanishedFile(error, drawingContext, true);
       return;
     }
-    const opened = await openDocument(
-      await handle.getFile(),
-      handle,
-      drawingContext,
-    );
+    let opened: boolean;
+    try {
+      opened = await openDocument(file, handle, drawingContext);
+    } catch (error) {
+      // The file was there before the question to save, and is gone now.
+      await this.refuseVanishedFile(error, drawingContext, false);
+      return;
+    }
     if (!opened) {
       await forgetRecentFile(handle);
     }
   }
+
+  /**
+   * Tells that the file is gone, after the question to save a changed
+   * picture unless that has been asked, and takes it off the list. Any
+   * other failure is passed on.
+   *
+   * Measured in Windows 95 Paint, with a file renamed after it entered the
+   * list: a message box titled "Paint" with the warning icon, one OK button
+   * and three lines: the entry's text, "Cannot find this file." and "Please
+   * verify that the correct path and file name are given." (2 readings).
+   * After OK the entry is removed and the others move up (2); the picture,
+   * its title and its unsaved changes stay (2). On a changed picture the
+   * question to save comes first, then after No the message (1). Not
+   * measured: Cancel at that question, which shows no message here and
+   * removes the entry as Cancel does for a file that is there; a shape
+   * still being drawn on an unchanged picture, which is left as it is here.
+   */
+  private async refuseVanishedFile(
+    error: unknown,
+    drawingContext: DrawingContext,
+    ask: boolean,
+  ): Promise<void> {
+    if (!(error instanceof DOMException && error.name === 'NotFoundError')) {
+      throw error;
+    }
+    const message = getVanishedFileMessage(this.handle.name);
+    if (ask) {
+      await warnAfterQuestion(message, drawingContext);
+    } else {
+      await showWarning(drawingContext.element, message);
+    }
+    await forgetRecentFile(this.handle);
+  }
+}
+
+/**
+ * Returns the message about a file of the list that is gone, by its lines,
+ * see RecentFileAction.refuseVanishedFile(). Its first line is the entry's
+ * text without its number: the name without its extension.
+ */
+export function getVanishedFileMessage(name: string): string {
+  return `${getNameWithoutExtension(name)}\nCannot find this file.\nPlease verify that the correct path and file name are given.`;
 }
 
 /**
