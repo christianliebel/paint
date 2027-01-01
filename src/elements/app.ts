@@ -27,10 +27,7 @@ import { inlineStyle } from '../helpers/inline-style';
 import { isHelpKey } from '../helpers/help-keys';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
-import {
-  loadRecentFiles,
-  onRecentFilesChange,
-} from '../helpers/recent-files';
+import { loadRecentFiles, onRecentFilesChange } from '../helpers/recent-files';
 import { registerDragDrop } from '../helpers/register-drag-drop';
 import {
   getSelectionScaleStep,
