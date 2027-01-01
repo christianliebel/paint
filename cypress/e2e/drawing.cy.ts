@@ -1592,6 +1592,33 @@ describe('Drawing', () => {
         shows('Ellipse', 'Draws an ellipse');
       });
 
+      // Not measured: a drag of another tool onto a button after the
+      // release, whose text shows at once here and no tip, as without the
+      // cancel before.
+      it('shows a later drag over the tool box as before', () => {
+        cy.pressKeys('Escape');
+        atButton('Rectangle', (x, y) =>
+          toPicture('pointerup', x, y, { button: 0, buttons: 0 }),
+        );
+        cy.picture().then(($canvas) => {
+          const rect = $canvas[0].getBoundingClientRect();
+          toPicture('pointerdown', rect.left + 20, rect.top + 20, {
+            button: 0,
+            buttons: 1,
+          });
+        });
+        enter('Ellipse', 1);
+        atButton('Ellipse', (x, y) =>
+          cy
+            .paintApp()
+            .find('paint-tool-box')
+            .pointerAt('move', x, y, { buttons: 1 }),
+        );
+        helpText().should('contain.text', 'Draws an ellipse');
+        cy.tick(delay * 2);
+        hidden();
+      });
+
       // Not measured: the other button with the pointer on a tool button,
       // which shows nothing there here.
       it('shows nothing on the tool box after the other button', () => {
