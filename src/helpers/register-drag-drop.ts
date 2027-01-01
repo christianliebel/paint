@@ -53,9 +53,13 @@ type DropEntry =
  * or icon file (.ico), on an untouched picture, brings the message that the
  * file cannot be read, with its path, as a text file does; here it is
  * refused by its first bytes, which the browser would decode as a picture,
- * see openDocument(). Not measured: a cursor file dropped on a changed
- * picture, which asks first here as for a text file, and an icon file
- * dropped on a changed picture, which does the same here.
+ * see openDocument(). Windows 95 Paint's own behaviour, copied here: a
+ * cursor file dropped on a changed picture brings the question to save
+ * first, and after No the message; the picture then keeps its marks, but
+ * counts as unchanged, so that File > New asks nothing, and Undo takes
+ * nothing away (2 of 2, Undo 1), as for a text file, while a folder leaves
+ * the picture changed, see refuseDroppedFolder(). Not measured: an icon
+ * file dropped on a changed picture, which does the same here.
  *
  * The application's own rule, without a reading (Windows 95 Paint was not
  * read with a dragged text): a drag that carries no files, such as a text,

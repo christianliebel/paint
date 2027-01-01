@@ -396,6 +396,7 @@ describe('a file that is no image', () => {
     ['MAPIF0L.ICO', 1],
   ])('%s, of the type %d', (name, type) => {
     const icon = new File([new Uint8Array([0, 0, type, 0, 1, 0])], name);
+    const message = `${name}\nPaint cannot read this file.\nThis is not a valid bitmap file.`;
     const refusing = new Set([
       'File > Open',
       'a file dropped on the application',
@@ -412,13 +413,27 @@ describe('a file that is no image', () => {
     test.each([...refusing])('%s: the message', async (path) => {
       await PATHS[path].run(icon, drawingContext);
 
-      expect(prompts).toEqual([
-        `${name}\nPaint cannot read this file.\nThis is not a valid bitmap file.`,
-      ]);
+      expect(prompts).toEqual([message]);
       expect(getImageFromBlobMock).not.toHaveBeenCalled();
       expectSamePixels();
       expectUntitledUnchangedPicture();
     });
+
+    // Measured in Windows 95 Paint for a dropped cursor file (2 of 2):
+    // after No the message, then the picture counts as unchanged and Undo
+    // is empty. Not measured for the other cases.
+    test.each([...refusing])(
+      '%s: after No, an untitled picture',
+      async (path) => {
+        drawingContext.document.dirty = true;
+
+        await PATHS[path].run(icon, drawingContext);
+
+        expect(prompts).toEqual([SAVE_QUESTION, message]);
+        expectSamePixels();
+        expectUntitledUnchangedPicture();
+      },
+    );
 
     test.each(ALL.filter((path) => !refusing.has(path)))(
       '%s: taken as a picture',
