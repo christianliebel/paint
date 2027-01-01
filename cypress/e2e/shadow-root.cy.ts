@@ -154,6 +154,9 @@ function useBrowserFocus(): void {
   });
 }
 
+const fontsWindow = (): Cypress.Chainable<JQuery<HTMLElement>> =>
+  app().find('paint-dialog-text-toolbar').find('paint-window');
+
 /**
  * Yields what the application holds of the text tool and the colours.
  */
@@ -366,6 +369,46 @@ const drawing = (): Cypress.Chainable<{
       typeSize('14');
       trustedKey('f', 'KeyF', 70, ['alt']);
       menuBar().find('paint-menu').should('be.visible');
+    });
+
+    it('keeps the focus in the font field after choosing a font', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      useBrowserFocus();
+      clickPictureWith('Text');
+      const fontList = () => app().find('paint-combo-box.font-list');
+      fontList()
+        .find('.arrow')
+        .then(($arrow) => trustedClick($arrow));
+      fontList()
+        .find('.entry')
+        .eq(1)
+        .then(($entry) => trustedClick($entry));
+      fontList().should('not.have.attr', 'open');
+      fontsWindow().should('not.have.attr', 'inactive');
+      // A key goes on to the field, not into the text box: Up chooses the
+      // font before.
+      drawing()
+        .its('text.font')
+        .then((chosen) => {
+          trustedKey('ArrowUp', 'ArrowUp', 38);
+          drawing().its('text.font').should('not.equal', chosen);
+        });
+    });
+
+    it('chooses a size from the list of the Fonts window by keys', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      clickPictureWith('Text');
+      sizeField()
+        .find('.field')
+        .then(($field) => trustedClick($field));
+      trustedKey('ArrowDown', 'ArrowDown', 40, ['alt']);
+      sizeField().should('have.attr', 'open');
+      trustedKey('ArrowDown', 'ArrowDown', 40);
+      trustedKey('Enter', 'Enter', 13);
+      sizeField().should('not.have.attr', 'open');
+      drawing().its('text.size').should('equal', 14);
+      fontsWindow().should('not.have.attr', 'inactive');
+      app().find('paint-text-area').find('textarea').should('have.value', '');
     });
 
     it('keeps OK held in a second application through Shift+F1', () => {
