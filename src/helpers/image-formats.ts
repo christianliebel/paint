@@ -87,7 +87,7 @@ export const WEBP_FORMAT: ImageFormat = {
  * or a library; Safari decodes it. Once it is decoded, it is one more entry
  * here.
  */
-export const IMAGE_FORMATS: readonly ImageFormat[] = [
+export const IMAGE_FORMATS: readonly [ImageFormat, ...ImageFormat[]] = [
   BITMAP_FORMAT,
   JPEG_FORMAT,
   GIF_FORMAT,
@@ -108,4 +108,40 @@ export const IMAGE_HEADER_LENGTH = 12;
  */
 export function getImageFormat(header: Uint8Array): ImageFormat | undefined {
   return IMAGE_FORMATS.find((format) => format.matches(header));
+}
+
+/**
+ * A type of a file dialog, in the form of the file library.
+ */
+export interface FileType {
+  description: string;
+  mimeTypes: string[];
+  extensions: string[];
+}
+
+/**
+ * The type of a file dialog for the given format: its name, as the dialog
+ * shows it, with its usual media type and its extensions. The dialog of the
+ * File System Access API shows the name as it is given; without that API
+ * the browser's own dialog gets the media types and the extensions only.
+ */
+export function getFileType({
+  name,
+  mimeTypes,
+  extensions,
+}: ImageFormat): FileType {
+  return {
+    description: name,
+    mimeTypes: mimeTypes.slice(0, 1),
+    extensions: [...extensions],
+  };
+}
+
+/**
+ * The types of the file dialogs that open a picture: every format of the
+ * list, in its order.
+ */
+export function getOpenFileTypes(): [FileType, ...FileType[]] {
+  const [first, ...others] = IMAGE_FORMATS;
+  return [getFileType(first), ...others.map((format) => getFileType(format))];
 }

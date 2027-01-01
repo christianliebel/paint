@@ -1,4 +1,5 @@
 import { fileOpen } from 'browser-fs-access';
+import { getOpenFileTypes } from '../../helpers/image-formats';
 import { pasteImage } from '../../helpers/paste-image';
 import { getTextEditing } from '../../helpers/text-editing';
 import { readImageFile } from '../../helpers/unreadable-file';
@@ -18,7 +19,8 @@ export class PasteFromAction implements MenuAction {
   async execute(context: DrawingContext): Promise<void> {
     let file: File;
     try {
-      file = await fileOpen();
+      // The formats of the application's list, see IMAGE_FORMATS.
+      file = await fileOpen(getOpenFileTypes());
     } catch (error) {
       // Measured in Windows 95 Paint: a box for a text that is open when
       // the dialog is cancelled loses the keys until it is clicked.

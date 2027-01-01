@@ -1,5 +1,7 @@
 import {
   BITMAP_FORMAT,
+  getFileType,
+  getOpenFileTypes,
   GIF_FORMAT,
   getImageFormat,
   IMAGE_FORMATS,
@@ -125,5 +127,48 @@ describe('IMAGE_FORMATS', () => {
     const mimeTypes = IMAGE_FORMATS.flatMap(({ mimeTypes }) => mimeTypes);
     expect(new Set(extensions).size).toBe(extensions.length);
     expect(new Set(mimeTypes).size).toBe(mimeTypes.length);
+  });
+});
+
+describe('getOpenFileTypes', () => {
+  // The dialog shows the names as they are given; the application's own
+  // choice. Not measured.
+  test('gives every format of the list to the file dialogs', () => {
+    expect(getOpenFileTypes()).toEqual([
+      {
+        description: '24-bit Bitmap (*.bmp;*.dib)',
+        mimeTypes: ['image/bmp'],
+        extensions: ['.bmp', '.dib'],
+      },
+      {
+        description: 'JPEG (*.jpg;*.jpeg;*.jpe;*.jfif)',
+        mimeTypes: ['image/jpeg'],
+        extensions: ['.jpg', '.jpeg', '.jpe', '.jfif'],
+      },
+      {
+        description: 'GIF (*.gif)',
+        mimeTypes: ['image/gif'],
+        extensions: ['.gif'],
+      },
+      {
+        description: 'PNG (*.png)',
+        mimeTypes: ['image/png'],
+        extensions: ['.png'],
+      },
+      {
+        description: 'WebP (*.webp)',
+        mimeTypes: ['image/webp'],
+        extensions: ['.webp'],
+      },
+    ]);
+  });
+
+  test('gives copies that a caller may change', () => {
+    const type = getFileType(PNG_FORMAT);
+    type.extensions.push('.x');
+    type.mimeTypes.push('x/x');
+
+    expect(PNG_FORMAT.extensions).toEqual(['.png']);
+    expect(PNG_FORMAT.mimeTypes).toEqual(['image/png', 'image/x-png']);
   });
 });

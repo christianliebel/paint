@@ -33,6 +33,9 @@ describe('getPngFileName', () => {
     ['anim.gif', 'anim.png'],
     ['scan.tiff', 'scan.png'],
     ['picture.webp', 'picture.png'],
+    ['photo.jpe', 'photo.png'],
+    ['photo.jfif', 'photo.png'],
+    ['scan.DIB', 'scan.png'],
   ])('replaces the image extension of %s', (fileName, expected) => {
     expect(getPngFileName(fileName)).toBe(expected);
   });

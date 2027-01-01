@@ -1,5 +1,10 @@
 import { fileSave, supported } from 'browser-fs-access';
 import { finishDrawing } from '../../helpers/finish-drawing';
+import {
+  BITMAP_FORMAT,
+  getFileType,
+  PNG_FORMAT,
+} from '../../helpers/image-formats';
 import { getPngFileName } from '../../helpers/png-file-name';
 import type { PictureFile } from '../../helpers/read-picture';
 import { savePicture } from '../../helpers/save-picture';
@@ -33,17 +38,12 @@ export class SaveAsAction implements MenuAction {
   }
 }
 
-const PNG_FILES = {
-  extensions: ['.png'],
-  mimeTypes: ['image/png'],
-  description: 'PNG files',
-};
-
-const BITMAP_FILES = {
-  extensions: ['.bmp', '.dib'],
-  mimeTypes: ['image/bmp'],
-  description: '24-bit Bitmap',
-};
+/**
+ * The two types of the file dialog, named as the file dialogs that open a
+ * picture name them, see IMAGE_FORMATS. No other format is written.
+ */
+const PNG_FILES = getFileType(PNG_FORMAT);
+const BITMAP_FILES = getFileType(BITMAP_FORMAT);
 
 /**
  * Asks for the file and writes the picture into it, of the type of the name

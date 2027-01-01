@@ -1,5 +1,6 @@
 import { fileOpen } from 'browser-fs-access';
 import type { History } from '../../helpers/history';
+import { getOpenFileTypes } from '../../helpers/image-formats';
 import { openDocument } from '../../helpers/open-document';
 import type { DrawingContext } from '../../models/drawing-context';
 import { OpenAction } from './open';
@@ -52,6 +53,7 @@ describe('OpenAction', () => {
     await new OpenAction().execute(drawingContext);
 
     expect(calls).toEqual(['finish', 'commit', 'pick', 'open']);
+    expect(fileOpenMock).toHaveBeenCalledWith(getOpenFileTypes());
     expect(openDocumentMock).toHaveBeenCalledWith(
       file,
       file.handle,
