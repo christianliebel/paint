@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { listenToPagePointer } from '../helpers/app-presses';
 import { inlineStyle } from '../helpers/inline-style';
 import {
   getEntryAfterKey,
@@ -61,11 +62,20 @@ export class ComboBox extends LitElement {
 
   @query('.field') private readonly field?: HTMLElement;
 
+  /**
+   * Closes the open list at a press outside of the field, heard before the
+   * rest of the page, also where the application lies in a closed shadow
+   * root, see listenToPagePointer(): a press beside the application there
+   * is heard only once it has gone through the page.
+   */
   private readonly documentPointerDown = (event: PointerEvent): void => {
     if (event !== this.keptPress && !event.composedPath().includes(this)) {
       this.closeList();
     }
   };
+
+  /** Stops hearing the presses of the page, see documentPointerDown. */
+  private stopHearingPresses?: () => void;
 
   /**
    * A press outside of the field that leaves its open list alone, see
@@ -259,9 +269,8 @@ export class ComboBox extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    document.removeEventListener('pointerdown', this.documentPointerDown, {
-      capture: true,
-    });
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = undefined;
   }
 
   /**
@@ -498,16 +507,19 @@ export class ComboBox extends LitElement {
       this.entries.length,
     );
     this.open = true;
-    document.addEventListener('pointerdown', this.documentPointerDown, {
-      capture: true,
-    });
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = listenToPagePointer(
+      this,
+      'pointerdown',
+      this.documentPointerDown,
+      document,
+    );
   }
 
   private closeList(): void {
     this.open = false;
-    document.removeEventListener('pointerdown', this.documentPointerDown, {
-      capture: true,
-    });
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = undefined;
   }
 
   /**
