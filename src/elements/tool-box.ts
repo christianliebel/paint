@@ -84,6 +84,7 @@ export class ToolBox extends LitElement {
     window.addEventListener('pointerup', this.onPagePointerUp, options);
     this.app = getOwnApp(this);
     this.app?.addEventListener('menu-bar-active', this.onMenuBarActive);
+    this.app?.addEventListener('held-press-cancel', this.onHeldPressCancel);
     const bar = this.app?.shadowRoot?.querySelector<MenuBar>('paint-menu-bar');
     this.toolTips.holdBack(!!bar?.active);
   }
@@ -102,15 +103,44 @@ export class ToolBox extends LitElement {
     if (getOwnApp(bar as Node) !== this.app) {
       return;
     }
-    const active = (event as CustomEvent<boolean>).detail;
-    if (active) {
-      for (const button of this.renderRoot.querySelectorAll<Tool>(
-        'paint-tool',
-      )) {
-        button.menuBarTookField();
-      }
+    for (const button of this.renderRoot.querySelectorAll<Tool>(
+      'paint-tool',
+    )) {
+      button.menuBarTookField();
     }
-    this.toolTips.holdBack(active);
+    this.toolTips.holdBack((event as CustomEvent<boolean>).detail);
+  };
+
+  /** The tool whose button the pointer lay on as a held press was cancelled. */
+  private cancelledOver?: ToolDefinition;
+
+  /**
+   * A held press of the Magnifier on the picture was cancelled with the
+   * button still held, see Tool.keepsPressPosition(): the button under the
+   * pointer shows its tip and text as after a rest on it, and at the
+   * release the tip goes and the idle text comes back.
+   *
+   * Measured in Windows 95 Paint (2 of 2): the Magnifier pressed on the
+   * picture and dragged onto the Rectangle's button, Esc while held: the
+   * Rectangle's text and tip 0.8 seconds later, the button still held;
+   * after the release there the idle text and no tip. Not measured: when
+   * the tip comes after Esc, here after the tip's delay from the cancel;
+   * a move onto another button before the release, which changes nothing
+   * here; the other button and the window losing the focus instead of Esc,
+   * which act as Esc here.
+   */
+  private readonly onHeldPressCancel = (event: Event): void => {
+    const [canvas] = event.composedPath();
+    if (getOwnApp(canvas as Node) !== this.app) {
+      return;
+    }
+    const { x, y } = (event as CustomEvent<Point>).detail;
+    const tool = this.getToolAt(x, y);
+    if (tool) {
+      this.cancelledOver = tool;
+      this.getButton(tool)?.enterAfterCancel();
+      this.toolTips.move(tool, { x: Math.floor(x), y: Math.floor(y) });
+    }
   };
 
   static get styles(): CSSResultGroup {
@@ -197,6 +227,7 @@ export class ToolBox extends LitElement {
     window.removeEventListener('pointerdown', this.onPagePointerDown, options);
     window.removeEventListener('pointerup', this.onPagePointerUp, options);
     this.app?.removeEventListener('menu-bar-active', this.onMenuBarActive);
+    this.app?.removeEventListener('held-press-cancel', this.onHeldPressCancel);
     this.app = null;
     this.toolTips.reset();
   }
@@ -276,6 +307,13 @@ export class ToolBox extends LitElement {
   private readonly onPagePointerUp = (event: PointerEvent): void => {
     const pressedHere = this.pressedHere;
     this.pressedHere = false;
+    const cancelledOver = this.cancelledOver;
+    if (cancelledOver && event.buttons === 0) {
+      this.cancelledOver = undefined;
+      this.toolTips.leave(false, getHotSpot(event));
+      this.getButton(cancelledOver)?.releaseAfterCancel();
+      return;
+    }
     if (
       pressedHere ||
       event.button !== 0 ||
