@@ -613,7 +613,7 @@ describe('openDocument', () => {
 });
 
 describe('refuseDroppedFolder', () => {
-  const MESSAGE = 'Unable to read from ipoint, it is opened by someone else.';
+  const MESSAGE = 'Unable to read from folder, it is opened by someone else.';
   let calls: string[];
   let drawingContext: DrawingContext;
 
@@ -645,7 +645,7 @@ describe('refuseDroppedFolder', () => {
   // Measured in Windows 95 Paint: the question first (4 of 4), after No the
   // message, and the picture still counts as changed (2 of 2).
   test('asks to save a changed picture before the message', async () => {
-    await refuseDroppedFolder('ipoint', drawingContext);
+    await refuseDroppedFolder('folder', drawingContext);
 
     expect(calls).toEqual(['finish', 'commit', 'question', MESSAGE]);
     expect(showWarning).toHaveBeenCalledWith(drawingContext.element, MESSAGE);
@@ -658,7 +658,7 @@ describe('refuseDroppedFolder', () => {
       new Error('User cancelled operation.'),
     );
 
-    await refuseDroppedFolder('ipoint', drawingContext);
+    await refuseDroppedFolder('folder', drawingContext);
 
     expect(calls).toEqual(['finish', 'commit']);
     expect(drawingContext.document).toEqual({ title: 'untitled', dirty: true });
@@ -669,7 +669,7 @@ describe('refuseDroppedFolder', () => {
   test('shows the message at once on an unchanged picture', async () => {
     drawingContext.document.dirty = false;
 
-    await refuseDroppedFolder('ipoint', drawingContext);
+    await refuseDroppedFolder('folder', drawingContext);
 
     expect(calls).toEqual([MESSAGE]);
     expect(handleUnsavedChangesMock).not.toHaveBeenCalled();

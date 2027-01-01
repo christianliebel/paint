@@ -397,7 +397,7 @@ describe('File', () => {
       header.set([8, 6], 6);
       view.setUint32(14, png.size, true);
       view.setUint32(18, header.length, true);
-      files.toOpen = new File([header, await png.arrayBuffer()], 'ICON.ICO');
+      files.toOpen = new File([header, await png.arrayBuffer()], 'symbol.ico');
     });
     cy.menu('File', 'Open...');
     cy.paintApp()
@@ -405,7 +405,7 @@ describe('File', () => {
       .find('#prompt')
       .should(
         'have.text',
-        'ICON.ICO\nPaint cannot read this file.\nThis is not a valid bitmap file.',
+        'symbol.ico\nPaint cannot read this file.\nThis is not a valid bitmap file.',
       );
     cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
     cy.paintApp().find('paint-dialog-message-box').should('not.exist');

@@ -124,9 +124,9 @@ function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {
  * be read is passed over without a message.
  *
  * Measured in Windows 95 Paint (2 of 2): a dropped folder, on an untouched
- * picture, brings the message "Unable to read from Measure, it is opened by
- * someone else." titled "Paint", with the warning icon and OK and the grey
- * close button; the folder MEASURE is named as the folder window showed it,
+ * picture, brings the message "Unable to read from <folder>, it is opened
+ * by someone else." titled "Paint", with the warning icon and OK and the
+ * grey close button; the folder is named as the folder window showed it,
  * here the name is the one the browser gives. Afterwards the picture is
  * unchanged; on a changed picture the question to save comes first, see
  * refuseDroppedFolder(). Not measured: the window menu of that message.

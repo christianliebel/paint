@@ -167,7 +167,7 @@ describe('a drag that carries files', () => {
   });
 
   describe('with a folder and a bitmap', () => {
-    const folder = { kind: 'directory', name: 'ipoint' } as FileSystemHandle;
+    const folder = { kind: 'directory', name: 'folder' } as FileSystemHandle;
     let calls: string[];
     let event: FakeEvent;
 
@@ -182,7 +182,7 @@ describe('a drag that carries files', () => {
       });
       event = eventOf(
         ['Files'],
-        [fileItem(new File([], 'ipoint'), folder), fileItem(PICTURE, null)],
+        [fileItem(new File([], 'folder'), folder), fileItem(PICTURE, null)],
       );
     });
 
@@ -196,7 +196,7 @@ describe('a drag that carries files', () => {
         [PICTURE, undefined, drawingContext, true],
       ]);
       expect(jest.mocked(refuseDroppedFolder).mock.calls).toEqual([
-        ['ipoint', drawingContext],
+        ['folder', drawingContext],
       ]);
     });
 
@@ -255,14 +255,14 @@ describe('a drag that carries files', () => {
   // Measured in Windows 95 Paint (2 of 2): the folder brings a message,
   // and the picture stays as it is.
   test('tells that a dropped folder cannot be read, by its handle', async () => {
-    const folder = { kind: 'directory', name: 'Measure' } as FileSystemHandle;
+    const folder = { kind: 'directory', name: 'folder' } as FileSystemHandle;
     const event = eventOf(['Files'], [fileItem(new File([], 'x'), folder)]);
 
     await send('drop', event);
 
     expect(openDocumentMock).not.toHaveBeenCalled();
     expect(jest.mocked(refuseDroppedFolder).mock.calls).toEqual([
-      ['Measure', drawingContext],
+      ['folder', drawingContext],
     ]);
   });
 
@@ -271,8 +271,8 @@ describe('a drag that carries files', () => {
       ['Files'],
       [
         {
-          ...fileItem(new File([], 'Measure')),
-          webkitGetAsEntry: () => ({ isDirectory: true, name: 'Measure' }),
+          ...fileItem(new File([], 'folder')),
+          webkitGetAsEntry: () => ({ isDirectory: true, name: 'folder' }),
         },
       ],
     );
@@ -281,7 +281,7 @@ describe('a drag that carries files', () => {
 
     expect(openDocumentMock).not.toHaveBeenCalled();
     expect(jest.mocked(refuseDroppedFolder).mock.calls).toEqual([
-      ['Measure', drawingContext],
+      ['folder', drawingContext],
     ]);
   });
 
