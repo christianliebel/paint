@@ -156,9 +156,10 @@ describe('the list of recent files', () => {
 
   test('reads at most four stored files', async () => {
     await remember('a.bmp');
-    database.stores
-      .get('handles')
-      ?.set('list', ['a', 'b', 'c', 'd', 'e'].map(createHandle));
+    database.stores.get('handles')?.set(
+      'list',
+      ['a', 'b', 'c', 'd', 'e'].map((name) => createHandle(name)),
+    );
     jest.resetModules();
     recent = jest.requireActual<RecentFiles>('./recent-files');
 
@@ -179,7 +180,9 @@ describe('the list of recent files', () => {
   });
 
   test('makes changes given at once one after the other', async () => {
-    const handles = ['a.bmp', 'b.bmp', 'c.bmp'].map(createHandle);
+    const handles = ['a.bmp', 'b.bmp', 'c.bmp'].map((name) =>
+      createHandle(name),
+    );
 
     await Promise.all(
       handles.map((handle) =>
