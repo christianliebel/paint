@@ -103,31 +103,46 @@ export class ToolBox extends LitElement {
     if (getOwnApp(bar as Node) !== this.app) {
       return;
     }
-    for (const button of this.renderRoot.querySelectorAll<Tool>(
-      'paint-tool',
-    )) {
+    for (const button of this.getButtons()) {
       button.menuBarTookField();
     }
     this.toolTips.holdBack((event as CustomEvent<boolean>).detail);
   };
 
-  /** The tool whose button the pointer lay on as a held press was cancelled. */
-  private cancelledOver?: ToolDefinition;
+  /** Returns the buttons of this tool box. */
+  private getButtons(): Tool[] {
+    return [...this.renderRoot.querySelectorAll<Tool>('paint-tool')];
+  }
 
   /**
-   * A held press of the Magnifier on the picture was cancelled with the
-   * button still held, see Tool.keepsPressPosition(): the button under the
-   * pointer shows its tip and text as after a rest on it, and at the
-   * release the tip goes and the idle text comes back.
+   * Set while a held press that Esc cancelled with the pointer on a tool
+   * button is still held, see onHeldPressCancel().
+   */
+  private cancelledOver = false;
+
+  /** Sets whether a cancelled press is still held over the buttons. */
+  private setCancelledOver(held: boolean): void {
+    this.cancelledOver = held;
+    for (const button of this.getButtons()) {
+      button.heldAfterCancel = held;
+    }
+  }
+
+  /**
+   * Esc has cancelled a held press of the Magnifier by a mouse or a pen
+   * with the button still held, see PaintCanvas.dispatchHeldPressCancel():
+   * the button under the pointer shows its tip and text as after a rest on
+   * it, and at the release the tip goes and the idle text comes back.
    *
    * Measured in Windows 95 Paint (2 of 2): the Magnifier pressed on the
    * picture and dragged onto the Rectangle's button, Esc while held: the
    * Rectangle's text and tip 0.8 seconds later, the button still held;
    * after the release there the idle text and no tip. Not measured: when
    * the tip comes after Esc, here after the tip's delay from the cancel;
-   * a move onto another button before the release, which changes nothing
-   * here; the other button and the window losing the focus instead of Esc,
-   * which act as Esc here.
+   * a move onto another button before the release, which acts here as
+   * without a held button (a shown tip gives way to the next button's tip
+   * and text at once); the button under the pointer after the release,
+   * which acts here as one the pointer has just entered.
    */
   private readonly onHeldPressCancel = (event: Event): void => {
     const [canvas] = event.composedPath();
@@ -137,7 +152,7 @@ export class ToolBox extends LitElement {
     const { x, y } = (event as CustomEvent<Point>).detail;
     const tool = this.getToolAt(x, y);
     if (tool) {
-      this.cancelledOver = tool;
+      this.setCancelledOver(true);
       this.getButton(tool)?.enterAfterCancel();
       this.toolTips.move(tool, { x: Math.floor(x), y: Math.floor(y) });
     }
@@ -307,11 +322,13 @@ export class ToolBox extends LitElement {
   private readonly onPagePointerUp = (event: PointerEvent): void => {
     const pressedHere = this.pressedHere;
     this.pressedHere = false;
-    const cancelledOver = this.cancelledOver;
-    if (cancelledOver && event.buttons === 0) {
-      this.cancelledOver = undefined;
+    if (this.cancelledOver && event.buttons === 0) {
+      this.setCancelledOver(false);
       this.toolTips.leave(false, getHotSpot(event));
-      this.getButton(cancelledOver)?.releaseAfterCancel();
+      const tool = this.getToolAt(event.clientX, event.clientY);
+      if (tool) {
+        this.getButton(tool)?.releaseAfterCancel();
+      }
       return;
     }
     if (
@@ -333,9 +350,7 @@ export class ToolBox extends LitElement {
 
   /** Returns the button of this tool box for the given tool, if any. */
   private getButton(tool: ToolDefinition): Tool | undefined {
-    return [...this.renderRoot.querySelectorAll<Tool>('paint-tool')].find(
-      (button) => button.tool === tool,
-    );
+    return this.getButtons().find((button) => button.tool === tool);
   }
 
   /**
@@ -371,7 +386,7 @@ export class ToolBox extends LitElement {
     const button = path.find(
       (target): target is Tool => target instanceof Tool,
     );
-    if (event.buttons !== 0) {
+    if (event.buttons !== 0 && !this.cancelledOver) {
       if (this.pressedHere) {
         this.toolTips.drag(button?.tool);
       }

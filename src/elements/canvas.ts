@@ -2089,10 +2089,12 @@ export class Canvas extends LitElement {
     // box is cancelled, the status bar keeps the empty position it showed.
     // A tool that shows the position of the press while held keeps it when
     // the press is cancelled, see Tool.keepsPressPosition(): at Esc, at the
-    // other button and when the window loses the focus.
-    const keptPress = this.keepsPressPosition();
+    // other button and when the window loses the focus. A second finger
+    // that takes the drag away shows the pointer's position as before
+    // (touch has no original).
     const keepsPosition =
-      (wasPointerDown && !this.showsPosition()) || keptPress;
+      (wasPointerDown && !this.showsPosition()) ||
+      (this.keepsPressPosition() && !isTakenAway);
     this.pointerDown = false;
 
     if (!wasPointerDown && text.active) {
@@ -2138,15 +2140,15 @@ export class Canvas extends LitElement {
         this.getScreenPosition(this.lastPointerPosition),
       );
     }
-    if (keptPress) {
-      this.dispatchHeldPressCancel();
-    }
   }
 
   /**
-   * Tells where the pointer is when a press that kept its position was
-   * cancelled while its button is still held: the tool box shows the
-   * button under the pointer again, see ToolBox.onHeldPressCancel().
+   * Tells where the pointer is when Esc has cancelled a press of a mouse
+   * or a pen that kept its position, with its button still held: the tool
+   * box shows the button under the pointer again, see
+   * ToolBox.onHeldPressCancel(). Not measured: the other button and the
+   * window losing the focus with the pointer on a tool button, which shows
+   * nothing there here. A finger brings no tool tips.
    */
   private dispatchHeldPressCancel(): void {
     const position = this.lastPointerPosition;
@@ -2626,8 +2628,12 @@ export class Canvas extends LitElement {
     // A pan of two fingers that takes the drag back keeps the text, the
     // application's own rule for touch input.
     const tookFrameBack = this.textBoxHeld;
+    const keptPress = this.keepsPressPosition();
     this.cancel();
     this.textBoxEnded ||= tookFrameBack;
+    if (keptPress && this.touches.touches.length === 0) {
+      this.dispatchHeldPressCancel();
+    }
   }
 
   /**

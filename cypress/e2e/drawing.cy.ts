@@ -1434,32 +1434,255 @@ describe('Drawing', () => {
       });
     }
 
-    // Measured in Windows 95 Paint (2 of 2): dragged onto the Rectangle's
-    // button and cancelled by Esc there, the press keeps its position, the
-    // button shows its text and tip while still held, and after the
-    // release the idle text comes back without a tip.
-    it('shows the tool button under the pointer after Esc', () => {
+    describe('over the tool box', () => {
+      // How long the pointer rests on a tool button before its tip shows,
+      // see TOOL_TIP_DELAY.
+      const delay = 640;
+      const idle = 'For Help, click Help Topics on the Help Menu.';
+      const button = (name: string): Cypress.Chainable<JQuery<HTMLElement>> =>
+        cy
+          .paintApp()
+          .find('paint-tool-box')
+          .find(`paint-tool[aria-label="${name}"]`);
+      /** Runs the callback with the centre of the named tool button. */
+      const atButton = (
+        name: string,
+        callback: (x: number, y: number) => void,
+      ): void => {
+        button(name).then(($button) => {
+          const rect = $button[0].getBoundingClientRect();
+          callback(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        });
+      };
+      /** The browser's enter of a button, which the picture's hold keeps. */
+      const enter = (name: string, buttons: number): void => {
+        button(name).then(($button) => {
+          const view = $button[0].ownerDocument.defaultView as Window &
+            typeof globalThis;
+          $button[0].dispatchEvent(
+            new view.PointerEvent('pointerenter', {
+              pointerType: 'mouse',
+              buttons,
+            }),
+          );
+        });
+      };
+      const hidden = (): void => {
+        cy.paintApp()
+          .find('paint-tool-box')
+          .then(
+            ($box) =>
+              ($box[0] as HTMLElement & { updateComplete: Promise<boolean> })
+                .updateComplete,
+          );
+        tip().should('not.be.visible');
+      };
+      const shows = (name: string, text: string): void => {
+        tip().should('be.visible').and('contain.text', name);
+        helpText().should('contain.text', text);
+      };
+
+      beforeEach(() => {
+        // The tips wait by timers: these tests move them on by the clock.
+        cy.clock().then((clock) => clock.restore());
+        cy.clock(Date.now(), ['Date', 'setTimeout', 'clearTimeout']);
+        // The pointer went from the tool box to the picture before the
+        // press, as the browser tells the tool box.
+        cy.paintApp()
+          .find('paint-tool-box')
+          .then(($box) => {
+            const view = $box[0].ownerDocument.defaultView as Window &
+              typeof globalThis;
+            $box[0].dispatchEvent(
+              new view.PointerEvent('pointerleave', { pointerType: 'mouse' }),
+            );
+          });
+        atButton('Rectangle', (x, y) =>
+          toPicture('pointermove', x, y, { button: -1, buttons: 1 }),
+        );
+        position('40,30');
+      });
+
+      // Measured in Windows 95 Paint (2 of 2): dragged onto the Rectangle's
+      // button and cancelled by Esc there, the press keeps its position,
+      // the button shows its text and tip while still held, and after the
+      // release the idle text comes back without a tip. A button's text
+      // comes together with its tip.
+      it('shows the tool button under the pointer after Esc', () => {
+        cy.pressKeys('Escape');
+        cy.tick(delay - 1);
+        hidden();
+        cy.tick(1);
+        shows('Rectangle', 'Draws a rectangle');
+        position('40,30');
+        atButton('Rectangle', (x, y) => {
+          // Another button let go of while the left one is held.
+          toPicture('pointerup', x, y, { button: 2, buttons: 1 });
+          shows('Rectangle', 'Draws a rectangle');
+          toPicture('pointerup', x, y, { button: 0, buttons: 0 });
+        });
+        hidden();
+        helpText().should('have.text', idle);
+        cy.tick(delay * 2);
+        hidden();
+        helpText().should('have.text', idle);
+        position('40,30');
+        // Not measured: a move on the button after the release, which
+        // brings its tip and text together after the delay here.
+        atButton('Rectangle', (x, y) =>
+          cy
+            .paintApp()
+            .find('paint-tool-box')
+            .pointerAt('move', x + 1, y, { buttons: 0 }),
+        );
+        cy.tick(delay - 1);
+        hidden();
+        helpText().should('have.text', idle);
+        cy.tick(1);
+        shows('Rectangle', 'Draws a rectangle');
+      });
+
+      // Not measured: a move onto the next button with the button still
+      // held, which acts here as without a held button.
+      it('moves on to the next button as without a held button', () => {
+        cy.pressKeys('Escape');
+        cy.tick(delay);
+        shows('Rectangle', 'Draws a rectangle');
+        enter('Ellipse', 1);
+        atButton('Ellipse', (x, y) =>
+          cy
+            .paintApp()
+            .find('paint-tool-box')
+            .pointerAt('move', x, y, { buttons: 1 }),
+        );
+        shows('Ellipse', 'Draws an ellipse');
+      });
+
+      it('brings the text of the next button only with its tip', () => {
+        cy.pressKeys('Escape');
+        enter('Ellipse', 1);
+        atButton('Ellipse', (x, y) =>
+          cy
+            .paintApp()
+            .find('paint-tool-box')
+            .pointerAt('move', x, y, { buttons: 1 }),
+        );
+        cy.tick(delay - 1);
+        hidden();
+        helpText().should('have.text', 'Changes the magnification.');
+        cy.tick(1);
+        shows('Ellipse', 'Draws an ellipse');
+      });
+
+      // Not measured: the other button with the pointer on a tool button,
+      // which shows nothing there here.
+      it('shows nothing on the tool box after the other button', () => {
+        atButton('Rectangle', (x, y) =>
+          toPicture('pointermove', x, y, { button: 2, buttons: 3 }),
+        );
+        cy.tick(delay * 2);
+        hidden();
+        helpText().should('have.text', 'Changes the magnification.');
+        position('40,30');
+      });
+    });
+  });
+
+  // The application's own: touch has no original, and a finger brings no
+  // tool tips.
+  describe('a press of the Magnifier by a finger', () => {
+    /** Sends an event of a finger to the picture, which holds it. */
+    const finger = (
+      type: 'pointerdown' | 'pointermove',
+      pointerId: number,
+      x: number,
+      y: number,
+    ): void => {
+      cy.tick(20, { log: false });
+      cy.picture().then(($canvas) => {
+        const canvas = $canvas[0];
+        const view = canvas.ownerDocument.defaultView as Window &
+          typeof globalThis;
+        canvas.dispatchEvent(
+          new view.PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            clientX: x,
+            clientY: y,
+            pointerId,
+            pointerType: 'touch',
+            isPrimary: pointerId === 11,
+            button: type === 'pointerdown' ? 0 : -1,
+            buttons: 1,
+          }),
+        );
+      });
+    };
+    /** The place of the first finger's press in the page. */
+    let press = { x: 0, y: 0 };
+
+    beforeEach(() => {
+      cy.selectTool('Brush');
+      cy.selectTool('Magnifier');
+      cy.picture().then(($canvas) => {
+        const view = $canvas[0].ownerDocument.defaultView as Window &
+          typeof globalThis;
+        // The browser tells the picture that the finger came onto it.
+        $canvas[0].dispatchEvent(
+          new view.PointerEvent('pointerenter', { pointerType: 'touch' }),
+        );
+        const rect = $canvas[0].getBoundingClientRect();
+        press = { x: rect.left + 40.5, y: rect.top + 30.5 };
+        finger('pointerdown', 11, press.x, press.y);
+      });
+      cy.picture().should(($zoomed) => {
+        const { width } = $zoomed[0].getBoundingClientRect();
+        expect(width).to.equal($zoomed[0].width * 4);
+      });
+    });
+
+    // A second finger that takes the press away shows the position of the
+    // first finger in the new size, where a cancel by Esc keeps the
+    // press's.
+    it('shows the position of the finger when a second one takes the press away', () => {
+      cy.then(() => finger('pointerdown', 12, press.x + 100, press.y + 80));
+      cy.picture().then(($zoomed) => {
+        const after = $zoomed[0].getBoundingClientRect();
+        const x = Math.floor((press.x - after.left) / 4);
+        const y = Math.floor((press.y - after.top) / 4);
+        cy.paintApp().its('0.coordinateText').should('equal', `${x},${y}`);
+      });
+    });
+
+    it('brings no tool tip after Esc with the finger on a tool button', () => {
+      cy.clock().then((clock) => clock.restore());
+      cy.clock(Date.now(), ['Date', 'setTimeout', 'clearTimeout']);
       cy.paintApp()
         .find('paint-tool-box')
         .find('paint-tool[aria-label="Rectangle"]')
         .then(($button) => {
           const rect = $button[0].getBoundingClientRect();
-          const x = rect.left + rect.width / 2;
-          const y = rect.top + rect.height / 2;
-          toPicture('pointermove', x, y, { button: -1, buttons: 1 });
-          position('40,30');
-          cy.pressKeys('Escape');
-          tip().should('be.visible').and('contain.text', 'Rectangle');
-          helpText().should('contain.text', 'Draws a rectangle');
-          position('40,30');
-          toPicture('pointerup', x, y, { button: 0, buttons: 0 });
-          tip().should('not.be.visible');
-          helpText().should(
-            'have.text',
-            'For Help, click Help Topics on the Help Menu.',
+          finger(
+            'pointermove',
+            11,
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
           );
-          position('40,30');
         });
+      cy.pressKeys('Escape');
+      cy.tick(2000);
+      cy.paintApp()
+        .find('paint-tool-box')
+        .then(
+          ($box) =>
+            ($box[0] as HTMLElement & { updateComplete: Promise<boolean> })
+              .updateComplete,
+        );
+      cy.paintApp()
+        .find('paint-tool-box')
+        .find('.tool-tip')
+        .should('not.be.visible');
     });
   });
 

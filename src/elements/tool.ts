@@ -88,7 +88,13 @@ export class Tool extends LitElement {
   constructor() {
     super();
     this.addEventListener('pointerenter', (event) =>
-      this.hint.enter(this.tool?.helpText ?? '', this.drawingContext, event),
+      this.hint.enter(
+        this.tool?.helpText ?? '',
+        this.drawingContext,
+        this.heldAfterCancel
+          ? { pointerType: event.pointerType, buttons: 0 }
+          : event,
+      ),
     );
     this.addEventListener('pointerdown', () =>
       this.hint.press(this.tool?.helpText ?? ''),
@@ -108,6 +114,13 @@ export class Tool extends LitElement {
   }
 
   /**
+   * Set while a held press of the picture that Esc cancelled over the tool
+   * box is still held: the pointer counts as one without a held button,
+   * see ToolBox.onHeldPressCancel().
+   */
+  heldAfterCancel = false;
+
+  /**
    * The pointer lies on this button as a held press of the picture is
    * cancelled, which brought no enter: its text comes with its tip, see
    * ToolBox.onHeldPressCancel().
@@ -117,11 +130,13 @@ export class Tool extends LitElement {
   }
 
   /**
-   * The button that was pressed after such a cancel is released: the
-   * idle text comes back if the button's text showed.
+   * The mouse button is released over this button after such a cancel:
+   * the idle text comes back if the button's text showed, and the button
+   * counts as freshly entered, so that its text comes with its next tip.
    */
   releaseAfterCancel(): void {
     this.hint.leave();
+    this.hint.enter(this.tool?.helpText ?? '');
   }
 
   /**
