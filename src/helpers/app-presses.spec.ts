@@ -1,4 +1,10 @@
-import { getKeyPath, getPressPlace, listenToPagePointer } from './app-presses';
+import {
+  getFocusInApp,
+  getKeyPath,
+  getOwnKeyPath,
+  getPressPlace,
+  listenToPagePointer,
+} from './app-presses';
 
 /**
  * A node of a fake page: it lies in the shadow root of the given host, or
@@ -225,5 +231,73 @@ describe('the path of a key that the page hears', () => {
   it('stays as it is where the focused element lies elsewhere', () => {
     const other = named('other', { parentNode: named('page', {}) });
     expect(getKeyPath(app, page, other)).toBe(page);
+  });
+});
+
+describe('the path of a key for an application of its own', () => {
+  const body = named('body', {});
+  const closedHost = named('host', { parentNode: body });
+  const closedRoot = {
+    name: 'closed root',
+    host: closedHost,
+    activeElement: null as unknown,
+  };
+  const appRoot = {
+    name: 'app root',
+    host: {},
+    activeElement: null as unknown,
+  };
+  const app = {
+    ...named('app', { parentNode: closedRoot as never, root: closedRoot }),
+    localName: 'paint-app',
+    isConnected: true,
+    shadowRoot: appRoot,
+  } as unknown as HTMLElement;
+  appRoot.host = app;
+  const field = named('field', { parentNode: appRoot as never, root: appRoot });
+  const part = named('part', { parentNode: appRoot as never, root: appRoot });
+  const key = (path: unknown[]) => ({ composedPath: () => path as never });
+
+  beforeEach(() => {
+    closedRoot.activeElement = null;
+    appRoot.activeElement = null;
+  });
+
+  it('leads from the element that has the focus in a closed root', () => {
+    closedRoot.activeElement = app;
+    appRoot.activeElement = field;
+    expect(getFocusInApp(app)).toBe(field);
+    expect(names(getOwnKeyPath(part, key([closedHost, body])))).toEqual([
+      'field',
+      'app root',
+      'app',
+      'closed root',
+      'host',
+      'body',
+    ]);
+  });
+
+  it('leads from the application where it has the focus itself', () => {
+    closedRoot.activeElement = app;
+    expect(getFocusInApp(app)).toBe(app);
+    expect(names(getOwnKeyPath(part, key([closedHost, body])))).toEqual([
+      'app',
+      'closed root',
+      'host',
+      'body',
+    ]);
+  });
+
+  // Another application in the same closed root, or the page beside it.
+  it('stays as the page sees it where the application has no focus', () => {
+    const path = [closedHost, body];
+    expect(getFocusInApp(app)).toBeNull();
+    expect(getOwnKeyPath(part, key(path))).toBe(path);
+  });
+
+  it('stays as the page sees it without an application', () => {
+    const path = [field, body];
+    expect(getOwnKeyPath(named('loose', {}), key(path))).toBe(path);
+    expect(getOwnKeyPath(undefined, key(path))).toBe(path);
   });
 });

@@ -166,6 +166,21 @@ function emptySize(): void {
   sizeField().find('.field').should('have.value', '');
 }
 
+const attributes = (): Cypress.Chainable<JQuery<HTMLElement>> =>
+  app().find('paint-dialog-attributes');
+
+/**
+ * Opens Image > Attributes by its shortcut, with the keys in the
+ * application.
+ */
+function openAttributes(): void {
+  app()
+    .find('paint-tool-box')
+    .then(($box) => trustedClick($box));
+  trustedKey('e', 'KeyE', 69, ['ctrl']);
+  attributes().should('exist');
+}
+
 /**
  * Yields what the application holds of the text tool and the colours.
  */
@@ -357,13 +372,9 @@ const drawing = (): Cypress.Chainable<{
 
     it('keeps OK held through Shift+F1 from closing the dialog', () => {
       cy.openPaint({ path });
-      app()
-        .find('paint-tool-box')
-        .then(($box) => trustedClick($box));
-      trustedKey('e', 'KeyE', 69, ['ctrl']);
+      openAttributes();
       const ok = () =>
-        app()
-          .find('paint-dialog-attributes')
+        attributes()
           .find('paint-button')
           .filter((_, button) => button.textContent?.trim() === 'OK');
       ok().then(($ok) => trustedButton($ok, 'press'));
@@ -470,6 +481,18 @@ const drawing = (): Cypress.Chainable<{
       trustedType('x');
       hostRoot().its('activeElement.value').should('equal', 'x');
       menuBar().find('paint-menu').should('not.exist');
+    });
+
+    it('types a letter into a field of a dialog', () => {
+      useBrowserFocus();
+      openAttributes();
+      attributes().find('input[name="width"]').should('be.focused');
+      // I and B stand for Inches and Black and white, and are typed alone.
+      trustedLetter('i');
+      trustedLetter('b');
+      attributes().find('input[name="width"]').should('have.value', 'ib');
+      attributes().find('input[value="pels"]').should('be.checked');
+      attributes().find('input[value="colors"]').should('be.checked');
     });
 
     it('keeps OK held in a second application through Shift+F1', () => {

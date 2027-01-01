@@ -2,11 +2,14 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
-import { getKeyPath, listenToPagePointer } from '../helpers/app-presses';
+import {
+  getFocusInApp,
+  getKeyPath,
+  listenToPagePointer,
+} from '../helpers/app-presses';
 import { isDialogOpen } from '../helpers/dialog';
 import { getFocusedElement } from '../helpers/get-focused-element';
 import { isPointerHeld } from '../helpers/is-pointer-held';
-import { hasFocusInApp } from '../helpers/own-app';
 import {
   blurMenuBar,
   clickMenuBarEntry,
@@ -690,7 +693,7 @@ export class MenuBar extends LitElement {
       return false;
     }
     const app = this.getApp();
-    const path = getKeyPath(app, event.composedPath(), this.getFocusInApp());
+    const path = getKeyPath(app, event.composedPath(), getFocusInApp(app));
     const target = path[0];
     const isOwn = path.includes(app);
     const isPage =
@@ -716,19 +719,6 @@ export class MenuBar extends LitElement {
       event.key === 'Dead' ||
       (event.key.length === 1 && !/^[a-z]$/i.test(event.key));
     return !(event.altKey && typesCharacter && isTextField(target));
-  }
-
-  /**
-   * Returns the element of the application that has the focus, or the
-   * application itself where it has it, see hasFocusInApp(); none where
-   * the application does not have the focus.
-   */
-  private getFocusInApp(): Element | null {
-    const app = this.getApp();
-    if (!hasFocusInApp(app)) {
-      return null;
-    }
-    return (app.shadowRoot && getFocusedElement(app.shadowRoot)) ?? app;
   }
 
   /**

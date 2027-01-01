@@ -1,4 +1,5 @@
-import { getOwnApp } from './own-app';
+import { getFocusedElement } from './get-focused-element';
+import { getOwnApp, hasFocusInApp } from './own-app';
 
 /**
  * Returns whether the given target is the host of a shadow root that the
@@ -53,6 +54,34 @@ export function getKeyPath(
       current.parentNode ?? (current as Partial<ShadowRoot>).host ?? null;
   }
   return current ? [...inner, ...path] : path;
+}
+
+/**
+ * Returns the element of the given application that has the focus, or the
+ * application itself where it has it, see hasFocusInApp(); none where the
+ * application does not have the focus.
+ */
+export function getFocusInApp(app: Element): Element | null {
+  if (!hasFocusInApp(app)) {
+    return null;
+  }
+  return (app.shadowRoot && getFocusedElement(app.shadowRoot)) ?? app;
+}
+
+/**
+ * Returns the path of a key that the page hears, see getKeyPath(), for the
+ * application of the given node: where the application lies in a closed
+ * shadow root and has the focus, the path leads from the element that has
+ * it, which is where the key goes. Without an application the path is the
+ * one that the page sees.
+ */
+export function getOwnKeyPath(
+  node: Node | null | undefined,
+  event: Pick<Event, 'composedPath'>,
+): readonly EventTarget[] {
+  const app = getOwnApp(node);
+  const path = event.composedPath();
+  return app ? getKeyPath(app, path, getFocusInApp(app)) : path;
 }
 
 /**
