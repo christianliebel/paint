@@ -674,4 +674,50 @@ describe('refuseDroppedFolder', () => {
     expect(calls).toEqual([MESSAGE]);
     expect(handleUnsavedChangesMock).not.toHaveBeenCalled();
   });
+
+  // Not measured: an open polygon is kept over the question as for a
+  // dropped file.
+  describe('with an open polygon', () => {
+    beforeEach(() => {
+      drawingContext.tool.instance = {
+        keepsDrawingOnDrop: () => true,
+        onDropAnswer: () => {
+          calls.push('drop answer');
+        },
+        onFinish: () => {
+          calls.push('finish');
+          return true;
+        },
+      };
+    });
+
+    test('leaves the polygon open after No', async () => {
+      await refuseDroppedFolder('folder', drawingContext);
+
+      expect(calls).toEqual(['question', MESSAGE]);
+    });
+
+    test('ends the polygon when the question is cancelled', async () => {
+      handleUnsavedChangesMock.mockRejectedValue(
+        new Error('User cancelled operation.'),
+      );
+
+      await refuseDroppedFolder('folder', drawingContext);
+
+      expect(calls).toEqual(['drop answer']);
+    });
+
+    test('ends the polygon before the save of Yes', async () => {
+      handleUnsavedChangesMock.mockImplementation(
+        async (_context, beforeSave) => {
+          beforeSave?.();
+          calls.push('save');
+        },
+      );
+
+      await refuseDroppedFolder('folder', drawingContext);
+
+      expect(calls).toEqual(['drop answer', 'save', MESSAGE]);
+    });
+  });
 });
