@@ -13,9 +13,9 @@ import {
   enterSubMenuWindow,
   getMenuBarHelpText,
   getMenuBarKeyStep,
+  getOutsidePress,
   highlightMenuBarEntry,
   isMenuBarActive,
-  isMenuBarHoldingRightButton,
   leaveMenuBarEntry,
   leaveSubMenuEntryForFrame,
   MENU_BAR_OFF,
@@ -626,16 +626,14 @@ export class MenuBar extends LitElement {
       return;
     }
     const inApp = event.composedPath().includes(this.getApp());
-    if (isMenuBarHoldingRightButton(this.state, event.button, inApp)) {
-      if (late) {
-        return;
-      }
+    const press = getOutsidePress(this.state, event.button, inApp, late);
+    if (press === 'keep') {
       event.preventDefault();
       event.stopImmediatePropagation();
       this.keepsContextMenu = true;
-      return;
+    } else if (press === 'press') {
+      this.setState(pressOutsideMenuBar(this.state, event.button, inApp));
     }
-    this.setState(pressOutsideMenuBar(this.state, event.button, inApp));
   }
 
   private onPagePointerUp(event: PointerEvent): void {

@@ -776,6 +776,26 @@ export function isMenuBarHoldingRightButton(
 }
 
 /**
+ * Returns what the bar does with a press outside of its menus: it keeps a
+ * press of the right button from the rest of the page and from the
+ * browser's menu, see isMenuBarHoldingRightButton(), unless the press is
+ * heard only after it has gone through the page (late), as one beside the
+ * application in a closed shadow root: that one it leaves alone, with the
+ * bar as it is; any other press changes the bar, see pressOutsideMenuBar().
+ */
+export function getOutsidePress(
+  state: MenuBarState,
+  button: number,
+  inApp: boolean,
+  late: boolean,
+): 'keep' | 'leave' | 'press' {
+  if (!isMenuBarHoldingRightButton(state, button, inApp)) {
+    return 'press';
+  }
+  return late ? 'leave' : 'keep';
+}
+
+/**
  * Returns what a key does while the bar is not active: Alt and F10 make it
  * active at their release, Alt with the mnemonic of an item opens its menu.
  *
