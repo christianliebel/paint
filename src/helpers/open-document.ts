@@ -160,7 +160,10 @@ export async function openDocument(
  * stays changed (2 of 2). The picture keeps its name and its steps here.
  * Not measured: Yes, which saves the picture here, then shows the message;
  * a shape still being drawn, which is finished before the question here as
- * for a dropped file, and an open polygon, which is left open after No.
+ * for a dropped file, and an open polygon, which is left open over the
+ * question as for a dropped file: after No it is still open, after Cancel
+ * it is ended with its sides kept in the picture, unclosed, and after Yes
+ * it is ended so before the picture is saved, see Tool.onDropAnswer().
  * On a picture without unsaved changes the message comes at once, and a
  * shape still being drawn is left as it is.
  */
