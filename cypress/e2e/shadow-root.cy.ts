@@ -1,4 +1,4 @@
-import { elementAt, isWithin } from '../support/dom';
+import { hasTrustedInput, trustedClick } from '../support/trusted-input';
 
 /**
  * A page of its own that puts the application into the shadow root of one
@@ -12,10 +12,17 @@ const HOST_PAGE = 'cypress/fixtures/shadow-root.html';
  */
 interface HostWindow {
   hostRoot: ShadowRoot;
+  /**
+   * How many requests for the browser's menu the page itself heard.
+   */
+  pageMenus?: number;
 }
 
+const hostWindow = (): Cypress.Chainable<HostWindow> =>
+  cy.window().then((win) => win as unknown as HostWindow);
+
 const hostRoot = (): Cypress.Chainable<ShadowRoot> =>
-  cy.window().then((win) => (win as unknown as HostWindow).hostRoot);
+  hostWindow().then((win) => win.hostRoot);
 
 const app = (): Cypress.Chainable<JQuery<HTMLElement>> =>
   hostRoot().then((root) =>
@@ -24,59 +31,6 @@ const app = (): Cypress.Chainable<JQuery<HTMLElement>> =>
 
 const menuBar = (): Cypress.Chainable<JQuery<HTMLElement>> =>
   app().find('paint-menu-bar');
-
-/**
- * The buttons that a press of the left or the right button holds.
- */
-const HELD = { 0: 1, 2: 2 };
-
-/**
- * Presses and releases a button of the mouse on the middle of the given
- * element: on whatever lies there, as a real pointer would, with the click
- * or the request for a menu that follows the release. The tests cannot
- * find that below a point through a closed shadow root, whose elements the
- * page does not see: it is looked for from the page's root. The press
- * comes long after anything before it, the release after the picture's
- * least time between two events, see the pointer command.
- */
-function clickOn($element: JQuery<HTMLElement>, button: 0 | 2 = 0): void {
-  const send = (type: string): void => {
-    hostRoot().then((root) => {
-      const element = $element[0];
-      const rect = element.getBoundingClientRect();
-      const clientX = rect.left + rect.width / 2;
-      const clientY = rect.top + rect.height / 2;
-      const target = elementAt(root, clientX, clientY);
-      assert.isTrue(isWithin(target, element), 'the element under the pointer');
-      const view = element.ownerDocument.defaultView as Window &
-        typeof globalThis;
-      const init = {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-        clientX,
-        clientY,
-        button,
-        buttons: type === 'pointerdown' ? HELD[button] : 0,
-      };
-      target?.dispatchEvent(
-        type.startsWith('pointer')
-          ? new view.PointerEvent(type, {
-              ...init,
-              pointerId: 1,
-              pointerType: 'mouse',
-              isPrimary: true,
-            })
-          : new view.MouseEvent(type, init),
-      );
-    });
-  };
-  cy.tick(1000, { log: false });
-  send('pointerdown');
-  cy.tick(20, { log: false });
-  send('pointerup');
-  send(button === 2 ? 'contextmenu' : 'click');
-}
 
 /**
  * Clicks the caption of the entry of the given menu.
@@ -91,7 +45,7 @@ function clickEntry(
     .first()
     .children()
     .eq(1)
-    .then(($caption) => clickOn($caption));
+    .then(($caption) => trustedClick($caption));
 }
 
 /**
@@ -108,13 +62,33 @@ function clickTitle(caption: string): void {
     .find('li[role="menuitem"]')
     .filter((_, item) => item.textContent?.includes(caption) ?? false)
     .first()
-    .then(($item) => clickOn($item));
+    .then(($item) => trustedClick($item));
+}
+
+/**
+ * Clicks the text of the page beside the application in the same root.
+ */
+function clickBeside(button?: 'left' | 'right'): void {
+  hostRoot().then((root) =>
+    trustedClick(
+      Cypress.$(root.getElementById('beside') as HTMLElement),
+      button,
+    ),
+  );
 }
 
 (['open', 'closed'] as const).forEach((mode) => {
   const path = `${HOST_PAGE}${mode === 'closed' ? '?closed' : ''}`;
 
   describe(`An application in the ${mode} shadow root of another element`, () => {
+    before(function () {
+      // A closed shadow root hides the parts from the events that the tests
+      // make up: only the browser's own input finds them.
+      if (!hasTrustedInput()) {
+        this.skip();
+      }
+    });
+
     beforeEach(() => {
       cy.openPaint({ path });
       app().its('0.drawingContext.canvas.nodeName').should('equal', 'CANVAS');
@@ -132,10 +106,29 @@ function clickTitle(caption: string): void {
     it('closes the menu at a press beside the application', () => {
       clickTitle('File');
       menuBar().find('paint-menu').should('be.visible');
-      hostRoot().then((root) =>
-        clickOn(Cypress.$(root.getElementById('beside') as HTMLElement)),
-      );
+      clickBeside();
       menuBar().find('paint-menu').should('not.exist');
+    });
+
+    it('leaves the browser menu of the page alone after a menu closed', () => {
+      clickTitle('File');
+      menuBar().find('paint-menu').should('be.visible');
+      clickBeside('right');
+      cy.pressKeys('Escape');
+      cy.pressKeys('Escape');
+      menuBar().find('paint-menu').should('not.exist');
+      hostWindow().then((win) => {
+        win.pageMenus = 0;
+        (win as unknown as Window).document.addEventListener(
+          'contextmenu',
+          (event) => {
+            win.pageMenus = (win.pageMenus ?? 0) + 1;
+            event.preventDefault();
+          },
+        );
+      });
+      cy.get('#before').then(($field) => trustedClick($field, 'right'));
+      hostWindow().its('pageMenus').should('equal', 1);
     });
 
     it('chooses an entry of the menu of a title bar by a click', () => {
@@ -157,7 +150,7 @@ function clickTitle(caption: string): void {
         .should(($windows) => expect(captions($windows)).to.include('Tools'))
         .filter((_, window) => captions(Cypress.$(window))[0] === 'Tools')
         .find('div.title-bar')
-        .then(($title) => clickOn($title, 2));
+        .then(($title) => trustedClick($title, 'right'));
       app()
         .find('paint-window-title-menu')
         .find('paint-menu')
