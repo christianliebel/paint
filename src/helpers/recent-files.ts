@@ -207,7 +207,7 @@ async function isSameList(
   const same = await Promise.all(
     files.map((file, index) => isSameFile(file, others[index])),
   );
-  return same.every((value) => value);
+  return same.every(Boolean);
 }
 
 async function isSameFile(

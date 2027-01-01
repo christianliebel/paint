@@ -55,8 +55,8 @@ export async function writeRecentHandles(
       transaction.objectStore(STORE).put([...handles], KEY);
       await new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-        transaction.onabort = () => reject(transaction.error);
+        transaction.onerror = () => reject(failure(transaction.error));
+        transaction.onabort = () => reject(failure(transaction.error));
       });
     } finally {
       database.close();
@@ -66,19 +66,27 @@ export async function writeRecentHandles(
   }
 }
 
+/**
+ * Returns the reason of a request or transaction that failed, which the
+ * database may leave out.
+ */
+function failure(error: DOMException | null): Error {
+  return error ?? new Error('The database did not answer the request.');
+}
+
 function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = factory.open(DATABASE, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onerror = () => reject(failure(request.error));
   });
 }
 
 function getResult(request: IDBRequest): Promise<unknown> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onerror = () => reject(failure(request.error));
   });
 }
 
