@@ -2,6 +2,7 @@ import { css, CSSResultGroup, html, LitElement, TemplateResult } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
+import { listenToPagePointer } from '../helpers/app-presses';
 import { isDialogOpen } from '../helpers/dialog';
 import { getFocusedElement } from '../helpers/get-focused-element';
 import { isPointerHeld } from '../helpers/is-pointer-held';
@@ -147,6 +148,10 @@ export class MenuBar extends LitElement {
    * a press, which closes it anyway, see Activity.
    */
   private stopFollowingActivity?: () => void;
+  /**
+   * Stops hearing the presses and releases of the page.
+   */
+  private stopListeningToPointer: (() => void)[] = [];
   private readonly visibilityListener = (): void => {
     if (document.hidden) {
       this.onWindowBlur();
@@ -199,8 +204,12 @@ export class MenuBar extends LitElement {
     // Before anything else of the application hears of a key or a press.
     window.addEventListener('keydown', this.keyDownListener, true);
     window.addEventListener('keyup', this.keyUpListener, true);
-    window.addEventListener('pointerdown', this.pointerDownListener, true);
-    window.addEventListener('pointerup', this.pointerUpListener, true);
+    // Also where the application lies in a closed shadow root, whose
+    // presses the page cannot place.
+    this.stopListeningToPointer = [
+      listenToPagePointer(this, 'pointerdown', this.pointerDownListener),
+      listenToPagePointer(this, 'pointerup', this.pointerUpListener),
+    ];
     window.addEventListener('pointermove', this.pointerMoveListener, {
       capture: true,
       passive: true,
@@ -223,8 +232,7 @@ export class MenuBar extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener('keydown', this.keyDownListener, true);
     window.removeEventListener('keyup', this.keyUpListener, true);
-    window.removeEventListener('pointerdown', this.pointerDownListener, true);
-    window.removeEventListener('pointerup', this.pointerUpListener, true);
+    this.stopListeningToPointer.forEach((stop) => stop());
     window.removeEventListener('pointermove', this.pointerMoveListener, true);
     window.removeEventListener(
       'pointercancel',

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>An application in the shadow root of another element</title>
+    <style>
+      body {
+        margin: 8px;
+        font: 15px serif;
+      }
+    </style>
+  </head>
+  <body>
+    <p>
+      <label>Before <input id="before" /></label>
+    </p>
+    <div id="host"></div>
+    <script>
+      // The shadow root is open or closed, as the address asks: "?closed".
+      const root = document.getElementById('host').attachShadow({
+        mode: location.search === '?closed' ? 'closed' : 'open',
+      });
+      root.innerHTML = `
+        <style>
+          .box {
+            width: 470px;
+            height: 420px;
+            border: 1px solid black;
+          }
+
+          paint-app {
+            width: 100%;
+            height: 100%;
+          }
+        </style>
+        <p id="beside">Beside the application</p>
+        <div class="box"><paint-app></paint-app></div>
+      `;
+      // The tests cannot look into a closed shadow root: the page names it.
+      window.hostRoot = root;
+    </script>
+    <script type="module" src="/src/elements/index.ts"></script>
+  </body>
+</html>

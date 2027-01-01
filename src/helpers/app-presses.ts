@@ -76,3 +76,50 @@ export function listenToPresses(
     document.removeEventListener('pointerdown', onPage, true);
   };
 }
+
+/**
+ * Hears every event of the given type that a pointer sends anywhere on the
+ * page, before the rest of the page hears it. An event whose path the page
+ * sees is heard at once, as the page hears it. An event in a closed shadow
+ * root around the application of the given node is not: the page sees it
+ * only on that root's host, with a path that ends there. It is heard from
+ * the application itself instead when it happened there, before the parts
+ * that it lands on, so that its path holds them; one that lay beside the
+ * application is heard once it has gone through the page.
+ *
+ * Returns a function that stops hearing them.
+ */
+export function listenToPagePointer(
+  node: Node,
+  type: 'pointerdown' | 'pointerup',
+  listener: (event: PointerEvent) => void,
+  page: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
+): () => void {
+  const app = getOwnApp(node);
+  const hidden = new WeakSet<Event>();
+  const heard = new WeakSet<Event>();
+  const onPage = (event: PointerEvent): void => {
+    if (!app || getPressPlace(app, event.composedPath()) !== 'around') {
+      listener(event);
+      return;
+    }
+    hidden.add(event);
+    setTimeout(() => {
+      if (!heard.has(event)) {
+        listener(event);
+      }
+    }, 0);
+  };
+  const onApp = (event: PointerEvent): void => {
+    if (hidden.has(event)) {
+      heard.add(event);
+      listener(event);
+    }
+  };
+  page.addEventListener(type, onPage, true);
+  app?.addEventListener(type, onApp, true);
+  return () => {
+    page.removeEventListener(type, onPage, true);
+    app?.removeEventListener(type, onApp, true);
+  };
+}
