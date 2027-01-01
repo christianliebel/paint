@@ -126,6 +126,14 @@ export async function removeFile(
  * the browser gives it, and the rule of 30 characters does not apply.
  * Windows 95 shows a name stored in capitals with a first capital
  * ("RCA.BMP" as "Rca"); the name is shown here as it is stored.
+ *
+ * Known difference, not built: with the page's font the name starts 6
+ * pixels after the start of "1" and 8 after the other digits, and the
+ * digit's underline is 4 pixels long under "1" and 6 under the others; in
+ * Windows 95 Paint the name starts 10 pixels after the start of every digit
+ * and the underline is 6 pixels long and starts one column left of the
+ * digit. The space itself is as wide as there; the difference comes from
+ * the font's digits.
  */
 export function getRecentFileCaption(index: number, name: string): string {
   return `${index + 1} ${getNameWithoutExtension(name)}`;
