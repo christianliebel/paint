@@ -1434,6 +1434,24 @@ describe('Drawing', () => {
       });
     }
 
+    // Not measured: a pen, which Windows 95 does not know and which leaves
+    // the picture in the browser as the picture changes its size under it.
+    // It keeps the position of the press here as the mouse does.
+    it('keeps the position of the press as a pen leaves the picture', () => {
+      cy.pressKeys('Escape');
+      cy.picture().then(($canvas) => {
+        const view = $canvas[0].ownerDocument.defaultView as Window &
+          typeof globalThis;
+        $canvas[0].dispatchEvent(
+          new view.PointerEvent('pointerleave', {
+            pointerType: 'pen',
+            buttons: 1,
+          }),
+        );
+      });
+      position('40,30');
+    });
+
     describe('over the tool box', () => {
       // How long the pointer rests on a tool button before its tip shows,
       // see TOOL_TIP_DELAY.

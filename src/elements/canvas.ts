@@ -277,6 +277,11 @@ export class Canvas extends LitElement {
    * held since then.
    */
   private cancelled = false;
+  /**
+   * Whether the cancelled press kept the position of the press in the
+   * status bar, see cancel(); it keeps it while the button is held.
+   */
+  private keptPressPosition = false;
   private previewColor: 'primary' | 'secondary' = 'primary';
   private lastPointerEventTime = 0;
   private lastPointerPosition?: PointerPosition;
@@ -2092,9 +2097,10 @@ export class Canvas extends LitElement {
     // other button and when the window loses the focus. A finger shows the
     // pointer's position as before, also when a second one takes the drag
     // away (touch has no original).
+    this.keptPressPosition =
+      this.keepsPressPosition() && this.touches.touches.length === 0;
     const keepsPosition =
-      (wasPointerDown && !this.showsPosition()) ||
-      (this.keepsPressPosition() && this.touches.touches.length === 0);
+      (wasPointerDown && !this.showsPosition()) || this.keptPressPosition;
     this.pointerDown = false;
 
     if (!wasPointerDown && text.active) {
@@ -2588,6 +2594,7 @@ export class Canvas extends LitElement {
 
   private endCancel(): void {
     this.textBoxEnded = false;
+    this.keptPressPosition = false;
     if (this.cancelled) {
       this.cancelled = false;
       this.updateCursor();
@@ -2974,7 +2981,9 @@ export class Canvas extends LitElement {
     // position as it is, see dispatchCoordinates().
     const onTextBox =
       event && this.isOverTextBox(...this.getTextBoxPixel(event));
-    if (!onTextBox && !this.keepsPressPosition()) {
+    const keepsPress =
+      this.keepsPressPosition() || (this.cancelled && this.keptPressPosition);
+    if (!onTextBox && !keepsPress) {
       this.dispatchEvent(
         new CustomEvent('coordinate', { bubbles: true, composed: true }),
       );
