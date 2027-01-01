@@ -12,7 +12,11 @@
     "file_handlers": [{
         "action": "/",
         "accept": {
-            "image/png": [".png"]
+            "image/bmp": [".bmp", ".dib"],
+            "image/jpeg": [".jpg", ".jpeg", ".jpe", ".jfif"],
+            "image/gif": [".gif"],
+            "image/png": [".png"],
+            "image/webp": [".webp"]
         },
         "icons": [{
             "src": "favicon.ico",
@@ -27,33 +31,25 @@
             "files": [{
                 "name": "image",
                 "accept": [
-                    "image/png",
-                    "image/x-png",
-                    "image/apng",
-                    "image/jpeg",
-                    "image/jpg",
-                    "image/pjpeg",
                     "image/bmp",
                     "image/x-bmp",
                     "image/x-ms-bmp",
+                    "image/jpeg",
+                    "image/jpg",
+                    "image/pjpeg",
                     "image/gif",
+                    "image/png",
+                    "image/x-png",
                     "image/webp",
-                    "image/avif",
-                    "image/x-icon",
-                    "image/vnd.microsoft.icon",
-                    "image/ico",
-                    "image/icon",
-                    ".png",
-                    ".apng",
-                    ".jpg",
-                    ".jpeg",
-                    ".jfif",
                     ".bmp",
                     ".dib",
+                    ".jpg",
+                    ".jpeg",
+                    ".jpe",
+                    ".jfif",
                     ".gif",
-                    ".webp",
-                    ".avif",
-                    ".ico"
+                    ".png",
+                    ".webp"
                 ]
             }]
         }

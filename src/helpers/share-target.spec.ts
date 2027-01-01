@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  getFileHandlerAccept,
   getSharedImageAccept,
   isSharedImage,
   pickSharedImage,
@@ -117,13 +118,48 @@ function share(body?: FormData, path = SHARE_TARGET_PATH): Request {
 }
 
 describe('the image formats', () => {
+  const manifest = JSON.parse(
+    readFileSync(join(__dirname, '../../public/manifest.webmanifest'), 'utf8'),
+  );
+
+  it('are those of the list, with their types and their extensions', () => {
+    expect(getSharedImageAccept()).toEqual([
+      'image/bmp',
+      'image/x-bmp',
+      'image/x-ms-bmp',
+      'image/jpeg',
+      'image/jpg',
+      'image/pjpeg',
+      'image/gif',
+      'image/png',
+      'image/x-png',
+      'image/webp',
+      '.bmp',
+      '.dib',
+      '.jpg',
+      '.jpeg',
+      '.jpe',
+      '.jfif',
+      '.gif',
+      '.png',
+      '.webp',
+    ]);
+  });
+
+  it('are the ones the file handler of the manifest declares', () => {
+    expect(getFileHandlerAccept()).toEqual({
+      'image/bmp': ['.bmp', '.dib'],
+      'image/jpeg': ['.jpg', '.jpeg', '.jpe', '.jfif'],
+      'image/gif': ['.gif'],
+      'image/png': ['.png'],
+      'image/webp': ['.webp'],
+    });
+    expect(manifest.file_handlers).toHaveLength(1);
+    expect(manifest.file_handlers[0].action).toBe('/');
+    expect(manifest.file_handlers[0].accept).toEqual(getFileHandlerAccept());
+  });
+
   it('are the ones the manifest declares', () => {
-    const manifest = JSON.parse(
-      readFileSync(
-        join(__dirname, '../../public/manifest.webmanifest'),
-        'utf8',
-      ),
-    );
     expect(manifest.share_target.action).toBe(SHARE_TARGET_PATH);
     expect(manifest.share_target.method).toBe('POST');
     expect(manifest.share_target.enctype).toBe('multipart/form-data');

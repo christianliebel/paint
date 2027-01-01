@@ -1,6 +1,10 @@
 import { UNTITLED } from '../data/untitled';
 import type { DrawingContext } from '../models/drawing-context';
-import { getImageFormat, IMAGE_HEADER_LENGTH } from './image-formats';
+import {
+  getImageFormat,
+  IMAGE_FORMATS,
+  IMAGE_HEADER_LENGTH,
+} from './image-formats';
 
 /*
  * The page's side of the Web Share Target API: an image shared with the
@@ -24,35 +28,29 @@ export const SHARE_TARGET_HASH = '#share-target';
 export const SHARE_TARGET_FIELD = 'image';
 
 /**
- * The image types a share may bring, with their file extensions, as the
- * manifest's share_target declares them, both the types and the
- * extensions, as systems describe a file by one or the other. Which shared
- * file is opened is decided by its first bytes, see pickSharedImage().
+ * The accept list of the manifest's share_target: the media types of the
+ * formats of the application's list, then their extensions, as systems
+ * describe a file by one or the other, see IMAGE_FORMATS. Which shared file
+ * is opened is decided by its first bytes, see pickSharedImage().
  */
-export const SHARED_IMAGE_TYPES: Readonly<Record<string, readonly string[]>> = {
-  'image/png': ['.png'],
-  'image/x-png': [],
-  'image/apng': ['.apng'],
-  'image/jpeg': ['.jpg', '.jpeg', '.jfif'],
-  'image/jpg': [],
-  'image/pjpeg': [],
-  'image/bmp': ['.bmp', '.dib'],
-  'image/x-bmp': [],
-  'image/x-ms-bmp': [],
-  'image/gif': ['.gif'],
-  'image/webp': ['.webp'],
-  'image/avif': ['.avif'],
-  'image/x-icon': ['.ico'],
-  'image/vnd.microsoft.icon': [],
-  'image/ico': [],
-  'image/icon': [],
-};
-
-/** The accept list of the manifest's share_target: types, then extensions. */
 export function getSharedImageAccept(): string[] {
-  const types = Object.keys(SHARED_IMAGE_TYPES);
-  const extensions = Object.values(SHARED_IMAGE_TYPES).flat();
-  return [...types, ...new Set(extensions)];
+  return [
+    ...IMAGE_FORMATS.flatMap(({ mimeTypes }) => mimeTypes),
+    ...IMAGE_FORMATS.flatMap(({ extensions }) => extensions),
+  ];
+}
+
+/**
+ * The accept member of the manifest's file handler: the usual media type
+ * of each format of the application's list, with its extensions.
+ */
+export function getFileHandlerAccept(): Record<string, string[]> {
+  return Object.fromEntries(
+    IMAGE_FORMATS.map(({ mimeTypes, extensions }) => [
+      mimeTypes[0],
+      [...extensions],
+    ]),
+  );
 }
 
 /**
