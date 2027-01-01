@@ -20,7 +20,10 @@ const HELP_TEXT = 'Opens this document.';
  * The entry that shows while the list is empty, grey. Windows 95 Paint's
  * menu holds it; with no recent file its File menu is three entries shorter
  * than with four (255 rows high instead of 306), so one entry stays. Not
- * measured: its look, as the list could not be emptied.
+ * measured: its look, as the list could not be emptied. Seen once, not
+ * built: when Cancel at the question removed the last entry, the menu kept
+ * that entry's text as a grey line in its place; here the placeholder
+ * shows.
  */
 const PLACEHOLDER: MenuEntry = {
   caption: 'Recent File',
@@ -38,9 +41,22 @@ const PLACEHOLDER: MenuEntry = {
  * to save comes first (4); No opens the file (1). Windows 95 Paint's own
  * behaviour, copied here: Cancel opens nothing and REMOVES the chosen entry
  * from the list, also when it is the entry of the file that is open (3). A
- * file that cannot be read is removed after its message. Not measured: Yes
- * followed by a save that fails or is cancelled, which removes the entry
- * here as Cancel does.
+ * file that cannot be read is removed after its message. Yes on an
+ * untitled picture followed by a Save As that is cancelled opens nothing
+ * either and removes the chosen entry as well; the picture and its title
+ * stay (2 of 2). Yes on an opened file saves it without a dialog, then the
+ * chosen entry opens: it is first on the list and the saved file second
+ * (2 of 2). Not measured: a save that fails, which removes the entry here as
+ * a cancelled one does.
+ *
+ * Measured as well (2 of 2 each): an open box for a text is put into the
+ * picture before the question, as File > Open does; an open polygon on an
+ * otherwise unchanged picture is closed, which is a change, so the
+ * question comes, although File > Open itself closes the polygon and asks
+ * nothing before its dialog; after Cancel the polygon stays closed (1), No
+ * opens the file (1). Both take the way of openDocument(), which finishes
+ * the shape before the question. Not measured: other shapes still being
+ * drawn, such as a curve, which take the same way here.
  *
  * The application's own: the browser may ask whether the application may
  * read the file again. It asks only in answer to the click or the key that
@@ -98,10 +114,11 @@ export class RecentFileAction implements MenuAction {
    * verify that the correct path and file name are given." (2 readings).
    * After OK the entry is removed and the others move up (2); the picture,
    * its title and its unsaved changes stay (2). On a changed picture the
-   * question to save comes first, then after No the message (1). Not
-   * measured: Cancel at that question, which shows no message here and
-   * removes the entry as Cancel does for a file that is there; a shape
-   * still being drawn on an unchanged picture, which is left as it is here.
+   * question to save comes first, then after No the message (1); after Yes
+   * the picture is saved, then the message comes and the entry is removed
+   * (2 of 2); after Cancel no message comes and the entry is removed (1,
+   * a second reading ended the same). Not measured: a shape still being
+   * drawn on an unchanged picture, which is left as it is here.
    */
   private async refuseVanishedFile(
     drawingContext: DrawingContext,
