@@ -8,6 +8,7 @@ import {
 } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { DIALOG_HELP_TEXTS } from '../../data/dialog-help';
+import { listenToPagePointer } from '../../helpers/app-presses';
 import { placesOwnWindows } from '../../helpers/app-room';
 import {
   blockBrowserClick,
@@ -122,6 +123,8 @@ export class WindowHelp extends LitElement {
    */
   private focusBeforeMenu: Element | null = null;
   private stopFollowingActivity?: () => void;
+  /** Stops hearing the presses of the page, see notePressedControl(). */
+  private stopHearingPresses?: () => void;
   /**
    * The keys kept while the question-mark button is pressed again, see
    * getHelpStep().
@@ -217,11 +220,21 @@ export class WindowHelp extends LitElement {
         this.handle({ type: 'key', key: 'Escape', shiftKey: false });
       }
     });
+    // The page sees a press in a closed shadow root around the application
+    // only on the root's host: the control that it holds is told once the
+    // press reaches the application, see listenToPagePointer().
+    this.stopHearingPresses = listenToPagePointer(
+      this,
+      'pointerdown',
+      notePressedControl,
+    );
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.stopFollowingActivity?.();
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = undefined;
   }
 
   protected willUpdate(changedProperties: PropertyValues): void {
@@ -1038,6 +1051,18 @@ const isControl = (target: EventTarget): boolean =>
       (target.type === 'radio' || target.type === 'checkbox')));
 
 /**
+ * Notes the control whose release acts that the left button of a press
+ * holds, if any, see heldControl.
+ */
+function notePressedControl(event: PointerEvent): void {
+  if (event.button === 0) {
+    heldControl = event.composedPath().find((target) => isControl(target)) as
+      Element | undefined;
+    heldPointer = heldControl ? event.pointerId : undefined;
+  }
+}
+
+/**
  * Returns whether the help leaves a key to the dialog: the keys of a
  * message in front of the dialog are its own, and so are those of a dialog
  * that waits after Alt, see getAltTapKeyDownStep(). Measured in Windows 95
@@ -1281,10 +1306,7 @@ const onButton = (event: PointerEvent, type: 'press' | 'release'): void => {
   }
   if (type === 'press') {
     layers.forEach((layer) => layer.endStalePress());
-    if (event.button === 0) {
-      heldControl = event.composedPath().find(isControl) as Element | undefined;
-      heldPointer = heldControl ? event.pointerId : undefined;
-    }
+    notePressedControl(event);
   } else {
     if (event.pointerId === heldPointer) {
       heldPointer = undefined;

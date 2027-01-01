@@ -1,5 +1,6 @@
 import {
   hasTrustedInput,
+  trustedButton,
   trustedClick,
   trustedDrag,
   trustedKey,
@@ -322,6 +323,24 @@ const drawing = (): Cypress.Chainable<{
       // Twice the delay of a tip.
       cy.tick(1280);
       app().find('paint-tool-box').find('.tool-tip').should('not.be.visible');
+    });
+
+    it('keeps OK held through Shift+F1 from closing the dialog', () => {
+      cy.openPaint({ path });
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('e', 'KeyE', 69, ['ctrl']);
+      const ok = () =>
+        app()
+          .find('paint-dialog-attributes')
+          .find('paint-button')
+          .filter((_, button) => button.textContent?.trim() === 'OK');
+      ok().then(($ok) => trustedButton($ok, 'press'));
+      trustedKey('F1', 'F1', 112, ['shift']);
+      app().find('paint-help-window').should('not.have.prop', 'text', '');
+      ok().then(($ok) => trustedButton($ok, 'release'));
+      app().find('paint-dialog-attributes').should('exist');
     });
   });
 });
