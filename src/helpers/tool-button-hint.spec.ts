@@ -112,18 +112,41 @@ describe('ToolButtonHint', () => {
     expect(shown).toEqual([HINT, HINT]);
   });
 
-  // Measured in Windows 95 Paint (2 of 2 each): the menu mode ends the kept
-  // hint, and a right click on a button gives the hover's result, the idle
-  // text once the pointer leaves.
+  // Measured in Windows 95 Paint (2 of 2): the menu mode ends the kept hint
+  // of the button clicked last. The text with the next tip and the idle text
+  // as the pointer leaves are those of a hover.
   test('keeps the hint of a click before the menu bar no longer', () => {
     const { hint, shown } = createHint();
     rest(hint);
     hint.click(HINT);
     hint.menuBarTookField();
-    hint.press(HINT);
+    hint.tipShown(HINT);
     hint.leave();
 
     expect(shown).toEqual([HINT, HINT, IDLE]);
+  });
+
+  // Not measured: a right or middle press after the menu bar ended, with the
+  // pointer resting on the button since before, which shows nothing here.
+  test('shows nothing for a press after the menu bar over a shown text', () => {
+    const { hint, shown } = createHint();
+    rest(hint);
+    hint.menuBarTookField();
+    hint.menuBarTookField();
+    hint.press(HINT);
+
+    expect(shown).toEqual([HINT]);
+  });
+
+  // Not measured: a press after the menu bar on a button whose text had not
+  // shown before shows the text at once, as a press without the bar.
+  test('shows the text for a press after the menu bar over no text', () => {
+    const { hint, shown } = createHint();
+    hint.enter(HINT, createContext());
+    hint.menuBarTookField();
+    hint.press(HINT);
+
+    expect(shown).toEqual([HINT]);
   });
 
   // Not measured: a press before the text has shown shows it at once, and

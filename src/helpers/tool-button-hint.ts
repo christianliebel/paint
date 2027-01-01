@@ -103,6 +103,8 @@ export class ToolButtonHint {
   private armed = false;
   private shown = false;
   private clicked = false;
+  /** Set while the text had shown before the menu bar took the field. */
+  private shownBeforeBar = false;
 
   /**
    * @param show Puts the given hint into the status bar, or the idle text
@@ -121,6 +123,7 @@ export class ToolButtonHint {
     pointer?: EnteringPointer,
   ): void {
     this.clicked = false;
+    this.shownBeforeBar = false;
     this.armed = !drawingContext || !isMagnifierHeld(drawingContext);
     if (pointer && showsAtOnce(pointer)) {
       this.tipShown(hint);
@@ -141,10 +144,14 @@ export class ToolButtonHint {
    *
    * Not measured: a press of any button before the text has shown, which
    * shows the text at once here, as before; a middle or right press then
-   * puts the idle text back as the pointer leaves, as before.
+   * puts the idle text back as the pointer leaves, as before. Not measured:
+   * such a press after the menu bar ended with the pointer resting on the
+   * button since before, which shows nothing here, as before.
    */
   press(hint: string): void {
-    this.tipShown(hint);
+    if (!this.shownBeforeBar) {
+      this.tipShown(hint);
+    }
   }
 
   /**
@@ -169,6 +176,7 @@ export class ToolButtonHint {
    * at the margin and over the picture.
    */
   menuBarTookField(): void {
+    this.shownBeforeBar ||= this.shown;
     this.shown = false;
     this.clicked = false;
   }
@@ -183,6 +191,7 @@ export class ToolButtonHint {
     }
     this.armed = false;
     this.shown = false;
+    this.shownBeforeBar = false;
   }
 }
 
