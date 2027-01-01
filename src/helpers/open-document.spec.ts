@@ -4,7 +4,8 @@ import { BLACK_AND_WHITE_PALETTE } from './black-and-white';
 import { handleUnsavedChanges } from './handle-unsaved-changes';
 import type { History } from './history';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
-import { openDocument } from './open-document';
+import { showWarning } from './message-box';
+import { openDocument, refuseDroppedFolder } from './open-document';
 import { UnreadableFileError } from './unreadable-file';
 
 jest.mock('./handle-unsaved-changes', () => ({
@@ -12,6 +13,7 @@ jest.mock('./handle-unsaved-changes', () => ({
   hasUnsavedChanges: ({ document }: DrawingContext) => document.dirty,
 }));
 jest.mock('./load-file-and-adjust-canvas');
+jest.mock('./message-box', () => ({ showWarning: jest.fn() }));
 
 const handleUnsavedChangesMock = jest.mocked(handleUnsavedChanges);
 const loadFileAndAdjustCanvasMock = jest.mocked(loadFileAndAdjustCanvas);
@@ -591,5 +593,69 @@ describe('openDocument', () => {
     expect(drawingContext.document.dirty).toBe(true);
     expect(history.clear).not.toHaveBeenCalled();
     expect(history.commit).not.toHaveBeenCalled();
+  });
+});
+
+describe('refuseDroppedFolder', () => {
+  const MESSAGE = 'Unable to read from ipoint, it is opened by someone else.';
+  let calls: string[];
+  let drawingContext: DrawingContext;
+
+  beforeEach(() => {
+    calls = [];
+    drawingContext = {
+      document: { title: 'untitled', dirty: true },
+      history: { commit: () => calls.push('commit') },
+      element: {},
+      tool: {
+        instance: {
+          onFinish: () => {
+            calls.push('finish');
+            return true;
+          },
+        },
+      },
+    } as unknown as DrawingContext;
+    handleUnsavedChangesMock.mockReset();
+    handleUnsavedChangesMock.mockImplementation(async () => {
+      calls.push('question');
+    });
+    jest.mocked(showWarning).mockReset();
+    jest.mocked(showWarning).mockImplementation(async (_owner, prompt) => {
+      calls.push(prompt);
+    });
+  });
+
+  // Measured in Windows 95 Paint: the question first (4 of 4), after No the
+  // message, and the picture still counts as changed (2 of 2).
+  test('asks to save a changed picture before the message', async () => {
+    await refuseDroppedFolder('ipoint', drawingContext);
+
+    expect(calls).toEqual(['finish', 'commit', 'question', MESSAGE]);
+    expect(showWarning).toHaveBeenCalledWith(drawingContext.element, MESSAGE);
+    expect(drawingContext.document).toEqual({ title: 'untitled', dirty: true });
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): no message after Cancel.
+  test('shows no message when the question is cancelled', async () => {
+    handleUnsavedChangesMock.mockRejectedValue(
+      new Error('User cancelled operation.'),
+    );
+
+    await refuseDroppedFolder('ipoint', drawingContext);
+
+    expect(calls).toEqual(['finish', 'commit']);
+    expect(drawingContext.document).toEqual({ title: 'untitled', dirty: true });
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): on an untouched picture the
+  // message comes at once.
+  test('shows the message at once on an unchanged picture', async () => {
+    drawingContext.document.dirty = false;
+
+    await refuseDroppedFolder('ipoint', drawingContext);
+
+    expect(calls).toEqual([MESSAGE]);
+    expect(handleUnsavedChangesMock).not.toHaveBeenCalled();
   });
 });

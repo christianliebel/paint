@@ -1,12 +1,13 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { isDialogOpen } from './dialog';
-import { showWarning } from './message-box';
-import { openDocument } from './open-document';
+import { openDocument, refuseDroppedFolder } from './open-document';
 import { registerDragDrop } from './register-drag-drop';
 
 jest.mock('./dialog', () => ({ isDialogOpen: jest.fn() }));
-jest.mock('./message-box', () => ({ showWarning: jest.fn() }));
-jest.mock('./open-document', () => ({ openDocument: jest.fn() }));
+jest.mock('./open-document', () => ({
+  openDocument: jest.fn(),
+  refuseDroppedFolder: jest.fn(),
+}));
 
 const isDialogOpenMock = jest.mocked(isDialogOpen);
 const openDocumentMock = jest.mocked(openDocument);
@@ -200,11 +201,8 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock).not.toHaveBeenCalled();
-    expect(jest.mocked(showWarning).mock.calls).toEqual([
-      [
-        drawingContext.element,
-        'Unable to read from Measure, it is opened by someone else.',
-      ],
+    expect(jest.mocked(refuseDroppedFolder).mock.calls).toEqual([
+      ['Measure', drawingContext],
     ]);
   });
 
@@ -222,11 +220,8 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock).not.toHaveBeenCalled();
-    expect(jest.mocked(showWarning).mock.calls).toEqual([
-      [
-        drawingContext.element,
-        'Unable to read from Measure, it is opened by someone else.',
-      ],
+    expect(jest.mocked(refuseDroppedFolder).mock.calls).toEqual([
+      ['Measure', drawingContext],
     ]);
   });
 
@@ -251,7 +246,7 @@ describe('a drag that carries files', () => {
     await send('drop', event);
 
     expect(openDocumentMock).not.toHaveBeenCalled();
-    expect(showWarning).not.toHaveBeenCalled();
+    expect(refuseDroppedFolder).not.toHaveBeenCalled();
   });
 
   test('passes over an item whose file cannot be read', async () => {

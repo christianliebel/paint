@@ -1,7 +1,6 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { isDialogOpen } from './dialog';
-import { showWarning } from './message-box';
-import { openDocument } from './open-document';
+import { openDocument, refuseDroppedFolder } from './open-document';
 
 /**
  * A file of a drop, taken from the drop's data before it is emptied: the
@@ -123,9 +122,9 @@ function takeFiles(dataTransfer: DataTransfer): DroppedFile[] {
  * someone else." titled "Paint", with the warning icon and OK and the grey
  * close button; the folder MEASURE is named as the folder window showed it,
  * here the name is the one the browser gives. Afterwards the picture is
- * unchanged. Not measured: the window menu of that message, a folder
- * dropped on a changed picture, which asks nothing here, and a folder
- * dropped together with a file, of which the file is opened here.
+ * unchanged; on a changed picture the question to save comes first, see
+ * refuseDroppedFolder(). Not measured: the window menu of that message, and
+ * a folder dropped together with a file, of which the file is opened here.
  */
 async function openFirstFile(
   files: DroppedFile[],
@@ -139,10 +138,7 @@ async function openFirstFile(
   if (found && 'file' in found) {
     await openDocument(found.file, found.handle, drawingContext, true);
   } else if (folder && 'folder' in folder) {
-    await showWarning(
-      drawingContext.element,
-      `Unable to read from ${folder.folder}, it is opened by someone else.`,
-    );
+    await refuseDroppedFolder(folder.folder, drawingContext);
   }
 }
 
