@@ -1,5 +1,6 @@
 import { openDocument } from '../../helpers/open-document';
 import {
+  forgetRecentFile,
   getRecentFileCaption,
   getRecentFiles,
 } from '../../helpers/recent-files';
@@ -26,15 +27,54 @@ const PLACEHOLDER: MenuEntry = {
 };
 
 /**
- * Opens a file of the list of recent files.
+ * Opens a file of the list of recent files, as File > Open does, see
+ * openDocument(): a changed picture brings the question to save first.
+ *
+ * Measured in Windows 95 Paint: the entry chosen by its digit or by a
+ * click opens its file at once on an unchanged picture (4 readings), and
+ * the file goes to the top of the list. On a changed picture the question
+ * to save comes first (4); No opens the file (1). Windows 95 Paint's own
+ * behaviour, copied here: Cancel opens nothing and REMOVES the chosen entry
+ * from the list, also when it is the entry of the file that is open (3). A
+ * file that cannot be read is removed after its message. Not measured: Yes
+ * followed by a save that fails or is cancelled, which removes the entry
+ * here as Cancel does.
+ *
+ * The application's own: the browser may ask whether the application may
+ * read the file again. It asks only in answer to the click or the key that
+ * chose the entry, and that moment has passed once the question to save is
+ * answered: a file that may not be read yet is asked for first, before the
+ * question to save; a file that may be read keeps Windows 95 Paint's order.
  */
 export class RecentFileAction implements MenuAction {
   constructor(readonly handle: FileSystemFileHandle) {}
 
   async execute(drawingContext: DrawingContext): Promise<void> {
     const { handle } = this;
-    await openDocument(await handle.getFile(), handle, drawingContext);
+    if (!(await mayRead(handle))) {
+      return;
+    }
+    const opened = await openDocument(
+      await handle.getFile(),
+      handle,
+      drawingContext,
+    );
+    if (!opened) {
+      await forgetRecentFile(handle);
+    }
   }
+}
+
+/**
+ * Returns whether the file may be read, after the browser has asked the
+ * user where it has to.
+ */
+async function mayRead(handle: FileSystemFileHandle): Promise<boolean> {
+  const descriptor = { mode: 'read' } as const;
+  if ((await handle.queryPermission(descriptor)) === 'granted') {
+    return true;
+  }
+  return (await handle.requestPermission(descriptor)) === 'granted';
 }
 
 let cache:
