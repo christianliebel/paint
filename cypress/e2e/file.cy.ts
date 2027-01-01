@@ -380,6 +380,41 @@ describe('File', () => {
     expectOpenedPng('dot.png');
   });
 
+  // Measured in Windows 95 Paint (2 of 2 each): File > Open of an icon file
+  // or a cursor file on an untouched picture brings the message that the
+  // file cannot be read; the picture stays an untitled one. The browser
+  // would decode the icon of a PNG.
+  it('refuses an icon file by File > Open', () => {
+    cy.menu('File', 'New');
+    answerSaveChanges('No');
+    makePng('icon.png').then(async (png) => {
+      // The header of an icon file with one icon: its entry points to the
+      // PNG after it.
+      const header = new Uint8Array(22);
+      const view = new DataView(header.buffer);
+      view.setUint16(2, 1, true);
+      view.setUint16(4, 1, true);
+      header.set([8, 6], 6);
+      view.setUint32(14, png.size, true);
+      view.setUint32(18, header.length, true);
+      files.toOpen = new File([header, await png.arrayBuffer()], 'ICON.ICO');
+    });
+    cy.menu('File', 'Open...');
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should(
+        'have.text',
+        'ICON.ICO\nPaint cannot read this file.\nThis is not a valid bitmap file.',
+      );
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    cy.title().should('equal', 'untitled - Paint');
+    cy.picture().should(($canvas) => {
+      expect($canvas[0].width).not.to.equal(8);
+    });
+  });
+
   it('opens a PNG that is dropped on the application', () => {
     makePng('dropped.png').then(dropFile);
     answerSaveChanges('No');
