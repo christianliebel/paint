@@ -1257,6 +1257,42 @@ describe('Menus', () => {
       shows(name);
     };
 
+    // Not measured: a press of the middle button before the text has shown;
+    // the text shows at once then and the idle text comes back as the
+    // pointer leaves.
+    it('shows the text of a tool button at a middle press before its tip', () => {
+      const helpText = (): Cypress.Chainable<JQuery> =>
+        cy
+          .paintApp()
+          .find('paint-status-bar')
+          .find('paint-inset-container')
+          .first();
+      const idle = 'For Help, click Help Topics on the Help Menu.';
+      button('Line').hover();
+      cy.tick(delay - 1);
+      helpText().should('have.text', idle);
+      // Sent directly: cy.pointerAt() moves the clock on before a press.
+      button('Line').then(($button) => {
+        const view = $button[0].ownerDocument.defaultView as Window &
+          typeof globalThis;
+        $button[0].dispatchEvent(
+          new view.PointerEvent('pointerdown', {
+            bubbles: true,
+            composed: true,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+            button: 1,
+            buttons: 4,
+          }),
+        );
+      });
+      helpText().should('contain.text', 'Draws a straight line');
+      hidden();
+      button('Line').then(($button) => leave($button));
+      helpText().should('have.text', idle);
+    });
+
     // Measured in Windows 95 Paint: pressed on the picture, held onto a tool
     // button and released there without a move: the tip after the delay.
     it('shows the tip after a release that ends a drag from the picture', () => {
