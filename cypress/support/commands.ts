@@ -7,7 +7,7 @@ import {
   symbolRows,
   toSymbols,
 } from './pixels';
-import { elementAt } from './dom';
+import { elementAt, isWithin } from './dom';
 
 /**
  * Where the dev server serves the application, as the workflow starts it.
@@ -234,18 +234,6 @@ Cypress.Commands.add(
     });
   },
 );
-
-/**
- * Returns whether the given element is the other one or lies inside it,
- * also inside its shadow root.
- */
-function isWithin(element: Node | null, container: Node): boolean {
-  let node = element;
-  while (node && node !== container) {
-    node = node.parentNode ?? (node as ShadowRoot).host ?? null;
-  }
-  return node === container;
-}
 
 /**
  * Sends a pointer event of a mouse or a pen to whatever lies under the given
