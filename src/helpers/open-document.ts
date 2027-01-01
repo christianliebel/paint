@@ -18,6 +18,7 @@ import { resetView } from './magnifier';
 import { showWarning } from './message-box';
 import { isBitmapFileName } from './bitmap-file';
 import { isPngFileName } from './png-file-name';
+import { rememberRecentFile } from './recent-files';
 import { UnreadableFileError } from './unreadable-file';
 import { replaceDocument } from './update-document-context';
 
@@ -143,6 +144,10 @@ export async function openDocument(
     currentFile.name,
     drawingContext,
   );
+  // Measured in Windows 95 Paint: a file that was opened, also a dropped one,
+  // goes to the top of the File menu's list of recent files; one that cannot
+  // be read does not enter it, see rememberRecentFile().
+  void rememberRecentFile(handle);
   return true;
 }
 

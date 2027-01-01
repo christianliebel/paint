@@ -6,6 +6,7 @@ import type { History } from './history';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { showWarning } from './message-box';
 import { openDocument, refuseDroppedFolder } from './open-document';
+import { rememberRecentFile } from './recent-files';
 import { UnreadableFileError } from './unreadable-file';
 
 jest.mock('./handle-unsaved-changes', () => ({
@@ -14,9 +15,11 @@ jest.mock('./handle-unsaved-changes', () => ({
 }));
 jest.mock('./load-file-and-adjust-canvas');
 jest.mock('./message-box', () => ({ showWarning: jest.fn() }));
+jest.mock('./recent-files', () => ({ rememberRecentFile: jest.fn() }));
 
 const handleUnsavedChangesMock = jest.mocked(handleUnsavedChanges);
 const loadFileAndAdjustCanvasMock = jest.mocked(loadFileAndAdjustCanvas);
+const rememberRecentFileMock = jest.mocked(rememberRecentFile);
 
 function createFile(name: string): File {
   return { name } as File;
@@ -575,6 +578,51 @@ describe('openDocument', () => {
     expect(drawingContext.document.dirty).toBe(false);
     expect(drawingContext.document.generation).toBe(1);
     expect(drawingContext.magnifierSize).toBeUndefined();
+  });
+
+  describe('and the list of recent files', () => {
+    beforeEach(() => rememberRecentFileMock.mockReset());
+
+    // Measured in Windows 95 Paint: File > Open and a dropped file put the
+    // file at the top of the list (8 readings, 1).
+    test.each(['image.png', 'image.webp'])(
+      'puts the opened file %s on the list',
+      async (name) => {
+        const handle = createHandle(name);
+
+        await openDocument(createFile(name), handle, drawingContext, true);
+
+        expect(rememberRecentFileMock).toHaveBeenCalledTimes(1);
+        expect(rememberRecentFileMock).toHaveBeenCalledWith(handle);
+      },
+    );
+
+    test('puts nothing on the list when the question is cancelled', async () => {
+      handleUnsavedChangesMock.mockRejectedValue(new Error('cancelled'));
+
+      await openDocument(
+        createFile('image.png'),
+        createHandle('image.png'),
+        drawingContext,
+      );
+
+      expect(rememberRecentFileMock).not.toHaveBeenCalled();
+    });
+
+    // Measured: a file that cannot be read does not enter the list.
+    test('puts nothing on the list for a file that is no image', async () => {
+      loadFileAndAdjustCanvasMock.mockRejectedValue(
+        new UnreadableFileError('notes.txt'),
+      );
+
+      await openDocument(
+        createFile('notes.txt'),
+        createHandle('notes.txt'),
+        drawingContext,
+      );
+
+      expect(rememberRecentFileMock).not.toHaveBeenCalled();
+    });
   });
 
   test('keeps the previous document when the file cannot be loaded', async () => {
