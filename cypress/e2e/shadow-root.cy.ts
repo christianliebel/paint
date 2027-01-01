@@ -77,6 +77,45 @@ function clickBeside(button?: 'left' | 'right'): void {
   );
 }
 
+/**
+ * Yields the button of the tool box for the tool of the given name.
+ */
+const toolButton = (name: string): Cypress.Chainable<JQuery<HTMLElement>> =>
+  app()
+    .find('paint-tool')
+    .filter(
+      (_, button) =>
+        (button as { tool?: { tooltip: string } }).tool?.tooltip === name,
+    );
+
+/**
+ * Chooses the tool of the given name and clicks the picture with it.
+ */
+function clickPictureWith(name: string): void {
+  toolButton(name).then(($button) => trustedClick($button));
+  app()
+    .find('paint-canvas')
+    .find('canvas.main')
+    .then(($picture) => trustedClick($picture));
+}
+
+/**
+ * A picture small enough for its middle to lie inside the host's box.
+ */
+const SMALL_PICTURE = (win: Window): void =>
+  win.localStorage.setItem(
+    'paint.canvasSize',
+    JSON.stringify({ width: 120, height: 80 }),
+  );
+
+/**
+ * Yields what the application holds of the text tool and the colours.
+ */
+const drawing = (): Cypress.Chainable<{
+  text: { font: string; size: number };
+  colors: { secondary: string };
+}> => app().its('0.drawingContext');
+
 (['open', 'closed'] as const).forEach((mode) => {
   const path = `${HOST_PAGE}${mode === 'closed' ? '?closed' : ''}`;
 
@@ -172,6 +211,28 @@ function clickBeside(button?: 'left' | 'right'): void {
         .find('paint-window-title-menu')
         .find('paint-menu')
         .should('not.exist');
+    });
+
+    it('chooses a font from the list of the Fonts window by a click', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      clickPictureWith('Text');
+      const fontList = () => app().find('paint-combo-box.font-list');
+      fontList()
+        .find('.arrow')
+        .then(($arrow) => trustedClick($arrow));
+      fontList().should('have.attr', 'open');
+      // The list grows while the fonts of the machine load: the entry is
+      // told by what the field shows after the click.
+      fontList()
+        .find('.entry')
+        .eq(1)
+        .then(($entry) => trustedClick($entry));
+      fontList().should('not.have.attr', 'open');
+      fontList().then(($list) => {
+        const { value } = $list[0] as HTMLElement & { value: string };
+        expect(value).not.to.equal('Arial');
+        drawing().its('text.font').should('equal', value);
+      });
     });
   });
 });
