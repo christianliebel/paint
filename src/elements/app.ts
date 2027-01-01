@@ -27,6 +27,7 @@ import { inlineStyle } from '../helpers/inline-style';
 import { isHelpKey } from '../helpers/help-keys';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
+import { loadRecentFiles } from '../helpers/recent-files';
 import { registerDragDrop } from '../helpers/register-drag-drop';
 import {
   getSelectionScaleStep,
@@ -371,6 +372,8 @@ export class App extends LitElement {
     );
 
     registerDragDrop(this);
+    // The list of recent files of the File menu, once for the page.
+    void loadRecentFiles();
 
     // Which keys the shortcuts hear, see isHotkeyHeard(): those of the box
     // for a text and of the Fonts window, not those of a field of the page
