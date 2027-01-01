@@ -1,5 +1,12 @@
 import { elementAt } from '../support/dom';
-import { BLACK, RED, WHITE, pixelAt, readArea } from '../support/pixels';
+import {
+  BLACK,
+  RED,
+  WHITE,
+  countColor,
+  pixelAt,
+  readArea,
+} from '../support/pixels';
 
 /**
  * The files that the pickers of a fake file system hand out and take in:
@@ -706,7 +713,18 @@ describe('File: the list of recent files', () => {
 
   beforeEach(() => {
     picked = { name: '' };
-    cy.openPaint({ onBeforeLoad: realFileSystem(picked) });
+    cy.openPaint({
+      onBeforeLoad: (win) => {
+        // A new picture smaller than the view: scroll bars that come with a
+        // new size make the browser report a loop of its ResizeObserver on
+        // some machines.
+        win.localStorage.setItem(
+          'paint.canvasSize',
+          JSON.stringify({ width: 300, height: 200 }),
+        );
+        realFileSystem(picked)(win);
+      },
+    });
     writeFiles('a.png', 'b.png', 'c.png', 'd.png', 'e.png');
   });
 
@@ -848,5 +866,107 @@ describe('File: the list of recent files', () => {
       .pixels(5, 5, 1, 1)
       .should((area) => expect(pixelAt(area, 5, 5)).to.equal(BLACK));
     expectRecentEntries('1 a [1]');
+  });
+
+  // Measured (2 of 2): Yes on an opened file saves it without a dialog,
+  // then the chosen entry opens, first on the list, the saved file second.
+  it('saves the opened file for Yes, then opens the chosen entry', () => {
+    openFiles(picked, 'a.png', 'b.png');
+    cy.selectTool('Pencil');
+    cy.clickPixel([5, 5]);
+    cy.menu('File', '2 a');
+    answerSaveChanges('Yes', 'b.png');
+    expectOpenedPng('a.png');
+    expectRecentEntries('1 a [1]', '2 b [2]');
+    // The saved file holds the dot.
+    cy.window()
+      .then(async (win) => {
+        const root = await win.navigator.storage.getDirectory();
+        const file = await (await root.getFileHandle('b.png')).getFile();
+        const bitmap = await win.createImageBitmap(file);
+        const canvas = win.document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+        return { canvas };
+      })
+      .then(({ canvas }) =>
+        expect(pixelAt(readArea(canvas, 5, 5, 1, 1), 5, 5)).to.equal(BLACK),
+      );
+  });
+
+  // Measured (2 of 2): Yes at the question for a file that is gone saves
+  // the picture, then the message comes and the entry is removed.
+  it('saves the picture for Yes before it tells that a chosen file is gone', () => {
+    writeFiles('gone.png');
+    openFiles(picked, 'gone.png', 'b.png');
+    cy.window().then(async (win) => {
+      const root = await win.navigator.storage.getDirectory();
+      await root.removeEntry('gone.png');
+    });
+    cy.selectTool('Pencil');
+    cy.clickPixel([5, 5]);
+    cy.menu('File', '2 gone');
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should('have.text', 'Save changes to b.png?');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('Yes');
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should('contain.text', 'Cannot find this file.');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    cy.title().should('equal', 'b.png - Paint');
+    expectRecentEntries('1 b [1]');
+  });
+
+  // Measured (2 of 2): an open box for a text is put into the picture
+  // before the question; Cancel removes the entry, here the last one.
+  it('puts an open text box into the picture before the question', () => {
+    openFiles(picked, 'a.png');
+    cy.menu('File', 'New');
+    cy.selectTool('Text');
+    cy.drag([
+      [20, 20],
+      [140, 60],
+    ]);
+    cy.paintApp().find('paint-text-area').find('textarea').type('abc');
+    // The Fonts window lies over the menu bar: the keys choose the entry.
+    cy.pressKeys('Alt+F');
+    cy.pressKeys('1');
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should('have.text', 'Save changes to untitled?');
+    cy.picture()
+      .pixels(0, 0, 200, 100)
+      .should((area) => expect(countColor(area, BLACK)).to.be.greaterThan(20));
+    answerSaveChanges('Cancel');
+    expectRecentEntries('(grey) Recent File');
+  });
+
+  // Measured: an open polygon on an otherwise unchanged picture is closed
+  // and the question comes (2 of 2); after Cancel it stays closed (1); No
+  // opens the file (1).
+  it('closes an open polygon and asks to save it', () => {
+    openFiles(picked, 'a.png', 'b.png');
+    cy.menu('File', 'New');
+    drawOpenPolygon();
+    cy.menu('File', '2 a');
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should('have.text', 'Save changes to untitled?');
+    answerSaveChanges('Cancel');
+    // The side that closes it, from (100, 80) back to (40, 40).
+    cy.picture()
+      .pixels(70, 60, 1, 1)
+      .should((area) => expect(pixelAt(area, 70, 60)).to.equal(BLACK));
+    expectRecentEntries('1 b [1]');
+    cy.menu('File', '1 b');
+    answerSaveChanges('No');
+    expectOpenedPng('b.png');
   });
 });
