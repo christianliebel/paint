@@ -4,6 +4,7 @@ import {
   trustedClick,
   trustedDrag,
   trustedKey,
+  trustedLetter,
   trustedType,
 } from '../support/trusted-input';
 
@@ -405,6 +406,7 @@ const drawing = (): Cypress.Chainable<{
 
     it('chooses a size from the list of the Fonts window by keys', () => {
       cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      useBrowserFocus();
       clickPictureWith('Text');
       sizeField()
         .find('.field')
@@ -416,7 +418,25 @@ const drawing = (): Cypress.Chainable<{
       sizeField().should('not.have.attr', 'open');
       drawing().its('text.size').should('equal', 14);
       fontsWindow().should('not.have.attr', 'inactive');
+      // The keys stay in the size field: a letter goes there, not into the
+      // text box.
+      trustedLetter('9');
+      sizeField().find('.field').should('have.value', '9');
       app().find('paint-text-area').find('textarea').should('have.value', '');
+    });
+
+    it('gives no keys to the text box after its menu from the Fonts window', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      useBrowserFocus();
+      typeSize('14');
+      const textBox = () => app().find('paint-text-area').find('textarea');
+      textBox().then(($box) => trustedClick($box, 'right'));
+      app().find('paint-text-area').find('paint-menu').should('be.visible');
+      trustedKey('Escape', 'Escape', 27);
+      app().find('paint-text-area').find('paint-menu').should('not.exist');
+      trustedLetter('x');
+      textBox().should('have.value', '');
+      sizeField().find('.field').should('have.value', '14');
     });
 
     it('keeps a size typed into the Fonts window at a press on its arrow', () => {

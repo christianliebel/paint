@@ -155,6 +155,19 @@ export function trustedKey(
 }
 
 /**
+ * Presses and releases the key of a letter with input of the browser
+ * itself: the letter goes where the key goes, see trustedKey(), unlike
+ * typed text, see trustedType().
+ */
+export function trustedLetter(letter: string): void {
+  const code = `Key${letter.toUpperCase()}`;
+  const keyCode = letter.toUpperCase().codePointAt(0) ?? 0;
+  const params = { key: letter, code, windowsVirtualKeyCode: keyCode };
+  send('Input.dispatchKeyEvent', { ...params, type: 'keyDown', text: letter });
+  send('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
+}
+
+/**
  * Types the given text with input of the browser itself into the field
  * that has the focus.
  */
