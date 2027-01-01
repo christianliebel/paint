@@ -2102,6 +2102,7 @@ export class Canvas extends LitElement {
       this.finishTool();
     } else if (!wasPointerDown) {
       this.tool?.onCancel?.(this.drawingContext);
+      this.tool?.onEscape?.(this.drawingContext, !!this.magnifierFrame);
     } else {
       cancelDrag(this.tool, this.drawingContext, cause, isTakenAway);
     }

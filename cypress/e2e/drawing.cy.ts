@@ -1315,4 +1315,25 @@ describe('Drawing', () => {
       });
     });
   });
+
+  // Measured in Windows 95 Paint: Esc while the Magnifier is chosen and its
+  // frame shows, no button held, chooses the tool before at once and leaves
+  // the picture at its normal size.
+  it('goes back to the tool before the Magnifier with Esc', () => {
+    cy.selectTool('Brush');
+    cy.selectTool('Magnifier');
+    cy.picture().hover();
+    cy.pointer('move', [20, 20]);
+    cy.paintApp().find('paint-canvas').find('div.magnifier-frame');
+    cy.pressKeys('Escape');
+    cy.paintApp().should(($app) => {
+      const { drawingContext } = $app[0] as PaintAppElement;
+      expect(drawingContext.tool.tooltip).to.equal('Brush');
+      expect(drawingContext.magnifierSize).to.equal(1);
+    });
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('div.magnifier-frame')
+      .should('not.exist');
+  });
 });

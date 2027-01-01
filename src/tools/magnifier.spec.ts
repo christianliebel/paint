@@ -119,6 +119,23 @@ describe('MagnifierTool', () => {
     expect(drawingContext.tool).toBe(pencil);
   });
 
+  // Measured in Windows 95 Paint: Esc with the frame showing and no button
+  // held chooses the tool before, and the picture keeps its size.
+  test('chooses the tool before it with Esc while its frame shows', () => {
+    new MagnifierTool().onEscape(drawingContext, true);
+    expect(drawingContext.tool).toBe(pencil);
+    expect(drawingContext.magnifierSize).toBe(1);
+    expect(eventsOfType('scroll-picture')).toEqual([]);
+  });
+
+  // Not measured: Esc while no frame shows keeps the Magnifier chosen.
+  test('stays chosen with Esc while no frame shows', () => {
+    drawingContext.magnifierSize = 4;
+    new MagnifierTool().onEscape(drawingContext, false);
+    expect(drawingContext.tool).toBe(magnifier);
+    expect(drawingContext.magnifierSize).toBe(4);
+  });
+
   // Measured in Windows 95 Paint: the cancel loses the last step as well.
   test('chooses the tool before it and loses the last step when the press is cancelled', () => {
     const loseLastStep = jest.fn();
