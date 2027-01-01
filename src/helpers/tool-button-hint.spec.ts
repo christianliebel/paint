@@ -103,6 +103,28 @@ describe('ToolButtonHint', () => {
     expect(shown).toEqual([HINT]);
   });
 
+  test('shows the text again with the next tip after the menu bar', () => {
+    const { hint, shown } = createHint();
+    rest(hint);
+    hint.menuBarTookField();
+    hint.tipShown(HINT);
+
+    expect(shown).toEqual([HINT, HINT]);
+  });
+
+  // Not measured: the button clicked last before the bar became active
+  // puts the idle text back here as the pointer leaves it afterwards.
+  test('keeps the hint of a click before the menu bar no longer', () => {
+    const { hint, shown } = createHint();
+    rest(hint);
+    hint.click(HINT);
+    hint.menuBarTookField();
+    hint.tipShown(HINT);
+    hint.leave();
+
+    expect(shown).toEqual([HINT, HINT, IDLE]);
+  });
+
   // Not measured: a press before the text has shown shows it at once, and
   // without a click the idle text comes back as the pointer leaves.
   test('shows the text at once for a press before the tip', () => {
@@ -313,6 +335,35 @@ describe('ToolButtonHint with the tool tips', () => {
     expect(shown).toEqual(['Line', 'Brush']);
     off('Brush');
     expect(shown).toEqual(['Line', 'Brush', IDLE]);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2 each): with the pointer resting on
+  // Line, the bar made active and ended by Esc or Alt, a move of 1 pixel
+  // brought Line's tip and text together.
+  test('shows the text again with the tip after the menu bar has ended', () => {
+    onto('Line', 20, 150);
+    jest.advanceTimersByTime(TOOL_TIP_DELAY);
+    hints.Line.menuBarTookField();
+    timer.holdBack(true);
+    timer.holdBack(false);
+    jest.advanceTimersByTime(TOOL_TIP_DELAY);
+
+    expect(shown).toEqual(['Line']);
+    timer.move('Line', at(21, 150));
+    jest.advanceTimersByTime(TOOL_TIP_DELAY);
+    expect(shown).toEqual(['Line', 'Line']);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): with the pointer moved onto a
+  // tool while the bar was active, the Esc that ended it brought the
+  // tool's tip and text at once.
+  test('shows the text at once with the tip as the menu bar ends', () => {
+    hints.Line.menuBarTookField();
+    timer.holdBack(true);
+    onto('Line', 20, 150);
+    timer.holdBack(false);
+
+    expect(shown).toEqual(['Line']);
   });
 
   // Measured in Windows 95 Paint (8 of 8): once Line's text and tip show,

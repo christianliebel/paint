@@ -93,14 +93,24 @@ export class ToolBox extends LitElement {
 
   /**
    * The menu bar of the application has become active or ended: no tip
-   * shows while it is active, see ToolTipTimer.holdBack(). The bar of
-   * another application inside this one does not count.
+   * shows while it is active, see ToolTipTimer.holdBack(), and the buttons'
+   * texts come again with their next tips, see Tool.menuBarTookField(). The
+   * bar of another application inside this one does not count.
    */
   private readonly onMenuBarActive = (event: Event): void => {
     const [bar] = event.composedPath();
-    if (getOwnApp(bar as Node) === this.app) {
-      this.toolTips.holdBack((event as CustomEvent<boolean>).detail);
+    if (getOwnApp(bar as Node) !== this.app) {
+      return;
     }
+    const active = (event as CustomEvent<boolean>).detail;
+    if (active) {
+      for (const button of this.renderRoot.querySelectorAll<Tool>(
+        'paint-tool',
+      )) {
+        button.menuBarTookField();
+      }
+    }
+    this.toolTips.holdBack(active);
   };
 
   static get styles(): CSSResultGroup {
