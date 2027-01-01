@@ -138,10 +138,23 @@ export function getFileType({
 }
 
 /**
- * The types of the file dialogs that open a picture: every format of the
+ * The first type of the file dialogs that open a picture, which they start
+ * on: every format of the list, with all its media types and extensions.
+ */
+export const ALL_PICTURE_FILES = 'All Picture Files';
+
+/**
+ * The types of the file dialogs that open a picture: first all the formats
+ * of the list together, see ALL_PICTURE_FILES, then each format of the
  * list, in its order.
  */
 export function getOpenFileTypes(): [FileType, ...FileType[]] {
-  const [first, ...others] = IMAGE_FORMATS;
-  return [getFileType(first), ...others.map((format) => getFileType(format))];
+  return [
+    {
+      description: ALL_PICTURE_FILES,
+      mimeTypes: IMAGE_FORMATS.flatMap(({ mimeTypes }) => mimeTypes),
+      extensions: IMAGE_FORMATS.flatMap(({ extensions }) => extensions),
+    },
+    ...IMAGE_FORMATS.map((format) => getFileType(format)),
+  ];
 }
