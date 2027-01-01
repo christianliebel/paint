@@ -372,8 +372,6 @@ export class App extends LitElement {
     );
 
     registerDragDrop(this);
-    // The list of recent files of the File menu, once for the page.
-    void loadRecentFiles();
 
     // Which keys the shortcuts hear, see isHotkeyHeard(): those of the box
     // for a text and of the Fonts window, not those of a field of the page
@@ -646,6 +644,8 @@ export class App extends LitElement {
     window.addEventListener('keydown', this.keyDownListener);
     window.addEventListener('resize', this.resizeListener);
     connectApp(this);
+    // The list of recent files of the File menu, once for the page.
+    void loadRecentFiles();
   }
 
   disconnectedCallback(): void {
