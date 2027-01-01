@@ -182,6 +182,21 @@ function openAttributes(): void {
 }
 
 /**
+ * Help content made up for the tests: one book of one topic.
+ */
+const CONTENT = {
+  books: [{ title: 'Book 1', entries: [{ topic: 't0' }] }],
+  topics: [
+    {
+      id: 't0',
+      title: 'Topic 0',
+      keywords: [{ entry: 'zero' }],
+      body: [{ kind: 'paragraph', text: 'Zero.' }],
+    },
+  ],
+};
+
+/**
  * Yields what the application holds of the text tool and the colours.
  */
 const drawing = (): Cypress.Chainable<{
@@ -536,6 +551,37 @@ const drawing = (): Cypress.Chainable<{
       // Esc goes to Help Topics, not to a menu bar made active.
       trustedKey('Escape', 'Escape', 27);
       app().find('paint-dialog-help-topics').should('not.exist');
+    });
+
+    it('presses the push button of a topic released over after Esc', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-help')
+        .then(($help) => {
+          ($help[0] as HTMLElement & { content: unknown }).content = CONTENT;
+        });
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('F1', 'F1', 112);
+      // The book opens, and its topic is shown.
+      trustedKey('Enter', 'Enter', 13);
+      trustedKey('ArrowDown', 'ArrowDown', 40);
+      trustedKey('Enter', 'Enter', 13);
+      const topic = () =>
+        app().find('paint-dialog-help-topic:not(.print-only)');
+      app().find('paint-dialog-help-topics').should('not.exist');
+      topic()
+        .find('paint-window')
+        .find('div.title-bar')
+        .then(($title) => trustedButton($title, 'press'));
+      trustedKey('Escape', 'Escape', 27);
+      // Released over Help Topics, which opens it.
+      topic()
+        .find('.bar button')
+        .first()
+        .then(($button) => trustedButton($button, 'release'));
+      app().find('paint-dialog-help-topics').should('exist');
     });
 
     it('keeps OK held in a second application through Shift+F1', () => {
