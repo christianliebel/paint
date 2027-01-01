@@ -5,7 +5,11 @@ import { handleUnsavedChanges } from './handle-unsaved-changes';
 import type { History } from './history';
 import { loadFileAndAdjustCanvas } from './load-file-and-adjust-canvas';
 import { showWarning } from './message-box';
-import { openDocument, refuseDroppedFolder } from './open-document';
+import {
+  openDocument,
+  refuseDroppedFolder,
+  warnAfterQuestion,
+} from './open-document';
 import { rememberRecentFile } from './recent-files';
 import { UnreadableFileError } from './unreadable-file';
 
@@ -707,6 +711,33 @@ describe('refuseDroppedFolder', () => {
     expect(handleUnsavedChangesMock).not.toHaveBeenCalled();
   });
 
+  // A file of the list of recent files that is gone takes this way as well.
+  test.each([
+    [true, ['finish', 'commit', 'question', 'gone']],
+    [false, ['gone']],
+  ])(
+    'tells after the question to save a changed picture (changed: %s)',
+    async (dirty, expected) => {
+      drawingContext.document.dirty = dirty;
+
+      await expect(warnAfterQuestion('gone', drawingContext)).resolves.toBe(
+        true,
+      );
+
+      expect(calls).toEqual(expected);
+    },
+  );
+
+  test('tells that no message was shown after Cancel', async () => {
+    handleUnsavedChangesMock.mockRejectedValue(new Error('cancelled'));
+
+    await expect(warnAfterQuestion('gone', drawingContext)).resolves.toBe(
+      false,
+    );
+
+    expect(calls).toEqual(['finish', 'commit']);
+  });
+
   // Not measured: an open polygon is kept over the question as for a
   // dropped file.
   describe('with an open polygon', () => {
@@ -750,6 +781,12 @@ describe('refuseDroppedFolder', () => {
       await refuseDroppedFolder('folder', drawingContext);
 
       expect(calls).toEqual(['drop answer', 'save', MESSAGE]);
+    });
+
+    test('finishes the polygon before the question for a file that was not dropped', async () => {
+      await warnAfterQuestion('gone', drawingContext);
+
+      expect(calls).toEqual(['finish', 'commit', 'question', 'gone']);
     });
   });
 });

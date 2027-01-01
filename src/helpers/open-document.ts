@@ -173,16 +173,33 @@ export async function refuseDroppedFolder(
   name: string,
   drawingContext: DrawingContext,
 ): Promise<void> {
+  await warnAfterQuestion(
+    `Unable to read from ${name}, it is opened by someone else.`,
+    drawingContext,
+    true,
+  );
+}
+
+/**
+ * Shows a message about a file that cannot be opened, after the question to
+ * save a changed picture, whose unsaved changes it keeps after No, see
+ * refuseDroppedFolder(). The third argument tells whether the file was
+ * dropped, see askToSave(). Returns whether the message was shown: it is
+ * not after Cancel, or a save that fails.
+ */
+export async function warnAfterQuestion(
+  message: string,
+  drawingContext: DrawingContext,
+  isDrop = false,
+): Promise<boolean> {
   if (
     hasUnsavedChanges(drawingContext) &&
-    !(await askToSave(drawingContext, true))
+    !(await askToSave(drawingContext, isDrop))
   ) {
-    return;
+    return false;
   }
-  await showWarning(
-    drawingContext.element,
-    `Unable to read from ${name}, it is opened by someone else.`,
-  );
+  await showWarning(drawingContext.element, message);
+  return true;
 }
 
 /**
