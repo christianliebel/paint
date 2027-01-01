@@ -36,11 +36,12 @@ function createHandle(name: string): FileSystemFileHandle {
  * a separator and "(grey)" before an entry that cannot be chosen.
  */
 function captions(entries: (MenuEntry | MenuSeparator)[]): string[] {
-  return entries.map((entry) =>
-    'separator' in entry
-      ? '---'
-      : `${entry.instance ? '' : '(grey) '}${entry.caption}`,
-  );
+  return entries.map((entry) => {
+    if ('separator' in entry) {
+      return '---';
+    }
+    return `${entry.instance ? '' : '(grey) '}${entry.caption}`;
+  });
 }
 
 describe('the entries of the recent files', () => {
