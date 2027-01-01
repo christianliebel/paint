@@ -103,6 +103,43 @@ function expectOpenedPng(name: string): void {
 }
 
 /**
+ * Makes an icon file that holds the PNG of makePng(), which the browser
+ * would decode.
+ */
+function makeIcon(name: string): Cypress.Chainable<File> {
+  return makePng('icon.png').then(async (png) => {
+    const PageFile = png.constructor as typeof File;
+    // The header of an icon file with one icon: its entry points to the
+    // PNG after it.
+    const header = new Uint8Array(22);
+    const view = new DataView(header.buffer);
+    view.setUint16(2, 1, true);
+    view.setUint16(4, 1, true);
+    header.set([8, 6], 6);
+    view.setUint32(14, png.size, true);
+    view.setUint32(18, header.length, true);
+    // A file of the page, as the page's data of a drop takes no other.
+    return new PageFile([header, await png.arrayBuffer()], name);
+  });
+}
+
+/**
+ * Expects the message that the file of the given name cannot be read, and
+ * closes it with OK.
+ */
+function expectUnreadable(name: string): void {
+  cy.paintApp()
+    .find('paint-dialog-message-box')
+    .find('#prompt')
+    .should(
+      'have.text',
+      `${name}\nPaint cannot read this file.\nThis is not a valid bitmap file.`,
+    );
+  cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+  cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+}
+
+/**
  * Counts the bytes in which the pixels of two canvases of the same size
  * differ.
  */
@@ -387,31 +424,77 @@ describe('File', () => {
   it('refuses an icon file by File > Open', () => {
     cy.menu('File', 'New');
     answerSaveChanges('No');
-    makePng('icon.png').then(async (png) => {
-      // The header of an icon file with one icon: its entry points to the
-      // PNG after it.
-      const header = new Uint8Array(22);
-      const view = new DataView(header.buffer);
-      view.setUint16(2, 1, true);
-      view.setUint16(4, 1, true);
-      header.set([8, 6], 6);
-      view.setUint32(14, png.size, true);
-      view.setUint32(18, header.length, true);
-      files.toOpen = new File([header, await png.arrayBuffer()], 'symbol.ico');
+    makeIcon('symbol.ico').then((file) => {
+      files.toOpen = file;
     });
     cy.menu('File', 'Open...');
-    cy.paintApp()
-      .find('paint-dialog-message-box')
-      .find('#prompt')
-      .should(
-        'have.text',
-        'symbol.ico\nPaint cannot read this file.\nThis is not a valid bitmap file.',
-      );
-    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
-    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    expectUnreadable('symbol.ico');
     cy.title().should('equal', 'untitled - Paint');
     cy.picture().should(($canvas) => {
       expect($canvas[0].width).not.to.equal(8);
+    });
+  });
+
+  // The application's own list of formats: a file counts by its first
+  // bytes, not by its name.
+  it('opens a dropped PNG named as a text file', () => {
+    makePng('dropped.png').then((png) =>
+      cy
+        .window()
+        .then((win) =>
+          dropFile(new win.File([png], 'dropped.txt', { type: 'text/plain' })),
+        ),
+    );
+    answerSaveChanges('No');
+    expectOpenedPng('dropped.txt');
+  });
+
+  it('refuses a dropped text file named as a PNG', () => {
+    cy.window().then((win) =>
+      dropFile(new win.File(['abc'], 'notes.png', { type: 'image/png' })),
+    );
+    // The message about the file takes the place of the question.
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should('contain.text', 'Save changes to untitled?');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('No');
+    expectUnreadable('notes.png');
+    cy.title().should('equal', 'untitled - Paint');
+    expectDot(BLACK);
+  });
+
+  // Measured in Windows 95 Paint (2 of 2): a dropped icon file on an
+  // untouched picture brings the message that the file cannot be read.
+  it('refuses a dropped icon file that the browser would decode', () => {
+    cy.menu('File', 'New');
+    answerSaveChanges('No');
+    makeIcon('symbol.ico').then(dropFile);
+    expectUnreadable('symbol.ico');
+    cy.title().should('equal', 'untitled - Paint');
+  });
+
+  it('opens a WebP file by File > Open', () => {
+    cy.window().then(
+      (win) =>
+        new Cypress.Promise<void>((resolve) => {
+          const canvas = win.document.createElement('canvas');
+          canvas.width = 5;
+          canvas.height = 4;
+          canvas.toBlob((blob) => {
+            files.toOpen = new win.File([blob as Blob], 'photo.webp', {
+              type: 'image/webp',
+            });
+            resolve();
+          }, 'image/webp');
+        }),
+    );
+    cy.menu('File', 'Open...');
+    answerSaveChanges('No');
+    cy.title().should('equal', 'photo.webp - Paint');
+    cy.picture().should(($canvas) => {
+      expect($canvas[0].width).to.equal(5);
+      expect($canvas[0].height).to.equal(4);
     });
   });
 
