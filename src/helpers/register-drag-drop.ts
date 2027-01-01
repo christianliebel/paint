@@ -48,13 +48,13 @@ type DropEntry =
  * focus. A folder brings a message, see openFirstFile(). Not measured: a
  * drop while a menu of the application is open.
  *
- * Measured in Windows 95 Paint (2 of 2): a dropped cursor file (.cur), on
- * an untouched picture, brings the message that the file cannot be read,
- * with its path, as a text file does; here it is refused by its first
- * bytes, which the browser would decode as a picture. Not measured: File >
- * Open of a cursor file, which opens it here as a picture, a cursor file
- * dropped on a changed picture, which asks first here as for a text file,
- * and icon files (.ico), which open here as pictures.
+ * Measured in Windows 95 Paint (2 of 2 each): a dropped cursor file (.cur)
+ * or icon file (.ico), on an untouched picture, brings the message that the
+ * file cannot be read, with its path, as a text file does; here it is
+ * refused by its first bytes, which the browser would decode as a picture,
+ * see openDocument(). Not measured: a cursor file dropped on a changed
+ * picture, which asks first here as for a text file, and an icon file
+ * dropped on a changed picture, which does the same here.
  *
  * The application's own rule, without a reading (Windows 95 Paint was not
  * read with a dragged text): a drag that carries no files, such as a text,

@@ -17,6 +17,7 @@ export class OpenAction implements MenuAction {
       description: 'PNG Files',
     });
 
-    await openDocument(file, file.handle, drawingContext);
+    // An icon file or a cursor file is refused, see openDocument().
+    await openDocument(file, file.handle, drawingContext, false, true);
   }
 }

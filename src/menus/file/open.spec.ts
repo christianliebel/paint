@@ -55,6 +55,8 @@ describe('OpenAction', () => {
       file,
       file.handle,
       drawingContext,
+      false,
+      true,
     );
   });
 
