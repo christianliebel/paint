@@ -71,12 +71,12 @@ describe('the store of the recent files', () => {
     expect(await readRecentHandles(database.factory)).toEqual([]);
   });
 
-  test('gives no handles where the database cannot be opened', async () => {
+  test('tells where the database cannot be opened', async () => {
     const database = createIndexedDb();
     await writeRecentHandles([createHandle('a.png')], database.factory);
     database.failOpen = true;
 
-    expect(await readRecentHandles(database.factory)).toEqual([]);
+    expect(await readRecentHandles(database.factory)).toBeUndefined();
   });
 
   test('keeps the list before where the database cannot be written', async () => {
@@ -107,18 +107,20 @@ describe('the store of the recent files', () => {
   test('works without a database of the origin', async () => {
     expect(globalThis.indexedDB).toBeUndefined();
 
-    expect(await readRecentHandles()).toEqual([]);
+    expect(await readRecentHandles()).toBeUndefined();
     await expect(
       writeRecentHandles([createHandle('a.png')]),
     ).resolves.toBeUndefined();
   });
 
-  test('opens the database once per read and per write', async () => {
+  test('opens and closes the database once per read and per write', async () => {
     const database = createIndexedDb();
 
     await writeRecentHandles([createHandle('a.png')], database.factory);
+    expect(database.closed).toBe(1);
     await readRecentHandles(database.factory);
 
     expect(database.opened).toBe(2);
+    expect(database.closed).toBe(2);
   });
 });
