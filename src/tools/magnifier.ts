@@ -59,11 +59,11 @@ export class MagnifierTool implements Tool {
    * of 2 each). Dragged off the picture onto the tool box while held, the
    * field keeps the pixel of the press there, after Esc and after the
    * release (2 of 2), see ToolBox.onHeldPressCancel() for the button under
-   * the pointer. When Paint loses the focus while held (Ctrl+Esc), the
+   * the pointer after Esc. When Paint loses the focus while held (Ctrl+Esc), the
    * tool before is chosen at once and the field keeps the pixel of the
    * press through the release; active again with the pointer off the
    * picture, the field is empty (4 of 4), and a move over the picture shows
-   * the pixel under it (2 of 2). Here the window losing the focus cancels
+   * the pixel under it (4 of 4). Here the window losing the focus cancels
    * the press as Esc does. Not measured: a tool chosen while the button is
    * held, which cancels the press here as Esc does; the grey area beside
    * the picture, where the field keeps the pixel of the press here as on
