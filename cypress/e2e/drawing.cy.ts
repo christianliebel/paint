@@ -1363,22 +1363,32 @@ describe('Drawing', () => {
       cy.picture().hover();
       cy.pointer('move', [40, 30]);
       cy.pointer('down', [40, 30]);
-      cy.paintApp().should(($app) => {
-        expect(
-          ($app[0] as PaintAppElement).drawingContext.magnifierSize,
-        ).to.equal(4);
-      });
+      const enlarged = (): void => {
+        cy.picture().should(($canvas) => {
+          const { width } = $canvas[0].getBoundingClientRect();
+          expect(width).to.equal($canvas[0].width * 4);
+        });
+      };
+      enlarged();
       position('40,30');
       if (cancel === 'Esc') {
         cy.pressKeys('Escape');
       } else {
-        cy.pointer('down', [40, 30], { button: 'right', delay: 20 });
+        // A press of another button while one is held comes as a move.
+        cy.picture().then(($canvas) => {
+          const rect = $canvas[0].getBoundingClientRect();
+          cy.wrap($canvas).pointerAt('move', rect.left + 1, rect.top + 1, {
+            button: 2,
+            buttons: 3,
+          });
+        });
       }
       position('40,30');
       cy.pointer('move', [45, 33]);
       position('40,30');
       cy.pointer('up', [45, 33]);
       position('40,30');
+      enlarged();
       cy.pointer('move', [46, 34]);
       position('46,34');
     });
