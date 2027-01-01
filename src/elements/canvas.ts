@@ -2089,12 +2089,12 @@ export class Canvas extends LitElement {
     // box is cancelled, the status bar keeps the empty position it showed.
     // A tool that shows the position of the press while held keeps it when
     // the press is cancelled, see Tool.keepsPressPosition(): at Esc, at the
-    // other button and when the window loses the focus. A second finger
-    // that takes the drag away shows the pointer's position as before
-    // (touch has no original).
+    // other button and when the window loses the focus. A finger shows the
+    // pointer's position as before, also when a second one takes the drag
+    // away (touch has no original).
     const keepsPosition =
       (wasPointerDown && !this.showsPosition()) ||
-      (this.keepsPressPosition() && !isTakenAway);
+      (this.keepsPressPosition() && this.touches.touches.length === 0);
     this.pointerDown = false;
 
     if (!wasPointerDown && text.active) {

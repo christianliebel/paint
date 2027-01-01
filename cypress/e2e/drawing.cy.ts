@@ -1642,18 +1642,24 @@ describe('Drawing', () => {
       });
     });
 
-    // A second finger that takes the press away shows the position of the
-    // first finger in the new size, where a cancel by Esc keeps the
-    // press's.
-    it('shows the position of the finger when a second one takes the press away', () => {
-      cy.then(() => finger('pointerdown', 12, press.x + 100, press.y + 80));
-      cy.picture().then(($zoomed) => {
-        const after = $zoomed[0].getBoundingClientRect();
-        const x = Math.floor((press.x - after.left) / 4);
-        const y = Math.floor((press.y - after.top) / 4);
-        cy.paintApp().its('0.coordinateText').should('equal', `${x},${y}`);
+    // A second finger that takes the press away, and Esc, show the
+    // position of the first finger in the new size, where the mouse keeps
+    // the press's.
+    for (const cancel of ['a second finger', 'Esc']) {
+      it(`shows the position of the finger when ${cancel} cancels the press`, () => {
+        if (cancel === 'Esc') {
+          cy.pressKeys('Escape');
+        } else {
+          cy.then(() => finger('pointerdown', 12, press.x + 100, press.y + 80));
+        }
+        cy.picture().then(($zoomed) => {
+          const after = $zoomed[0].getBoundingClientRect();
+          const x = Math.floor((press.x - after.left) / 4);
+          const y = Math.floor((press.y - after.top) / 4);
+          cy.paintApp().its('0.coordinateText').should('equal', `${x},${y}`);
+        });
       });
-    });
+    }
 
     it('brings no tool tip after Esc with the finger on a tool button', () => {
       cy.clock().then((clock) => clock.restore());
