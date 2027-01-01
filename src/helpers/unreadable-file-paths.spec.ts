@@ -6,6 +6,7 @@ import type { MenuAction } from '../models/menu-action';
 import { showDialog } from './dialog';
 import { getLaunchImage } from './file-handling-api';
 import { getImageFromBlob } from './get-image-from-blob';
+import { getOpenFileTypes } from './image-formats';
 import { showMessageBox } from './message-box';
 import { pasteImage } from './paste-image';
 import { registerDragDrop } from './register-drag-drop';
@@ -464,6 +465,17 @@ describe('a file that is no image', () => {
       expectSameDocument();
     });
   });
+
+  test.each(Object.keys(MENUS))(
+    '%s offers the formats of the list',
+    async (name) => {
+      fileOpenMock.mockRejectedValue(new Error('The user aborted a request.'));
+
+      await expect(MENUS[name].execute(drawingContext)).rejects.toThrow();
+
+      expect(fileOpenMock).toHaveBeenCalledWith(getOpenFileTypes());
+    },
+  );
 
   test.each(Object.keys(MENUS))(
     '%s shows nothing when cancelled',

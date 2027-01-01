@@ -1,6 +1,6 @@
 const PNG_EXTENSION = /\.png$/i;
 const OTHER_IMAGE_EXTENSION =
-  /\.(apng|avif|bmp|dib|gif|ico|jfif|jpe?g|svg|tiff?|webp)$/i;
+  /\.(apng|avif|bmp|dib|gif|ico|jfif|jpe|jpe?g|svg|tiff?|webp)$/i;
 
 export function isPngFileName(fileName: string): boolean {
   return PNG_EXTENSION.test(fileName);

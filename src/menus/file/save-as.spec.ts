@@ -628,12 +628,12 @@ describe('the type of the file', () => {
         fileName: 'image.png',
         extensions: ['.png'],
         mimeTypes: ['image/png'],
-        description: 'PNG files',
+        description: 'PNG (*.png)',
       },
       {
         extensions: ['.bmp', '.dib'],
         mimeTypes: ['image/bmp'],
-        description: '24-bit Bitmap',
+        description: '24-bit Bitmap (*.bmp;*.dib)',
       },
     ]);
   });
@@ -680,7 +680,7 @@ describe('the type of the file', () => {
       fileName: 'photo.png',
       extensions: ['.png'],
       mimeTypes: ['image/png'],
-      description: 'PNG files',
+      description: 'PNG (*.png)',
     });
   });
 
