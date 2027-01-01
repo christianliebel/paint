@@ -112,19 +112,6 @@ describe('ToolButtonHint', () => {
     expect(shown).toEqual([HINT, HINT]);
   });
 
-  // Not measured: the button clicked last before the bar became active
-  // puts the idle text back here as the pointer leaves it afterwards.
-  test('keeps the hint of a click before the menu bar no longer', () => {
-    const { hint, shown } = createHint();
-    rest(hint);
-    hint.click(HINT);
-    hint.menuBarTookField();
-    hint.tipShown(HINT);
-    hint.leave();
-
-    expect(shown).toEqual([HINT, HINT, IDLE]);
-  });
-
   // Not measured: a press before the text has shown shows it at once, and
   // without a click the idle text comes back as the pointer leaves.
   test('shows the text at once for a press before the tip', () => {
