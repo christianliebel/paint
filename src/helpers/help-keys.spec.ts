@@ -5,12 +5,8 @@ describe('the keys of the help', () => {
     const field = { localName: 'input' };
     const help = { localName: 'paint-help' };
     const app = { localName: 'paint-app' };
-    expect(
-      isFromHelp({ composedPath: () => [field, help, app] as never }),
-    ).toBe(true);
-    expect(isFromHelp({ composedPath: () => [field, app] as never })).toBe(
-      false,
-    );
+    expect(isFromHelp([field, help, app] as never)).toBe(true);
+    expect(isFromHelp([field, app] as never)).toBe(false);
   });
 
   // Measured: F1 opens Help Topics, Shift+F1 does nothing in Paint.

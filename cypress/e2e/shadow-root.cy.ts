@@ -524,6 +524,20 @@ const drawing = (): Cypress.Chainable<{
       chosen().should('have.attr', 'data-index', '41');
     });
 
+    it('leaves Alt in Help Topics to the help', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('F1', 'F1', 112);
+      app().find('paint-dialog-help-topics').should('exist');
+      trustedKey('Alt', 'AltLeft', 18, ['alt']);
+      menuBar().should('have.prop', 'active', false);
+      // Esc goes to Help Topics, not to a menu bar made active.
+      trustedKey('Escape', 'Escape', 27);
+      app().find('paint-dialog-help-topics').should('not.exist');
+    });
+
     it('keeps OK held in a second application through Shift+F1', () => {
       cy.openPaint({ path: `${path}${mode === 'closed' ? '&' : '?'}two` });
       useBrowserFocus();

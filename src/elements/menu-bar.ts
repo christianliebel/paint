@@ -687,13 +687,15 @@ export class MenuBar extends LitElement {
       isDialogOpen(this) ||
       isContextMenuOpen() ||
       isPointerHeld(this.drawingContext) ||
-      event.isComposing ||
-      isFromHelp(event)
+      event.isComposing
     ) {
       return false;
     }
     const app = this.getApp();
     const path = getKeyPath(app, event.composedPath(), getFocusInApp(app));
+    if (isFromHelp(path)) {
+      return false;
+    }
     const target = path[0];
     const isOwn = path.includes(app);
     const isPage =
