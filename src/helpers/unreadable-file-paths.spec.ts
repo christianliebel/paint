@@ -392,8 +392,8 @@ describe('a file that is no image', () => {
   // the message, then an untitled picture. The browser decodes both. Not
   // measured: the other paths, which take them as pictures here.
   describe.each([
-    ['M_ARROW.CUR', 2],
-    ['MAPIF0L.ICO', 1],
+    ['pointer.cur', 2],
+    ['symbol.ico', 1],
   ])('%s, of the type %d', (name, type) => {
     const icon = new File([new Uint8Array([0, 0, type, 0, 1, 0])], name);
     const message = `${name}\nPaint cannot read this file.\nThis is not a valid bitmap file.`;
