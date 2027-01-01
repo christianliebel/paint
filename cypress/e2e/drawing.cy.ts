@@ -1344,55 +1344,124 @@ describe('Drawing', () => {
       .should('have.text', 'Changes the magnification.');
   });
 
-  // Measured in Windows 95 Paint: Esc or the other button while the
-  // Magnifier's button is held keeps the position of the press in the
-  // status bar through a move and the release, and the first move after
-  // the release shows the pixel under the pointer in the new size (2 of 2
-  // each).
-  for (const cancel of ['Esc', 'the other button']) {
-    it(`keeps the position of the press after ${cancel} while the Magnifier is held`, () => {
-      const position = (expected: string): void => {
-        cy.paintApp().should(($app) =>
-          expect(
-            ($app[0] as unknown as { coordinateText: string }).coordinateText,
-          ).to.equal(expected),
+  describe('a cancelled press of the Magnifier', () => {
+    const position = (expected: string): void => {
+      cy.paintApp().should(($app) =>
+        expect(
+          ($app[0] as unknown as { coordinateText: string }).coordinateText,
+        ).to.equal(expected),
+      );
+    };
+    const enlarged = (): void => {
+      cy.picture().should(($canvas) => {
+        const { width } = $canvas[0].getBoundingClientRect();
+        expect(width).to.equal($canvas[0].width * 4);
+      });
+    };
+    /** Sends a pointer event to the picture, which holds the pointer. */
+    const toPicture = (
+      type: 'pointerdown' | 'pointermove' | 'pointerup',
+      x: number,
+      y: number,
+      init: PointerEventInit,
+    ): void => {
+      cy.tick(20, { log: false });
+      cy.picture().then(($canvas) => {
+        const canvas = $canvas[0];
+        const view = canvas.ownerDocument.defaultView as Window &
+          typeof globalThis;
+        canvas.dispatchEvent(
+          new view.PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+            pointerType: 'mouse',
+            isPrimary: true,
+            ...init,
+          }),
         );
-      };
+      });
+    };
+    const helpText = (): Cypress.Chainable<JQuery> =>
+      cy
+        .paintApp()
+        .find('paint-status-bar')
+        .find('paint-inset-container')
+        .first();
+    const tip = (): Cypress.Chainable<JQuery> =>
+      cy.paintApp().find('paint-tool-box').find('.tool-tip');
+
+    beforeEach(() => {
       cy.selectTool('Brush');
       cy.selectTool('Magnifier');
       cy.picture().hover();
       cy.pointer('move', [40, 30]);
       cy.pointer('down', [40, 30]);
-      const enlarged = (): void => {
-        cy.picture().should(($canvas) => {
-          const { width } = $canvas[0].getBoundingClientRect();
-          expect(width).to.equal($canvas[0].width * 4);
-        });
-      };
       enlarged();
       position('40,30');
-      if (cancel === 'Esc') {
-        cy.pressKeys('Escape');
-      } else {
-        // A press of another button while one is held comes as a move.
-        cy.picture().then(($canvas) => {
-          const rect = $canvas[0].getBoundingClientRect();
-          cy.wrap($canvas).pointerAt('move', rect.left + 1, rect.top + 1, {
-            button: 2,
-            buttons: 3,
-          });
-        });
-      }
-      position('40,30');
-      cy.pointer('move', [45, 33]);
-      position('40,30');
-      cy.pointer('up', [45, 33]);
-      position('40,30');
-      enlarged();
-      cy.pointer('move', [46, 34]);
-      position('46,34');
     });
-  }
+
+    // Measured in Windows 95 Paint: Esc or the other button while the
+    // Magnifier's button is held keeps the position of the press in the
+    // status bar through a move and the release, and the first move after
+    // the release shows the pixel under the pointer in the new size (2 of
+    // 2 each).
+    for (const cancel of ['Esc', 'the other button']) {
+      it(`keeps the position of the press after ${cancel}`, () => {
+        if (cancel === 'Esc') {
+          cy.pressKeys('Escape');
+        } else {
+          // A press of another button while one is held comes as a move.
+          cy.picture().then(($canvas) => {
+            const rect = $canvas[0].getBoundingClientRect();
+            cy.wrap($canvas).pointerAt('move', rect.left + 1, rect.top + 1, {
+              button: 2,
+              buttons: 3,
+            });
+          });
+        }
+        position('40,30');
+        cy.pointer('move', [45, 33]);
+        position('40,30');
+        cy.pointer('up', [45, 33]);
+        position('40,30');
+        enlarged();
+        cy.pointer('move', [46, 34]);
+        position('46,34');
+      });
+    }
+
+    // Measured in Windows 95 Paint (2 of 2): dragged onto the Rectangle's
+    // button and cancelled by Esc there, the press keeps its position, the
+    // button shows its text and tip while still held, and after the
+    // release the idle text comes back without a tip.
+    it('shows the tool button under the pointer after Esc', () => {
+      cy.paintApp()
+        .find('paint-tool-box')
+        .find('paint-tool[aria-label="Rectangle"]')
+        .then(($button) => {
+          const rect = $button[0].getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          const y = rect.top + rect.height / 2;
+          toPicture('pointermove', x, y, { button: -1, buttons: 1 });
+          position('40,30');
+          cy.pressKeys('Escape');
+          tip().should('be.visible').and('contain.text', 'Rectangle');
+          helpText().should('contain.text', 'Draws a rectangle');
+          position('40,30');
+          toPicture('pointerup', x, y, { button: 0, buttons: 0 });
+          tip().should('not.be.visible');
+          helpText().should(
+            'have.text',
+            'For Help, click Help Topics on the Help Menu.',
+          );
+          position('40,30');
+        });
+    });
+  });
 
   // Not measured: Esc with the pointer off the picture, where no frame
   // shows, see MagnifierTool.onEscape().

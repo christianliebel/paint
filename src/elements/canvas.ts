@@ -2087,14 +2087,12 @@ export class Canvas extends LitElement {
     const wasPointerDown = this.pointerDown;
     // Measured in Windows 95 Paint: after the drag of a handle of a selected
     // box is cancelled, the status bar keeps the empty position it showed.
-    // A tool that shows the position of the press while held keeps it at
-    // Esc and at the other button, see Tool.keepsPressPosition(). Not
-    // measured: the window losing the focus while held, which keeps it here
-    // as Esc does. A second finger that takes the drag away shows the
-    // pointer's position as before (touch has no original).
+    // A tool that shows the position of the press while held keeps it when
+    // the press is cancelled, see Tool.keepsPressPosition(): at Esc, at the
+    // other button and when the window loses the focus.
+    const keptPress = this.keepsPressPosition();
     const keepsPosition =
-      (wasPointerDown && !this.showsPosition()) ||
-      (this.keepsPressPosition() && !isTakenAway);
+      (wasPointerDown && !this.showsPosition()) || keptPress;
     this.pointerDown = false;
 
     if (!wasPointerDown && text.active) {
@@ -2140,6 +2138,28 @@ export class Canvas extends LitElement {
         this.getScreenPosition(this.lastPointerPosition),
       );
     }
+    if (keptPress) {
+      this.dispatchHeldPressCancel();
+    }
+  }
+
+  /**
+   * Tells where the pointer is when a press that kept its position was
+   * cancelled while its button is still held: the tool box shows the
+   * button under the pointer again, see ToolBox.onHeldPressCancel().
+   */
+  private dispatchHeldPressCancel(): void {
+    const position = this.lastPointerPosition;
+    if (!position) {
+      return;
+    }
+    this.dispatchEvent(
+      new CustomEvent<Point>('held-press-cancel', {
+        detail: { x: position.clientX, y: position.clientY },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   /**

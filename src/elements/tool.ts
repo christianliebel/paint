@@ -108,8 +108,25 @@ export class Tool extends LitElement {
   }
 
   /**
-   * The menu bar has become active and shows its own text in the status
-   * bar, see ToolButtonHint.menuBarTookField().
+   * The pointer lies on this button as a held press of the picture is
+   * cancelled, which brought no enter: its text comes with its tip, see
+   * ToolBox.onHeldPressCancel().
+   */
+  enterAfterCancel(): void {
+    this.hint.enter(this.tool?.helpText ?? '');
+  }
+
+  /**
+   * The button that was pressed after such a cancel is released: the
+   * idle text comes back if the button's text showed.
+   */
+  releaseAfterCancel(): void {
+    this.hint.leave();
+  }
+
+  /**
+   * The menu bar has become active or ended and shows its own text in the
+   * status bar, see ToolButtonHint.menuBarTookField().
    */
   menuBarTookField(): void {
     this.hint.menuBarTookField();
