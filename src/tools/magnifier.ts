@@ -104,6 +104,25 @@ export class MagnifierTool implements Tool {
     return true;
   }
 
+  /**
+   * Measured in Windows 95 Paint: Esc while the Magnifier is chosen and its
+   * frame shows, no button held, takes the frame away and chooses the tool
+   * before at once; the picture stays at its normal size and not scrolled
+   * (2 of 2 with the Brush, 2 of 2 with the Line tool, once with the
+   * Pencil). The status bar keeps the Magnifier's hint. The frame goes with
+   * the tool, see PaintCanvas.
+   *
+   * Not measured: Esc while the picture is already enlarged, and with the
+   * pointer off the picture, where no frame shows; the Magnifier stays
+   * chosen then. Which tool comes back after a selection tool, Text or Pick
+   * Color: the rule of the release is taken.
+   */
+  onEscape(drawingContext: DrawingContext, showsFrame: boolean): void {
+    if (showsFrame) {
+      this.chooseToolBefore(drawingContext);
+    }
+  }
+
   private chooseToolBefore(drawingContext: DrawingContext): void {
     drawingContext.tool = drawingContext.previousEditingTool;
     updateContext(drawingContext.element);

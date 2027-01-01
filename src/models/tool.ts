@@ -117,6 +117,12 @@ export interface Tool {
    */
   onCancel?(drawingContext: DrawingContext): boolean;
   /**
+   * Called when Esc is pressed while no button is held, after
+   * {@see onCancel}, which Undo and other commands call as well. The second
+   * argument says whether the Magnifier's frame shows over the picture.
+   */
+  onEscape?(drawingContext: DrawingContext, showsFrame: boolean): void;
+  /**
    * What Undo does first, in place of {@see onCancel}, for a tool that ends
    * what it is still drawing in its own way there. Returns true if that is
    * all Undo has to do; if it returns false, Undo takes back the last step.
