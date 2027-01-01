@@ -1493,6 +1493,64 @@ describe('Dialogs', () => {
     focused().should('contain.text', 'Default');
   });
 
+  // Measured in Windows 95 Paint: a message box is as wide as its longest
+  // line plus its margins, the text from 63 pixels right of the frame's
+  // left edge, up to 500 pixels at a screen of 800.
+  describe('width of a message box', () => {
+    /**
+     * Shows a message box with the given text, yields the widths of its
+     * window and of its text's line boxes, and closes it.
+     */
+    const measure = (
+      prompt: string,
+    ): Cypress.Chainable<{ box: number; left: number; lines: number[] }> =>
+      cy.paintApp().then(($app) => {
+        const root = $app[0].shadowRoot as ShadowRoot;
+        const box = $app[0].ownerDocument.createElement(
+          'paint-dialog-message-box',
+        );
+        Object.assign(box, { prompt, icon: 'warning', title: 'Paint' });
+        root.appendChild(box);
+        return cy
+          .wrap(box)
+          .find('#prompt')
+          .should('have.text', prompt)
+          .then(($prompt) => {
+            const window = box.shadowRoot?.querySelector('paint-window');
+            const frame = (window as Element).getBoundingClientRect();
+            const range = $prompt[0].ownerDocument.createRange();
+            range.selectNodeContents($prompt[0]);
+            const lines = [...range.getClientRects()].map((line) => line.width);
+            const text = $prompt[0].getBoundingClientRect();
+            box.remove();
+            return { box: frame.width, left: text.left - frame.left, lines };
+          });
+      });
+
+    it('keeps a line that the box fits within 500 pixels', () => {
+      // One line of about 400 pixels in the page's font, wider than a box
+      // of 400 pixels allows.
+      const prompt =
+        'The word you have typed is not in the Index. Type another word or select one from the list.';
+      measure(prompt).then(({ box, left, lines }) => {
+        expect(lines).to.have.length(1);
+        expect(left).to.equal(63);
+        expect(box).to.be.greaterThan(400);
+        expect(box).to.be.closeTo(lines[0] + 77, 1);
+      });
+    });
+
+    it('breaks a longer text within 500 pixels', () => {
+      const prompt =
+        'The word you have typed is not in the Index. Type another word or select one from the list. Then try again, or close some programs.';
+      measure(prompt).then(({ box, lines }) => {
+        expect(lines.length).to.be.greaterThan(1);
+        expect(box).to.be.at.most(500);
+        expect(Math.max(...lines)).to.be.at.most(500 - 77);
+      });
+    });
+  });
+
   it('closes About Paint with Esc', () => {
     cy.menu('Help', 'About Paint');
     cy.dialog('About Paint');

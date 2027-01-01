@@ -76,11 +76,27 @@ export class MessageBox extends LitElement {
         z-index: var(--z-index-dialog);
       }
 
+      /*
+       * Measured in Windows 95 Paint and Windows 95's own message boxes: the
+       * text is broken at a fixed width, and the box is as wide as its
+       * longest line plus 76 to 80 pixels (the text from 63 pixels right of
+       * the frame's left edge, 14 to 17 pixels from the longest line's ink
+       * to the frame's right edge), up to 5/8 of the screen: 500 pixels at
+       * 800 by 600, the screen the application stands for (five boxes read
+       * at screens 640, 800 and 1024 pixels wide, among them two of Paint's
+       * own: 306 pixels for one line of 229 and 497 for the question about
+       * black and white at 800; the message about a file of the list that
+       * is gone is 350 pixels for its longest line of 273, its text at 63
+       * and 14 pixels to the right edge, 2 of 2). Here the box takes the
+       * width of its text with the same margins, in the page's font, whose
+       * lines are a few pixels shorter or longer, up to 500 pixels. Not
+       * measured: a text that fills more than four lines.
+       */
       paint-window {
         position: absolute;
         top: 0;
 
-        max-width: 400px;
+        max-width: 500px;
       }
 
       paint-window .content {
