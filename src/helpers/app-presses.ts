@@ -85,14 +85,15 @@ export function listenToPresses(
  * only on that root's host, with a path that ends there. It is heard from
  * the application itself instead when it happened there, before the parts
  * that it lands on, so that its path holds them; one that lay beside the
- * application is heard once it has gone through the page.
+ * application is heard once it has gone through the page, too late to be
+ * kept from anything: the listener is told so by `late`.
  *
  * Returns a function that stops hearing them.
  */
 export function listenToPagePointer(
   node: Node,
   type: 'pointerdown' | 'pointerup',
-  listener: (event: PointerEvent) => void,
+  listener: (event: PointerEvent, late: boolean) => void,
   page: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
 ): () => void {
   const app = getOwnApp(node);
@@ -100,20 +101,20 @@ export function listenToPagePointer(
   const heard = new WeakSet<Event>();
   const onPage = (event: PointerEvent): void => {
     if (!app || getPressPlace(app, event.composedPath()) !== 'around') {
-      listener(event);
+      listener(event, false);
       return;
     }
     hidden.add(event);
     setTimeout(() => {
       if (!heard.has(event)) {
-        listener(event);
+        listener(event, true);
       }
     }, 0);
   };
   const onApp = (event: PointerEvent): void => {
     if (hidden.has(event)) {
       heard.add(event);
-      listener(event);
+      listener(event, false);
     }
   };
   page.addEventListener(type, onPage, true);

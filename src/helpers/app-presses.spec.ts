@@ -40,24 +40,42 @@ describe('where a press lies that the page hears', () => {
 
 type Listener = (event: PointerEvent) => void;
 
+interface FakeTarget extends EventTarget {
+  /**
+   * The listeners given to the target, by type and phase, such as
+   * "pointerup capture".
+   */
+  listeners: Map<string, Listener>;
+}
+
+const key = (type: string, capture: unknown): string =>
+  `${type} ${capture === true ? 'capture' : 'bubble'}`;
+
 /**
  * A fake target of events that keeps the listeners given to it.
  */
-function target(fields: object): {
-  listeners: Map<string, Listener>;
-} & EventTarget {
+function target(fields: object): FakeTarget {
   const listeners = new Map<string, Listener>();
   return {
     ...fields,
     listeners,
-    addEventListener: (type: string, listener: Listener) =>
-      listeners.set(type, listener),
-    removeEventListener: (type: string) => listeners.delete(type),
-  } as unknown as { listeners: Map<string, Listener> } & EventTarget;
+    addEventListener: (type: string, listener: Listener, capture: unknown) =>
+      listeners.set(key(type, capture), listener),
+    removeEventListener: (type: string, _: Listener, capture: unknown) =>
+      listeners.delete(key(type, capture)),
+  } as unknown as FakeTarget;
 }
 
 function pointerEvent(path: unknown[]): PointerEvent {
   return { composedPath: () => path } as unknown as PointerEvent;
+}
+
+/**
+ * Sends the event to the listener that the target has in the capture
+ * phase.
+ */
+function capture(at: FakeTarget, event: PointerEvent): void {
+  at.listeners.get(key('pointerup', true))?.(event);
 }
 
 describe('the events of a pointer anywhere on the page', () => {
@@ -67,17 +85,19 @@ describe('the events of a pointer anywhere on the page', () => {
     isConnected: true,
     getRootNode: () => ({ host }),
   });
+  // A part of the application, in its shadow root.
+  const part = node(app as unknown as Node);
   const page = target({});
-  const heard: PointerEvent[] = [];
+  const heard: [PointerEvent, boolean][] = [];
   let stop: () => void;
 
   beforeEach(() => {
     jest.useFakeTimers();
     heard.length = 0;
     stop = listenToPagePointer(
-      app as unknown as Node,
+      part,
       'pointerup',
-      (event) => heard.push(event),
+      (event, late) => heard.push([event, late]),
       page as unknown as Window,
     );
   });
@@ -88,37 +108,55 @@ describe('the events of a pointer anywhere on the page', () => {
   });
 
   it('hears an event whose path the page sees at once', () => {
-    const inApp = pointerEvent([node(app as unknown as Node), app, page]);
+    const inApp = pointerEvent([part, app, page]);
     const outside = pointerEvent([page]);
-    page.listeners.get('pointerup')?.(inApp);
-    page.listeners.get('pointerup')?.(outside);
-    expect(heard).toEqual([inApp, outside]);
+    capture(page, inApp);
+    capture(page, outside);
+    expect(heard).toEqual([
+      [inApp, false],
+      [outside, false],
+    ]);
   });
 
   // The page sees an event in a closed shadow root only on the root's host.
   it('hears an event in a closed shadow root from the application', () => {
     const event = pointerEvent([host, page]);
-    page.listeners.get('pointerup')?.(event);
+    capture(page, event);
     expect(heard).toEqual([]);
-    app.listeners.get('pointerup')?.(event);
-    expect(heard).toEqual([event]);
+    capture(app, event);
+    expect(heard).toEqual([[event, false]]);
     jest.runAllTimers();
-    expect(heard).toEqual([event]);
+    expect(heard).toEqual([[event, false]]);
   });
 
   it('hears an event beside the application once it has passed', () => {
     const event = pointerEvent([host, page]);
-    page.listeners.get('pointerup')?.(event);
+    capture(page, event);
     expect(heard).toEqual([]);
-    jest.runAllTimers();
-    expect(heard).toEqual([event]);
+    jest.advanceTimersByTime(1);
+    expect(heard).toEqual([[event, true]]);
   });
 
   it('leaves an event to the page that the page has heard', () => {
     const event = pointerEvent([page]);
-    page.listeners.get('pointerup')?.(event);
-    app.listeners.get('pointerup')?.(event);
-    expect(heard).toEqual([event]);
+    capture(page, event);
+    capture(app, event);
+    expect(heard).toEqual([[event, false]]);
+  });
+
+  it('hears every event at once outside of an application', () => {
+    const page2 = target({});
+    const alone: PointerEvent[] = [];
+    const stopAlone = listenToPagePointer(
+      node(),
+      'pointerup',
+      (event) => alone.push(event),
+      page2 as unknown as Window,
+    );
+    const event = pointerEvent([host, page2]);
+    capture(page2, event);
+    expect(alone).toEqual([event]);
+    stopAlone();
   });
 
   it('stops hearing them', () => {
