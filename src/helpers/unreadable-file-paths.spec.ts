@@ -387,6 +387,50 @@ describe('a file that is no image', () => {
     );
   });
 
+  // Measured in Windows 95 Paint (2 of 2 each): File > Open of a cursor
+  // file or an icon file, and either file dropped, on an untouched picture:
+  // the message, then an untitled picture. The browser decodes both. Not
+  // measured: the other paths, which take them as pictures here.
+  describe.each([
+    ['M_ARROW.CUR', 2],
+    ['MAPIF0L.ICO', 1],
+  ])('%s, of the type %d', (name, type) => {
+    const icon = new File([new Uint8Array([0, 0, type, 0, 1, 0])], name);
+    const refusing = new Set([
+      'File > Open',
+      'a file dropped on the application',
+    ]);
+
+    beforeEach(() => {
+      getImageFromBlobMock.mockResolvedValue({
+        width: 16,
+        height: 16,
+      } as ImageBitmap);
+      drawingContext.document.dirty = false;
+    });
+
+    test.each([...refusing])('%s: the message', async (path) => {
+      await PATHS[path].run(icon, drawingContext);
+
+      expect(prompts).toEqual([
+        `${name}\nPaint cannot read this file.\nThis is not a valid bitmap file.`,
+      ]);
+      expect(getImageFromBlobMock).not.toHaveBeenCalled();
+      expectSamePixels();
+      expectUntitledUnchangedPicture();
+    });
+
+    test.each(ALL.filter((path) => !refusing.has(path)))(
+      '%s: taken as a picture',
+      async (path) => {
+        await PATHS[path].run(icon, drawingContext);
+
+        expect(prompts).toEqual([]);
+        expect(getImageFromBlobMock).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
+
   test.each(Object.keys(MENUS))(
     '%s shows nothing when cancelled',
     async (name) => {

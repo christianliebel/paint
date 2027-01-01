@@ -66,19 +66,29 @@ import { replaceDocument } from './update-document-context';
  * registerDragDrop(); measured in Windows 95 Paint for a drop as well: the
  * question and the message as for File > Open, a text box with text or a
  * floating box is put into the picture before the question and stays there
- * after Cancel. The last argument tells whether the file was dropped: a
- * cursor file is then refused as a file that cannot be read, and an open
- * polygon is left open over the question, see registerDragDrop() and
+ * after Cancel. The fourth argument tells whether the file was dropped: an
+ * open polygon is then left open over the question, see registerDragDrop() and
  * Tool.keepsDrawingOnDrop(); if the file cannot be read, the polygon is
  * ended into the given up picture, see giveUpDocument(), and if the
  * question is cancelled or answered Yes, it ends as well, before the
- * picture is saved, see Tool.onDropAnswer().
+ * picture is saved, see Tool.onDropAnswer(). The last argument tells
+ * whether an icon file or a cursor file is refused as a file that cannot be
+ * read, by default for a dropped file.
+ *
+ * Measured in Windows 95 Paint (2 of 2 each): File > Open of a cursor file
+ * or an icon file, and a dropped icon file, on an untouched picture, bring
+ * the message that the file cannot be read, as a dropped cursor file does;
+ * afterwards the picture is untitled and unchanged. Not measured: File >
+ * Open of such a file on a changed picture, which asks first here as for a
+ * text file, and a file opened with the application by the system and a
+ * shared file, which open those files here as pictures.
  */
 export async function openDocument(
   file: File,
   handle: FileSystemFileHandle | undefined,
   drawingContext: DrawingContext,
   isDrop = false,
+  refusesIconsAndCursors = isDrop,
 ): Promise<void> {
   const keepsDrawing = isDrop && keepsDrawingOnDrop(drawingContext);
   if (!keepsDrawing) {
@@ -114,7 +124,7 @@ export async function openDocument(
       drawingContext,
       () => cancelDrawing(drawingContext),
       () => giveUpDocument(drawingContext, keepsDrawing),
-      isDrop,
+      refusesIconsAndCursors,
     );
   } catch (error) {
     if (error instanceof UnreadableFileError) {
