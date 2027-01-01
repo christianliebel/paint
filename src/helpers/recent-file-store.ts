@@ -6,20 +6,21 @@
  *
  * The application's own: Windows 95 Paint keeps the list in the registry.
  * Where the database cannot be opened or read (a private window that has
- * none, a page that may not use it, a failing write), the list is empty or
- * is not kept, and no one is told: the application works without it.
+ * none, a page that may not use it, a failing write), the list is kept for
+ * the page alone, or not at all, and no one is told: the application works
+ * without it.
  */
 const DATABASE = 'paint-recent-files';
 const STORE = 'handles';
 const KEY = 'list';
 
 /**
- * Returns the stored handles, most recent first, or none where the database
- * cannot be read. The database is the given one, or the origin's.
+ * Returns the stored handles, most recent first, or undefined where the
+ * database cannot be read. The database is the given one, or the origin's.
  */
 export async function readRecentHandles(
   factory?: IDBFactory,
-): Promise<FileSystemFileHandle[]> {
+): Promise<FileSystemFileHandle[] | undefined> {
   try {
     const database = await openDatabase(factory ?? globalThis.indexedDB);
     try {
@@ -35,7 +36,7 @@ export async function readRecentHandles(
       database.close();
     }
   } catch {
-    return [];
+    return undefined;
   }
 }
 
@@ -71,7 +72,6 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('The database is blocked.'));
   });
 }
 

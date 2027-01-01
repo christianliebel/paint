@@ -6,8 +6,9 @@
 export interface FakeIndexedDb {
   factory: IDBFactory;
   stores: Map<string, Map<IDBValidKey, unknown>>;
-  /** The number of times the database was opened. */
+  /** The number of times the database was opened, and closed. */
   opened: number;
+  closed: number;
   failOpen?: boolean;
   failWrite?: boolean;
 }
@@ -31,6 +32,7 @@ export function createIndexedDb(): FakeIndexedDb {
   const fake: FakeIndexedDb = {
     stores: new Map(),
     opened: 0,
+    closed: 0,
     factory: undefined as unknown as IDBFactory,
   };
   const request = (result?: () => unknown): Handlers & object => {
@@ -42,7 +44,9 @@ export function createIndexedDb(): FakeIndexedDb {
     return target;
   };
   const database = {
-    close: () => undefined,
+    close: () => {
+      fake.closed++;
+    },
     createObjectStore: (name: string) => fake.stores.set(name, new Map()),
     transaction: (name: string) => {
       const transaction: Handlers & { error?: unknown } = {};

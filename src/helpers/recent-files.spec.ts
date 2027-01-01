@@ -147,11 +147,98 @@ describe('the list of recent files', () => {
     expect(names(recent.getRecentFiles())).toEqual(['b.bmp', 'a.bmp']);
   });
 
-  test('reads the stored list once per page', async () => {
+  test('reads the stored list at each load without writing it', async () => {
+    await remember('a.bmp');
+    const list = database.stores.get('handles')?.get('list');
+
     await recent.loadRecentFiles(database.factory);
     await recent.loadRecentFiles(database.factory);
 
-    expect(database.opened).toBe(1);
+    expect(database.opened).toBe(4);
+    expect(database.stores.get('handles')?.get('list')).toBe(list);
+  });
+
+  // Two tabs of the origin, each a page of its own, share the stored list.
+  test('makes each change to the list as another page stored it', async () => {
+    const other = (): RecentFiles => {
+      let page: RecentFiles | undefined;
+      jest.isolateModules(() => {
+        page = jest.requireActual<RecentFiles>('./recent-files');
+      });
+      return page as RecentFiles;
+    };
+    const first = recent;
+    await remember('a.bmp', 'b.bmp');
+    const second = other();
+    await second.loadRecentFiles(database.factory);
+
+    await second.rememberRecentFile(createHandle('c.bmp'), database.factory);
+    await first.rememberRecentFile(createHandle('d.bmp'), database.factory);
+
+    expect(stored()).toEqual(['d.bmp', 'c.bmp', 'b.bmp', 'a.bmp']);
+    expect(names(first.getRecentFiles())).toEqual(stored());
+    await second.loadRecentFiles(database.factory);
+    expect(names(second.getRecentFiles())).toEqual(stored());
+  });
+
+  test('tells of no change when the list read again holds the same files', async () => {
+    await remember('a.bmp', 'b.bmp');
+    const before = recent.getRecentFiles();
+    database.stores.get('handles')?.set(
+      'list',
+      ['b.bmp', 'a.bmp'].map((name) => createHandle(name)),
+    );
+    const listener = jest.fn();
+    recent.onRecentFilesChange(listener);
+
+    await recent.loadRecentFiles(database.factory);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(recent.getRecentFiles()).toBe(before);
+  });
+
+  test('tells of a list read again that differs in its order', async () => {
+    await remember('a.bmp', 'b.bmp');
+    database.stores.get('handles')?.set(
+      'list',
+      ['a.bmp', 'b.bmp'].map((name) => createHandle(name)),
+    );
+    const listener = jest.fn();
+    recent.onRecentFilesChange(listener);
+
+    await recent.loadRecentFiles(database.factory);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(names(recent.getRecentFiles())).toEqual(['a.bmp', 'b.bmp']);
+  });
+
+  test('tells of a list read again that differs in one file', async () => {
+    await remember('a.bmp', 'b.bmp');
+    database.stores.get('handles')?.set(
+      'list',
+      ['b.bmp', 'c.bmp'].map((name) => createHandle(name)),
+    );
+
+    await recent.loadRecentFiles(database.factory);
+
+    expect(names(recent.getRecentFiles())).toEqual(['b.bmp', 'c.bmp']);
+  });
+
+  test('waits for the lock of the origin that another tab holds', async () => {
+    let release = (): void => undefined;
+    const held = navigator.locks.request(
+      'paint-recent-files',
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    const done = remember('a.bmp');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(database.opened).toBe(0);
+
+    release();
+    await held;
+    await done;
+
+    expect(stored()).toEqual(['a.bmp']);
   });
 
   test('reads at most four stored files', async () => {

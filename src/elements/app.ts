@@ -27,7 +27,10 @@ import { inlineStyle } from '../helpers/inline-style';
 import { isHelpKey } from '../helpers/help-keys';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import { normalizeHotkey } from '../helpers/normalize-hotkey';
-import { loadRecentFiles } from '../helpers/recent-files';
+import {
+  loadRecentFiles,
+  onRecentFilesChange,
+} from '../helpers/recent-files';
 import { registerDragDrop } from '../helpers/register-drag-drop';
 import {
   getSelectionScaleStep,
@@ -83,6 +86,8 @@ export class App extends LitElement {
    * getShownBarOffset().
    */
   private readonly resizeListener = (): void => this.requestUpdate();
+  /** Stops following the list of recent files, see connectedCallback(). */
+  private stopRecentFiles?: () => void;
   private previousTitle = '';
 
   static get styles(): CSSResultGroup {
@@ -331,6 +336,11 @@ export class App extends LitElement {
     }) as EventListener);
     this.addEventListener('menu-bar-active', ((event: CustomEvent<boolean>) => {
       this.isMenuBarActive = event.detail;
+      // The File menu shows the list of recent files as it is stored, also
+      // with the changes of another tab, see loadRecentFiles().
+      if (event.detail) {
+        void loadRecentFiles();
+      }
     }) as EventListener);
     this.addEventListener('coordinate', ((event: CustomEvent) => {
       // Measured in Windows 95 Paint: while a menu of the menu bar is open,
@@ -644,7 +654,13 @@ export class App extends LitElement {
     window.addEventListener('keydown', this.keyDownListener);
     window.addEventListener('resize', this.resizeListener);
     connectApp(this);
-    // The list of recent files of the File menu, once for the page.
+    // The list of recent files of the File menu: an open menu shows a list
+    // that has been read again.
+    this.stopRecentFiles = onRecentFilesChange(() =>
+      this.shadowRoot
+        ?.querySelector<MenuBar>('paint-menu-bar')
+        ?.requestUpdate(),
+    );
     void loadRecentFiles();
   }
 
@@ -655,5 +671,6 @@ export class App extends LitElement {
     window.removeEventListener('keydown', this.keyDownListener);
     window.removeEventListener('resize', this.resizeListener);
     disconnectApp(this);
+    this.stopRecentFiles?.();
   }
 }
