@@ -708,6 +708,64 @@ function openFiles(picked: PickedFile, ...names: string[]): void {
   });
 }
 
+/**
+ * Opens, by the given picker, a file that is then removed and the file of
+ * the given name, makes a dot at (5, 5), chooses the removed file's entry,
+ * answers the question to save and closes the message that the file is
+ * gone; the picture stays.
+ */
+function chooseVanishedEntry(
+  picked: PickedFile,
+  opened: string,
+  answer: 'Yes' | 'No',
+): void {
+  writeFiles('gone.png');
+  openFiles(picked, 'gone.png', opened);
+  cy.window().then(async (win) => {
+    const root = await win.navigator.storage.getDirectory();
+    await root.removeEntry('gone.png');
+  });
+  cy.selectTool('Pencil');
+  cy.clickPixel([5, 5]);
+  cy.menu('File', '2 gone');
+  cy.paintApp()
+    .find('paint-dialog-message-box')
+    .find('#prompt')
+    .should('have.text', `Save changes to ${opened}?`);
+  cy.paintApp().find('paint-dialog-message-box').clickButton(answer);
+  cy.paintApp()
+    .find('paint-dialog-message-box')
+    .find('#prompt')
+    .should(
+      'have.text',
+      'gone\nCannot find this file.\nPlease verify that the correct path and file name are given.',
+    );
+  cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+  cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+  cy.title().should('equal', `${opened} - Paint`);
+}
+
+/**
+ * Expects the file of the given name in the origin's private file system
+ * to hold a black dot at (5, 5).
+ */
+function expectSavedDot(name: string): void {
+  cy.window()
+    .then(async (win) => {
+      const root = await win.navigator.storage.getDirectory();
+      const file = await (await root.getFileHandle(name)).getFile();
+      const bitmap = await win.createImageBitmap(file);
+      const canvas = win.document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+      return { canvas };
+    })
+    .then(({ canvas }) =>
+      expect(pixelAt(readArea(canvas, 5, 5, 1, 1), 5, 5)).to.equal(BLACK),
+    );
+}
+
 describe('File: the list of recent files', () => {
   let picked: PickedFile;
 
@@ -838,30 +896,7 @@ describe('File: the list of recent files', () => {
   // Measured (2): the message with the entry's text, then the entry is
   // removed and the picture stays; on a changed picture the question first.
   it('tells that a chosen file is gone and removes its entry', () => {
-    writeFiles('gone.png');
-    openFiles(picked, 'gone.png', 'a.png');
-    cy.window().then(async (win) => {
-      const root = await win.navigator.storage.getDirectory();
-      await root.removeEntry('gone.png');
-    });
-    cy.selectTool('Pencil');
-    cy.clickPixel([5, 5]);
-    cy.menu('File', '2 gone');
-    cy.paintApp()
-      .find('paint-dialog-message-box')
-      .find('#prompt')
-      .should('have.text', 'Save changes to a.png?');
-    cy.paintApp().find('paint-dialog-message-box').clickButton('No');
-    cy.paintApp()
-      .find('paint-dialog-message-box')
-      .find('#prompt')
-      .should(
-        'have.text',
-        'gone\nCannot find this file.\nPlease verify that the correct path and file name are given.',
-      );
-    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
-    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
-    cy.title().should('equal', 'a.png - Paint');
+    chooseVanishedEntry(picked, 'a.png', 'No');
     cy.picture()
       .pixels(5, 5, 1, 1)
       .should((area) => expect(pixelAt(area, 5, 5)).to.equal(BLACK));
@@ -878,47 +913,14 @@ describe('File: the list of recent files', () => {
     answerSaveChanges('Yes', 'b.png');
     expectOpenedPng('a.png');
     expectRecentEntries('1 a [1]', '2 b [2]');
-    // The saved file holds the dot.
-    cy.window()
-      .then(async (win) => {
-        const root = await win.navigator.storage.getDirectory();
-        const file = await (await root.getFileHandle('b.png')).getFile();
-        const bitmap = await win.createImageBitmap(file);
-        const canvas = win.document.createElement('canvas');
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
-        return { canvas };
-      })
-      .then(({ canvas }) =>
-        expect(pixelAt(readArea(canvas, 5, 5, 1, 1), 5, 5)).to.equal(BLACK),
-      );
+    expectSavedDot('b.png');
   });
 
   // Measured (2 of 2): Yes at the question for a file that is gone saves
   // the picture, then the message comes and the entry is removed.
   it('saves the picture for Yes before it tells that a chosen file is gone', () => {
-    writeFiles('gone.png');
-    openFiles(picked, 'gone.png', 'b.png');
-    cy.window().then(async (win) => {
-      const root = await win.navigator.storage.getDirectory();
-      await root.removeEntry('gone.png');
-    });
-    cy.selectTool('Pencil');
-    cy.clickPixel([5, 5]);
-    cy.menu('File', '2 gone');
-    cy.paintApp()
-      .find('paint-dialog-message-box')
-      .find('#prompt')
-      .should('have.text', 'Save changes to b.png?');
-    cy.paintApp().find('paint-dialog-message-box').clickButton('Yes');
-    cy.paintApp()
-      .find('paint-dialog-message-box')
-      .find('#prompt')
-      .should('contain.text', 'Cannot find this file.');
-    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
-    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
-    cy.title().should('equal', 'b.png - Paint');
+    chooseVanishedEntry(picked, 'b.png', 'Yes');
+    expectSavedDot('b.png');
     expectRecentEntries('1 b [1]');
   });
 
