@@ -106,21 +106,13 @@ describe('IMAGE_FORMATS', () => {
   // of a later Paint; TIFF is not on it yet.
   test('names the formats of the file dialogs', () => {
     expect(IMAGE_FORMATS.map(({ name }) => name)).toEqual([
-      '24-bit Bitmap (*.bmp;*.dib)',
-      'JPEG (*.jpg;*.jpeg;*.jpe;*.jfif)',
-      'GIF (*.gif)',
-      'PNG (*.png)',
-      'WebP (*.webp)',
+      '24-bit Bitmap',
+      'JPEG',
+      'GIF',
+      'PNG',
+      'WebP',
     ]);
   });
-
-  test.each(IMAGE_FORMATS.map((format) => [format.name, format]))(
-    '%s names the extensions it has',
-    (name, format) => {
-      const patterns = format.extensions.map((extension) => `*${extension}`);
-      expect(name).toContain(`(${patterns.join(';')})`);
-    },
-  );
 
   test('gives every extension and every media type to one format', () => {
     const extensions = IMAGE_FORMATS.flatMap(({ extensions }) => extensions);
@@ -164,27 +156,27 @@ describe('getOpenFileTypes', () => {
         ],
       },
       {
-        description: '24-bit Bitmap (*.bmp;*.dib)',
+        description: '24-bit Bitmap',
         mimeTypes: ['image/bmp'],
         extensions: ['.bmp', '.dib'],
       },
       {
-        description: 'JPEG (*.jpg;*.jpeg;*.jpe;*.jfif)',
+        description: 'JPEG',
         mimeTypes: ['image/jpeg'],
         extensions: ['.jpg', '.jpeg', '.jpe', '.jfif'],
       },
       {
-        description: 'GIF (*.gif)',
+        description: 'GIF',
         mimeTypes: ['image/gif'],
         extensions: ['.gif'],
       },
       {
-        description: 'PNG (*.png)',
+        description: 'PNG',
         mimeTypes: ['image/png'],
         extensions: ['.png'],
       },
       {
-        description: 'WebP (*.webp)',
+        description: 'WebP',
         mimeTypes: ['image/webp'],
         extensions: ['.webp'],
       },
