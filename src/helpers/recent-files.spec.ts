@@ -241,6 +241,25 @@ describe('the list of recent files', () => {
     expect(stored()).toEqual(['a.bmp']);
   });
 
+  test('changes the list where the browser has no locks', async () => {
+    const locks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      await remember('a.bmp', 'b.bmp');
+    } finally {
+      if (locks) {
+        Object.defineProperty(navigator, 'locks', locks);
+      } else {
+        Reflect.deleteProperty(navigator, 'locks');
+      }
+    }
+
+    expect(stored()).toEqual(['b.bmp', 'a.bmp']);
+  });
+
   test('reads at most four stored files', async () => {
     await remember('a.bmp');
     database.stores.get('handles')?.set(
