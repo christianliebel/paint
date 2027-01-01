@@ -683,6 +683,21 @@ const drawing = (): Cypress.Chainable<{
       expectFocusOnPicture();
     });
 
+    it('leaves Del in a field of a dialog to the field', () => {
+      useBrowserFocus();
+      openAttributes();
+      attributes()
+        .find('input[name="width"]')
+        .invoke('val')
+        .then((width) => {
+          trustedKey('Home', 'Home', 36);
+          trustedKey('Delete', 'Delete', 46);
+          attributes()
+            .find('input[name="width"]')
+            .should('have.value', String(width).slice(1));
+        });
+    });
+
     it('keeps OK held in a second application through Shift+F1', () => {
       cy.openPaint({ path: `${path}${mode === 'closed' ? '&' : '?'}two` });
       useBrowserFocus();
