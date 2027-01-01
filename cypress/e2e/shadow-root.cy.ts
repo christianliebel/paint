@@ -83,7 +83,8 @@ function clickBeside(button?: 'left' | 'right'): void {
   describe(`An application in the ${mode} shadow root of another element`, () => {
     before(function () {
       // A closed shadow root hides the parts from the events that the tests
-      // make up: only the browser's own input finds them.
+      // make up: only the browser's own input finds them. The scenes of the
+      // open root use that input too, so that both run the same steps.
       if (!hasTrustedInput()) {
         this.skip();
       }
@@ -110,6 +111,9 @@ function clickBeside(button?: 'left' | 'right'): void {
       menuBar().find('paint-menu').should('not.exist');
     });
 
+    // This scene passes without the rule it shows, as the browser asks for
+    // its menu only after the test's press has gone through: the rule itself
+    // is held by the tests of getOutsidePress().
     it('leaves the browser menu of the page alone after a menu closed', () => {
       clickTitle('File');
       menuBar().find('paint-menu').should('be.visible');

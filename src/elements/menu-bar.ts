@@ -612,7 +612,9 @@ export class MenuBar extends LitElement {
    * it does not elsewhere. A press beside it in that root is heard only
    * once it has gone through the page (late): the bar can no longer keep
    * it from anything, and the request for the browser's menu that comes
-   * with it has passed as well. It changes the bar as any press outside.
+   * with it has passed as well where the system asks at the press (macOS);
+   * where it asks at the release, the open menu has closed by then. It
+   * changes the bar as any press outside.
    */
   private onPagePointerDown(event: PointerEvent, late: boolean): void {
     // A dialog that opened while the bar is active takes the presses, see
