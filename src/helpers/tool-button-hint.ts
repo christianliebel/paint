@@ -85,9 +85,18 @@ import { isPointerHeld } from './is-pointer-held';
  * of 1 or 2 pixels then brought Line's tip and text TOGETHER; with the
  * pointer moved onto a tool while the bar was active, the Esc that ended
  * it, and Enter or a grey entry's letter on a separator of Edit's menu,
- * brought the tool's tip and text at once. Here the bar takes the field
- * while it is active, see menuBarTookField(), so the text comes again
- * with the next tip.
+ * brought the tool's tip and text at once. An entry chosen by the keys,
+ * with the pointer resting on Line, left the idle text and no tip at 2 and
+ * at 4 seconds (8 of 8), and a move of 1 pixel brought Line's text and tip
+ * together (4 of 4). A click on the Pencil's button while the bar was
+ * active (Alt alone, or a menu open) ended the bar and chose the Pencil in
+ * the same click; its text showed at once and stayed, with no tip after 2
+ * seconds on the button, at the margin and over the picture (4 of 4 each),
+ * as the kept hint of a clicked button. A click on the status bar or on
+ * the picture ended the bar with the idle text, and a rest on Line then
+ * brought its text and tip together (6 of 6). Here the bar takes the field
+ * while it is active and gives it back as it ends, see menuBarTookField(),
+ * so the text comes again with the next tip.
  */
 export class ToolButtonHint {
   /** Set while the pointer is on the button and may bring its text. */
@@ -150,19 +159,11 @@ export class ToolButtonHint {
   }
 
   /**
-   * The menu bar has become active and shows its own text in the status
-   * bar: the button's text comes again with its next tip, and a click
-   * before keeps it no longer.
-   *
-   * Not measured: the button clicked last before the bar became active,
-   * whose text, shown again with its tip after the bar has ended, goes
-   * here as the pointer leaves it, like that of a button that was not
-   * clicked. Not measured: the bar ended by a click outside it or by a
-   * chosen entry, after which the text comes with the tip here as well.
+   * The menu bar has become active or ended and shows its own text in the
+   * status bar: the button's text comes again with its next tip.
    */
   menuBarTookField(): void {
     this.shown = false;
-    this.clicked = false;
   }
 
   /**
