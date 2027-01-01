@@ -26,6 +26,7 @@ import {
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { finishDrawing } from '../helpers/finish-drawing';
 import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
+import { getFocusRoot } from '../helpers/own-app';
 import { inlineStyle } from '../helpers/inline-style';
 import { scrollPictureTo, setMagnifierSize } from '../helpers/magnifier';
 import {
@@ -1723,7 +1724,7 @@ export class Canvas extends LitElement {
     // neither the field nor the box. Read once from the size field: a
     // press on a handle does the same, Enter ends the resize and Esc takes
     // it back.
-    if (holdsTextBox && hasFontsWindowFocus()) {
+    if (holdsTextBox && hasFontsWindowFocus(getFocusRoot(this))) {
       this.textArea?.releaseKeys();
     }
     this.textBoxHeld = holdsTextBox;

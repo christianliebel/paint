@@ -21,7 +21,7 @@ import { commitText, takeTextSides } from '../helpers/commit-text';
 import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
 import { isDialogOpen } from '../helpers/dialog';
 import { getFocusedElement } from '../helpers/get-focused-element';
-import { getOwnApp } from '../helpers/own-app';
+import { getFocusRoot, getOwnApp } from '../helpers/own-app';
 import { dispatchAreaEndEvent } from '../helpers/dispatch-area-event';
 import { evaluateTextToolbarVisibility } from '../helpers/evaluate-text-toolbar-visibility';
 import { hasFontsWindowFocus } from '../helpers/fonts-window-focus';
@@ -500,7 +500,7 @@ export class TextArea extends LitElement implements TextEditing {
     this.stopFollowingActivity = onActiveAppChange(() => {
       if (
         isActiveApp(this) &&
-        getOwnApp(getFocusedElement()) !== getOwnApp(this)
+        getOwnApp(getFocusedElement(getFocusRoot(this))) !== getOwnApp(this)
       ) {
         this.takeKeysBack();
       }
@@ -754,7 +754,8 @@ export class TextArea extends LitElement implements TextEditing {
     this.editingActive = text.active;
     // The keys stay with the Fonts window once it has them, and away from a
     // box that has lost them, see releaseKeys().
-    const mayTakeKeys = !hasFontsWindowFocus() && !this.keys.isLost;
+    const mayTakeKeys =
+      !hasFontsWindowFocus(getFocusRoot(this)) && !this.keys.isLost;
     if (context && previewContext && text.active && mayTakeKeys) {
       // The field still lies where the box before it was: the window must
       // not scroll there, nor to the new box.
@@ -1377,7 +1378,7 @@ export class TextArea extends LitElement implements TextEditing {
     // A field of the Fonts window that has the keys loses them as well: the
     // later event wins (after View Bitmap typed in the size field, not
     // measured; after the size message measured).
-    if (hasFontsWindowFocus()) {
+    if (hasFontsWindowFocus(getFocusRoot(this))) {
       blurFocusedElement();
     }
     this.textarea?.blur();
@@ -1411,7 +1412,10 @@ export class TextArea extends LitElement implements TextEditing {
    * window calls this whenever one of its fields gets the focus.
    */
   takeKeysToFontsWindow(): void {
-    if (this.drawingContext.text.active && hasFontsWindowFocus()) {
+    if (
+      this.drawingContext.text.active &&
+      hasFontsWindowFocus(getFocusRoot(this))
+    ) {
       this.keys = getTextBoxKeys('fontsWindow');
     }
     this.updateCaret();
@@ -1444,7 +1448,7 @@ export class TextArea extends LitElement implements TextEditing {
    * size field, Backspace still deleted in the field.
    */
   private takeKeys(): void {
-    if (!this.keys.isLost && !hasFontsWindowFocus()) {
+    if (!this.keys.isLost && !hasFontsWindowFocus(getFocusRoot(this))) {
       this.textarea?.focus({ preventScroll: true });
     }
   }
@@ -1716,7 +1720,7 @@ export class TextArea extends LitElement implements TextEditing {
       // Ctrl+A then hid the colour box and Ctrl+T the tool box (2 of 2), as
       // after a cancelled Custom Zoom, see releaseKeys(). Otherwise the
       // box's own menu gives the box the keys.
-      if (hasFontsWindowFocus()) {
+      if (hasFontsWindowFocus(getFocusRoot(this))) {
         this.releaseKeys();
       } else if (!this.keys.isLost) {
         textarea.focus({ preventScroll: true });

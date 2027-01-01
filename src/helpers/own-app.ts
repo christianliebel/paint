@@ -51,3 +51,16 @@ export function isFocusOutsideOwnApp(
     getOwnApp(focused) !== app
   );
 }
+
+/**
+ * Returns the root to look for the element that has the focus from, see
+ * getFocusedElement(): the shadow root that the application of the given
+ * node lies in while the focus lies in that root, as the document names
+ * only the host of a closed shadow root around the application; else the
+ * document.
+ */
+export function getFocusRoot(node: Node): DocumentOrShadowRoot {
+  const root = getOwnApp(node)?.getRootNode() as
+    (DocumentOrShadowRoot & Partial<ShadowRoot>) | undefined;
+  return root?.host && root.activeElement ? root : document;
+}
