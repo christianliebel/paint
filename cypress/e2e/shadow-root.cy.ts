@@ -111,5 +111,18 @@ function clickEntry(
       );
       menuBar().find('paint-menu').should('not.exist');
     });
+
+    it('chooses an entry of the menu of a selection by a click', () => {
+      cy.pressKeys('Ctrl+A');
+      app().its('0.drawingContext.selection').should('exist');
+      // The selection lies over the whole picture.
+      app()
+        .find('paint-canvas')
+        .then(($canvas) => clickOn($canvas, 2));
+      app().find('paint-context-menu').find('paint-menu').should('be.visible');
+      clickEntry(app().find('paint-context-menu').find('paint-menu'), 'Flip');
+      app().find('paint-dialog-flip-and-rotate').should('exist');
+      app().find('paint-context-menu').find('paint-menu').should('not.exist');
+    });
   });
 });

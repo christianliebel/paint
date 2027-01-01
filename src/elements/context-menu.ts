@@ -3,6 +3,7 @@ import { customElement, property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
+import { listenToPagePointer } from '../helpers/app-presses';
 import { getFocusedElement } from '../helpers/get-focused-element';
 import { inlineStyle } from '../helpers/inline-style';
 import { isMenuKeyKeptByRightButton } from '../helpers/menu-keys';
@@ -91,6 +92,10 @@ export class ContextMenu extends LitElement {
     this.followButtons(event);
   private readonly resizeListener = (): void => this.close();
   private stopFollowingActivity?: () => void;
+  /**
+   * Stops hearing the presses of the page.
+   */
+  private stopListeningToPresses?: () => void;
 
   static get styles(): CSSResultGroup {
     return css`
@@ -112,7 +117,13 @@ export class ContextMenu extends LitElement {
     super.connectedCallback();
     // Before anything else of the application hears of a key or a press.
     window.addEventListener('keydown', this.keyDownListener, true);
-    window.addEventListener('pointerdown', this.pointerDownListener, true);
+    // Also where the application lies in a closed shadow root, whose
+    // presses the page cannot place.
+    this.stopListeningToPresses = listenToPagePointer(
+      this,
+      'pointerdown',
+      this.pointerDownListener,
+    );
     window.addEventListener('pointermove', this.buttonsListener, true);
     window.addEventListener('pointerup', this.buttonsListener, true);
     // The window of a browser can change its size while the menu is open,
@@ -132,7 +143,7 @@ export class ContextMenu extends LitElement {
     super.disconnectedCallback();
     openMenus.delete(this);
     window.removeEventListener('keydown', this.keyDownListener, true);
-    window.removeEventListener('pointerdown', this.pointerDownListener, true);
+    this.stopListeningToPresses?.();
     window.removeEventListener('pointermove', this.buttonsListener, true);
     window.removeEventListener('pointerup', this.buttonsListener, true);
     window.removeEventListener('resize', this.resizeListener);
