@@ -46,8 +46,17 @@ export class MagnifierTool implements Tool {
    * moved, with the left and with the right button, and when it is moved
    * off the picture onto the tool box and released there. A release over
    * the picture shows the pixel under the pointer then, in the picture's
-   * new size. The size field stays empty. Not measured: Esc or the other
-   * button while the button is held.
+   * new size. The size field stays empty.
+   *
+   * Measured in Windows 95 Paint: Esc while the left button is held
+   * chooses the tool before at once and keeps the zoom of the press; the
+   * position field keeps the pixel of the press through the Esc, a move and
+   * the release, and shows the pixel under the pointer in the new size from
+   * the first move after the release (2 of 2). The other button does the
+   * same (2 of 2 each way round). Known difference, not built: at that Esc
+   * the application shows the pixel under the pointer in the picture's new
+   * size instead of the pixel of the press, see PaintCanvas.cancel(), and
+   * keeps it until the first move after the release.
    */
   keepsPressPosition(): boolean {
     return true;

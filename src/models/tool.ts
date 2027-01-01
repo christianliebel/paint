@@ -119,7 +119,10 @@ export interface Tool {
   /**
    * Called when Esc is pressed while no button is held, after
    * {@see onCancel}, which Undo and other commands call as well. The second
-   * argument says whether the Magnifier's frame shows over the picture.
+   * argument says whether the Magnifier's frame shows over the picture. Not
+   * called while a box for a text or a selected box is there: Esc discards
+   * the text or puts the box down instead, see PaintCanvas.cancel(). Nor
+   * while a dialog is open, see PaintCanvas.onEscape().
    */
   onEscape?(drawingContext: DrawingContext, showsFrame: boolean): void;
   /**
