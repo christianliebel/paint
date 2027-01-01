@@ -12,6 +12,7 @@ import {
   getMenuBarKeyStep,
   highlightMenuBarEntry,
   isMenuBarActive,
+  getOutsidePress,
   isMenuBarHoldingRightButton,
   leaveMenuBarEntry,
   leaveSubMenuEntryForFrame,
@@ -327,6 +328,17 @@ describe('the mouse on the menu bar', () => {
     expect(isMenuBarHoldingRightButton(MENU_BAR_OFF, 2)).toBe(false);
     expect(releaseOutsideMenuBar(open(VIEW))).toEqual(MENU_BAR_OFF);
     expect(releaseOutsideMenuBar(MENU_BAR_OFF)).toEqual(MENU_BAR_OFF);
+  });
+
+  // A press beside the application in a closed shadow root is heard only
+  // after it has gone through the page: the request for the browser's menu
+  // that comes with it has passed, and nothing can be kept any more.
+  test('a press outside of the menus heard after it passed', () => {
+    expect(getOutsidePress(open(VIEW, 1), 2, false, false)).toBe('keep');
+    expect(getOutsidePress(open(VIEW, 1), 2, false, true)).toBe('leave');
+    expect(getOutsidePress(active(FILE), 2, true, true)).toBe('leave');
+    expect(getOutsidePress(open(VIEW, 1), 0, false, true)).toBe('press');
+    expect(getOutsidePress(MENU_BAR_OFF, 2, false, false)).toBe('press');
   });
 
   // Measured: with only the bar active (Alt), the right button pressed and
