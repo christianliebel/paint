@@ -107,6 +107,14 @@ export class Tool extends LitElement {
     this.hint.tipShown(this.tool?.helpText ?? '');
   }
 
+  /**
+   * The menu bar has become active and shows its own text in the status
+   * bar, see ToolButtonHint.menuBarTookField().
+   */
+  menuBarTookField(): void {
+    this.hint.menuBarTookField();
+  }
+
   private dispatchHelpText(detail?: string): void {
     this.dispatchEvent(
       new CustomEvent('set-help-text', {

@@ -1206,12 +1206,12 @@ export function getMenuBarHelpText(
  * timed otherwise). With the pointer on a tool, Enter or a grey entry's
  * letter on a separator of Edit's menu, which close all and choose
  * nothing, give the tool's tip and text at once (two runs of each).
- * This application differs, not built here: the Esc or Alt that ends the
- * bar gives the idle text, also where it brings the tip of the tool under
- * the pointer at once, and a move within the tool afterwards brings its
- * tip after the tip's delay but no text (a tool gives its text with its
- * tip, see ToolButtonHint, once while the pointer stays on it). Not
- * measured: the thumbnail under the pointer.
+ * Here the bar gives the idle text as it ends, before it tells that it
+ * has ended, so that a tool's text that comes with its tip then shows over
+ * it, see ToolButtonHint.menuBarTookField(). Known difference: on Edit's
+ * separators the pointer lies on the menu, not on the tool below it, so
+ * here Enter there gives the idle text and neither the tip nor the text
+ * until the pointer moves. Not measured: the thumbnail under the pointer.
  */
 export function takesHelpText(
   state: MenuBarState,

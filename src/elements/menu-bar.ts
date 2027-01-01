@@ -298,16 +298,8 @@ export class MenuBar extends LitElement {
     if (opened) {
       void this.takeFocus(before.item < 0 || !before.open);
     }
-    if (isMenuBarActive(before) !== isMenuBarActive(state)) {
-      this.dispatchEvent(
-        new CustomEvent('menu-bar-active', {
-          detail: isMenuBarActive(state),
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      this.endKey = undefined;
-    }
+    // The bar's text goes first: a tool under the pointer whose tip shows
+    // as the bar ends puts its own text over it, see ToolButtonHint.
     const helpText = getMenuBarHelpText(state, this.entries);
     if (isMenuBarActive(before) || isMenuBarActive(state)) {
       if (helpText !== this.helpText || !isMenuBarActive(state)) {
@@ -321,6 +313,16 @@ export class MenuBar extends LitElement {
       }
     }
     this.helpText = helpText;
+    if (isMenuBarActive(before) !== isMenuBarActive(state)) {
+      this.dispatchEvent(
+        new CustomEvent('menu-bar-active', {
+          detail: isMenuBarActive(state),
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      this.endKey = undefined;
+    }
   }
 
   /**

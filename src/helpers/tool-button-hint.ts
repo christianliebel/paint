@@ -78,6 +78,16 @@ import { isPointerHeld } from './is-pointer-held';
  * context menu closed by a click outside it, which puts the idle text back
  * here as Esc does. Not measured: a click on a button before its text has
  * shown, which shows it at once here.
+ *
+ * Measured in Windows 95 Paint with the menu bar (2 of 2 each): with the
+ * pointer resting on Line since before the bar became active, the Esc or
+ * the second Alt that ended it gave the idle text and no tip, and a move
+ * of 1 or 2 pixels then brought Line's tip and text TOGETHER; with the
+ * pointer moved onto a tool while the bar was active, the Esc that ended
+ * it, and Enter or a grey entry's letter on a separator of Edit's menu,
+ * brought the tool's tip and text at once. Here the bar takes the field
+ * while it is active, see menuBarTookField(), so the text comes again
+ * with the next tip.
  */
 export class ToolButtonHint {
   /** Set while the pointer is on the button and may bring its text. */
@@ -137,6 +147,22 @@ export class ToolButtonHint {
     if (this.armed && !this.shown) {
       this.show(hint);
     }
+  }
+
+  /**
+   * The menu bar has become active and shows its own text in the status
+   * bar: the button's text comes again with its next tip, and a click
+   * before keeps it no longer.
+   *
+   * Not measured: the button clicked last before the bar became active,
+   * whose text, shown again with its tip after the bar has ended, goes
+   * here as the pointer leaves it, like that of a button that was not
+   * clicked. Not measured: the bar ended by a click outside it or by a
+   * chosen entry, after which the text comes with the tip here as well.
+   */
+  menuBarTookField(): void {
+    this.shown = false;
+    this.clicked = false;
   }
 
   /**

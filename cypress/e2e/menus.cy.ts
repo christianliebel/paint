@@ -1251,6 +1251,14 @@ describe('Menus', () => {
       tip().should('not.be.visible');
     };
 
+    const helpText = (): Cypress.Chainable<JQuery> =>
+      cy
+        .paintApp()
+        .find('paint-status-bar')
+        .find('paint-inset-container')
+        .first();
+    const idle = 'For Help, click Help Topics on the Help Menu.';
+
     const restOn = (name: string): void => {
       button(name).hover();
       cy.tick(delay);
@@ -1261,13 +1269,6 @@ describe('Menus', () => {
     // the text shows at once then and the idle text comes back as the
     // pointer leaves.
     it('shows the text of a tool button at a middle press before its tip', () => {
-      const helpText = (): Cypress.Chainable<JQuery> =>
-        cy
-          .paintApp()
-          .find('paint-status-bar')
-          .find('paint-inset-container')
-          .first();
-      const idle = 'For Help, click Help Topics on the Help Menu.';
       button('Line').hover();
       cy.tick(delay - 1);
       helpText().should('have.text', idle);
@@ -1336,39 +1337,48 @@ describe('Menus', () => {
     });
 
     // Measured in Windows 95 Paint: with the menu bar active, a tool brings
-    // no tip; Esc, which ends the bar, brings the tip of the tool under the
-    // pointer at once.
+    // no tip; Esc, which ends the bar, brings the tip and the text of the
+    // tool under the pointer at once (2 of 2 each).
     it('shows no tip while the menu bar is active, and at once after it', () => {
       cy.pressKeys('Alt');
       menuBar().find('li.active').should('contain.text', 'File');
       button('Fill With Color').hover();
       cy.tick(delay * 2);
       hidden();
+      helpText().should('have.text', '');
       cy.pressKeys('Escape');
       menuBar().find('li.active').should('not.exist');
       shows('Fill With Color');
+      helpText().should('contain.text', 'Fills an area');
     });
 
     // Measured in Windows 95 Paint: with the pointer resting on Line and its
-    // tip shown, Alt and Right twice took it away; Esc ended the bar
-    // without a tip; a move of 1 pixel brought it after the full delay.
-    it('shows no tip after the bar over the button that the pointer rested on', () => {
-      restOn('Line');
-      cy.pressKeys('Alt');
-      cy.pressKeys('ArrowRight');
-      cy.pressKeys('ArrowRight');
-      menuBar().find('li.active').should('contain.text', 'View');
-      hidden();
-      cy.pressKeys('Escape');
-      menuBar().find('li.active').should('not.exist');
-      cy.tick(delay * 2);
-      hidden();
-      atButton('Line', (x, y) => moveTo(x + 1, y));
-      cy.tick(delay - 1);
-      hidden();
-      cy.tick(1);
-      shows('Line');
-    });
+    // tip shown, Alt and Right twice took it away; Esc or Alt ended the bar
+    // with the idle text and without a tip; a move of 1 pixel brought the
+    // tip and Line's text together (2 of 2 each).
+    for (const end of ['Escape', 'Alt']) {
+      it(`shows no tip after the bar over the button that the pointer rested on, ended by ${end}`, () => {
+        restOn('Line');
+        helpText().should('contain.text', 'Draws a straight line');
+        cy.pressKeys('Alt');
+        cy.pressKeys('ArrowRight');
+        cy.pressKeys('ArrowRight');
+        menuBar().find('li.active').should('contain.text', 'View');
+        hidden();
+        cy.pressKeys(end);
+        menuBar().find('li.active').should('not.exist');
+        cy.tick(delay * 2);
+        hidden();
+        helpText().should('have.text', idle);
+        atButton('Line', (x, y) => moveTo(x + 1, y));
+        cy.tick(delay - 1);
+        hidden();
+        helpText().should('have.text', idle);
+        cy.tick(1);
+        shows('Line');
+        helpText().should('contain.text', 'Draws a straight line');
+      });
+    }
 
     // Measured in Windows 95 Paint: a key before the tip shows neither stops
     // nor restarts the delay; a key while it shows removes it, and a move
