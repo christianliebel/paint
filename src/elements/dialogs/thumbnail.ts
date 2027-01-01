@@ -9,6 +9,7 @@ import {
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { DRAWING_CONTEXT } from '../../data/drawing-context';
 import { setToolWindowActive } from '../../helpers/active-window';
+import { listenToPagePointer } from '../../helpers/app-presses';
 import { isDialogOpen } from '../../helpers/dialog';
 import {
   getAppRoom,
@@ -226,6 +227,8 @@ export class ThumbnailDialog extends LitElement {
    * Whether the buttons held were pressed on the window, not on the picture.
    */
   private pressedHere = false;
+  /** Stops hearing the presses of the page, see pressElsewhere. */
+  private stopHearingPresses?: () => void;
   /** The right button pressed on the row below the title, see onPointerUp(). */
   private readonly rowPress = new HeldPress();
   private readonly readFace = (): void => {
@@ -259,6 +262,10 @@ export class ThumbnailDialog extends LitElement {
    * measured: a press outside of the application while its dialog is
    * open, as on another application on the same page, which leaves this
    * thumbnail's title active as well.
+   *
+   * Heard before the rest of the page, also where the application lies in
+   * a closed shadow root, see listenToPagePointer(): a press beside the
+   * application there is heard only once it has gone through the page.
    */
   private readonly pressElsewhere = (event: PointerEvent): void => {
     if (isDialogOpen(this)) {
@@ -348,9 +355,12 @@ export class ThumbnailDialog extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    document.addEventListener('pointerdown', this.pressElsewhere, {
-      capture: true,
-    });
+    this.stopHearingPresses = listenToPagePointer(
+      this,
+      'pointerdown',
+      this.pressElsewhere,
+      document,
+    );
     document.addEventListener('pointerup', this.endPassing);
     document.addEventListener('pointercancel', this.endPassing);
     this.rowPress.connect(document, globalThis);
@@ -366,9 +376,8 @@ export class ThumbnailDialog extends LitElement {
     if (this.undock) {
       this.endUndock();
     }
-    document.removeEventListener('pointerdown', this.pressElsewhere, {
-      capture: true,
-    });
+    this.stopHearingPresses?.();
+    this.stopHearingPresses = undefined;
     document.removeEventListener('pointerup', this.endPassing);
     document.removeEventListener('pointercancel', this.endPassing);
     this.rowPress.disconnect();

@@ -286,5 +286,29 @@ const drawing = (): Cypress.Chainable<{
       drawing().its('text.size').should('equal', 12);
       drawing().its('colors.secondary').should('equal', '#FFFFFF');
     });
+
+    it('keeps the thumbnail active at a click on the menu of its title', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      clickPictureWith('Magnifier');
+      const thumbnail = () =>
+        app().find('paint-dialog-thumbnail').find('paint-window');
+      app()
+        .find('paint-dialog-thumbnail')
+        .find('canvas')
+        .then(($picture) => trustedClick($picture));
+      thumbnail().should('not.have.attr', 'inactive');
+      thumbnail()
+        .find('div.title-bar')
+        .then(($title) => trustedClick($title, 'right'));
+      clickEntry(
+        app().find('paint-window-title-menu').find('paint-menu'),
+        'Move',
+      );
+      app()
+        .find('paint-window-title-menu')
+        .find('paint-menu')
+        .should('not.exist');
+      thumbnail().should('not.have.attr', 'inactive');
+    });
   });
 });
