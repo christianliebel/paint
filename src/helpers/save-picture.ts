@@ -2,6 +2,7 @@ import type { DrawingContext } from '../models/drawing-context';
 import { createSaves } from '../data/document';
 import { getCurrentContext } from './current-context';
 import { type PictureFile, readPicture } from './read-picture';
+import { rememberRecentFile } from './recent-files';
 
 type Document = DrawingContext['document'];
 
@@ -66,6 +67,9 @@ export async function savePicture(
   } finally {
     saves.inFlight--;
   }
+  // Measured in Windows 95 Paint: Save As and Save put the file at the top
+  // of the File menu's list of recent files, see rememberRecentFile().
+  void rememberRecentFile(file);
 
   if (document.generation !== generation) {
     await markIfDocumentFile(document, file);

@@ -8,6 +8,7 @@ import type { History } from '../../helpers/history';
 import { showMessageBox } from '../../helpers/message-box';
 import { replaceDocument } from '../../helpers/update-document-context';
 import { readPicture } from '../../helpers/read-picture';
+import { rememberRecentFile } from '../../helpers/recent-files';
 import type { DrawingContext } from '../../models/drawing-context';
 import { SaveAction } from './save';
 import { SaveAsAction } from './save-as';
@@ -23,6 +24,9 @@ jest.mock('browser-fs-access', () => ({
 }));
 jest.mock('../../helpers/read-picture', () => ({ readPicture: jest.fn() }));
 jest.mock('../../helpers/message-box', () => ({ showMessageBox: jest.fn() }));
+jest.mock('../../helpers/recent-files', () => ({
+  rememberRecentFile: jest.fn(),
+}));
 
 const fileSaveMock = jest.mocked(fileSave);
 
@@ -190,6 +194,41 @@ describe('the changed flag after saving', () => {
     drawingContext.document.dirty = false;
     await expect(new SaveAction().execute(drawingContext)).rejects.toBe(error);
     expect(drawingContext.document.dirty).toBe(false);
+  });
+
+  // Measured in Windows 95 Paint: Save As (8 readings), the Save of an
+  // untitled picture (1) and the Save of the opened file (2) put the file at
+  // the top of the list of recent files.
+  test.each([
+    ['Save As', () => new SaveAsAction(), undefined],
+    ['Save of an untitled picture', () => new SaveAction(), undefined],
+    ['Save of the file', () => new SaveAction(), readableFile('image.png')],
+  ])(
+    '%s puts the file on the list of recent files',
+    async (_name, createAction, handle) => {
+      const remember = jest.mocked(rememberRecentFile);
+      remember.mockReset();
+      drawingContext = createContext(handle);
+      fileSaveMock.mockImplementation(
+        async (_blob, _options, existing) => existing ?? savedHandle,
+      );
+
+      await createAction().execute(drawingContext);
+
+      expect(remember).toHaveBeenCalledTimes(1);
+      expect(remember).toHaveBeenCalledWith(handle ?? savedHandle);
+    },
+  );
+
+  // Measured: a cancelled Save As adds nothing (2).
+  test('puts nothing on the list of recent files for a cancelled save', async () => {
+    const remember = jest.mocked(rememberRecentFile);
+    remember.mockReset();
+    fileSaveMock.mockRejectedValue(new DOMException('Aborted', 'AbortError'));
+
+    await expect(new SaveAsAction().execute(drawingContext)).rejects.toThrow();
+
+    expect(remember).not.toHaveBeenCalled();
   });
 
   test('stays set by a change while the file is written', async () => {
