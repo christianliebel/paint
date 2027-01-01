@@ -609,3 +609,244 @@ describe('File', () => {
     expectFirstSide(BLACK);
   });
 });
+
+/**
+ * The file that the open picker of realFileSystem() hands out next.
+ */
+interface PickedFile {
+  name: string;
+}
+
+/**
+ * Gives the page an open picker that hands out real handles of files of
+ * the origin's private file system, which the list of recent files keeps
+ * and opens again, and begins with an empty list.
+ */
+function realFileSystem(picked: PickedFile): (win: Cypress.AUTWindow) => void {
+  return (win) => {
+    // Requests to the database wait for this deletion, the application's
+    // own reading included.
+    win.indexedDB.deleteDatabase('paint-recent-files');
+    Object.assign(win, {
+      showOpenFilePicker: async () => {
+        const root = await win.navigator.storage.getDirectory();
+        return [await root.getFileHandle(picked.name)];
+      },
+    });
+  };
+}
+
+/**
+ * Writes the PNG of makePng() into files of the given names in the origin's
+ * private file system.
+ */
+function writeFiles(...names: string[]): void {
+  makePng('dot.png').then((png) =>
+    cy.window().then(async (win) => {
+      const root = await win.navigator.storage.getDirectory();
+      for (const name of names) {
+        const handle = await root.getFileHandle(name, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(png);
+        await writable.close();
+      }
+    }),
+  );
+}
+
+/**
+ * Yields the menu of the File menu's title, which is opened first.
+ */
+function openFileMenu(): Cypress.Chainable<JQuery> {
+  cy.paintApp()
+    .find('paint-menu-bar')
+    .find('li[role="menuitem"]')
+    .first()
+    .click();
+  return cy.paintApp().find('paint-menu-bar').find('paint-menu');
+}
+
+/**
+ * Expects the entries of the open File menu between "Set As Wallpaper
+ * (Centered)" and Exit, with "(grey)" before one that cannot be chosen and
+ * the access key in brackets, and closes the menu.
+ */
+function expectRecentEntries(...expected: string[]): void {
+  openFileMenu()
+    .find('[role^="menuitem"]')
+    .should(($entries) => {
+      const shown = [...$entries].map((entry) => {
+        const grey = entry.classList.contains('disabled') ? '(grey) ' : '';
+        const key = entry.querySelector('.mnemonic')?.textContent;
+        const caption = (entry.children[1]?.textContent ?? '').trim();
+        return `${grey}${caption}${key ? ` [${key}]` : ''}`;
+      });
+      expect(shown.slice(10, -1)).to.deep.equal(expected);
+    });
+  cy.pressKeys('Escape');
+  cy.pressKeys('Escape');
+  cy.paintApp().find('paint-menu-bar').find('paint-menu').should('not.exist');
+}
+
+/**
+ * Opens the files of the given names one after the other by File > Open.
+ */
+function openFiles(picked: PickedFile, ...names: string[]): void {
+  names.forEach((name) => {
+    cy.then(() => {
+      picked.name = name;
+    });
+    cy.menu('File', 'Open...');
+    cy.title().should('equal', `${name} - Paint`);
+  });
+}
+
+describe('File: the list of recent files', () => {
+  let picked: PickedFile;
+
+  beforeEach(() => {
+    picked = { name: '' };
+    cy.openPaint({ onBeforeLoad: realFileSystem(picked) });
+    writeFiles('a.png', 'b.png', 'c.png', 'd.png', 'e.png');
+  });
+
+  // Measured in Windows 95 Paint: the menu holds the grey placeholder
+  // "Recent File"; a File menu without recent files is 255 rows high.
+  it('shows the grey placeholder while no file was opened', () => {
+    expectRecentEntries('(grey) Recent File');
+    openFileMenu().should(($menu) =>
+      expect($menu[0].getBoundingClientRect().height).to.equal(255),
+    );
+  });
+
+  // Measured: File > Open puts the file at the top (8), the same file again
+  // is one entry (3), the oldest of five drops (6), each "<digit> <name>"
+  // with the digit as the access key; with four entries the File menu is
+  // 306 rows high.
+  it('lists the opened files, most recent first, four at most', () => {
+    openFiles(picked, 'a.png', 'b.png', 'a.png');
+    expectRecentEntries('1 a [1]', '2 b [2]');
+
+    openFiles(picked, 'c.png', 'd.png', 'e.png');
+    expectRecentEntries('1 e [1]', '2 d [2]', '3 c [3]', '4 a [4]');
+    openFileMenu().should(($menu) =>
+      expect($menu[0].getBoundingClientRect().height).to.equal(306),
+    );
+  });
+
+  // Measured: the status bar shows "Opens this document." for an entry.
+  it('tells what an entry does in the status bar', () => {
+    openFiles(picked, 'a.png');
+    openFileMenu()
+      .find('[role^="menuitem"]')
+      .filter((_, entry) => entry.textContent?.trim() === '1 a')
+      // The entry itself takes no room: its caption is pointed at.
+      .children()
+      .eq(1)
+      .trigger('pointerenter');
+    cy.paintApp()
+      .find('paint-status-bar')
+      .find('paint-inset-container')
+      .first()
+      .should('have.text', 'Opens this document.');
+  });
+
+  // Measured: the menu is as wide as its longest entry.
+  it('widens the menu for a long name', () => {
+    const long = 'RC long name with very many characters in it.png';
+    writeFiles(long);
+    openFileMenu().then(($menu) => {
+      const narrow = $menu[0].getBoundingClientRect().width;
+      cy.pressKeys('Escape');
+      cy.pressKeys('Escape');
+      openFiles(picked, long);
+      openFileMenu().should(($wide) =>
+        expect($wide[0].getBoundingClientRect().width).to.be.greaterThan(
+          narrow,
+        ),
+      );
+    });
+  });
+
+  // Measured: the digit opens the entry at once on an unchanged picture, and
+  // it moves to the top (4); so does a click.
+  it('opens an entry chosen by its digit or by a click', () => {
+    openFiles(picked, 'a.png', 'b.png', 'c.png');
+    openFileMenu();
+    cy.pressKeys('3');
+    cy.title().should('equal', 'a.png - Paint');
+    expectOpenedPng('a.png');
+    expectRecentEntries('1 a [1]', '2 c [2]', '3 b [3]');
+
+    cy.menu('File', '3 b');
+    cy.title().should('equal', 'b.png - Paint');
+    expectRecentEntries('1 b [1]', '2 a [2]', '3 c [3]');
+  });
+
+  // Measured: the list survives Paint's close; here a reload.
+  it('keeps the list after a reload', () => {
+    openFiles(picked, 'a.png', 'b.png');
+    cy.reload();
+    expectRecentEntries('1 b [1]', '2 a [2]');
+    cy.menu('File', '2 a');
+    expectOpenedPng('a.png');
+  });
+
+  // Windows 95 Paint's own behaviour, measured (3): Cancel at the question
+  // to save removes the chosen entry; No opens the file (1).
+  it('removes the chosen entry when the question to save is cancelled', () => {
+    openFiles(picked, 'a.png', 'b.png');
+    cy.selectTool('Pencil');
+    cy.clickPixel([5, 5]);
+    cy.menu('File', '2 a');
+    answerSaveChanges('Cancel', 'b.png');
+    cy.title().should('equal', 'b.png - Paint');
+    expectRecentEntries('1 b [1]');
+
+    // The picture is still changed.
+    cy.then(() => {
+      picked.name = 'a.png';
+    });
+    cy.menu('File', 'Open...');
+    answerSaveChanges('No', 'b.png');
+    cy.title().should('equal', 'a.png - Paint');
+    cy.clickPixel([5, 5]);
+    cy.menu('File', '2 b');
+    answerSaveChanges('No', 'a.png');
+    expectOpenedPng('b.png');
+    expectRecentEntries('1 b [1]', '2 a [2]');
+  });
+
+  // Measured (2): the message with the entry's text, then the entry is
+  // removed and the picture stays; on a changed picture the question first.
+  it('tells that a chosen file is gone and removes its entry', () => {
+    writeFiles('gone.png');
+    openFiles(picked, 'gone.png', 'a.png');
+    cy.window().then(async (win) => {
+      const root = await win.navigator.storage.getDirectory();
+      await root.removeEntry('gone.png');
+    });
+    cy.selectTool('Pencil');
+    cy.clickPixel([5, 5]);
+    cy.menu('File', '2 gone');
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should('have.text', 'Save changes to a.png?');
+    cy.paintApp().find('paint-dialog-message-box').clickButton('No');
+    cy.paintApp()
+      .find('paint-dialog-message-box')
+      .find('#prompt')
+      .should(
+        'have.text',
+        'gone\nCannot find this file.\nPlease verify that the correct path and file name are given.',
+      );
+    cy.paintApp().find('paint-dialog-message-box').clickButton('OK');
+    cy.paintApp().find('paint-dialog-message-box').should('not.exist');
+    cy.title().should('equal', 'a.png - Paint');
+    cy.picture()
+      .pixels(5, 5, 1, 1)
+      .should((area) => expect(pixelAt(area, 5, 5)).to.equal(BLACK));
+    expectRecentEntries('1 a [1]');
+  });
+});
