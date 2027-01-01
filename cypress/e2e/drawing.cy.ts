@@ -1335,5 +1335,38 @@ describe('Drawing', () => {
       .find('paint-canvas')
       .find('div.magnifier-frame')
       .should('not.exist');
+    // Measured in Windows 95 Paint: the status bar keeps the hint of the
+    // button clicked last.
+    cy.paintApp()
+      .find('paint-status-bar')
+      .find('paint-inset-container')
+      .first()
+      .should('have.text', 'Changes the magnification.');
+  });
+
+  // Not measured: Esc with the pointer off the picture, where no frame
+  // shows, see MagnifierTool.onEscape().
+  it('keeps the Magnifier chosen with Esc while no frame shows', () => {
+    cy.selectTool('Brush');
+    cy.selectTool('Magnifier');
+    cy.picture().hover();
+    cy.pointer('move', [20, 20]);
+    cy.paintApp().find('paint-canvas').find('div.magnifier-frame');
+    cy.picture().then(($canvas) => {
+      const view = $canvas[0].ownerDocument.defaultView as Window &
+        typeof globalThis;
+      $canvas[0].dispatchEvent(
+        new view.PointerEvent('pointerleave', { pointerType: 'mouse' }),
+      );
+    });
+    cy.paintApp()
+      .find('paint-canvas')
+      .find('div.magnifier-frame')
+      .should('not.exist');
+    cy.pressKeys('Escape');
+    cy.paintApp().should(($app) => {
+      const { drawingContext } = $app[0] as PaintAppElement;
+      expect(drawingContext.tool.tooltip).to.equal('Magnifier');
+    });
   });
 });
