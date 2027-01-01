@@ -5,6 +5,7 @@ import { DRAWING_CONTEXT } from '../data/drawing-context';
 import { isActiveApp, onActiveAppChange } from '../helpers/active-app';
 import { listenToPagePointer } from '../helpers/app-presses';
 import { getFocusedElement } from '../helpers/get-focused-element';
+import { getFocusRoot } from '../helpers/own-app';
 import { inlineStyle } from '../helpers/inline-style';
 import { isMenuKeyKeptByRightButton } from '../helpers/menu-keys';
 import { keepMenuOnScreen } from '../helpers/selection-menu';
@@ -208,7 +209,7 @@ export class ContextMenu extends LitElement {
     const { menu } = this;
     await menu?.updateComplete;
     if (menu?.isConnected) {
-      this.previousFocus = getFocusedElement();
+      this.previousFocus = getFocusedElement(getFocusRoot(this));
       menu.takeFocus();
     }
   }

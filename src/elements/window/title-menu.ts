@@ -10,7 +10,7 @@ import { isDialogOpen } from '../../helpers/dialog';
 import { moveTitleMenuWaiting } from '../../helpers/dialog-key-controller';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
-import { getOwnApp } from '../../helpers/own-app';
+import { getFocusRoot, getOwnApp } from '../../helpers/own-app';
 import {
   getKeyMenuPlace,
   getMoveCursor,
@@ -294,7 +294,7 @@ export class WindowTitleMenu extends LitElement {
     this.target = window;
     this.opener = opener;
     this.highlight = opener === 'key' ? 0 : -1;
-    this.focusBefore = getFocusedElement();
+    this.focusBefore = getFocusedElement(getFocusRoot(this));
     this.menuPosition = { ...point };
   }
 

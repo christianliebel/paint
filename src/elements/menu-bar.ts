@@ -9,6 +9,7 @@ import {
 } from '../helpers/app-presses';
 import { isDialogOpen } from '../helpers/dialog';
 import { getFocusedElement } from '../helpers/get-focused-element';
+import { getFocusRoot } from '../helpers/own-app';
 import { isPointerHeld } from '../helpers/is-pointer-held';
 import {
   blurMenuBar,
@@ -798,7 +799,7 @@ export class MenuBar extends LitElement {
    */
   private async takeFocus(first: boolean): Promise<void> {
     if (first) {
-      this.focusBefore = getFocusedElement();
+      this.focusBefore = getFocusedElement(getFocusRoot(this));
     }
     const { menu } = this;
     await menu?.updateComplete;

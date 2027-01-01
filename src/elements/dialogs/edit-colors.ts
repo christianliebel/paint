@@ -64,6 +64,7 @@ import { hlsToRgb } from '../../helpers/hls';
 import { inlineStyle } from '../../helpers/inline-style';
 import type { Point } from '../../models/point';
 import { getFocusedElement } from '../../helpers/get-focused-element';
+import { getFocusRoot } from '../../helpers/own-app';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
 import {
@@ -569,7 +570,7 @@ export class EditColors extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    this.previousFocus = getFocusedElement();
+    this.previousFocus = getFocusedElement(getFocusRoot(this));
   }
 
   /**
