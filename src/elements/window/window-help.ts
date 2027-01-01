@@ -222,11 +222,18 @@ export class WindowHelp extends LitElement {
     });
     // The page sees a press in a closed shadow root around the application
     // only on the root's host: the control that it holds is told once the
-    // press reaches the application, see listenToPagePointer().
+    // press reaches the application, see listenToPagePointer(). One that
+    // is heard late lay beside this application and holds none of its
+    // controls; the control that it holds in another application there is
+    // told by that application's help.
     this.stopHearingPresses = listenToPagePointer(
       this,
       'pointerdown',
-      notePressedControl,
+      (event, late) => {
+        if (!late) {
+          notePressedControl(event);
+        }
+      },
     );
   }
 
