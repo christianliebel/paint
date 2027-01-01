@@ -495,6 +495,17 @@ const drawing = (): Cypress.Chainable<{
       attributes().find('input[value="colors"]').should('be.checked');
     });
 
+    it('stops the arrow keys at the last unit of Image > Attributes', () => {
+      useBrowserFocus();
+      openAttributes();
+      trustedKey('i', 'KeyI', 73, ['alt']);
+      attributes().find('input[value="inches"]').should('be.checked');
+      // Inches is the first unit: the keys do not go round to Pels.
+      trustedKey('ArrowLeft', 'ArrowLeft', 37);
+      trustedKey('ArrowUp', 'ArrowUp', 38);
+      attributes().find('input[value="inches"]').should('be.checked');
+    });
+
     it('keeps OK held in a second application through Shift+F1', () => {
       cy.openPaint({ path: `${path}${mode === 'closed' ? '&' : '?'}two` });
       useBrowserFocus();
