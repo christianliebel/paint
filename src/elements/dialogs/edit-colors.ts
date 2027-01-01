@@ -9,6 +9,7 @@ import {
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { BASIC_COLORS, DEFAULT_CUSTOM_COLORS } from '../../data/colors';
+import { getOwnKeyPath } from '../../helpers/app-presses';
 import {
   getArrowRow,
   getBarLum,
@@ -258,7 +259,7 @@ export class EditColors extends LitElement {
     cancel: () => this.onCancel(),
     titleMenu: getDialogTitleMenu(this),
     mnemonic: (event) =>
-      choosesLetterHere(event, isCellGroup(event.composedPath()[0]))
+      choosesLetterHere(event, isCellGroup(getOwnKeyPath(this, event)[0]))
         ? findMnemonic(this.getMnemonics())(event)
         : undefined,
     onOtherKey: (event) => this.onCellKey(event),
@@ -1275,7 +1276,7 @@ export class EditColors extends LitElement {
    * Space chooses the cell with the dotted frame.
    */
   private onCellKey(event: KeyboardEvent): void {
-    const group = getCellGroup(event.composedPath()[0]);
+    const group = getCellGroup(getOwnKeyPath(this, event)[0]);
     if (!group || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }

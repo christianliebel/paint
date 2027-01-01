@@ -506,6 +506,24 @@ const drawing = (): Cypress.Chainable<{
       attributes().find('input[value="inches"]').should('be.checked');
     });
 
+    it('moves the focus frame among the basic colors by keys', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('o', 'KeyO', 79, ['alt']);
+      trustedLetter('e');
+      const chosen = () =>
+        app()
+          .find('paint-dialog-edit-colors')
+          .find('.cells.basic .cell.chosen');
+      // Black, the chosen colour, is the first of the last row.
+      chosen().should('have.attr', 'data-index', '40');
+      trustedKey('ArrowRight', 'ArrowRight', 39);
+      trustedKey(' ', 'Space', 32);
+      chosen().should('have.attr', 'data-index', '41');
+    });
+
     it('keeps OK held in a second application through Shift+F1', () => {
       cy.openPaint({ path: `${path}${mode === 'closed' ? '&' : '?'}two` });
       useBrowserFocus();
