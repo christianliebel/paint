@@ -16,6 +16,8 @@ if (app) {
   receiveSharedImage(
     app,
     { location, history, caches: 'caches' in window ? caches : undefined },
-    (file, drawingContext) => openDocument(file, undefined, drawingContext),
+    async (file, drawingContext) => {
+      await openDocument(file, undefined, drawingContext);
+    },
   );
 }

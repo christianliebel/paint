@@ -1,9 +1,13 @@
 import type { DrawingContext } from '../models/drawing-context';
 import { isDialogOpen } from './dialog';
+import { hasUnsavedChanges } from './handle-unsaved-changes';
 import { openDocument, refuseDroppedFolder } from './open-document';
 import { registerDragDrop } from './register-drag-drop';
 
 jest.mock('./dialog', () => ({ isDialogOpen: jest.fn() }));
+jest.mock('./handle-unsaved-changes', () => ({
+  hasUnsavedChanges: jest.fn(() => false),
+}));
 jest.mock('./open-document', () => ({
   openDocument: jest.fn(),
   refuseDroppedFolder: jest.fn(),
@@ -160,6 +164,62 @@ describe('a drag that carries files', () => {
     expect(openDocumentMock.mock.calls).toEqual([
       [PICTURE, handle, drawingContext, true],
     ]);
+  });
+
+  describe('with a folder and a bitmap', () => {
+    const folder = { kind: 'directory', name: 'ipoint' } as FileSystemHandle;
+    let calls: string[];
+    let event: FakeEvent;
+
+    beforeEach(() => {
+      calls = [];
+      openDocumentMock.mockImplementation(async () => {
+        calls.push('open');
+        return true;
+      });
+      jest.mocked(refuseDroppedFolder).mockImplementation(async () => {
+        calls.push('folder');
+      });
+      event = eventOf(
+        ['Files'],
+        [fileItem(new File([], 'ipoint'), folder), fileItem(PICTURE, null)],
+      );
+    });
+
+    // Measured in Windows 95 Paint (2 of 2): the bitmap opens, then the
+    // folder's message shows over it.
+    test('opens the bitmap, then tells about the folder', async () => {
+      await send('drop', event);
+
+      expect(calls).toEqual(['open', 'folder']);
+      expect(openDocumentMock.mock.calls).toEqual([
+        [PICTURE, undefined, drawingContext, true],
+      ]);
+      expect(jest.mocked(refuseDroppedFolder).mock.calls).toEqual([
+        ['ipoint', drawingContext],
+      ]);
+    });
+
+    // Not measured: the application's behaviour before is kept.
+    test('tells nothing about the folder when the bitmap is not opened', async () => {
+      openDocumentMock.mockImplementation(async () => {
+        calls.push('open');
+        return false;
+      });
+
+      await send('drop', event);
+
+      expect(calls).toEqual(['open']);
+    });
+
+    test('tells nothing about the folder on a changed picture', async () => {
+      jest.mocked(hasUnsavedChanges).mockReturnValueOnce(true);
+
+      await send('drop', event);
+
+      expect(calls).toEqual(['open']);
+      expect(hasUnsavedChanges).toHaveBeenCalledWith(drawingContext);
+    });
   });
 
   test('opens the file itself where its handle cannot be had', async () => {

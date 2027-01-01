@@ -37,6 +37,7 @@ describe('OpenAction', () => {
     openDocumentMock.mockReset();
     openDocumentMock.mockImplementation(async () => {
       calls.push('open');
+      return true;
     });
     fileOpenMock.mockReset();
   });
