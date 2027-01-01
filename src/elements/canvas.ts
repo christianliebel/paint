@@ -2087,7 +2087,14 @@ export class Canvas extends LitElement {
     const wasPointerDown = this.pointerDown;
     // Measured in Windows 95 Paint: after the drag of a handle of a selected
     // box is cancelled, the status bar keeps the empty position it showed.
-    const keepsNoPosition = wasPointerDown && !this.showsPosition();
+    // A tool that shows the position of the press while held keeps it at
+    // Esc and at the other button, see Tool.keepsPressPosition(). Not
+    // measured: the window losing the focus while held, which keeps it here
+    // as Esc does. A second finger that takes the drag away shows the
+    // pointer's position as before (touch has no original).
+    const keepsPosition =
+      (wasPointerDown && !this.showsPosition()) ||
+      (this.keepsPressPosition() && !isTakenAway);
     this.pointerDown = false;
 
     if (!wasPointerDown && text.active) {
@@ -2125,7 +2132,7 @@ export class Canvas extends LitElement {
         new CustomEvent('area', { bubbles: true, composed: true }),
       );
     }
-    if (this.lastPointerPosition && !keepsNoPosition) {
+    if (this.lastPointerPosition && !keepsPosition) {
       const { x, y } = this.getCoordinates(this.lastPointerPosition);
       this.dispatchCoordinates(
         x,
