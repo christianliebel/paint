@@ -167,6 +167,22 @@ function emptySize(): void {
 }
 
 /**
+ * Lets the application leave its changes, a typed text or a selection
+ * unasked, as it does when it closes, so that the browser does not ask
+ * before the next test leaves the page: after the browser's own input, it
+ * may ask.
+ */
+function forgetChanges(): void {
+  app().then(($app) => {
+    (
+      $app[0] as HTMLElement & {
+        drawingContext: { document: { closing: boolean } };
+      }
+    ).drawingContext.document.closing = true;
+  });
+}
+
+/**
  * Gives the picture of the application the focus.
  */
 function focusPicture(): void {
@@ -209,7 +225,8 @@ function openAttributes(): void {
     .find('paint-tool-box')
     .then(($box) => trustedClick($box));
   trustedKey('e', 'KeyE', 69, ['ctrl']);
-  attributes().should('exist');
+  // The dialog takes its place and gives Width the focus once it shows.
+  attributes().find('input[name="width"]').should('be.focused');
 }
 
 /**
@@ -532,7 +549,6 @@ const drawing = (): Cypress.Chainable<{
     it('types a letter into a field of a dialog', () => {
       useBrowserFocus();
       openAttributes();
-      attributes().find('input[name="width"]').should('be.focused');
       // I and B stand for Inches and Black and white, and are typed alone.
       trustedLetter('i');
       trustedLetter('b');
@@ -559,6 +575,11 @@ const drawing = (): Cypress.Chainable<{
         .then(($box) => trustedClick($box));
       trustedKey('o', 'KeyO', 79, ['alt']);
       trustedLetter('e');
+      // The dialog gives the basic colors the focus once it shows.
+      app()
+        .find('paint-dialog-edit-colors')
+        .find('.cells.basic')
+        .should('be.focused');
       const chosen = () =>
         app()
           .find('paint-dialog-edit-colors')
@@ -626,12 +647,16 @@ const drawing = (): Cypress.Chainable<{
       trustedKey('Escape', 'Escape', 27);
       trustedLetter('b');
       app().find('paint-text-area').find('textarea').should('have.value', 'ab');
+      forgetChanges();
     });
 
     it('gives the focus back to a field after the menu of the title', () => {
       useBrowserFocus();
       openAttributes();
-      trustedKey(' ', 'Space', 32, ['alt']);
+      attributes()
+        .find('paint-window')
+        .find('div.title-bar')
+        .then(($title) => trustedClick($title, 'right'));
       app()
         .find('paint-window-title-menu')
         .find('paint-menu')
@@ -655,6 +680,7 @@ const drawing = (): Cypress.Chainable<{
       trustedKey('Escape', 'Escape', 27);
       app().find('paint-dialog-message-box').should('not.exist');
       expectFocusOnPicture();
+      forgetChanges();
     });
 
     it('gives the focus back to the picture after the menu of a selection', () => {
@@ -667,6 +693,7 @@ const drawing = (): Cypress.Chainable<{
       trustedKey('Escape', 'Escape', 27);
       app().find('paint-context-menu').find('paint-menu').should('not.exist');
       expectFocusOnPicture();
+      forgetChanges();
     });
 
     it('gives the focus back to the picture after Edit Colors', () => {
