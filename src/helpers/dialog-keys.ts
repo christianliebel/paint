@@ -1,3 +1,4 @@
+import { getOwnKeyPath } from './app-presses';
 import { getNextStop } from './get-next-stop';
 import { getKeyLetter } from './key-letter';
 
@@ -411,7 +412,10 @@ export function handleDialogKey(
     }
     return true;
   }
-  const target = event.composedPath()[0] as Partial<Element> | undefined;
+  // In a closed shadow root the page sees only its host: the key goes to
+  // what has the focus in the dialog, see getOwnKeyPath().
+  const target = getOwnKeyPath(root?.host, event)[0] as
+    Partial<Element> | undefined;
   if (event.key === 'Enter') {
     if (!takesEnter(target)) {
       event.preventDefault();

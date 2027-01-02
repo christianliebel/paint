@@ -23,7 +23,10 @@ import { getMnemonicKey } from '../../helpers/dialog-keys';
 import { getNextStop } from '../../helpers/get-next-stop';
 import { getCopiedPopupText } from '../../helpers/help-content';
 import { scrollByWheel } from '../../helpers/help-wheel';
-import { listenToPresses } from '../../helpers/app-presses';
+import {
+  listenToPagePointer,
+  listenToPresses,
+} from '../../helpers/app-presses';
 import { takesHelpFocus } from '../../helpers/help-focus';
 import {
   blockBrowserClick,
@@ -657,7 +660,14 @@ export class HelpTopicWindow extends LitElement {
         this.titleLetGo = undefined;
       },
     );
-    document.addEventListener('pointerup', this.releaseLetGoTitle, true);
+    // In a closed shadow root the page sees the release only on the root's
+    // host: the application hears where it lies, see listenToPagePointer().
+    this.stopHearingReleases = listenToPagePointer(
+      this,
+      'pointerup',
+      this.releaseLetGoTitle,
+      document,
+    );
     document.addEventListener('pointercancel', this.releaseLetGoTitle, true);
     // Put back into the page, the window follows its text again.
     if (this.hasUpdated && this.body) {
@@ -671,7 +681,7 @@ export class HelpTopicWindow extends LitElement {
     document.fonts?.removeEventListener('loadingdone', this.measureLater);
     this.stopListening?.();
     this.stopWatchingHold?.();
-    document.removeEventListener('pointerup', this.releaseLetGoTitle, true);
+    this.stopHearingReleases?.();
     document.removeEventListener('pointercancel', this.releaseLetGoTitle, true);
     this.titleLetGo = undefined;
     this.stopHoldingPopup?.();
@@ -1255,6 +1265,12 @@ export class HelpTopicWindow extends LitElement {
    * endTitleDragByKey().
    */
   private titleLetGo?: number;
+
+  /**
+   * Stops hearing the releases of a pointer on the page, see
+   * releaseLetGoTitle().
+   */
+  private stopHearingReleases?: () => void;
 
   /**
    * Ends the move of the window by its title with a key while the title is

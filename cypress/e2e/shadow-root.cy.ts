@@ -167,6 +167,102 @@ function emptySize(): void {
 }
 
 /**
+ * Lets the applications of the page leave their changes, a typed text or a
+ * selection unasked, as they do when they close, so that the browser does
+ * not ask before the next test leaves the page: after the browser's own
+ * input, it may ask, and would hold the run. Also after a failed test, so
+ * it looks for the applications without waiting for them.
+ */
+function forgetChanges(): void {
+  hostWindow().then((win) => {
+    win.hostRoot?.querySelectorAll('paint-app').forEach((element) => {
+      const { drawingContext } = element as HTMLElement & {
+        drawingContext?: { document: { closing?: boolean } };
+      };
+      if (drawingContext) {
+        drawingContext.document.closing = true;
+      }
+    });
+  });
+}
+
+/**
+ * Waits until the dialog of the given name has given one of its parts the
+ * focus, which it does once it shows: a key before that would go to what
+ * had the focus before the dialog.
+ */
+function expectFocusIn(selector: string, part: string): void {
+  app()
+    .find(selector)
+    .should(($dialog) => {
+      const focused = $dialog[0].shadowRoot?.activeElement;
+      expect(focused?.matches(part) ? part : focused?.localName).to.equal(part);
+    });
+}
+
+/**
+ * Gives the picture of the application the focus.
+ */
+function focusPicture(): void {
+  app()
+    .find('paint-canvas')
+    .find('div.scroll-container')
+    .then(($picture) => $picture[0].focus());
+  expectFocusOnPicture();
+}
+
+/**
+ * Selects the whole picture by keys, with the focus on the picture.
+ */
+function selectAll(): void {
+  toolButton('Select').then(($button) => trustedClick($button));
+  focusPicture();
+  trustedKey('a', 'KeyA', 65, ['ctrl']);
+}
+
+/**
+ * Waits until the picture of the application has the focus.
+ */
+function expectFocusOnPicture(): void {
+  app().should(($app) =>
+    expect($app[0].shadowRoot?.activeElement?.localName).to.equal(
+      'paint-canvas',
+    ),
+  );
+}
+
+const attributes = (): Cypress.Chainable<JQuery<HTMLElement>> =>
+  app().find('paint-dialog-attributes');
+
+/**
+ * Opens Image > Attributes by its shortcut, with the keys in the
+ * application.
+ */
+function openAttributes(): void {
+  app()
+    .find('paint-tool-box')
+    .then(($box) => trustedClick($box));
+  trustedKey('e', 'KeyE', 69, ['ctrl']);
+  // The dialog takes its place and gives Width the focus once it shows.
+  attributes().find('input[name="width"]').should('be.focused');
+}
+
+/**
+ * Help content made up for the tests: one book of one topic.
+ */
+const CONTENT = {
+  books: [{ title: 'Book 1', entries: [{ topic: 't0' }] }],
+  topics: [
+    {
+      id: 't0',
+      title: 'Topic 0',
+      keywords: [{ entry: 'zero' }],
+      body: [{ kind: 'paragraph', text: 'Zero.' }],
+    },
+  ],
+};
+
+/**
  * Yields what the application holds of the text tool and the colours.
  */
 const drawing = (): Cypress.Chainable<{
@@ -191,6 +287,8 @@ const drawing = (): Cypress.Chainable<{
       cy.openPaint({ path });
       app().its('0.drawingContext.canvas.nodeName').should('equal', 'CANVAS');
     });
+
+    afterEach(() => forgetChanges());
 
     it('opens a menu by a click on its title and chooses an entry', () => {
       clickTitle('View');
@@ -357,13 +455,9 @@ const drawing = (): Cypress.Chainable<{
 
     it('keeps OK held through Shift+F1 from closing the dialog', () => {
       cy.openPaint({ path });
-      app()
-        .find('paint-tool-box')
-        .then(($box) => trustedClick($box));
-      trustedKey('e', 'KeyE', 69, ['ctrl']);
+      openAttributes();
       const ok = () =>
-        app()
-          .find('paint-dialog-attributes')
+        attributes()
           .find('paint-button')
           .filter((_, button) => button.textContent?.trim() === 'OK');
       ok().then(($ok) => trustedButton($ok, 'press'));
@@ -470,6 +564,217 @@ const drawing = (): Cypress.Chainable<{
       trustedType('x');
       hostRoot().its('activeElement.value').should('equal', 'x');
       menuBar().find('paint-menu').should('not.exist');
+    });
+
+    it('types a letter into a field of a dialog', () => {
+      useBrowserFocus();
+      openAttributes();
+      // I and B stand for Inches and Black and white, and are typed alone.
+      trustedLetter('i');
+      trustedLetter('b');
+      attributes().find('input[name="width"]').should('have.value', 'ib');
+      attributes().find('input[value="pels"]').should('be.checked');
+      attributes().find('input[value="colors"]').should('be.checked');
+    });
+
+    it('stops the arrow keys at the last unit of Image > Attributes', () => {
+      useBrowserFocus();
+      openAttributes();
+      trustedKey('i', 'KeyI', 73, ['alt']);
+      attributes().find('input[value="inches"]').should('be.checked');
+      // Inches is the first unit: the keys do not go round to Pels.
+      trustedKey('ArrowLeft', 'ArrowLeft', 37);
+      trustedKey('ArrowUp', 'ArrowUp', 38);
+      attributes().find('input[value="inches"]').should('be.checked');
+    });
+
+    it('moves the focus frame among the basic colors by keys', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('o', 'KeyO', 79, ['alt']);
+      trustedLetter('e');
+      expectFocusIn('paint-dialog-edit-colors', '.cells.basic');
+      const chosen = () =>
+        app()
+          .find('paint-dialog-edit-colors')
+          .find('.cells.basic .cell.chosen');
+      // Black, the chosen colour, is the first of the last row.
+      chosen().should('have.attr', 'data-index', '40');
+      trustedKey('ArrowRight', 'ArrowRight', 39);
+      trustedKey(' ', 'Space', 32);
+      chosen().should('have.attr', 'data-index', '41');
+    });
+
+    // Measured in Windows 95 Paint: D alone on the basic colors did nothing.
+    it('leaves a letter alone on the basic colors', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('o', 'KeyO', 79, ['alt']);
+      trustedLetter('e');
+      expectFocusIn('paint-dialog-edit-colors', '.cells.basic');
+      trustedLetter('d');
+      // The keys after it still reach the colors, see the scene before.
+      trustedKey('ArrowRight', 'ArrowRight', 39);
+      trustedKey(' ', 'Space', 32);
+      app()
+        .find('paint-dialog-edit-colors')
+        .find('.cells.basic .cell.chosen')
+        .should('have.attr', 'data-index', '41');
+      app()
+        .find('paint-dialog-edit-colors')
+        .find('input[name="h"]')
+        .should('not.exist');
+    });
+
+    it('leaves Alt in Help Topics to the help', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('F1', 'F1', 112);
+      app().find('paint-dialog-help-topics').should('exist');
+      trustedKey('Alt', 'AltLeft', 18, ['alt']);
+      menuBar().should('have.prop', 'active', false);
+      // Esc goes to Help Topics, not to a menu bar made active.
+      trustedKey('Escape', 'Escape', 27);
+      app().find('paint-dialog-help-topics').should('not.exist');
+    });
+
+    it('presses the push button of a topic released over after Esc', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-help')
+        .then(($help) => {
+          ($help[0] as HTMLElement & { content: unknown }).content = CONTENT;
+        });
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('F1', 'F1', 112);
+      // The book opens, and its topic is shown.
+      trustedKey('Enter', 'Enter', 13);
+      trustedKey('ArrowDown', 'ArrowDown', 40);
+      trustedKey('Enter', 'Enter', 13);
+      const topic = () =>
+        app().find('paint-dialog-help-topic:not(.print-only)');
+      app().find('paint-dialog-help-topics').should('not.exist');
+      topic()
+        .find('paint-window')
+        .find('div.title-bar')
+        .then(($title) => trustedButton($title, 'press'));
+      trustedKey('Escape', 'Escape', 27);
+      // Released over Help Topics, which opens it.
+      topic()
+        .find('.bar button')
+        .first()
+        .then(($button) => trustedButton($button, 'release'));
+      app().find('paint-dialog-help-topics').should('exist');
+    });
+
+    it('gives the keys back to the text box after a menu', () => {
+      cy.openPaint({ path, onBeforeLoad: SMALL_PICTURE });
+      useBrowserFocus();
+      clickPictureWith('Text');
+      trustedLetter('a');
+      trustedKey('f', 'KeyF', 70, ['alt']);
+      menuBar().find('paint-menu').should('be.visible');
+      trustedKey('Escape', 'Escape', 27);
+      trustedKey('Escape', 'Escape', 27);
+      trustedLetter('b');
+      app().find('paint-text-area').find('textarea').should('have.value', 'ab');
+    });
+
+    it('gives the focus back to a field after the menu of the title by keys', () => {
+      useBrowserFocus();
+      openAttributes();
+      trustedKey(' ', 'Space', 32, ['alt']);
+      app()
+        .find('paint-window-title-menu')
+        .find('paint-menu')
+        .should('be.visible');
+      trustedKey('Escape', 'Escape', 27);
+      app()
+        .find('paint-window-title-menu')
+        .find('paint-menu')
+        .should('not.exist');
+      expectFocusIn('paint-dialog-attributes', 'input[name="width"]');
+    });
+
+    it('gives the focus back to a field after the menu of the title', () => {
+      useBrowserFocus();
+      openAttributes();
+      attributes()
+        .find('paint-window')
+        .find('div.title-bar')
+        .then(($title) => trustedClick($title, 'right'));
+      app()
+        .find('paint-window-title-menu')
+        .find('paint-menu')
+        .should('be.visible');
+      trustedKey('Escape', 'Escape', 27);
+      attributes().should(($dialog) =>
+        expect(
+          $dialog[0].shadowRoot?.activeElement?.getAttribute('name'),
+        ).to.equal('width'),
+      );
+    });
+
+    // A picture larger than its view, whose view can have the focus.
+    it('gives the focus back to the picture after a message', () => {
+      useBrowserFocus();
+      focusPicture();
+      // A change, so that File > New asks first.
+      trustedKey('i', 'KeyI', 73, ['ctrl']);
+      trustedKey('n', 'KeyN', 78, ['ctrl']);
+      expectFocusIn('paint-dialog-message-box', 'paint-button');
+      trustedKey('Escape', 'Escape', 27);
+      app().find('paint-dialog-message-box').should('not.exist');
+      expectFocusOnPicture();
+    });
+
+    it('gives the focus back to the picture after the menu of a selection', () => {
+      useBrowserFocus();
+      selectAll();
+      app()
+        .find('paint-canvas')
+        .then(($view) => trustedClick($view, 'right'));
+      app().find('paint-context-menu').find('paint-menu').should('be.visible');
+      trustedKey('Escape', 'Escape', 27);
+      app().find('paint-context-menu').find('paint-menu').should('not.exist');
+      expectFocusOnPicture();
+    });
+
+    it('gives the focus back to the picture after Edit Colors', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      focusPicture();
+      trustedKey('o', 'KeyO', 79, ['alt']);
+      trustedLetter('e');
+      expectFocusIn('paint-dialog-edit-colors', '.cells.basic');
+      trustedKey('Enter', 'Enter', 13);
+      app().find('paint-dialog-edit-colors').should('not.exist');
+      expectFocusOnPicture();
+    });
+
+    it('leaves Del in a field of a dialog to the field', () => {
+      useBrowserFocus();
+      openAttributes();
+      attributes()
+        .find('input[name="width"]')
+        .invoke('val')
+        .then((width) => {
+          trustedKey('Home', 'Home', 36);
+          trustedKey('Delete', 'Delete', 46);
+          attributes()
+            .find('input[name="width"]')
+            .should('have.value', String(width).slice(1));
+        });
     });
 
     it('keeps OK held in a second application through Shift+F1', () => {

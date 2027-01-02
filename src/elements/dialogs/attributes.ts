@@ -7,6 +7,7 @@ import {
   TemplateResult,
 } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
+import { getOwnKeyPath } from '../../helpers/app-presses';
 import {
   changeUnit,
   changeUnitUnread,
@@ -523,7 +524,7 @@ export class Attributes extends LitElement {
    * Lets the arrow keys choose a unit.
    */
   private onArrowKey(event: KeyboardEvent): void {
-    const target = event.composedPath()[0];
+    const [target] = getOwnKeyPath(this, event);
     const step = ARROW_KEY_STEPS[event.key];
     if (step && target instanceof HTMLInputElement && target.name === 'unit') {
       event.preventDefault();

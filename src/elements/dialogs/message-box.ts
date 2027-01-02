@@ -12,7 +12,7 @@ import { centreOnActiveWindow, placeInRoom } from '../../helpers/dialog-place';
 import { DialogKeys } from '../../helpers/dialog-key-controller';
 import { getFocusedElement } from '../../helpers/get-focused-element';
 import { inlineStyle } from '../../helpers/inline-style';
-import { getOwnApp } from '../../helpers/own-app';
+import { getFocusRoot, getOwnApp } from '../../helpers/own-app';
 import { getAnswerByKey } from '../../helpers/message-box-keys';
 import { getDialogTitleMenu } from '../../helpers/open-title-menu';
 import { renderMnemonic } from '../../helpers/render-mnemonic';
@@ -235,7 +235,7 @@ export class MessageBox extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    this.previousFocus = getFocusedElement();
+    this.previousFocus = getFocusedElement(getFocusRoot(this));
   }
 
   protected firstUpdated(_changedProperties: PropertyValues): void {

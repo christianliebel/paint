@@ -1,3 +1,5 @@
+import { getActiveApp } from './active-app';
+import { getOwnKeyPath } from './app-presses';
 import { EDIT_CONTROL_CLASS } from './edit-control';
 
 /**
@@ -63,13 +65,29 @@ export function isComposingKey(
 }
 
 /**
+ * Returns the element where a key was really pressed: the start of its
+ * composed path, which in a closed shadow root around the active
+ * application leads from what has the focus there, see getOwnKeyPath().
+ * Only the active application acts on keys.
+ */
+function getPressedIn(event: HotkeyEvent): KeyTarget | undefined {
+  if (!event.composedPath) {
+    return undefined;
+  }
+  const path = getOwnKeyPath(getActiveApp(), {
+    composedPath: () => (event.composedPath?.() ?? []) as EventTarget[],
+  });
+  return path[0] as KeyTarget | undefined;
+}
+
+/**
  * Returns whether the shortcuts hear a key, see hotkeys.filter.
  *
  * - A key pressed in an edit control of a dialog stays with the control:
  *   there Del, Ctrl+Z, Ctrl+X, Ctrl+C, Ctrl+V and the browser's keys edit
  *   the field, as they do in Windows 95, and no shortcut acts or keeps the
  *   key from it. The control is the element where the key was really
- *   pressed, at the start of the composed path.
+ *   pressed, at the start of the composed path, see getPressedIn().
  * - Otherwise the target of the event decides, as the document sees it,
  *   where the shortcuts listen: a field of the page outside of every
  *   application keeps the keys. For a key pressed inside an application
@@ -93,7 +111,7 @@ export function isHotkeyHeard(event: HotkeyEvent): boolean {
   if (isComposingKey(event)) {
     return false;
   }
-  const pressedIn = event.composedPath?.()[0] as KeyTarget | undefined;
+  const pressedIn = getPressedIn(event);
   if (pressedIn?.classList?.contains(EDIT_CONTROL_CLASS)) {
     return false;
   }

@@ -1,12 +1,14 @@
 /**
- * Returns whether a key or a press comes from a window of the help, whose
- * keys are its own: the application's menus and shortcuts do not act on
- * them, see HelpElement.
+ * Returns whether a key or a press comes from a window of the help, by the
+ * path that it goes, whose keys are its own: the application's menus and
+ * shortcuts do not act on them, see HelpElement. For a key that the page
+ * hears, that is the path that getOwnKeyPath() gives: in a closed shadow
+ * root, the page sees only the root's host.
  */
-export function isFromHelp(event: Pick<Event, 'composedPath'>): boolean {
-  return event
-    .composedPath()
-    .some((target) => (target as Partial<Element>).localName === 'paint-help');
+export function isFromHelp(path: readonly EventTarget[]): boolean {
+  return path.some(
+    (target) => (target as Partial<Element>).localName === 'paint-help',
+  );
 }
 
 /**
