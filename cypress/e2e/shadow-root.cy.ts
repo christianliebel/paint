@@ -167,19 +167,37 @@ function emptySize(): void {
 }
 
 /**
- * Lets the application leave its changes, a typed text or a selection
- * unasked, as it does when it closes, so that the browser does not ask
- * before the next test leaves the page: after the browser's own input, it
- * may ask.
+ * Lets the applications of the page leave their changes, a typed text or a
+ * selection unasked, as they do when they close, so that the browser does
+ * not ask before the next test leaves the page: after the browser's own
+ * input, it may ask, and would hold the run. Also after a failed test, so
+ * it looks for the applications without waiting for them.
  */
 function forgetChanges(): void {
-  app().then(($app) => {
-    (
-      $app[0] as HTMLElement & {
-        drawingContext: { document: { closing: boolean } };
+  hostWindow().then((win) => {
+    win.hostRoot?.querySelectorAll('paint-app').forEach((element) => {
+      const { drawingContext } = element as HTMLElement & {
+        drawingContext?: { document: { closing?: boolean } };
+      };
+      if (drawingContext) {
+        drawingContext.document.closing = true;
       }
-    ).drawingContext.document.closing = true;
+    });
   });
+}
+
+/**
+ * Waits until the dialog of the given name has given one of its parts the
+ * focus, which it does once it shows: a key before that would go to what
+ * had the focus before the dialog.
+ */
+function expectFocusIn(selector: string, part: string): void {
+  app()
+    .find(selector)
+    .should(($dialog) => {
+      const focused = $dialog[0].shadowRoot?.activeElement;
+      expect(focused?.matches(part) ? part : focused?.localName).to.equal(part);
+    });
 }
 
 /**
@@ -269,6 +287,8 @@ const drawing = (): Cypress.Chainable<{
       cy.openPaint({ path });
       app().its('0.drawingContext.canvas.nodeName').should('equal', 'CANVAS');
     });
+
+    afterEach(() => forgetChanges());
 
     it('opens a menu by a click on its title and chooses an entry', () => {
       clickTitle('View');
@@ -575,11 +595,7 @@ const drawing = (): Cypress.Chainable<{
         .then(($box) => trustedClick($box));
       trustedKey('o', 'KeyO', 79, ['alt']);
       trustedLetter('e');
-      // The dialog gives the basic colors the focus once it shows.
-      app()
-        .find('paint-dialog-edit-colors')
-        .find('.cells.basic')
-        .should('be.focused');
+      expectFocusIn('paint-dialog-edit-colors', '.cells.basic');
       const chosen = () =>
         app()
           .find('paint-dialog-edit-colors')
@@ -589,6 +605,29 @@ const drawing = (): Cypress.Chainable<{
       trustedKey('ArrowRight', 'ArrowRight', 39);
       trustedKey(' ', 'Space', 32);
       chosen().should('have.attr', 'data-index', '41');
+    });
+
+    // Measured in Windows 95 Paint: D alone on the basic colors did nothing.
+    it('leaves a letter alone on the basic colors', () => {
+      useBrowserFocus();
+      app()
+        .find('paint-tool-box')
+        .then(($box) => trustedClick($box));
+      trustedKey('o', 'KeyO', 79, ['alt']);
+      trustedLetter('e');
+      expectFocusIn('paint-dialog-edit-colors', '.cells.basic');
+      trustedLetter('d');
+      // The keys after it still reach the colors, see the scene before.
+      trustedKey('ArrowRight', 'ArrowRight', 39);
+      trustedKey(' ', 'Space', 32);
+      app()
+        .find('paint-dialog-edit-colors')
+        .find('.cells.basic .cell.chosen')
+        .should('have.attr', 'data-index', '41');
+      app()
+        .find('paint-dialog-edit-colors')
+        .find('input[name="h"]')
+        .should('not.exist');
     });
 
     it('leaves Alt in Help Topics to the help', () => {
@@ -647,7 +686,22 @@ const drawing = (): Cypress.Chainable<{
       trustedKey('Escape', 'Escape', 27);
       trustedLetter('b');
       app().find('paint-text-area').find('textarea').should('have.value', 'ab');
-      forgetChanges();
+    });
+
+    it('gives the focus back to a field after the menu of the title by keys', () => {
+      useBrowserFocus();
+      openAttributes();
+      trustedKey(' ', 'Space', 32, ['alt']);
+      app()
+        .find('paint-window-title-menu')
+        .find('paint-menu')
+        .should('be.visible');
+      trustedKey('Escape', 'Escape', 27);
+      app()
+        .find('paint-window-title-menu')
+        .find('paint-menu')
+        .should('not.exist');
+      expectFocusIn('paint-dialog-attributes', 'input[name="width"]');
     });
 
     it('gives the focus back to a field after the menu of the title', () => {
@@ -676,11 +730,10 @@ const drawing = (): Cypress.Chainable<{
       // A change, so that File > New asks first.
       trustedKey('i', 'KeyI', 73, ['ctrl']);
       trustedKey('n', 'KeyN', 78, ['ctrl']);
-      app().find('paint-dialog-message-box').should('exist');
+      expectFocusIn('paint-dialog-message-box', 'paint-button');
       trustedKey('Escape', 'Escape', 27);
       app().find('paint-dialog-message-box').should('not.exist');
       expectFocusOnPicture();
-      forgetChanges();
     });
 
     it('gives the focus back to the picture after the menu of a selection', () => {
@@ -693,7 +746,6 @@ const drawing = (): Cypress.Chainable<{
       trustedKey('Escape', 'Escape', 27);
       app().find('paint-context-menu').find('paint-menu').should('not.exist');
       expectFocusOnPicture();
-      forgetChanges();
     });
 
     it('gives the focus back to the picture after Edit Colors', () => {
@@ -704,7 +756,7 @@ const drawing = (): Cypress.Chainable<{
       focusPicture();
       trustedKey('o', 'KeyO', 79, ['alt']);
       trustedLetter('e');
-      app().find('paint-dialog-edit-colors').should('exist');
+      expectFocusIn('paint-dialog-edit-colors', '.cells.basic');
       trustedKey('Enter', 'Enter', 13);
       app().find('paint-dialog-edit-colors').should('not.exist');
       expectFocusOnPicture();
